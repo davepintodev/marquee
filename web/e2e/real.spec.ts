@@ -62,6 +62,10 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
   await page.getByRole("button", { name: /^Dune \(2021\)/ }).first().click();
   const title = page.getByRole("main");
 
+  await expect(title.locator(".sub")).toHaveText("SubsSynced");
+  const health = await (await page.request.get("/api/health")).json();
+  expect(health.checks.find((c: { id: string }) => c.id === "subfit")).toMatchObject({ status: "ok" });
+
   const profile = title.getByRole("combobox", { name: "Quality profile" });
   await expect(profile).toHaveValue("tv-safe");
   await profile.selectOption("any-1080p");

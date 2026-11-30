@@ -8,7 +8,8 @@
     {"id": "tmdb", "name": "TMDB", "status": "ok", "message": "Key accepted."},
     {"id": "library_paths", "name": "Library paths", "status": "ok", "message": "Movie and series folders are readable and writable."},
     {"id": "temp_path", "name": "Temp path", "status": "ok", "message": "On the same filesystem as the library, so imports are atomic."},
-    {"id": "jellyfin", "name": "Jellyfin", "status": "error", "message": "Jellyfin is unreachable. Imports still succeed; refreshes are skipped."}
+    {"id": "jellyfin", "name": "Jellyfin", "status": "error", "message": "Jellyfin is unreachable. Imports still succeed; refreshes are skipped."},
+    {"id": "subfit", "name": "subfit", "status": "ok", "message": "Reachable and healthy."}
   ],
   "libraryTotals": {"movies": {"monitored": 7, "onDisk": 6, "total": 7}, "episodes": {"monitored": 15, "onDisk": 12, "total": 15}},
   "libraryProblems": [

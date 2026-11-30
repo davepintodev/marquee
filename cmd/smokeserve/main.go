@@ -141,6 +141,7 @@ func serveService(ctx context.Context, root, listen string, stdout, stderr io.Wr
 	env["MARQUEE_LISTEN"] = listen
 
 	go cacheOnTorBox(ctx, tb)
+	go syncOnSubfit(ctx, sf)
 
 	opts := app.Options{
 		TMDBAPIBase: tm.APIBase(), TMDBImageBase: tm.ImageBase(),
@@ -175,6 +176,25 @@ func writeConfig(root string) (string, error) {
 	}
 	path := filepath.Join(root, "marquee.json")
 	return path, os.WriteFile(path, b, 0o600)
+}
+
+// syncOnSubfit plays subfit finishing every file marquee tells it about, so
+// the title page has a Synced badge to show.
+func syncOnSubfit(ctx context.Context, sf *subfitfake.Server) {
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		for _, h := range sf.Hooks() {
+			if h.Event == "import" || h.Event == "replace" {
+				sf.SetFile(h.Library, h.Path, subfitfake.File{State: "synced", ProcessedAt: time.Now().UTC().Format(time.RFC3339)})
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // cacheOnTorBox plays TorBox fetching the first torrent it is asked for, in

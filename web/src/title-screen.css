@@ -1320,3 +1320,55 @@
     animation: none;
   }
 }
+
+.sub {
+  --sub: var(--mute);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--sub) 38%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--sub);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.sub-k {
+  color: var(--mute);
+  font-weight: 500;
+}
+
+[data-sub="synced"] {
+  --sub: var(--ok);
+}
+
+[data-sub="flagged"] {
+  --sub: var(--warn);
+}
+
+[data-sub="pending"] {
+  --sub: var(--info);
+}
+
+.sub-why {
+  margin: 0 0 var(--space-3);
+  max-width: 68ch;
+  color: var(--mute);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.ts-info > .sub-why {
+  margin: var(--space-2) 0 0;
+}
+
+@media (max-width: 760px) {
+  .ts-ep-end:has(.sub) {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: var(--space-1);
+  }
+}

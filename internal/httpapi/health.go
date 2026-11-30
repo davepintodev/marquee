@@ -42,7 +42,7 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 
-	var aio, tmdb, jf, tb check
+	var aio, tmdb, jf, tb, sf check
 	var wg sync.WaitGroup
 	probe := func(into *check, f func(context.Context) check) {
 		wg.Add(1)
@@ -58,6 +58,9 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.Jellyfin != nil {
 		probe(&jf, a.checkJellyfin)
+	}
+	if a.Subtitles != nil {
+		probe(&sf, a.checkSubfit)
 	}
 	library, temp := a.checkLibrary(), a.checkTemp()
 	wg.Wait()
@@ -76,6 +79,9 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	checks = append(checks, tmdb, library, temp)
 	if a.Jellyfin != nil {
 		checks = append(checks, jf)
+	}
+	if a.Subtitles != nil {
+		checks = append(checks, sf)
 	}
 	status := "ok"
 	for _, c := range checks {

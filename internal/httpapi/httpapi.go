@@ -78,6 +78,9 @@ type Deps struct {
 	Profiles config.ProfileSet
 	// Subfit is nil when subfit is not set up; deleting files then tells nobody.
 	Subfit *subfit.Client
+	// Subtitles is nil when subfit is not set up; the title page then has no
+	// subtitle badges and Health no subfit stop.
+	Subtitles Subtitles
 	// Jellyfin is nil when Jellyfin is not set up, which leaves it off Health.
 	Jellyfin Pinger
 	// TorBox is nil when no TorBox key is set: releases the debrid service
@@ -157,6 +160,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/history/{historyId}/retry", a.retry)
 	mux.HandleFunc("GET /api/images/{kind}/{titleId}", a.image)
 	mux.HandleFunc("GET /api/titles/{id}/about", a.about)
+	mux.HandleFunc("GET /api/titles/{id}/subtitles", a.subtitles)
 	mux.HandleFunc("GET /api/people/{personId}/image", a.personImage)
 	mux.HandleFunc("GET /api/events", a.events)
 	mux.HandleFunc("GET /api/files/identity", a.fileIdentity)

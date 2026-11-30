@@ -1,0 +1,19 @@
+{
+  "movie-687163": {
+    "movie": {"state": "synced", "processedAt": "2026-11-28T04:12:00Z"}
+  },
+  "movie-13187": {
+    "movie": {"state": "flagged", "reason": "No Spanish subtitles matched this cut closely enough to sync.", "processedAt": "2026-11-29T03:40:00Z"}
+  },
+  "series-1408": {
+    "s01e01": {"state": "synced", "processedAt": "2026-11-27T04:02:00Z"},
+    "s01e02": {"state": "synced", "processedAt": "2026-11-27T04:05:00Z"},
+    "s01e03": {"state": "flagged", "reason": "The best Spanish subtitles drift by more than two seconds.", "processedAt": "2026-11-27T04:09:00Z"},
+    "s01e04": {"state": "skipped", "reason": "Skipped on purpose; subfit leaves this video alone.", "processedAt": "2026-11-27T04:11:00Z"},
+    "s01e05": {"state": "pending", "reason": "Waiting to retry: the subtitle provider did not answer.", "processedAt": "2026-11-30T02:00:00Z"}
+  },
+  "series-213375": {
+    "s01e01": {"state": "synced", "processedAt": "2026-11-29T05:30:00Z"},
+    "s01e02": {"state": "synced", "processedAt": "2026-11-29T05:30:00Z"}
+  }
+}

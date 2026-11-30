@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema";
-import type { Download, DownloadQueue, DownloadsEvent, Health, HistoryEntry, LibraryRescan, LiveEvent, MonitorChoice, ProgressEvent, Profiles, Releases, Title, TitleAbout, TitleEvent, TitleSummary, Wall } from "./types";
+import type { Download, DownloadQueue, DownloadsEvent, Health, HistoryEntry, LibraryRescan, LiveEvent, MonitorChoice, ProgressEvent, Profiles, Releases, Title, TitleAbout, TitleEvent, TitleSubtitles, TitleSummary, Wall } from "./types";
 
 export class ApiError extends Error {
   readonly status?: number;
@@ -24,6 +24,7 @@ export interface Api {
   title(id: string, signal?: AbortSignal): Promise<Title>;
   // Scores, cast and similar titles: extras, so a caller treats any failure as "nothing to show".
   about(id: string, signal?: AbortSignal): Promise<TitleAbout>;
+  subtitles(id: string, signal?: AbortSignal): Promise<TitleSubtitles>;
   library(signal?: AbortSignal): Promise<TitleSummary[]>;
   setMonitored(id: string, monitored: boolean, signal?: AbortSignal): Promise<Title>;
   // Without deleteFiles the files on disk stay; with it they go too, and the call fails when they cannot be deleted.
@@ -210,6 +211,9 @@ export function createApi({ baseUrl = "", fetch: f, eventSource, getToken, onUna
     },
     about(id, signal) {
       return call(() => client.GET("/api/titles/{id}/about", { params: { path: { id } }, signal }), (d) => Array.isArray(d.cast) && Array.isArray(d.ratings));
+    },
+    subtitles(id, signal) {
+      return call(() => client.GET("/api/titles/{id}/subtitles", { params: { path: { id } }, signal }), (d) => Array.isArray(d.files));
     },
     async library(signal) {
       const data = await call(() => client.GET("/api/titles", { signal }), (d) => Array.isArray(d.titles));

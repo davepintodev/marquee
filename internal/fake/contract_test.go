@@ -78,6 +78,7 @@ var calls = map[string]call{
 	"listProfiles":         {"GET", "/api/profiles", "", 200},
 	"getTitleAbout":        {"GET", "/api/titles/series-95396/about", "", 200},
 	"getPersonImage":       {"GET", "/api/people/9/image", "", 404},
+	"getTitleSubtitles":    {"GET", "/api/titles/series-1408/subtitles", "", 200},
 	"getFileIdentity":      {"GET", "/api/files/identity?library=series&path=House+%282004%29%2FSeason+01%2FHouse+%282004%29+-+S01E03E04+-+Occam%27s+Razor.mkv", "", 200},
 }
 

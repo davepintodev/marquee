@@ -585,6 +585,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/titles/{id}/subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TitleId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What subfit did with the subtitles of each of the title's files.
+         * @description One question to subfit for every file the title has on disk, named the way marquee's webhook names it. Only a file subfit knows is listed: with MARQUEE_SUBFIT_URL unset, with subfit down or not answering, and for a file it has never seen, the list is empty or shorter and the answer is still 200, so the title page never waits on it or fails with it. A movie's file has no `episode`; the episodes of a multi-episode file share its state.
+         */
+        get: operations["getTitleSubtitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{personId}/image": {
         parameters: {
             query?: never;
@@ -995,9 +1017,29 @@ export interface components {
         };
         /** @enum {string} */
         CheckStatus: "ok" | "warning" | "error";
+        /**
+         * @description synced: subfit wrote subtitles it could find. flagged: it could not produce synced ones; `reason` says why. skipped: the owner told subfit to leave the video alone. pending: queued, running or waiting to retry.
+         * @enum {string}
+         */
+        SubtitleState: "synced" | "flagged" | "skipped" | "pending";
+        SubtitleFile: {
+            /** @description Absent for a movie's file. */
+            episode?: components["schemas"]["EpisodeId"];
+            state: components["schemas"]["SubtitleState"];
+            /** @description What subfit says about the state; absent when it says nothing. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When subfit last finished with the file; absent when it does not say.
+             */
+            processedAt?: string;
+        };
+        TitleSubtitles: {
+            files: components["schemas"]["SubtitleFile"][];
+        };
         HealthCheck: {
             /** @enum {string} */
-            id: "fake_data" | "dry_run" | "aiostreams" | "torbox" | "tmdb" | "library_paths" | "temp_path" | "jellyfin";
+            id: "fake_data" | "dry_run" | "aiostreams" | "torbox" | "tmdb" | "library_paths" | "temp_path" | "jellyfin" | "subfit";
             name: string;
             status: components["schemas"]["CheckStatus"];
             message: string;
@@ -1985,6 +2027,31 @@ export interface operations {
             500: components["responses"]["InternalError"];
             502: components["responses"]["BadGateway"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getTitleSubtitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TitleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subtitle state of the files subfit knows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleSubtitles"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
         };
     };
     getPersonImage: {

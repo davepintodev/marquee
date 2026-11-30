@@ -91,6 +91,22 @@ test("a Jellyfin-only problem or a plain warning does not block the headline", a
   await screen.findByRole("heading", { level: 2, name: /ready, with a note/i });
 });
 
+test("subfit is the last stop on the path, and a subfit that is down is a note, never a blocker", async () => {
+  const subfit = { id: "subfit" as const, name: "subfit", status: "warning" as const, message: "subfit is not reachable. Imports still succeed; subtitles wait." };
+  const jelly = { id: "jellyfin" as const, name: "Jellyfin", status: "ok" as const, message: "Reachable." };
+  setup([() => json(fine({ status: "warning", checks: [subfit, jelly, { id: "tmdb", name: "TMDB", status: "ok", message: "Key accepted." }] }))]);
+
+  const stops = await line();
+  expect(stops.map((s) => s.querySelector(".bd-name")?.firstChild?.textContent)).toEqual(["TMDB", "Jellyfin", "subfit"]);
+  expect(stops.map((s) => s.getAttribute("data-status"))).toEqual(["ok", "ok", "warning"]);
+  await screen.findByRole("heading", { level: 2, name: /ready, with a note/i });
+  cleanup();
+
+  setup([() => json(fine({ status: "error", checks: [{ ...subfit, status: "error" as const }] }))]);
+  const ready = await screen.findByRole("heading", { level: 2, name: /ready to download/i });
+  expect(ready.parentElement?.getAttribute("data-blocked")).toBe("false");
+});
+
 test("the fold controls point at their region only while it is on screen, and never at a hidden detail list on narrow screens", async () => {
   const original = window.innerWidth;
   try {

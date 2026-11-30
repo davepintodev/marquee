@@ -159,6 +159,8 @@ If you run subfit, the service that manages subtitles for your library, set `MAR
 
 Each message names the library (`movies` or `series`) and the file's path inside that library's folder. A message is sent once, in the background, and never delays the import or the delete. If subfit is down, slow (marquee waits five seconds) or answers an error, marquee logs one warning with the event and the path, and subfit catches up at its next scan. Nothing is sent in dry-run mode, or while `MARQUEE_SUBFIT_URL` is unset.
 
+With the same setting marquee also reads from subfit, in dry-run too. A title's page shows a badge on each file subfit knows: **Synced**, **Flagged**, **Skipped** or **Pending**, with subfit's reason on hover or when the episode is opened. A file subfit has never seen shows no badge. marquee asks once per page, with `POST /files/status`, and if subfit is down the page loads without badges. Health gets a subfit stop that is OK while subfit's `/healthz` answers 200 and otherwise repeats the problems it reports. Neither shows while `MARQUEE_SUBFIT_URL` is unset.
+
 ## Trying it next to Sonarr and Radarr
 
 Start with `MARQUEE_DRY_RUN` on. marquee adopts your existing folders by name and searches for what is missing, and Activity shows what it would have grabbed, while Sonarr and Radarr go on working. When its choices look right, set `MARQUEE_DRY_RUN` to `false`, run `docker compose up -d`, and stop the other tools so two programs do not fill the same library.
