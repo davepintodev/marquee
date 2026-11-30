@@ -168,6 +168,7 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
   const retry = (h: HistoryEntry) => run(h.id, () => api.retry(h.id), `Searching for “${t.title}” again.`);
   const monitored = t.monitored !== false;
   const movieHasFile = !isSeries && t.badge?.state === "downloaded";
+  const movieSub = isSeries ? undefined : subs.get("");
   const searchNow = () => run("search", () => api.searchNow(t.id), `Searching for “${t.title}” now.`);
   const searching = waitOf(t) === "searching";
 
@@ -203,9 +204,9 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
               {factsOf(t)}
               {inLib && !monitored && <span className="tag">Not monitored</span>}
               {inLib && <Wait title={t} />}
-              {!isSeries && subs.get("") && <SubBadge file={subs.get("")!} />}
+              {movieSub && <SubBadge file={movieSub} />}
             </p>
-            {!isSeries && subs.get("") && <SubtitleNote file={subs.get("")!} />}
+            {movieSub && <SubtitleNote file={movieSub} />}
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}

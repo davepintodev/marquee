@@ -1,13 +1,13 @@
 package app_test
 
 import (
-	"github.com/davepintodev/marquee/internal/aiostreamsfake"
-	"github.com/davepintodev/marquee/internal/app"
-	"github.com/davepintodev/marquee/internal/jellyfinfake"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/davepintodev/marquee/internal/aiostreamsfake"
+	"github.com/davepintodev/marquee/internal/app"
+	"github.com/davepintodev/marquee/internal/jellyfinfake"
 	"github.com/davepintodev/marquee/internal/subfitfake"
 )
 
@@ -192,7 +192,7 @@ func TestHealthNamesSubfitBeingUnreachableOrFailing(t *testing.T) {
 	sf := newSubfit(t)
 	r := startHealthWithSubfit(t, sf)
 	sf.FailHealth(500)
-	r.wantCheck("subfit", "warning", "not reachable")
+	r.wantCheck("subfit", "warning", "answered with an error (HTTP 500)")
 	sf.FailHealth(0)
 	sf.Delay(3 * time.Second)
 	r.wantCheck("subfit", "warning", "did not answer in time")

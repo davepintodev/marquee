@@ -34,6 +34,11 @@ type ErrUnhealthy struct{ Problems []string }
 
 func (e *ErrUnhealthy) Error() string { return "subfit reports problems" }
 
+// ErrStatus means subfit answered, but with an HTTP status marquee did not expect.
+type ErrStatus struct{ Code int }
+
+func (e *ErrStatus) Error() string { return fmt.Sprintf("subfit answered HTTP %d", e.Code) }
+
 // Reader asks subfit questions: what it did with files, and whether it is
 // well. Unlike Client it sends nothing about changes, so it also serves a
 // dry-run.
@@ -110,7 +115,7 @@ func (r *Reader) statusChunk(ctx context.Context, files []File) ([]FileStatus, e
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
-		return nil, fmt.Errorf("subfit answered HTTP %d", resp.StatusCode)
+		return nil, &ErrStatus{Code: resp.StatusCode}
 	}
 	var answer struct {
 		Files []struct {
@@ -164,7 +169,7 @@ func (r *Reader) Ping(ctx context.Context) error {
 		json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&answer) == nil && len(answer.Problems) > 0 {
 		return &ErrUnhealthy{Problems: answer.Problems}
 	}
-	return fmt.Errorf("subfit answered HTTP %d", resp.StatusCode)
+	return &ErrStatus{Code: resp.StatusCode}
 }
 
 // do sends a request; its errors never hold the address.

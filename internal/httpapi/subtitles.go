@@ -94,6 +94,7 @@ func (a *api) checkSubfit(ctx context.Context) check {
 	const id, name = "subfit", "subfit"
 	err := a.Subtitles.Ping(ctx)
 	var unhealthy *subfit.ErrUnhealthy
+	var status *subfit.ErrStatus
 	switch {
 	case err == nil:
 		return healthy(id, name, "Reachable and healthy.")
@@ -107,6 +108,8 @@ func (a *api) checkSubfit(ctx context.Context) check {
 			msg = string(r[:300]) + "…"
 		}
 		return warn(id, name, "subfit reports a problem: "+msg+". Imports still succeed; subtitles wait.")
+	case errors.As(err, &status):
+		return warn(id, name, fmt.Sprintf("subfit answered with an error (HTTP %d). Imports still succeed; subtitles wait.", status.Code))
 	case timedOut(err):
 		return warn(id, name, "subfit did not answer in time. Imports still succeed; subtitles wait.")
 	}

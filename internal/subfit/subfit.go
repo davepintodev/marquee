@@ -1,6 +1,7 @@
-// Package subfit tells subfit about library changes with a small webhook.
-// Sending is asynchronous and best effort: subfit's nightly scan is the
-// backstop, so an event is sent once and a failure is only a warning.
+// Package subfit talks to subfit. A Client tells it about library changes
+// with a small webhook; sending is asynchronous and best effort: subfit's
+// nightly scan is the backstop, so an event is sent once and a failure is
+// only a warning. A Reader asks what it did with files and whether it is well.
 package subfit
 
 import (
@@ -30,7 +31,7 @@ const (
 	workers   = 4
 )
 
-// Options configure a Client.
+// Options configure a Client or a Reader.
 type Options struct {
 	// URL is subfit's base address; the hook is at <URL>/hook/marquee. It is
 	// a Secret because an address can carry credentials.
