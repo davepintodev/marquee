@@ -158,8 +158,7 @@ func (r *realSvc) sampleArrivals(id string, into *[]arrival) float64 {
 	return done
 }
 
-func arrivalRate(t *testing.T, seen []arrival, end time.Time) float64 {
-	t.Helper()
+func arrivalRate(seen []arrival, end time.Time) (float64, bool) {
 	var win []arrival
 	for _, a := range seen {
 		if !a.at.After(end) && end.Sub(a.at) <= pipeline.SpeedWindow {
@@ -167,10 +166,10 @@ func arrivalRate(t *testing.T, seen []arrival, end time.Time) float64 {
 		}
 	}
 	if len(win) < 2 || !win[len(win)-1].at.After(win[0].at) {
-		t.Fatalf("%d samples in the last %v, too few to tell a rate", len(win), pipeline.SpeedWindow)
+		return 0, false
 	}
 	first, last := win[0], win[len(win)-1]
-	return (last.done - first.done) / last.at.Sub(first.at).Seconds()
+	return (last.done - first.done) / last.at.Sub(first.at).Seconds(), true
 }
 
 func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T) {
@@ -185,18 +184,30 @@ func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T
 	// taken around the call: a busy machine slows both alike, where a
 	// fixed one-second wall-clock window would not. Samples before the
 	// first byte are left out, as the meter has no ticks until bytes flow.
-	var seen []arrival
-	waitFor(t, "a third of the file", 20*time.Second, func() bool {
-		done := r.sampleArrivals(d.ID, &seen)
-		time.Sleep(50 * time.Millisecond)
-		return done >= 8<<20 && len(seen) >= 2
+	// A starved sampler may leave too few samples inside the window, so
+	// the call is repeated until both averages can be told.
+	var (
+		seen   []arrival
+		got    map[string]any
+		lo, hi float64
+	)
+	waitFor(t, "a rate to compare with the arrival rate", 20*time.Second, func() bool {
+		if r.sampleArrivals(d.ID, &seen) < 8<<20 {
+			time.Sleep(50 * time.Millisecond)
+			return false
+		}
+		before := time.Now()
+		got = r.download(d.ID)
+		r.sampleArrivals(d.ID, &seen)
+		a, okA := arrivalRate(seen, before)
+		b, okB := arrivalRate(seen, time.Now())
+		if !okA || !okB {
+			time.Sleep(50 * time.Millisecond)
+			return false
+		}
+		lo, hi = min(a, b), max(a, b)
+		return true
 	})
-	before := time.Now()
-	got := r.download(d.ID)
-	r.sampleArrivals(d.ID, &seen)
-	after := time.Now()
-	lo, hi := arrivalRate(t, seen, before), arrivalRate(t, seen, after)
-	lo, hi = min(lo, hi), max(lo, hi)
 	rate, ok := got["bytesPerSecond"].(float64)
 	if !ok || rate <= 0 || rate < lo/2 || rate > hi*2 {
 		t.Errorf("bytesPerSecond = %v (present %v), but %.0f to %.0f bytes a second really arrived", got["bytesPerSecond"], ok, lo, hi)
@@ -209,8 +220,9 @@ func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T
 		return e.name == "progress" && e.data["downloadId"] == d.ID && v > 0 && done > checked
 	})
 	r.sampleArrivals(d.ID, &seen)
-	lo, hi = arrivalRate(t, seen, before), arrivalRate(t, seen, time.Now())
-	lo, hi = min(lo, hi), max(lo, hi)
+	if now, ok := arrivalRate(seen, time.Now()); ok {
+		lo, hi = min(lo, now), max(hi, now)
+	}
 	if v := ev.data["bytesPerSecond"].(float64); v < lo/2 || v > hi*2 {
 		t.Errorf("the progress event says %v bytes a second, but %.0f to %.0f really arrived", v, lo, hi)
 	}
