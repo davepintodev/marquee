@@ -104,6 +104,9 @@ func startRealWith(t *testing.T, tm *tmdbfake.Fake, manifest string, prep func(e
 			return
 		}
 		stopped = true
+		// The client dials spare connections that never carry a request; the
+		// server keeps those as new for 5 s, which Shutdown would wait out.
+		http.DefaultClient.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
