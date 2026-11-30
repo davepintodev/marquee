@@ -189,7 +189,7 @@ func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T
 	waitFor(t, "a third of the file", 20*time.Second, func() bool {
 		done := r.sampleArrivals(d.ID, &seen)
 		time.Sleep(50 * time.Millisecond)
-		return done >= 8<<20
+		return done >= 8<<20 && len(seen) >= 2
 	})
 	before := time.Now()
 	got := r.download(d.ID)
