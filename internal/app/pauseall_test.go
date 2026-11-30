@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/debridfake"
+	"github.com/davepintodev/marquee/internal/pipeline"
 )
 
 func (r *realSvc) queue() (downloads []any, paused bool) {
@@ -143,28 +144,72 @@ func TestResumeAllLeavesWhatWasPausedOnItsOwnPaused(t *testing.T) {
 	waitFor(t, "the download resumed on its own to run", 10*time.Second, func() bool { return r.stateOf(a) == "downloading" })
 }
 
+type arrival struct {
+	at   time.Time
+	done float64
+}
+
+func (r *realSvc) sampleArrivals(id string, into *[]arrival) float64 {
+	r.t.Helper()
+	done := r.download(id)["bytesDone"].(float64)
+	*into = append(*into, arrival{time.Now(), done})
+	return done
+}
+
+func arrivalRate(t *testing.T, seen []arrival, end time.Time) float64 {
+	t.Helper()
+	var win []arrival
+	for _, a := range seen {
+		if !a.at.After(end) && end.Sub(a.at) <= pipeline.SpeedWindow {
+			win = append(win, a)
+		}
+	}
+	if len(win) < 2 || !win[len(win)-1].at.After(win[0].at) {
+		t.Fatalf("%d samples in the last %v, too few to tell a rate", len(win), pipeline.SpeedWindow)
+	}
+	first, last := win[0], win[len(win)-1]
+	return (last.done - first.done) / last.at.Sub(first.at).Seconds()
+}
+
 func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T) {
 	r, _ := setup(t)
 	r.noStall()
 	s := r.openStream()
 	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(24 << 20), Pace: 40 * time.Millisecond})
 	d := r.enqueue(movieJob(url, "big.mkv"))
-	r.waitPercent(d.ID, 25)
 
-	t0, done0 := time.Now(), r.download(d.ID)["bytesDone"].(float64)
-	time.Sleep(time.Second)
-	got := r.download(d.ID)
-	real := (got["bytesDone"].(float64) - done0) / time.Since(t0).Seconds()
-	rate, ok := got["bytesPerSecond"].(float64)
-	if !ok || rate <= 0 || rate < real/2 || rate > real*2 {
-		t.Errorf("bytesPerSecond = %v (present %v), but %.0f bytes a second really arrived", got["bytesPerSecond"], ok, real)
-	}
-	ev := s.next("a progress event with a rate", func(e sseEvent) bool {
-		v, _ := e.data["bytesPerSecond"].(float64)
-		return e.name == "progress" && e.data["downloadId"] == d.ID && v > 0
+	// The reported rate averages the last SpeedWindow, so the arrival rate
+	// to compare it with is the test's own average over the same window,
+	// taken around the call: a busy machine slows both alike, where a
+	// fixed one-second wall-clock window would not.
+	var seen []arrival
+	waitFor(t, "a third of the file", 20*time.Second, func() bool {
+		done := r.sampleArrivals(d.ID, &seen)
+		time.Sleep(50 * time.Millisecond)
+		return done >= 8<<20
 	})
-	if v := ev.data["bytesPerSecond"].(float64); v < real/2 || v > real*2 {
-		t.Errorf("the progress event says %v bytes a second, but %.0f really arrived", v, real)
+	before := time.Now()
+	got := r.download(d.ID)
+	r.sampleArrivals(d.ID, &seen)
+	after := time.Now()
+	lo, hi := arrivalRate(t, seen, before), arrivalRate(t, seen, after)
+	lo, hi = min(lo, hi), max(lo, hi)
+	rate, ok := got["bytesPerSecond"].(float64)
+	if !ok || rate <= 0 || rate < lo/2 || rate > hi*2 {
+		t.Errorf("bytesPerSecond = %v (present %v), but %.0f to %.0f bytes a second really arrived", got["bytesPerSecond"], ok, lo, hi)
+	}
+
+	checked := got["bytesDone"].(float64)
+	ev := s.next("a progress event with a rate, after that check", func(e sseEvent) bool {
+		v, _ := e.data["bytesPerSecond"].(float64)
+		done, _ := e.data["bytesDone"].(float64)
+		return e.name == "progress" && e.data["downloadId"] == d.ID && v > 0 && done > checked
+	})
+	r.sampleArrivals(d.ID, &seen)
+	lo, hi = arrivalRate(t, seen, before), arrivalRate(t, seen, time.Now())
+	lo, hi = min(lo, hi), max(lo, hi)
+	if v := ev.data["bytesPerSecond"].(float64); v < lo/2 || v > hi*2 {
+		t.Errorf("the progress event says %v bytes a second, but %.0f to %.0f really arrived", v, lo, hi)
 	}
 
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)
