@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/debridfake"
+	"github.com/davepintodev/marquee/internal/pipeline"
 )
 
 func (r *realSvc) queue() (downloads []any, paused bool) {
@@ -143,28 +144,87 @@ func TestResumeAllLeavesWhatWasPausedOnItsOwnPaused(t *testing.T) {
 	waitFor(t, "the download resumed on its own to run", 10*time.Second, func() bool { return r.stateOf(a) == "downloading" })
 }
 
+type arrival struct {
+	at   time.Time
+	done float64
+}
+
+func (r *realSvc) sampleArrivals(id string, into *[]arrival) float64 {
+	r.t.Helper()
+	done := r.download(id)["bytesDone"].(float64)
+	if done > 0 {
+		*into = append(*into, arrival{time.Now(), done})
+	}
+	return done
+}
+
+func arrivalRate(seen []arrival, end time.Time) (float64, bool) {
+	var win []arrival
+	for _, a := range seen {
+		if !a.at.After(end) && end.Sub(a.at) <= pipeline.SpeedWindow {
+			win = append(win, a)
+		}
+	}
+	if len(win) < 2 || !win[len(win)-1].at.After(win[0].at) {
+		return 0, false
+	}
+	first, last := win[0], win[len(win)-1]
+	return (last.done - first.done) / last.at.Sub(first.at).Seconds(), true
+}
+
 func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T) {
 	r, _ := setup(t)
 	r.noStall()
 	s := r.openStream()
 	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(24 << 20), Pace: 40 * time.Millisecond})
 	d := r.enqueue(movieJob(url, "big.mkv"))
-	r.waitPercent(d.ID, 25)
 
-	t0, done0 := time.Now(), r.download(d.ID)["bytesDone"].(float64)
-	time.Sleep(time.Second)
-	got := r.download(d.ID)
-	real := (got["bytesDone"].(float64) - done0) / time.Since(t0).Seconds()
-	rate, ok := got["bytesPerSecond"].(float64)
-	if !ok || rate <= 0 || rate < real/2 || rate > real*2 {
-		t.Errorf("bytesPerSecond = %v (present %v), but %.0f bytes a second really arrived", got["bytesPerSecond"], ok, real)
-	}
-	ev := s.next("a progress event with a rate", func(e sseEvent) bool {
-		v, _ := e.data["bytesPerSecond"].(float64)
-		return e.name == "progress" && e.data["downloadId"] == d.ID && v > 0
+	// The reported rate averages the last SpeedWindow, so the arrival rate
+	// to compare it with is the test's own average over the same window,
+	// taken around the call: a busy machine slows both alike, where a
+	// fixed one-second wall-clock window would not. Samples before the
+	// first byte are left out, as the meter has no ticks until bytes flow.
+	// A starved sampler may leave too few samples inside the window, so
+	// the call is repeated until both averages can be told.
+	var (
+		seen   []arrival
+		got    map[string]any
+		lo, hi float64
+	)
+	waitFor(t, "a rate to compare with the arrival rate", 20*time.Second, func() bool {
+		if r.sampleArrivals(d.ID, &seen) < 8<<20 {
+			time.Sleep(50 * time.Millisecond)
+			return false
+		}
+		before := time.Now()
+		got = r.download(d.ID)
+		r.sampleArrivals(d.ID, &seen)
+		a, okA := arrivalRate(seen, before)
+		b, okB := arrivalRate(seen, time.Now())
+		if !okA || !okB {
+			time.Sleep(50 * time.Millisecond)
+			return false
+		}
+		lo, hi = min(a, b), max(a, b)
+		return true
 	})
-	if v := ev.data["bytesPerSecond"].(float64); v < real/2 || v > real*2 {
-		t.Errorf("the progress event says %v bytes a second, but %.0f really arrived", v, real)
+	rate, ok := got["bytesPerSecond"].(float64)
+	if !ok || rate <= 0 || rate < lo/2 || rate > hi*2 {
+		t.Errorf("bytesPerSecond = %v (present %v), but %.0f to %.0f bytes a second really arrived", got["bytesPerSecond"], ok, lo, hi)
+	}
+
+	checked := got["bytesDone"].(float64)
+	ev := s.next("a progress event with a rate, after that check", func(e sseEvent) bool {
+		v, _ := e.data["bytesPerSecond"].(float64)
+		done, _ := e.data["bytesDone"].(float64)
+		return e.name == "progress" && e.data["downloadId"] == d.ID && v > 0 && done > checked
+	})
+	r.sampleArrivals(d.ID, &seen)
+	if now, ok := arrivalRate(seen, time.Now()); ok {
+		lo, hi = min(lo, now), max(hi, now)
+	}
+	if v := ev.data["bytesPerSecond"].(float64); v < lo/2 || v > hi*2 {
+		t.Errorf("the progress event says %v bytes a second, but %.0f to %.0f really arrived", v, lo, hi)
 	}
 
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)
