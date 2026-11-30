@@ -152,7 +152,9 @@ type arrival struct {
 func (r *realSvc) sampleArrivals(id string, into *[]arrival) float64 {
 	r.t.Helper()
 	done := r.download(id)["bytesDone"].(float64)
-	*into = append(*into, arrival{time.Now(), done})
+	if done > 0 {
+		*into = append(*into, arrival{time.Now(), done})
+	}
 	return done
 }
 
@@ -181,7 +183,8 @@ func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T
 	// The reported rate averages the last SpeedWindow, so the arrival rate
 	// to compare it with is the test's own average over the same window,
 	// taken around the call: a busy machine slows both alike, where a
-	// fixed one-second wall-clock window would not.
+	// fixed one-second wall-clock window would not. Samples before the
+	// first byte are left out, as the meter has no ticks until bytes flow.
 	var seen []arrival
 	waitFor(t, "a third of the file", 20*time.Second, func() bool {
 		done := r.sampleArrivals(d.ID, &seen)
