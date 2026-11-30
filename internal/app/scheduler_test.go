@@ -935,3 +935,26 @@ func TestAnAdoptedSeriesFromBeforeTheFixIsRefreshedAfterARestart(t *testing.T) {
 		t.Errorf("a series adopted before the fix is not refreshed after a restart: %v", e)
 	}
 }
+
+func TestUnmonitoringDuringASearchBurstEnqueuesNothingMoreForIt(t *testing.T) {
+	cases := []struct{ name, method, path string }{
+		{"the season", "PUT", "/api/titles/series-1408/seasons/1"},
+		{"the second episode", "PATCH", "/api/titles/series-1408/episodes/s01e02"},
+		{"the title", "PATCH", "/api/titles/series-1408"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newSchedRig(t, false)
+			r.mustCall("POST", "/api/titles", seriesBody, 201)
+			r.mustCall("POST", "/api/titles/series-1408/search", "", 200)
+			r.step()
+			r.wantSearches(1, "the burst starts with the first forced episode")
+			r.mustCall(c.method, c.path, `{"monitored":false}`, 200)
+			for range 2 {
+				r.advance(5 * time.Second)
+				r.step()
+			}
+			r.wantSearches(1, "the burst after unmonitoring "+c.name)
+		})
+	}
+}
