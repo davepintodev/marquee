@@ -316,6 +316,7 @@ func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *t
 
 func TestAPausedDownloadIsStillPausedAfterARestart(t *testing.T) {
 	r, root := setup(t)
+	r.noStall()
 	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 8 * time.Millisecond})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 	r.waitPercent(d.ID, 15)
