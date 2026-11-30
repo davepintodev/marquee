@@ -746,6 +746,30 @@ paths:
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/BadGateway" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /api/titles/{id}/subtitles:
+    parameters:
+      - { $ref: "#/components/parameters/TitleId" }
+    get:
+      tags: [titles]
+      operationId: getTitleSubtitles
+      summary: What subfit did with the subtitles of each of the title's files.
+      description: >-
+        One question to subfit for every file the title has on disk, named
+        the way marquee's webhook names it. Only a file subfit knows is
+        listed: with MARQUEE_SUBFIT_URL unset, with subfit down or not
+        answering, and for a file it has never seen, the list is empty or
+        shorter and the answer is still 200, so the title page never waits on
+        it or fails with it. A movie's file has no `episode`; the episodes of
+        a multi-episode file share its state.
+      responses:
+        "200":
+          description: The subtitle state of the files subfit knows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TitleSubtitles" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/people/{personId}/image:
     parameters:
       - name: personId
@@ -1434,13 +1458,36 @@ components:
     CheckStatus:
       type: string
       enum: [ok, warning, error]
+    SubtitleState:
+      type: string
+      enum: [synced, flagged, skipped, pending]
+      description: >-
+        synced: subfit wrote subtitles it could find. flagged: it could not
+        produce synced ones; `reason` says why. skipped: the owner told
+        subfit to leave the video alone. pending: queued, running or waiting
+        to retry.
+    SubtitleFile:
+      type: object
+      required: [state]
+      properties:
+        episode: { $ref: "#/components/schemas/EpisodeId", description: Absent for a movie's file. }
+        state: { $ref: "#/components/schemas/SubtitleState" }
+        reason: { type: string, description: What subfit says about the state; absent when it says nothing. }
+        processedAt: { type: string, format: date-time, description: When subfit last finished with the file; absent when it does not say. }
+    TitleSubtitles:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/SubtitleFile" }
     HealthCheck:
       type: object
       required: [id, name, status, message]
       properties:
         id:
           type: string
-          enum: [fake_data, dry_run, aiostreams, torbox, tmdb, library_paths, temp_path, jellyfin]
+          enum: [fake_data, dry_run, aiostreams, torbox, tmdb, library_paths, temp_path, jellyfin, subfit]
         name: { type: string }
         status: { $ref: "#/components/schemas/CheckStatus" }
         message: { type: string }

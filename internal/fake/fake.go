@@ -136,6 +136,7 @@ type Fake struct {
 	releases  map[string][]release
 	aboutBy   map[string]aboutEntry
 	health    json.RawMessage
+	subtitles map[string]map[string]subtitle
 	nextID    int
 	subs      map[chan event]struct{}
 
@@ -177,6 +178,7 @@ func New(opts Options) *Fake {
 	load("history.json", &f.history)
 	load("releases.json", &f.releases)
 	load("about.json", &f.aboutBy)
+	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")
 	if opts.TorBox {
 		f.health = withTorBoxCheck(f.health)

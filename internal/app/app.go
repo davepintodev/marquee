@@ -152,6 +152,15 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			// Closed last of what can send, so an event from a download that finishes while stopping still goes out.
 			defer subfitHooks.Close()
 		}
+		// Reading subfit changes nothing, so a dry-run reads it too.
+		var subtitles httpapi.Subtitles
+		if cfg.SubfitURL != "" {
+			reader, err := subfit.NewReader(subfit.Options{URL: cfg.SubfitURL, Timeout: opts.SubfitTimeout})
+			if err != nil {
+				return fmt.Errorf("MARQUEE_SUBFIT_URL %w", err)
+			}
+			subtitles = reader
+		}
 		var tbClient *torbox.Client
 		popts := pipeline.Options{
 			Catalog: store, JellyfinURL: cfg.JellyfinURL, JellyfinKey: cfg.JellyfinKey, Subfit: subfitHooks,
@@ -273,7 +282,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		}
 		api = httpapi.New(httpapi.Deps{
 			Catalog: store, Transfers: transfers, TMDB: tmdb, OMDb: scores, Source: source, Scanner: scanner, Now: opts.Now, Log: log, DryRun: cfg.DryRun, Wake: sched.Wake,
-			Paths: cfg.Paths(), Profiles: cfg.ProfileSet(), Subfit: subfitHooks, Jellyfin: jellyfin, TorBox: tbPing, HealthTimeout: opts.HealthTimeout,
+			Paths: cfg.Paths(), Profiles: cfg.ProfileSet(), Subfit: subfitHooks, Subtitles: subtitles, Jellyfin: jellyfin, TorBox: tbPing, HealthTimeout: opts.HealthTimeout,
 			Images:      metadata.NewImages(filepath.Join(cfg.DataDir, "images"), metadata.DefaultCacheBytes, tmdb),
 			EventsEvery: opts.EventsEvery, Stop: streamsStop,
 		})

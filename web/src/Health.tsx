@@ -18,7 +18,9 @@ const STATUS_WORD = { ok: "OK", warning: "Warning", error: "Problem" } as const;
 const REASON_WORD = { unmatched: "No match", ambiguous: "More than one match", unparsed_file: "Ignored file" } as const;
 
 // The path a title takes, in the order it takes it. A check this list does not know goes at the end.
-const PATH = ["fake_data", "tmdb", "aiostreams", "torbox", "dry_run", "temp_path", "library_paths", "jellyfin"];
+const PATH = ["fake_data", "tmdb", "aiostreams", "torbox", "dry_run", "temp_path", "library_paths", "jellyfin", "subfit"];
+// Stops that never stop a download: Jellyfin refreshes after an import, and subfit works on the file once it is in the library.
+const AFTER_IMPORT = ["jellyfin", "subfit"];
 
 type Stop = { check: Check; gate: boolean; out: "flow" | "paused" | "broken" | "end" };
 
@@ -41,7 +43,7 @@ function stops(checks: Check[]): Stop[] {
 
 // One answer to the one question: can marquee be trusted to download? `used` is the check the answer came from.
 function verdict(checks: Check[]): { title: string; why: string; used?: Check } {
-  const blocker = checks.find((c) => c.status === "error" && c.id !== "jellyfin");
+  const blocker = checks.find((c) => c.status === "error" && !AFTER_IMPORT.includes(c.id));
   if (blocker) return { title: "Can’t download right now", why: blocker.message, used: blocker };
   const dry = checks.find((c) => c.id === "dry_run" && c.status !== "ok");
   if (dry) return { title: "Not downloading yet", why: dry.message, used: dry };
@@ -148,7 +150,7 @@ function Board({ data, busy, again, onForget, api, onToast, onRescanned }: { dat
 
   return (
     <div className="bd-body" data-busy={busy}>
-      <header className="bd-verdict" data-blocked={v.used?.status === "error" && v.used.id !== "jellyfin"}>
+      <header className="bd-verdict" data-blocked={v.used?.status === "error" && !AFTER_IMPORT.includes(v.used.id)}>
         <h2>{v.title}</h2>
         <p className="bd-why">{v.why}</p>
         <div className="bd-bar">

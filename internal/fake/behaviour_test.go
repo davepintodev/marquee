@@ -1059,3 +1059,34 @@ func TestAStalledBadgeClearsUnderPauseAll(t *testing.T) {
 		t.Errorf("after Resume all the stalled movie's badge is %v, want stalled", got)
 	}
 }
+
+func TestTheFakeShowsEverySubtitleStateAndHealthListsSubfit(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFakeTick(t, time.Hour)
+
+	states := map[string]bool{}
+	for _, id := range []string{"series-1408", "series-213375", "movie-687163", "movie-13187"} {
+		for _, f := range exchange(t, srv, router, "GET", "/api/titles/"+id+"/subtitles", "", 200)["files"].([]any) {
+			states[f.(map[string]any)["state"].(string)] = true
+		}
+	}
+	for _, want := range []string{"synced", "flagged", "skipped", "pending"} {
+		if !states[want] {
+			t.Errorf("no file in the fixtures is %s: %v", want, states)
+		}
+	}
+	house := exchange(t, srv, router, "GET", "/api/titles/series-1408/subtitles", "", 200)["files"].([]any)
+	if len(house) >= 83 {
+		t.Errorf("a downloaded episode subfit has not seen shows nothing, yet %d of House's 83 are listed", len(house))
+	}
+	exchange(t, srv, router, "GET", "/api/titles/movie-693134/subtitles", "", 200)
+	exchange(t, srv, router, "GET", "/api/titles/movie-999/subtitles", "", 404)
+
+	var sawSubfit bool
+	for _, c := range exchange(t, srv, router, "GET", "/api/health", "", 200)["checks"].([]any) {
+		sawSubfit = sawSubfit || c.(map[string]any)["id"] == "subfit"
+	}
+	if !sawSubfit {
+		t.Error("Health lists no subfit stop")
+	}
+}

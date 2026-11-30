@@ -16,6 +16,7 @@ import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
 import { useEscape } from "./useEscape";
+import { SubBadge, SubtitleNote, subtitleWord, useSubtitles, type SubtitleMap } from "./Subtitles";
 import { useProfiles } from "./useProfiles";
 import { useTitleScreen } from "./useTitleScreen";
 import { WrongFile } from "./WrongFile";
@@ -37,6 +38,9 @@ interface Props {
 }
 
 const dateOf = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+// Changes when a file arrives or goes, which is when subfit's answer may have changed.
+const filesKey = (t: Title) => (t.kind === "series" ? String(t.seasons.reduce((n, s) => n + s.episodes.filter((e) => e.state === "downloaded").length, 0)) : (t.badge?.state ?? ""));
 
 const FOLD_MS = 200;
 const reduced = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,6 +105,7 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
   });
 
   const t = load.status === "ok" ? load.title : null;
+  const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(() => (t ? [...t.seasons].sort((a, b) => (a.number === 0 ? 1 : b.number === 0 ? -1 : a.number - b.number)) : []), [t]);
   const chosen = ordered.find((s) => s.number === season) ?? defaultSeason(t, ordered);
 
@@ -163,6 +168,7 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
   const retry = (h: HistoryEntry) => run(h.id, () => api.retry(h.id), `Searching for “${t.title}” again.`);
   const monitored = t.monitored !== false;
   const movieHasFile = !isSeries && t.badge?.state === "downloaded";
+  const movieSub = isSeries ? undefined : subs.get("");
   const searchNow = () => run("search", () => api.searchNow(t.id), `Searching for “${t.title}” now.`);
   const searching = waitOf(t) === "searching";
 
@@ -198,7 +204,9 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
               {factsOf(t)}
               {inLib && !monitored && <span className="tag">Not monitored</span>}
               {inLib && <Wait title={t} />}
+              {movieSub && <SubBadge file={movieSub} />}
             </p>
+            {movieSub && <SubtitleNote file={movieSub} />}
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}
@@ -295,6 +303,7 @@ export function TitleScreen({ api, id, seed, onClose, onChanged, onRemoved, onTo
                         season={chosen}
                         expanded={expanded}
                         closing={expanded && closing}
+                        subtitles={subs}
                         autoBusy={busy === `now-${e.id}`}
                         monitorBusy={busy === e.id}
                         exception={exceptionOf(chosen, e.monitored)}
@@ -379,6 +388,7 @@ function EpisodeRow({
   season,
   expanded,
   closing,
+  subtitles,
   autoBusy,
   monitorBusy,
   exception,
@@ -392,6 +402,7 @@ function EpisodeRow({
   season: Season;
   expanded: boolean;
   closing: boolean;
+  subtitles: SubtitleMap;
   autoBusy: boolean;
   monitorBusy: boolean;
   exception: "on" | "off" | null;
@@ -408,6 +419,7 @@ function EpisodeRow({
   const panel = `ts-panel-${e.id}`;
   const word = stateLabel(e);
   const wait = e.monitored && (e.state === "wanted" || e.state === "not_found") ? waitLine(e.state, e.nextSearchAt) : null;
+  const sub = done ? subtitles.get(e.id) : undefined;
   const busyLabel = e.state === "caching" ? "Caching now" : downloading ? "Downloading now" : null;
   return (
     <li className="ts-ep" data-open={expanded} data-off={!e.monitored} data-done={done} data-state={e.state}>
@@ -420,7 +432,7 @@ function EpisodeRow({
           aria-expanded={aired ? expanded : undefined}
           aria-controls={expanded ? panel : undefined}
           aria-disabled={!aired}
-          aria-label={`${codeOf(season.number, e.number)} ${e.name}, ${word}${aired ? ". Choose a release" : ""}`}
+          aria-label={`${codeOf(season.number, e.number)} ${e.name}, ${word}${sub ? `, subtitles ${subtitleWord(sub)}` : ""}${aired ? ". Choose a release" : ""}`}
           onClick={() => aired && onToggle()}
         >
           <span className="ts-ep-name">
@@ -441,6 +453,7 @@ function EpisodeRow({
             </small>
           </span>
           <span className="ts-ep-end">
+            {sub && <SubBadge file={sub} />}
             <span className="st" data-state={e.state}>
               {word}
             </span>
@@ -468,6 +481,7 @@ function EpisodeRow({
         <div className="ts-ep-wrap" data-closing={closing} id={panel}>
           <div className="ts-ep-panel">
             <div className="ts-ep-panel-in">
+              {sub && <SubtitleNote file={sub} />}
               {wrong && <div className="ts-ep-wrong">{wrong}</div>}
               {children}
             </div>
