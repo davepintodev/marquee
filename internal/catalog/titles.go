@@ -411,6 +411,11 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (Title, error) {
 		if _, err := tx.ExecContext(ctx, `UPDATE episodes SET monitored = ? WHERE title_id = ?`, b2i(*p.Monitored), id); err != nil {
 			return Title{}, err
 		}
+		if !*p.Monitored {
+			if err := stopSearching(ctx, tx, id, -1, -1); err != nil {
+				return Title{}, err
+			}
+		}
 	}
 	if p.Profile != nil {
 		if _, err := tx.ExecContext(ctx, `UPDATE titles SET profile = ? WHERE id = ?`, *p.Profile, id); err != nil {
@@ -444,6 +449,8 @@ func (s *Store) SetEpisodeMonitored(ctx context.Context, id string, season, numb
 		if _, err := tx.ExecContext(ctx, `UPDATE titles SET monitored = 1 WHERE id = ?`, id); err != nil {
 			return Title{}, err
 		}
+	} else if err := stopSearching(ctx, tx, id, season, number); err != nil {
+		return Title{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Title{}, err
@@ -472,11 +479,25 @@ func (s *Store) SetSeasonMonitored(ctx context.Context, id string, season int, m
 		if _, err := tx.ExecContext(ctx, `UPDATE titles SET monitored = 1 WHERE id = ?`, id); err != nil {
 			return Title{}, err
 		}
+	} else if err := stopSearching(ctx, tx, id, season, -1); err != nil {
+		return Title{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Title{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+// stopSearching drops the Search now request and the pending follow-up of
+// what was just unmonitored: Targets lets a forced target override
+// monitoring, so a search burst already under way would otherwise keep
+// queueing downloads for it. A negative season or number matches every
+// one; the backoff is kept, so monitoring it again resumes the normal
+// schedule.
+func stopSearching(ctx context.Context, tx *sql.Tx, titleID string, season, number int) error {
+	_, err := tx.ExecContext(ctx, `UPDATE schedule SET forced = 0, follow_up = 0
+		WHERE title_id = ?1 AND (?2 < 0 OR season = ?2) AND (?3 < 0 OR number = ?3)`, titleID, season, number)
+	return err
 }
 
 // Remove deletes a title, its episodes and its image paths, and returns
