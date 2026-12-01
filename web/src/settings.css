@@ -1,4 +1,3 @@
-/* settings: Health's page, with hairline groups of rows. A row is label, control and where the value comes from. */
 .sg-body {
   display: grid;
   gap: var(--space-6);

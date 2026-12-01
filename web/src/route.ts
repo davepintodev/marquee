@@ -36,13 +36,31 @@ export function hrefOf(r: Route) {
   }
 }
 
+let leaveGuard: (() => boolean) | null = null;
+
+// While set, a history step off the screen is undone when the guard answers true (it is holding the screen to ask first).
+export function guardLeaving(guard: (() => boolean) | null) {
+  leaveGuard = guard;
+}
+
 export function useRoute() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const shown = useRef(route);
+  // hashchange and popstate both fire for one step back; only the first may undo it.
+  const undoing = useRef(false);
   useEffect(() => {
     const on = () => {
       const next = parseRoute(window.location.hash);
       const prev = shown.current;
+      if (undoing.current) {
+        if (next.name === prev.name) undoing.current = false;
+        return;
+      }
+      if (next.name !== prev.name && leaveGuard?.()) {
+        undoing.current = true;
+        window.history.forward();
+        return;
+      }
       shown.current = next;
       morphRoute(prev, next, () => setRoute(next));
     };

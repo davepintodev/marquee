@@ -3,6 +3,7 @@ import { SettingsRefused, type Api } from "./api/client";
 import type { Setting, SettingsSaved } from "./api/types";
 import { IconLock } from "./icons";
 import { Page } from "./Page";
+import { guardLeaving } from "./route";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
@@ -10,7 +11,6 @@ import { useEscape } from "./useEscape";
 import { useProfiles } from "./useProfiles";
 import "./settings.css";
 
-// What the person has typed and not yet saved, by setting key. Values are kept as the text of the field; a switch is "true" or "false".
 type Edit =
   | { kind: "value"; value: string }
   | { kind: "replace"; value: string }
@@ -38,6 +38,14 @@ const SOURCE_WORD = {
 } as const;
 
 const original = (s: Setting) => (s.value == null ? "" : String(s.value));
+
+function sameEdit(a: Edit | undefined, b: Edit | undefined) {
+  if (!a || !b) return a === b;
+  return (
+    a.kind === b.kind &&
+    (a.kind === "clear" || a.value === (b as typeof a).value)
+  );
+}
 
 function isDirty(s: Setting, e: Edit | undefined) {
   if (!e) return false;
@@ -122,15 +130,49 @@ export function Settings({ api, onClose, onToast }: Props) {
 
   const dirty = list.some((s) => isDirty(s, edits[s.key]));
 
+  const dirtyRef = useRef(false);
+  const leaving = useRef(false);
+  const before = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  const ask = useCallback(() => {
+    before.current = document.activeElement as HTMLElement | null;
+    setAsking(true);
+  }, []);
+  const keepEditing = useCallback(() => {
+    setAsking(false);
+    before.current?.focus();
+  }, []);
+  const leave = useCallback(() => {
+    leaving.current = true;
+    onClose();
+  }, [onClose]);
   const requestClose = useCallback(() => {
-    if (asking) setAsking(false);
-    else if (dirty) setAsking(true);
-    else onClose();
-  }, [asking, dirty, onClose]);
+    if (asking) keepEditing();
+    else if (dirty) ask();
+    else leave();
+  }, [asking, dirty, ask, keepEditing, leave]);
   useEscape(true, requestClose);
   useEffect(() => {
     if (asking) keep.current?.focus();
   }, [asking]);
+
+  useEffect(() => {
+    guardLeaving(() => {
+      if (leaving.current || !dirtyRef.current) return false;
+      ask();
+      return true;
+    });
+    return () => guardLeaving(null);
+  }, [ask]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const edit = (key: string, e: Edit | undefined) =>
     setEdits((all) => {
@@ -176,7 +218,15 @@ export function Settings({ api, onClose, onToast }: Props) {
         ),
       );
       setList(out.settings);
-      forget(changed.map((s) => s.key));
+      const sent = Object.fromEntries(
+        changed.map((s) => [s.key, edits[s.key]]),
+      );
+      setEdits((all) => {
+        const rest = { ...all };
+        for (const [k, e] of Object.entries(sent))
+          if (sameEdit(all[k], e)) delete rest[k];
+        return rest;
+      });
       const checks = summary(out.checks);
       onToast(`Saved ${g.title}.${checks.text && ` ${checks.text}`}`, {
         kind: checks.ok ? "ok" : "warn",
@@ -229,11 +279,11 @@ export function Settings({ api, onClose, onToast }: Props) {
             ref={keep}
             type="button"
             className="bd-act"
-            onClick={() => setAsking(false)}
+            onClick={keepEditing}
           >
             Keep editing
           </button>
-          <button type="button" className="bd-act sg-danger" onClick={onClose}>
+          <button type="button" className="bd-act sg-danger" onClick={leave}>
             Discard
           </button>
         </div>

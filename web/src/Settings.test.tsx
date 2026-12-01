@@ -143,7 +143,6 @@ const profiles = {
   defaultSeriesProfile: "default",
 };
 
-// A stand-in for marquee: it keeps what was saved, so a page that reads again sees it.
 function service() {
   let list = fixture();
   const state = {
@@ -237,7 +236,9 @@ test("a Settings link sits beside Activity and Health and opens a page with the 
 
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await screen.findByRole("searchbox");
-  expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
+  );
 
   fireEvent.click(screen.getByRole("link", { name: "Settings" }));
   await screen.findByRole("heading", { name: "Sources" });
@@ -550,4 +551,105 @@ test("a settings list that cannot be read says so and offers Try again", async (
   down = false;
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByRole("heading", { name: "Sources" });
+});
+
+test("browser Back with unsaved edits asks first and stays on the page; Discard then leaves", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+
+  window.history.back();
+  const ask = await screen.findByRole("alertdialog", {
+    name: /discard unsaved changes/i,
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(window.location.hash).toBe("#/settings");
+  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+  expect(
+    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
+  ).toBe("15m");
+
+  fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
+  await screen.findByRole("searchbox");
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
+  );
+});
+
+test("browser Back with nothing unsaved just leaves", async () => {
+  await open();
+  window.history.back();
+  await screen.findByRole("searchbox");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a reload or tab close with unsaved edits is guarded by the browser", async () => {
+  await open();
+  const clean = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(clean);
+  expect(clean.defaultPrevented).toBe(false);
+
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+  const guarded = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(guarded);
+  expect(guarded.defaultPrevented).toBe(true);
+});
+
+test("text typed while a save is on its way is kept, not replaced by the saved value", async () => {
+  const svc = service();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let sending = 0;
+  setupApp(async (url, init) => {
+    if (url.pathname === "/api/settings" && init.method === "PATCH") {
+      sending++;
+      await gate;
+    }
+    return svc.handler(url, init);
+  }, "#/grid");
+  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  await screen.findByRole("heading", { name: "Sources" });
+
+  const field = screen.getByLabelText("Rescan interval") as HTMLInputElement;
+  fireEvent.change(field, { target: { value: "15m" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
+  await waitFor(() => expect(sending).toBe(1));
+  fireEvent.change(field, { target: { value: "150m" } });
+  release();
+
+  await screen.findByText(/Saved Downloads/);
+  expect(
+    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
+  ).toBe("150m");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await screen.findByRole("alertdialog");
+});
+
+test("Keep editing puts focus back where it was, on the Close button or on the field", async () => {
+  await open();
+  const field = screen.getByLabelText("Rescan interval");
+  fireEvent.change(field, { target: { value: "15m" } });
+
+  const close = screen.getByRole("button", { name: "Close" });
+  close.focus();
+  fireEvent.click(close);
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Keep editing",
+    }),
+  );
+  expect(document.activeElement).toBe(close);
+
+  field.focus();
+  fireEvent.keyDown(field, { key: "Escape" });
+  fireEvent.keyDown(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Keep editing",
+    }),
+    { key: "Escape" },
+  );
+  expect(document.activeElement).toBe(field);
 });
