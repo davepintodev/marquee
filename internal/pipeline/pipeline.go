@@ -100,7 +100,6 @@ type Live struct {
 	TorBoxCleanup TorrentDeleter
 }
 
-// live is a Live with its Jellyfin client built.
 type live struct {
 	Live
 	dl download.Downloader

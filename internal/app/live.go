@@ -34,7 +34,6 @@ type services struct {
 	sched     *scheduler.Scheduler
 	api       *httpapi.API
 
-	// rescan is told when the rescan interval changed.
 	rescan chan struct{}
 
 	hooks    *subfit.Client
@@ -71,7 +70,6 @@ func (s *services) subfitHooks(cfg config.Config) (current, replaced *subfit.Cli
 	return next, replaced, nil
 }
 
-// build makes the Live of every part from cfg.
 func (s *services) build(cfg config.Config) (liveSet, *subfit.Client, error) {
 	var l liveSet
 	hooks, replaced, err := s.subfitHooks(cfg)

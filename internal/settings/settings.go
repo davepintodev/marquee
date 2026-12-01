@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 
+	"github.com/davepintodev/marquee/internal/aiostreams"
 	"github.com/davepintodev/marquee/internal/config"
 )
 
@@ -60,9 +62,20 @@ type Entry struct {
 
 // Options are the seams of a Manager.
 type Options struct {
-	// Check adds a rule for a setting's value; it returns what is wrong
-	// without quoting the value, or the empty string.
+	// Check adds a rule for a setting's value, beside the ones every Manager
+	// has; it returns what is wrong without quoting the value, or the empty string.
 	Check map[string]func(raw string) string
+}
+
+// rules are checks that need more than the setting's type: a manifest URL
+// has a shape the AIOStreams client can use.
+var rules = map[string]func(string) string{
+	"aiostreams_manifest_url": func(raw string) string {
+		if aiostreams.CheckManifest(config.Secret(raw)) != nil {
+			return aiostreams.ErrManifest.Error()
+		}
+		return ""
+	},
 }
 
 // Manager serves the live configuration. Config is safe to call from any goroutine.
@@ -91,7 +104,9 @@ func New(ctx context.Context, base config.Base, store Store, o Options) (*Manage
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{base: base, store: store, check: o.Check}
+	check := maps.Clone(rules)
+	maps.Copy(check, o.Check)
+	m := &Manager{base: base, store: store, check: check}
 	m.state.Store(&state{cfg: cfg, saved: saved})
 	return m, nil
 }
@@ -122,6 +137,27 @@ func (m *Manager) List() []Entry {
 		out = append(out, e)
 	}
 	return out
+}
+
+// MarshalJSON is the setting as the API shows it.
+func (e Entry) MarshalJSON() ([]byte, error) {
+	out := struct {
+		Key       string        `json:"key"`
+		Label     string        `json:"label"`
+		Group     string        `json:"group"`
+		Type      config.Type   `json:"type"`
+		Secret    bool          `json:"secret"`
+		Value     any           `json:"value"`
+		Set       bool          `json:"set"`
+		Source    config.Source `json:"source"`
+		EnvVar    *string       `json:"envVar"`
+		Editable  bool          `json:"editable"`
+		Clearable bool          `json:"clearable"`
+	}{e.Key, e.Label, e.Group, e.Type, e.Secret, e.Value, e.Set, e.Source, nil, e.Editable, e.Clearable}
+	if e.EnvVar != "" {
+		out.EnvVar = &e.EnvVar
+	}
+	return json.Marshal(out)
 }
 
 func typed(d config.Def, raw string) any {
@@ -222,7 +258,6 @@ func (m *Manager) Save(ctx context.Context, patch map[string]any) error {
 	return nil
 }
 
-// parse turns one patch value into the string that is stored, or says what is wrong with it.
 func (m *Manager) parse(d config.Def, v any, profiles map[string]config.Profile) (raw, msg string) {
 	switch d.Type {
 	case config.TypeBoolean:

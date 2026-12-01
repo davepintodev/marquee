@@ -55,37 +55,8 @@ func newSettings() *settings.Manager {
 	return m
 }
 
-type settingOut struct {
-	Key       string        `json:"key"`
-	Label     string        `json:"label"`
-	Group     string        `json:"group"`
-	Type      config.Type   `json:"type"`
-	Secret    bool          `json:"secret"`
-	Value     any           `json:"value"`
-	Set       bool          `json:"set"`
-	Source    config.Source `json:"source"`
-	EnvVar    *string       `json:"envVar"`
-	Editable  bool          `json:"editable"`
-	Clearable bool          `json:"clearable"`
-}
-
-func (f *Fake) settingsOut() []settingOut {
-	out := []settingOut{}
-	for _, e := range f.settings.List() {
-		s := settingOut{
-			Key: e.Key, Label: e.Label, Group: e.Group, Type: e.Type, Secret: e.Secret, Value: e.Value,
-			Set: e.Set, Source: e.Source, Editable: e.Editable, Clearable: e.Clearable,
-		}
-		if e.EnvVar != "" {
-			s.EnvVar = &e.EnvVar
-		}
-		out = append(out, s)
-	}
-	return out
-}
-
 func (f *Fake) getSettings(w http.ResponseWriter, _ *http.Request) {
-	write(w, http.StatusOK, map[string]any{"settings": f.settingsOut()})
+	write(w, http.StatusOK, map[string]any{"settings": f.settings.List()})
 }
 
 // checkOf maps a saved key to the Health check of the service it belongs to
@@ -141,5 +112,5 @@ func (f *Fake) patchSettings(w http.ResponseWriter, r *http.Request) {
 			checks = append(checks, c)
 		}
 	}
-	write(w, http.StatusOK, map[string]any{"settings": f.settingsOut(), "checks": checks})
+	write(w, http.StatusOK, map[string]any{"settings": f.settings.List(), "checks": checks})
 }

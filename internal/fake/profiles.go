@@ -35,6 +35,7 @@ func (f *Fake) listProfiles(w http.ResponseWriter, _ *http.Request) {
 			MaxMb int64 `json:"maxMb"`
 		} `json:"sizeLimits"`
 	}
+	cfg := f.settings.Config()
 	all := fakeProfiles()
 	names := make([]string, 0, len(all))
 	for n := range all {
@@ -47,6 +48,6 @@ func (f *Fake) listProfiles(w http.ResponseWriter, _ *http.Request) {
 		out = append(out, profile{Name: n, Qualities: nonNil(p.Qualities), Reject: nonNil(p.Reject), Prefer: nonNil(p.Prefer)})
 	}
 	write(w, http.StatusOK, map[string]any{
-		"profiles": out, "defaultMovieProfile": config.DefaultProfileName, "defaultSeriesProfile": config.DefaultProfileName,
+		"profiles": out, "defaultMovieProfile": cfg.DefaultMovieProfile, "defaultSeriesProfile": cfg.DefaultSeriesProfile,
 	})
 }

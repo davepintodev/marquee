@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/davepintodev/marquee/internal/config"
 	"github.com/davepintodev/marquee/internal/settings"
 )
 
@@ -19,41 +18,12 @@ type Settings interface {
 	Save(ctx context.Context, patch map[string]any) error
 }
 
-type settingJSON struct {
-	Key       string        `json:"key"`
-	Label     string        `json:"label"`
-	Group     string        `json:"group"`
-	Type      config.Type   `json:"type"`
-	Secret    bool          `json:"secret"`
-	Value     any           `json:"value"`
-	Set       bool          `json:"set"`
-	Source    config.Source `json:"source"`
-	EnvVar    *string       `json:"envVar"`
-	Editable  bool          `json:"editable"`
-	Clearable bool          `json:"clearable"`
-}
-
-func settingsOf(entries []settings.Entry) []settingJSON {
-	out := make([]settingJSON, 0, len(entries))
-	for _, e := range entries {
-		j := settingJSON{
-			Key: e.Key, Label: e.Label, Group: e.Group, Type: e.Type, Secret: e.Secret, Value: e.Value,
-			Set: e.Set, Source: e.Source, Editable: e.Editable, Clearable: e.Clearable,
-		}
-		if e.EnvVar != "" {
-			j.EnvVar = &e.EnvVar
-		}
-		out = append(out, j)
-	}
-	return out
-}
-
 func (a *api) getSettings(w http.ResponseWriter, _ *http.Request) {
 	if a.Settings == nil {
 		fail(w, http.StatusNotImplemented, "settings are not available")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"settings": settingsOf(a.Settings.List())})
+	writeJSON(w, http.StatusOK, map[string]any{"settings": a.Settings.List()})
 }
 
 type failureJSON struct {
@@ -97,7 +67,7 @@ func (a *api) patchSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"settings": settingsOf(a.Settings.List()),
+		"settings": a.Settings.List(),
 		"checks":   a.checkSaved(r.Context(), patch),
 	})
 }

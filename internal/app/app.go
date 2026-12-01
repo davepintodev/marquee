@@ -138,14 +138,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			return err
 		}
 		defer func() { _ = store.Close() }()
-		mgr, err := settings.New(context.Background(), base, store, settings.Options{Check: map[string]func(string) string{
-			"aiostreams_manifest_url": func(raw string) string {
-				if aiostreams.CheckManifest(config.Secret(raw)) != nil {
-					return aiostreams.ErrManifest.Error()
-				}
-				return ""
-			},
-		}})
+		mgr, err := settings.New(context.Background(), base, store, settings.Options{})
 		if err != nil {
 			return err
 		}
