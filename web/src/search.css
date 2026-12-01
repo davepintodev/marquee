@@ -258,7 +258,7 @@
   top: calc(var(--top-h) + env(safe-area-inset-top));
   left: 0;
   right: 0;
-  width: min(calc(100% - 2 * var(--edge)), 1200px);
+  width: min(calc(100% - 2 * var(--edge)), 1400px);
   max-height: calc(100% - var(--top-h) - env(safe-area-inset-top) - var(--space-4) - env(safe-area-inset-bottom));
   min-height: min(70%, 640px);
   margin: 0 auto;
