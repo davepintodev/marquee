@@ -369,7 +369,7 @@ test("a trending title opens its page with Add & monitor and no Remove", async (
 });
 
 for (const s of screens.slice(0, 2)) {
-  test(`typing in the app shows results in the same grid on ${s.name}; Esc brings the library back`, async ({ page }) => {
+  test(`typing in the app opens results in a floating panel over the library on ${s.name}; Esc and an outside click close it`, async ({ page }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await openApp(page);
     const bar = page.getByRole("searchbox");
@@ -378,7 +378,15 @@ for (const s of screens.slice(0, 2)) {
     await bar.pressSequentially("dune", { delay: 120 });
 
     await expect(page.locator(".app")).toHaveAttribute("data-mode", "search");
-    const results = page.getByRole("list", { name: "Results" });
+    const panel = page.locator(".search-panel");
+    await expect(panel).toBeVisible();
+    await expect(page.locator(".library-stage")).toBeAttached();
+    const box = (await panel.boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(s.width);
+    const results = panel.getByRole("list", { name: "Results" });
     const cards = results.getByRole("listitem");
     await expect(cards.first()).toBeVisible();
     await expect(results.getByText(/\d{4} · (Movie|Series)/).first()).toBeVisible();
@@ -396,8 +404,33 @@ for (const s of screens.slice(0, 2)) {
     await expect(bar).toBeFocused();
     await page.waitForTimeout(600);
     await page.screenshot({ path: join(shots, `search-esc-${s.name}.png`) });
+
+    await bar.fill("dune");
+    await expect(panel).toBeVisible();
+    await page.mouse.click(s.width - 4, s.height - 4);
+    await expect(panel).toHaveCount(0);
+    await expect(bar).toHaveValue("");
+    await expect(page).toHaveURL(/#\/grid$/);
   });
 }
+
+test("scrolling a search panel taller than its room moves only the panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await openApp(page);
+  await page.getByRole("searchbox").fill("dune");
+  const panel = page.locator(".search-panel");
+  await expect(panel.getByRole("list", { name: "Results" }).getByRole("listitem").first()).toBeVisible();
+  const fits = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(fits).toBeGreaterThan(0);
+
+  const box = (await panel.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 5000);
+
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const ancestors = () => page.evaluate(() => [document.querySelector(".grid-screen")!.scrollTop, document.scrollingElement!.scrollTop]);
+  expect(await ancestors()).toEqual([0, 0]);
+});
 
 test("a search that finds nothing says so", async ({ page }) => {
   await openApp(page);

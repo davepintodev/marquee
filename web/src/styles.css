@@ -212,7 +212,7 @@ button {
   outline-offset: 2px;
 }
 
-/* home: stages (the library and the results share one frame) */
+/* home: the library stage */
 .stage {
   position: absolute;
   inset: calc(var(--top-h) + env(safe-area-inset-top)) 0 0 0;
@@ -232,11 +232,6 @@ button {
 }
 
 [data-mode="search"] .library-stage,
-.app:not([data-mode="search"]) .results-stage {
-  opacity: 0;
-  visibility: hidden;
-}
-
 [data-mode="page"] .stage {
   filter: var(--wall-dim);
   pointer-events: none;
