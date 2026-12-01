@@ -1,0 +1,220 @@
+/* settings: Health's page, with hairline groups of rows. A row is label, control and where the value comes from. */
+.sg-body {
+  display: grid;
+  gap: var(--space-6);
+  margin-top: clamp(var(--space-4), 4vh, 40px);
+}
+
+.sg-group {
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.sg-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) minmax(0, 16rem);
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.sg-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sg-ctl {
+  min-width: 0;
+}
+
+.sg-val {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sg-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.sg-input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 28rem;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-md);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--tile);
+  transition: border-color var(--dur-fast);
+}
+
+.sg-inline .sg-input {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+.sg-input:hover {
+  border-color: var(--line-strong);
+}
+
+.sg-input:focus-visible,
+.sg-check input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.sg-input[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--bad) 65%, transparent);
+}
+
+.sg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  font-size: var(--text-sm);
+}
+
+.sg-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--fg);
+}
+
+.sg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: 40px;
+  color: var(--mute);
+  font-size: var(--text-sm);
+}
+
+.sg-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.sg-lock svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.sg-err {
+  grid-column: 2 / -1;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: color-mix(in srgb, var(--bad) 82%, var(--fg));
+  text-wrap: pretty;
+}
+
+.sg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-subtle);
+}
+
+.sg-foot .sg-err {
+  grid-column: auto;
+  margin: 0;
+}
+
+.sg-save {
+  min-height: 40px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fg);
+  color: var(--bg);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity var(--dur-fast),
+    transform 0.08s;
+}
+
+.sg-save:active {
+  transform: scale(0.97);
+}
+
+.sg-save[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sg-ask {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.sg-ask p {
+  margin: 0;
+  margin-right: auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sg-danger {
+  color: color-mix(in srgb, var(--bad) 82%, var(--fg));
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .sg-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3) 0;
+  }
+
+  .sg-ctl {
+    margin-top: var(--space-1);
+  }
+
+  .sg-meta {
+    min-height: 0;
+  }
+
+  .sg-err {
+    grid-column: 1;
+    margin-top: var(--space-1);
+  }
+
+  .sg-input {
+    max-width: none;
+  }
+}

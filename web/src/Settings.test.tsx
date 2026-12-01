@@ -1,0 +1,553 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Setting } from "./api/types";
+import { json, setupApp } from "./testkit";
+
+const base: Omit<
+  Setting,
+  "key" | "label" | "group" | "type" | "value" | "source"
+> = {
+  secret: false,
+  set: true,
+  envVar: null,
+  editable: true,
+  clearable: false,
+};
+
+function fixture(): Setting[] {
+  return [
+    {
+      ...base,
+      key: "aiostreams_manifest_url",
+      label: "AIOStreams manifest URL",
+      group: "sources",
+      type: "url",
+      secret: true,
+      value: null,
+      source: "file",
+    },
+    {
+      ...base,
+      key: "tmdb_key",
+      label: "TMDB key",
+      group: "sources",
+      type: "text",
+      secret: true,
+      value: null,
+      source: "env",
+      envVar: "MARQUEE_TMDB_KEY",
+      editable: false,
+    },
+    {
+      ...base,
+      key: "omdb_key",
+      label: "OMDb key",
+      group: "sources",
+      type: "text",
+      secret: true,
+      value: null,
+      set: false,
+      source: "default",
+      clearable: true,
+    },
+    {
+      ...base,
+      key: "jellyfin_url",
+      label: "Jellyfin URL",
+      group: "media_server",
+      type: "url",
+      value: "http://jellyfin.example.test:8096",
+      source: "file",
+      clearable: true,
+    },
+    {
+      ...base,
+      key: "jellyfin_key",
+      label: "Jellyfin key",
+      group: "media_server",
+      type: "text",
+      secret: true,
+      value: null,
+      source: "file",
+      clearable: true,
+    },
+    {
+      ...base,
+      key: "rescan_interval",
+      label: "Rescan interval",
+      group: "schedule",
+      type: "duration",
+      value: "30m",
+      source: "default",
+    },
+    {
+      ...base,
+      key: "dry_run",
+      label: "Dry run",
+      group: "schedule",
+      type: "boolean",
+      value: true,
+      source: "file",
+    },
+    {
+      ...base,
+      key: "torbox_max_active",
+      label: "Torrents caching at once",
+      group: "torbox",
+      type: "integer",
+      value: 2,
+      source: "default",
+    },
+    {
+      ...base,
+      key: "default_movie_profile",
+      label: "Default movie profile",
+      group: "profiles",
+      type: "profile",
+      value: "default",
+      source: "default",
+    },
+    {
+      ...base,
+      key: "movies_path",
+      label: "Movies path",
+      group: "paths",
+      type: "path",
+      value: "/media/movies",
+      source: "file",
+      editable: false,
+    },
+    {
+      ...base,
+      key: "listen",
+      label: "Listen address",
+      group: "server",
+      type: "text",
+      value: ":8080",
+      source: "default",
+      editable: false,
+    },
+  ];
+}
+
+const profiles = {
+  profiles: [{ name: "default" }, { name: "kids" }],
+  defaultMovieProfile: "default",
+  defaultSeriesProfile: "default",
+};
+
+// A stand-in for marquee: it keeps what was saved, so a page that reads again sees it.
+function service() {
+  let list = fixture();
+  const state = {
+    patches: [] as Record<string, unknown>[],
+    refuse: undefined as { key: string; message: string }[] | undefined,
+    checks: [] as {
+      id: string;
+      name: string;
+      status: string;
+      message: string;
+    }[],
+    reverts: new Map<string, Partial<Setting>>(),
+  };
+  const handler = async (url: URL, init: Request) => {
+    if (url.pathname === "/api/wall") return json({ items: [] });
+    if (url.pathname === "/api/profiles") return json(profiles);
+    if (url.pathname === "/api/health")
+      return json({
+        status: "ok",
+        dryRun: false,
+        checks: [],
+        libraryTotals: {
+          movies: { monitored: 0, onDisk: 0, total: 0 },
+          episodes: { monitored: 0, onDisk: 0, total: 0 },
+        },
+        libraryProblems: [],
+      });
+    if (url.pathname !== "/api/settings") return json({ error: "nope" }, 404);
+    if (init.method === "GET") return json({ settings: list });
+    const patch = (await init.json()) as Record<string, unknown>;
+    state.patches.push(patch);
+    if (state.refuse)
+      return json(
+        {
+          error: "Nothing was saved.",
+          failures: state.refuse,
+        },
+        400,
+      );
+    list = list.map((s) => {
+      if (!(s.key in patch)) return s;
+      const v = patch[s.key];
+      if (v === null)
+        return { ...s, ...(state.reverts.get(s.key) ?? { source: "default" }) };
+      if (s.secret)
+        return { ...s, source: "saved", set: v !== "", value: null };
+      return { ...s, value: v as Setting["value"], source: "saved" };
+    });
+    return json({ settings: list, checks: state.checks });
+  };
+  return { handler, state, set: (l: Setting[]) => (list = l) };
+}
+
+beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.location.hash = "";
+});
+
+async function open(svc = service()) {
+  const app = setupApp(svc.handler, "#/grid");
+  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  await screen.findByRole("heading", { name: "Sources" });
+  return { ...app, svc };
+}
+
+const row = (label: string) =>
+  screen.getByText(label, { selector: ".sg-label" }).closest(".sg-row")!;
+const group = (name: string) =>
+  screen.getByRole("region", { name }) as HTMLElement;
+
+test("a Settings link sits beside Activity and Health and opens a page with the five groups; close and Esc go back", async () => {
+  setupApp(service().handler, "#/grid");
+  const link = await screen.findByRole("link", { name: "Settings" });
+  expect(link.getAttribute("href")).toBe("#/settings");
+  expect(link.className).toBe(
+    screen.getByRole("link", { name: "Activity" }).className,
+  );
+
+  fireEvent.click(link);
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  for (const name of [
+    "Sources",
+    "Library",
+    "Integrations",
+    "Downloads",
+    "Profiles",
+  ])
+    expect(screen.getByRole("heading", { name })).toBeTruthy();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  await screen.findByRole("searchbox");
+  expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+  await screen.findByRole("heading", { name: "Sources" });
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await screen.findByRole("searchbox");
+});
+
+test("each setting shows its value, its source, a lock with the variable's name, and secrets only as set or not set", async () => {
+  await open();
+
+  const tmdb = row("TMDB key");
+  expect(within(tmdb as HTMLElement).getByText("Set")).toBeTruthy();
+  expect(
+    within(tmdb as HTMLElement).getByText(/Locked by MARQUEE_TMDB_KEY/),
+  ).toBeTruthy();
+  expect(within(tmdb as HTMLElement).queryByRole("textbox")).toBeNull();
+  expect(
+    within(tmdb as HTMLElement).queryByRole("button", { name: /replace/i }),
+  ).toBeNull();
+
+  expect(
+    within(row("OMDb key") as HTMLElement).getByText("Not set"),
+  ).toBeTruthy();
+  expect(
+    within(row("Rescan interval") as HTMLElement).getByText("Default"),
+  ).toBeTruthy();
+  expect(
+    within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
+  ).toBeTruthy();
+
+  const movies = row("Movies path") as HTMLElement;
+  expect(within(movies).getByText("/media/movies")).toBeTruthy();
+  expect(within(movies).getByText(/read only/i)).toBeTruthy();
+  expect(within(movies).queryByRole("textbox")).toBeNull();
+  expect(
+    within(row("Listen address") as HTMLElement).getByText(/read only/i),
+  ).toBeTruthy();
+  expect(
+    within(group("Library")).queryByRole("button", { name: /save/i }),
+  ).toBeNull();
+});
+
+test("saving a group sends only what changed, confirms with a toast, and shows the new value with source saved", async () => {
+  const { svc } = await open();
+
+  const rescan = screen.getByLabelText("Rescan interval") as HTMLInputElement;
+  expect(rescan.value).toBe("30m");
+  fireEvent.change(rescan, { target: { value: "15m" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
+
+  await screen.findByText(/Saved Downloads/);
+  expect(svc.state.patches).toEqual([{ rescan_interval: "15m" }]);
+  await waitFor(() =>
+    expect(
+      within(row("Rescan interval") as HTMLElement).getByText("Saved"),
+    ).toBeTruthy(),
+  );
+  expect(
+    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
+  ).toBe("15m");
+});
+
+test("a number and a switch are sent as a number and a boolean, a profile as its name", async () => {
+  const { svc } = await open();
+
+  fireEvent.change(screen.getByLabelText("Torrents caching at once"), {
+    target: { value: "4" },
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Dry run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
+  await screen.findByText(/Saved Downloads/);
+  expect(svc.state.patches[0]).toEqual({
+    torbox_max_active: 4,
+    dry_run: false,
+  });
+
+  fireEvent.change(screen.getByLabelText("Default movie profile"), {
+    target: { value: "kids" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Profiles" }));
+  await waitFor(() => expect(svc.state.patches).toHaveLength(2));
+  expect(svc.state.patches[1]).toEqual({ default_movie_profile: "kids" });
+});
+
+test("the toast also says whether a saved URL's check passed, or what it rejected", async () => {
+  const svc = service();
+  svc.state.checks = [
+    { id: "jellyfin", name: "Jellyfin", status: "ok", message: "Reachable." },
+  ];
+  await open(svc);
+
+  fireEvent.change(screen.getByLabelText("Jellyfin URL"), {
+    target: { value: "http://jellyfin.example.test:9000" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
+  await screen.findByText(/Saved Integrations\. Jellyfin check passed\./);
+
+  svc.state.checks = [
+    {
+      id: "jellyfin",
+      name: "Jellyfin",
+      status: "error",
+      message: "Jellyfin refused the key.",
+    },
+  ];
+  fireEvent.change(screen.getByLabelText("Jellyfin URL"), {
+    target: { value: "http://jellyfin.example.test:9001" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
+  await screen.findByText(/Jellyfin refused the key\./);
+});
+
+test("Revert on a saved value shows the file or default value and its source", async () => {
+  const svc = service();
+  svc.state.reverts.set("jellyfin_url", {
+    source: "file",
+    value: "http://jellyfin.example.test:8096",
+  });
+  svc.set(
+    fixture().map((s) =>
+      s.key === "jellyfin_url"
+        ? { ...s, value: "http://elsewhere.example.test", source: "saved" }
+        : s,
+    ),
+  );
+  await open(svc);
+
+  const r = row("Jellyfin URL") as HTMLElement;
+  expect(within(r).getByText("Saved")).toBeTruthy();
+  fireEvent.click(
+    within(r).getByRole("button", { name: "Revert Jellyfin URL" }),
+  );
+
+  await waitFor(() =>
+    expect(
+      within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
+    ).toBeTruthy(),
+  );
+  expect(svc.state.patches).toEqual([{ jellyfin_url: null }]);
+  expect(
+    (screen.getByLabelText("Jellyfin URL") as HTMLInputElement).value,
+  ).toBe("http://jellyfin.example.test:8096");
+  expect(
+    within(row("Rescan interval") as HTMLElement).queryByRole("button", {
+      name: /revert/i,
+    }),
+  ).toBeNull();
+});
+
+test("an invalid value shows its reason next to that setting and changes nothing else", async () => {
+  const svc = service();
+  svc.state.refuse = [
+    { key: "rescan_interval", message: "Use a time such as 30m or 2h." },
+  ];
+  await open(svc);
+
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "soon" },
+  });
+  fireEvent.change(screen.getByLabelText("Torrents caching at once"), {
+    target: { value: "5" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
+
+  const reason = await screen.findByText("Use a time such as 30m or 2h.");
+  expect(row("Rescan interval").contains(reason)).toBe(true);
+  const field = screen.getByLabelText("Rescan interval") as HTMLInputElement;
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(field.getAttribute("aria-describedby")).toBe(reason.id);
+  expect(field.value).toBe("soon");
+  expect(
+    (screen.getByLabelText("Torrents caching at once") as HTMLInputElement)
+      .value,
+  ).toBe("5");
+  expect(
+    within(row("Rescan interval") as HTMLElement).queryByText("Saved"),
+  ).toBeNull();
+});
+
+test("a secret starts empty, offers Replace and Clear, and its typed value is gone once saved", async () => {
+  const { svc } = await open();
+
+  const jf = row("Jellyfin key") as HTMLElement;
+  expect(within(jf).queryByRole("textbox")).toBeNull();
+  expect(within(jf).getByText("Set")).toBeTruthy();
+  expect(
+    within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(jf).getByRole("button", { name: "Replace Jellyfin key" }),
+  );
+
+  const field = screen.getByLabelText("Jellyfin key") as HTMLInputElement;
+  expect(field.value).toBe("");
+  expect(field.type).toBe("password");
+  fireEvent.change(field, { target: { value: "new-secret-key" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
+
+  await screen.findByText(/Saved Integrations/);
+  expect(svc.state.patches).toEqual([{ jellyfin_key: "new-secret-key" }]);
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Jellyfin key")).toBeNull(),
+  );
+  expect(document.body.textContent).not.toContain("new-secret-key");
+  expect(
+    within(row("Jellyfin key") as HTMLElement).getByText("Saved").textContent,
+  ).toBe("Saved");
+});
+
+test("Clear turns an optional secret off on save; the TMDB key and AIOStreams URL cannot be cleared", async () => {
+  const { svc } = await open();
+
+  const aio = row("AIOStreams manifest URL") as HTMLElement;
+  expect(
+    within(aio).getByRole("button", {
+      name: "Replace AIOStreams manifest URL",
+    }),
+  ).toBeTruthy();
+  expect(within(aio).queryByRole("button", { name: /^Clear/ })).toBeNull();
+
+  const jf = row("Jellyfin key") as HTMLElement;
+  fireEvent.click(
+    within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
+  );
+  expect(within(jf).getByText(/will be cleared/i)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
+  await screen.findByText(/Saved Integrations/);
+  expect(svc.state.patches).toEqual([{ jellyfin_key: "" }]);
+});
+
+test("an optional secret that is not set offers Set, and nothing to clear", async () => {
+  await open();
+  const omdb = row("OMDb key") as HTMLElement;
+  expect(
+    within(omdb).getByRole("button", { name: "Set OMDb key" }),
+  ).toBeTruthy();
+  expect(within(omdb).queryByRole("button", { name: /^Clear/ })).toBeNull();
+});
+
+test("closing with unsaved edits asks first; Keep editing stays, Discard leaves", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  const ask = await screen.findByRole("alertdialog", {
+    name: /discard unsaved changes/i,
+  });
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(
+    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
+  ).toBe("15m");
+
+  fireEvent.keyDown(screen.getByLabelText("Rescan interval"), {
+    key: "Escape",
+  });
+  const again = await screen.findByRole("alertdialog");
+  fireEvent.keyDown(
+    within(again).getByRole("button", { name: "Keep editing" }),
+    {
+      key: "Escape",
+    },
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Discard",
+    }),
+  );
+  await screen.findByRole("searchbox");
+});
+
+test("an edit put back to its saved value is not unsaved, so the page closes without asking", async () => {
+  await open();
+  const field = screen.getByLabelText("Rescan interval");
+  fireEvent.change(field, { target: { value: "15m" } });
+  fireEvent.change(field, { target: { value: "30m" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await screen.findByRole("searchbox");
+});
+
+test("every editable control is a labelled form control and the groups are named regions", async () => {
+  await open();
+  for (const name of [
+    "Rescan interval",
+    "Torrents caching at once",
+    "Jellyfin URL",
+    "Default movie profile",
+  ])
+    expect(screen.getByLabelText(name)).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Dry run" })).toBeTruthy();
+  for (const name of ["Sources", "Integrations", "Downloads", "Profiles"])
+    expect(group(name)).toBeTruthy();
+});
+
+test("a settings list that cannot be read says so and offers Try again", async () => {
+  let down = true;
+  const svc = service();
+  setupApp((url, init) => {
+    if (url.pathname === "/api/settings" && down)
+      return json({ error: "marquee is busy" }, 500);
+    return svc.handler(url, init);
+  }, "#/settings");
+  await screen.findByText("marquee is busy");
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "Sources" });
+});

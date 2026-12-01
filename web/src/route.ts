@@ -6,12 +6,14 @@ export type Route =
   | { name: "grid" }
   | { name: "activity" }
   | { name: "health" }
+  | { name: "settings" }
   | { name: "title"; id: string };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
   if (hash === "#/activity") return { name: "activity" };
   if (hash === "#/health") return { name: "health" };
+  if (hash === "#/settings") return { name: "settings" };
   const m = /^#\/title\/((?:movie|series)-\d+)$/.exec(hash);
   if (m) return { name: "title", id: m[1] };
   return { name: "wall" };
@@ -25,6 +27,8 @@ export function hrefOf(r: Route) {
       return "#/activity";
     case "health":
       return "#/health";
+    case "settings":
+      return "#/settings";
     case "title":
       return `#/title/${r.id}`;
     case "wall":

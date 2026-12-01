@@ -1278,6 +1278,71 @@ for (const s of screens.slice(0, 2)) {
   });
 }
 
+for (const s of screens.slice(0, 2)) {
+  test(`the Settings page shows its five groups, locks, saves with a toast and has no sideways scroll on ${s.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await openApp(page);
+    await page.locator(".nav-link", { hasText: "Settings" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
+    for (const name of [
+      "Sources",
+      "Library",
+      "Integrations",
+      "Downloads",
+      "Profiles",
+    ])
+      await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByText("Locked by MARQUEE_TMDB_KEY")).toBeVisible();
+    await page.waitForTimeout(400);
+
+    const overflow = await page.evaluate(() => {
+      const layer = document.querySelector(".page-layer")!;
+      return layer.scrollWidth - layer.clientWidth;
+    });
+    expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: join(shots, `settings-page-${s.name}.png`),
+      fullPage: true,
+    });
+
+    const rescan = page.getByRole("textbox", { name: "Rescan interval" });
+    await rescan.fill(s.name === "phone" ? "10m" : "20m");
+    await page.getByRole("button", { name: "Save Downloads" }).click();
+    await expect(page.getByText(/Saved Downloads/)).toBeVisible();
+    await expect(
+      page.locator(".sg-row", { hasText: "Rescan interval" }),
+    ).toContainText("Saved");
+    await page.screenshot({
+      path: join(shots, `settings-saved-${s.name}.png`),
+    });
+
+    await rescan.fill("soon");
+    await page.getByRole("button", { name: "Save Downloads" }).click();
+    await expect(
+      page
+        .locator(".sg-row", { hasText: "Rescan interval" })
+        .locator(".sg-err"),
+    ).toBeVisible();
+    await page.screenshot({
+      path: join(shots, `settings-error-${s.name}.png`),
+    });
+
+    await page.getByRole("button", { name: "Revert Rescan interval" }).click();
+    await expect(
+      page.locator(".sg-row", { hasText: "Rescan interval" }),
+    ).toContainText("Config file");
+    await rescan.fill("5m");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+  });
+}
+
 async function openTitle(page: Page, query: string, name: RegExp) {
   await openApp(page);
   await page.getByRole("searchbox").pressSequentially(query, { delay: 60 });

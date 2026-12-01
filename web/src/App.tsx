@@ -5,6 +5,7 @@ import { Activity } from "./Activity";
 import { Front } from "./Front";
 import { Health } from "./Health";
 import { Library } from "./Library";
+import { Settings } from "./Settings";
 import { EmptyState, ErrorState } from "./State";
 import { Results, ResultsSkeleton } from "./Results";
 import {
@@ -79,6 +80,7 @@ export function App({
   const onPage =
     route.name === "activity" ||
     route.name === "health" ||
+    route.name === "settings" ||
     route.name === "title";
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
@@ -105,10 +107,11 @@ export function App({
         : leaveTo({ name: "grid" }, "page"),
     [],
   );
-  const openPage = (name: "activity" | "health") => (e: React.MouseEvent) => {
-    e.preventDefault();
-    pushTo({ name }, "page");
-  };
+  const openPage =
+    (name: "activity" | "health" | "settings") => (e: React.MouseEvent) => {
+      e.preventDefault();
+      pushTo({ name }, "page");
+    };
 
   const home = (e: React.MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
@@ -451,6 +454,13 @@ export function App({
               {attention && <i aria-hidden="true" />}
               Health
             </a>
+            <a
+              className="nav-link"
+              href="#/settings"
+              onClick={openPage("settings")}
+            >
+              Settings
+            </a>
           </nav>
         </header>
 
@@ -557,6 +567,9 @@ export function App({
           onToast={notify}
           onRescanned={refreshWall}
         />
+      )}
+      {route.name === "settings" && (
+        <Settings api={api} onClose={closePage} onToast={notify} />
       )}
       {route.name === "activity" && (
         <Activity
