@@ -4,13 +4,13 @@ import { Cell } from "./Cell";
 import { useViewport } from "./useViewport";
 import { Say, Sk } from "./Skeleton";
 
-const PANEL_MAX = 800;
+const PANEL_MAX = 1200;
 const PANEL_PAD = 20;
 
 // The panel is narrower than the page, so its columns follow its own width (see .search-panel in search.css).
 export function panelCols(viewport: number) {
   const inner = Math.min(viewport - 32, PANEL_MAX) - 2 * PANEL_PAD;
-  return Math.max(2, Math.floor((inner + 16) / (136 + 16)));
+  return Math.max(2, Math.floor((inner + 16) / (150 + 16)));
 }
 
 interface Props {
