@@ -138,7 +138,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			return err
 		}
 		defer func() { _ = store.Close() }()
-		mgr, err := settings.New(context.Background(), base, store, settings.Options{})
+		mgr, err := settings.New(context.Background(), base, store)
 		if err != nil {
 			return err
 		}

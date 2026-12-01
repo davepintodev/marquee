@@ -38,7 +38,7 @@ func newManager(t *testing.T, store *memStore) *settings.Manager {
 		"aiostreams_manifest_url": "http://aio.example.test/stremio/u/p/manifest.json", "tmdb_key": "k",
 		"movies_path": "/m", "series_path": "/s", "temp_path": "/t", "data_dir": "/d",
 	}
-	m, err := settings.New(context.Background(), config.NewBase(nil, file, nil), store, settings.Options{})
+	m, err := settings.New(context.Background(), config.NewBase(nil, file, nil), store)
 	if err != nil {
 		t.Fatal(err)
 	}

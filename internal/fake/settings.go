@@ -48,7 +48,7 @@ func (m *memoryStore) SaveSettings(_ context.Context, set map[string]string, dro
 func newSettings() *settings.Manager {
 	var fx settingsFixture
 	load("settings.json", &fx)
-	m, err := settings.New(context.Background(), config.NewBase(fx.Env, fx.File, fakeProfiles()), &memoryStore{saved: map[string]string{}}, settings.Options{})
+	m, err := settings.New(context.Background(), config.NewBase(fx.Env, fx.File, fakeProfiles()), &memoryStore{saved: map[string]string{}})
 	if err != nil {
 		panic("fixtures/settings.json: " + err.Error())
 	}

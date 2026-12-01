@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,15 +59,6 @@ type Entry struct {
 	Clearable         bool
 }
 
-// Options are the seams of a Manager.
-type Options struct {
-	// Check adds a rule for a setting's value, beside the ones every Manager
-	// has; it returns what is wrong without quoting the value, or the empty string.
-	Check map[string]func(raw string) string
-}
-
-// rules are checks that need more than the setting's type: a manifest URL
-// has a shape the AIOStreams client can use.
 var rules = map[string]func(string) string{
 	"aiostreams_manifest_url": func(raw string) string {
 		if aiostreams.CheckManifest(config.Secret(raw)) != nil {
@@ -82,7 +72,6 @@ var rules = map[string]func(string) string{
 type Manager struct {
 	base  config.Base
 	store Store
-	check map[string]func(string) string
 
 	mu    sync.Mutex // serialises saves and the hooks they run
 	state atomic.Pointer[state]
@@ -95,7 +84,7 @@ type state struct {
 }
 
 // New reads the saved values and resolves the configuration from them.
-func New(ctx context.Context, base config.Base, store Store, o Options) (*Manager, error) {
+func New(ctx context.Context, base config.Base, store Store) (*Manager, error) {
 	saved, err := store.Settings(ctx)
 	if err != nil {
 		return nil, err
@@ -104,9 +93,7 @@ func New(ctx context.Context, base config.Base, store Store, o Options) (*Manage
 	if err != nil {
 		return nil, err
 	}
-	check := maps.Clone(rules)
-	maps.Copy(check, o.Check)
-	m := &Manager{base: base, store: store, check: check}
+	m := &Manager{base: base, store: store}
 	m.state.Store(&state{cfg: cfg, saved: saved})
 	return m, nil
 }
@@ -292,7 +279,7 @@ func (m *Manager) parse(d config.Def, v any, profiles map[string]config.Profile)
 	if msg := d.Check(raw, profiles); msg != "" {
 		return "", msg
 	}
-	if f := m.check[d.Key]; f != nil {
+	if f := rules[d.Key]; f != nil {
 		if msg := f(raw); msg != "" {
 			return "", msg
 		}
