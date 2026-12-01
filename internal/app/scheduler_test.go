@@ -198,7 +198,6 @@ type listed struct {
 	hash string
 	// pack lists a season pack: the season and no episode.
 	pack bool
-	// languages are the audio languages AIOStreams parsed from the release.
 	languages, subtitles []string
 }
 

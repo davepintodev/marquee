@@ -204,8 +204,6 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
 	return langs, multi
 }
 
-// subtitleLanguages are the subtitle languages AIOStreams parsed for the
-// release and the ones its name states.
 func subtitleLanguages(s aiostreams.Stream) []string {
 	var out []string
 	add := func(c string) {
