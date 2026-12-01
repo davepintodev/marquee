@@ -653,3 +653,37 @@ test("Keep editing puts focus back where it was, on the Close button or on the f
   );
   expect(document.activeElement).toBe(field);
 });
+
+test("a typed address with unsaved edits asks first and stays; Discard then leaves for where it pointed", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+
+  window.location.hash = "#/health";
+  const ask = await screen.findByRole("alertdialog", {
+    name: /discard unsaved changes/i,
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(window.location.hash).toBe("#/settings");
+  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+
+  fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
+  );
+});
+
+test("a missed step does not freeze routing: after Keep editing, Back with edits asks again", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+  window.location.hash = "#/health";
+  const ask = await screen.findByRole("alertdialog");
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+
+  window.history.back();
+  await screen.findByRole("alertdialog");
+  expect(window.location.hash).toBe("#/settings");
+});

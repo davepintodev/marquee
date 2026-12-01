@@ -46,19 +46,17 @@ export function guardLeaving(guard: (() => boolean) | null) {
 export function useRoute() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const shown = useRef(route);
-  // hashchange and popstate both fire for one step back; only the first may undo it.
-  const undoing = useRef(false);
   useEffect(() => {
     const on = () => {
       const next = parseRoute(window.location.hash);
       const prev = shown.current;
-      if (undoing.current) {
-        if (next.name === prev.name) undoing.current = false;
-        return;
-      }
       if (next.name !== prev.name && leaveGuard?.()) {
-        undoing.current = true;
-        window.history.forward();
+        // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
+        window.history.pushState(
+          { marquee: "page", from: "grid" },
+          "",
+          hrefOf(prev),
+        );
         return;
       }
       shown.current = next;
