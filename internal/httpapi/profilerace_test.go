@@ -6,29 +6,59 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/config"
-	"github.com/davepintodev/marquee/internal/metadata"
 	"github.com/davepintodev/marquee/internal/settings"
 )
 
-type blockingTMDB struct {
-	TMDB
-	reached chan struct{}
-	proceed chan struct{}
+// signalHold tells the test the moment a title write has taken its hold on the profiles.
+type signalHold struct {
+	*settings.Manager
+	held chan struct{}
 }
 
-func (b blockingTMDB) Details(_ context.Context, kind string, id int) (metadata.Details, error) {
-	close(b.reached)
-	<-b.proceed
-	return metadata.Details{Summary: metadata.Summary{Kind: kind, TMDBID: id, Title: "Dune", Year: 2021}}, nil
+func (s signalHold) HoldProfiles() func() {
+	release := s.Manager.HoldProfiles()
+	select {
+	case s.held <- struct{}{}:
+	default:
+	}
+	return release
 }
 
-func TestAProfileDeletedWhileATitleIsBeingAddedWithItIsNotLeftNamedByTheTitle(t *testing.T) {
-	store, err := catalog.Open(t.TempDir(), time.Now)
+// gate stops the catalog's next read of the clock, which a title insert makes
+// while it holds the database's only write connection.
+type gate struct {
+	armed            atomic.Bool
+	entered, release chan struct{}
+	once             sync.Once
+}
+
+func (g *gate) open() { g.once.Do(func() { close(g.release) }) }
+
+func (g *gate) now() time.Time {
+	if g.armed.CompareAndSwap(true, false) {
+		g.entered <- struct{}{}
+		<-g.release
+	}
+	return time.Now()
+}
+
+type raceRig struct {
+	srv   *httptest.Server
+	store *catalog.Store
+	held  chan struct{}
+	gate  *gate
+}
+
+func newRaceRig(t *testing.T) *raceRig {
+	t.Helper()
+	g := &gate{entered: make(chan struct{}), release: make(chan struct{})}
+	store, err := catalog.Open(t.TempDir(), g.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,39 +71,96 @@ func TestAProfileDeletedWhileATitleIsBeingAddedWithItIsNotLeftNamedByTheTitle(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm := blockingTMDB{reached: make(chan struct{}), proceed: make(chan struct{})}
-	h := New(Deps{Catalog: store, TMDB: tm, Settings: mgr, Log: slog.New(slog.DiscardHandler), Live: Live{Profiles: mgr.Config().ProfileSet()}})
+	rig := &raceRig{store: store, held: make(chan struct{}, 1), gate: g}
+	h := New(Deps{
+		Catalog: store, TMDB: detailsOnly{}, Settings: signalHold{mgr, rig.held},
+		Log: slog.New(slog.DiscardHandler), Live: Live{Profiles: mgr.Config().ProfileSet()},
+	})
 	mgr.OnChange(func(_, now config.Config) { h.SetLive(Live{Profiles: now.ProfileSet()}) })
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
+	rig.srv = httptest.NewServer(h)
+	t.Cleanup(rig.srv.Close)
 
-	if status, _ := send(t, srv, "POST", "/api/profiles", `{"name":"x","qualities":["DVD"]}`); status != http.StatusCreated {
+	if status, _ := send(t, rig.srv, "POST", "/api/profiles", `{"name":"x","qualities":["DVD"]}`); status != http.StatusCreated {
 		t.Fatalf("create: %d", status)
 	}
-	var wg sync.WaitGroup
-	var addStatus int
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		addStatus, _ = send(t, srv, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"x"}`)
-	}()
-	<-tm.reached
-	if status, _ := send(t, srv, "DELETE", "/api/profiles/x", ""); status != http.StatusNoContent {
-		t.Fatalf("delete: %d", status)
-	}
-	close(tm.proceed)
-	wg.Wait()
+	return rig
+}
 
-	if addStatus != http.StatusBadRequest {
-		t.Errorf("the add named a profile that was deleted meanwhile: %d", addStatus)
+// writeBlocked runs a title write that names profile x while another insert
+// keeps the database's write connection, so the write stops inside the
+// catalog, after it took its hold on the profiles. It then deletes x, lets
+// the insert go, and returns what the write and the delete answered.
+func (r *raceRig) writeBlocked(t *testing.T, method, path, body string) (writeStatus, deleteStatus int) {
+	t.Helper()
+	r.gate.armed.Store(true)
+	t.Cleanup(r.gate.open)
+	go func() {
+		_, _, _ = r.store.Add(context.Background(), catalog.NewTitle{Kind: "movie", TMDBID: 1, Title: "Blocker"})
+	}()
+	select {
+	case <-r.gate.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the blocking insert never started")
 	}
-	titles, err := store.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
+	write, del := make(chan int, 1), make(chan int, 1)
+	go func() {
+		status, _ := send(t, r.srv, method, path, body)
+		write <- status
+	}()
+	select {
+	case <-r.held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the title write never took its hold")
 	}
-	for _, ti := range titles {
-		if ti.Profile == "x" {
-			t.Errorf("%s names the deleted profile", ti.ID)
+	go func() {
+		status, _ := send(t, r.srv, "DELETE", "/api/profiles/x", "")
+		del <- status
+	}()
+	time.Sleep(300 * time.Millisecond)
+	r.gate.open()
+	for range 2 {
+		select {
+		case writeStatus = <-write:
+		case deleteStatus = <-del:
+		case <-time.After(10 * time.Second):
+			t.Fatal("a request never finished")
 		}
+	}
+	return writeStatus, deleteStatus
+}
+
+func (r *raceRig) profileListed(t *testing.T) bool {
+	t.Helper()
+	_, v := send(t, r.srv, "GET", "/api/profiles", "")
+	for _, p := range v["profiles"].([]any) {
+		if p.(map[string]any)["name"] == "x" {
+			return true
+		}
+	}
+	return false
+}
+
+func TestADeleteWaitsForATitleBeingAddedWithTheProfileAndThenRefusesIt(t *testing.T) {
+	r := newRaceRig(t)
+	added, deleted := r.writeBlocked(t, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"x"}`)
+	if added != http.StatusCreated || deleted != http.StatusConflict {
+		t.Errorf("add %d, delete %d; want 201 and 409", added, deleted)
+	}
+	if !r.profileListed(t) {
+		t.Error("the profile a title names was deleted")
+	}
+}
+
+func TestADeleteWaitsForATitleBeingPatchedToTheProfileAndThenRefusesIt(t *testing.T) {
+	r := newRaceRig(t)
+	if status, _ := send(t, r.srv, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`); status != http.StatusCreated {
+		t.Fatalf("add: %d", status)
+	}
+	patched, deleted := r.writeBlocked(t, "PATCH", "/api/titles/movie-438631", `{"profile":"x"}`)
+	if patched != http.StatusOK || deleted != http.StatusConflict {
+		t.Errorf("patch %d, delete %d; want 200 and 409", patched, deleted)
+	}
+	if !r.profileListed(t) {
+		t.Error("the profile a title names was deleted")
 	}
 }
