@@ -15,19 +15,20 @@ func languageTMDB(t *testing.T, original string) *tmdbfake.Fake {
 	return f
 }
 
-// releaseReasons lists a movie's releases as name -> reason ("" for a candidate).
-func (r *schedRig) releaseReasons() map[string][3]string {
+type releaseVerdict struct{ reason, message, id string }
+
+func (r *schedRig) releaseReasons() map[string]releaseVerdict {
 	r.t.Helper()
 	v := r.mustCall("GET", "/api/titles/movie-438631/releases", "", 200)
-	out := map[string][3]string{}
+	out := map[string]releaseVerdict{}
 	for _, c := range v["candidates"].([]any) {
 		rel := c.(map[string]any)
-		out[rel["name"].(string)] = [3]string{"", "", rel["id"].(string)}
+		out[rel["name"].(string)] = releaseVerdict{id: rel["id"].(string)}
 	}
 	for _, d := range v["dropped"].([]any) {
 		m := d.(map[string]any)
 		rel := m["release"].(map[string]any)
-		out[rel["name"].(string)] = [3]string{m["reason"].(string), m["message"].(string), rel["id"].(string)}
+		out[rel["name"].(string)] = releaseVerdict{m["reason"].(string), m["message"].(string), rel["id"].(string)}
 	}
 	return out
 }
@@ -41,13 +42,13 @@ func TestASpanishDubIsDroppedForAudioLanguageAndTheOwnerMayStillGrabIt(t *testin
 	))
 	got := r.releaseReasons()
 	dub := got["Dune.2021.1080p.WEB-DL.mkv"]
-	if dub[0] != "audio_language" || !strings.HasPrefix(dub[1], "audio language: Spanish") {
+	if dub.reason != "audio_language" || !strings.HasPrefix(dub.message, "audio language: Spanish") {
 		t.Fatalf("the dub is dropped for its audio language: %v", got)
 	}
-	if got["Dune.2021.1080p.WEB-DL.x264.mkv"][0] != "" {
+	if got["Dune.2021.1080p.WEB-DL.x264.mkv"].reason != "" {
 		t.Errorf("the English release stays a candidate: %v", got)
 	}
-	d := r.mustCall("POST", "/api/titles/movie-438631/releases/"+dub[2]+"/grab", "", 202)
+	d := r.mustCall("POST", "/api/titles/movie-438631/releases/"+dub.id+"/grab", "", 202)
 	if d["releaseName"] != "Dune.2021.1080p.WEB-DL.mkv" {
 		t.Errorf("the owner's pick is queued: %v", d)
 	}
@@ -77,14 +78,14 @@ func TestAReleaseThatNamesNoLanguageIsJudgedByTheTitlesOriginalLanguage(t *testi
 		url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 		r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 3000 << 20, url: url}))
 		got := r.releaseReasons()["Dune.2021.1080p.WEB-DL.mkv"]
-		if got[0] != tc.reason {
-			t.Errorf("original %s: reason %q, want %q (%s)", tc.original, got[0], tc.reason, got[1])
+		if got.reason != tc.reason {
+			t.Errorf("original %s: reason %q, want %q (%s)", tc.original, got.reason, tc.reason, got.message)
 		}
 		if tc.reason != "" {
-			if !strings.HasPrefix(got[1], "audio language unknown") {
-				t.Errorf("message = %q", got[1])
+			if !strings.HasPrefix(got.message, "audio language unknown") {
+				t.Errorf("message = %q", got.message)
 			}
-			r.mustCall("POST", "/api/titles/movie-438631/releases/"+got[2]+"/grab", "", 202)
+			r.mustCall("POST", "/api/titles/movie-438631/releases/"+got.id+"/grab", "", 202)
 		}
 	}
 }
@@ -124,6 +125,43 @@ func TestAProfileThatWantsSpanishSubtitlesPrefersTheReleaseThatCarriesThem(t *te
 	r.step()
 	d := r.downloads()
 	if len(d) != 1 || d[0].(map[string]any)["releaseName"] != "Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv" {
+		t.Fatalf("downloads = %v", d)
+	}
+}
+
+func TestAParsedSpanishLanguageNextToSubsIsASubtitleAndTheReleaseIsStillChosen(t *testing.T) {
+	r := newSchedRigWith(t, false, languageTMDB(t, "en"), withConfigFile(t, `{"profiles":{
+		"subs":{"qualities":["WEBDL-1080p"],"subtitle_languages":["es-419","es"]}},
+		"default_movie_profile":"subs","default_series_profile":"subs"}`))
+	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	r.aio.Answer("movie", duneID, results(
+		listed{name: "Dune.2021.1080p.WEB-DL.AMZN.mkv", size: 3000 << 20, url: url, languages: []string{"English"}},
+		listed{name: "Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv", size: 3000 << 20, url: url, languages: []string{"Spanish"}},
+	))
+	if got := r.releaseReasons()["Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv"]; got.reason != "" {
+		t.Fatalf("the release is not dropped for its subtitles: %+v", got)
+	}
+	r.addMovie()
+	r.step()
+	d := r.downloads()
+	if len(d) != 1 || d[0].(map[string]any)["releaseName"] != "Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv" {
+		t.Fatalf("downloads = %v", d)
+	}
+}
+
+func TestAReleaseWithParsedSpanishSubtitlesIsPreferred(t *testing.T) {
+	r := newSchedRigWith(t, false, languageTMDB(t, "en"), withConfigFile(t, `{"profiles":{
+		"subs":{"qualities":["WEBDL-1080p"],"subtitle_languages":["es"]}},
+		"default_movie_profile":"subs","default_series_profile":"subs"}`))
+	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	r.aio.Answer("movie", duneID, results(
+		listed{name: "Dune.2021.1080p.WEB-DL.AMZN.mkv", size: 3000 << 20, url: url, languages: []string{"English"}, subtitles: []string{"English"}},
+		listed{name: "Dune.2021.1080p.WEB-DL.NF.mkv", size: 3000 << 20, url: url, languages: []string{"English"}, subtitles: []string{"English", "Spanish"}},
+	))
+	r.addMovie()
+	r.step()
+	d := r.downloads()
+	if len(d) != 1 || d[0].(map[string]any)["releaseName"] != "Dune.2021.1080p.WEB-DL.NF.mkv" {
 		t.Fatalf("downloads = %v", d)
 	}
 }

@@ -84,8 +84,6 @@ func (a *api) fetchNames(r *http.Request, f catalog.FileIdentity) (*catalog.Titl
 	return a.keptNames(r.Context(), f.TitleID, f.Kind, f.TMDBID, f.Title)
 }
 
-// keptNames is what TMDB says about a library title's names, asked once
-// and then kept.
 func (a *api) keptNames(ctx context.Context, titleID, kind string, tmdbID int, title string) (*catalog.TitleNames, error) {
 	unlock := a.names.Lock(titleID)
 	defer unlock()

@@ -12,7 +12,6 @@ type Load = { status: "loading" } | { status: "ok"; data: Releases } | { status:
 
 const NONE: Release[] = [];
 
-// The drops the owner may still grab from Interactive Search.
 const PICKABLE_DROPS = new Set(["blocklisted", "profile_rejected", "audio_language", "audio_language_unknown"]);
 
 const FIRST = 3;

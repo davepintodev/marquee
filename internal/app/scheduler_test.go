@@ -199,7 +199,7 @@ type listed struct {
 	// pack lists a season pack: the season and no episode.
 	pack bool
 	// languages are the audio languages AIOStreams parsed from the release.
-	languages []string
+	languages, subtitles []string
 }
 
 // results is an AIOStreams answer holding the given releases, all cached.
@@ -218,6 +218,9 @@ func results(rs ...listed) []byte {
 		}
 		if l.languages != nil {
 			parsed["languages"] = l.languages
+		}
+		if l.subtitles != nil {
+			parsed["subtitles"] = l.subtitles
 		}
 		hash := l.hash
 		if hash == "" {

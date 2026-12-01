@@ -10,8 +10,9 @@ import (
 	"github.com/davepintodev/marquee/internal/config"
 )
 
-func langs(l ...string) opt { return func(s *aiostreams.Stream) { s.ParsedFile.Languages = l } }
-func tier(q string) opt     { return func(s *aiostreams.Stream) { s.ParsedFile.Quality = q } }
+func langs(l ...string) opt     { return func(s *aiostreams.Stream) { s.ParsedFile.Languages = l } }
+func subtitled(l ...string) opt { return func(s *aiostreams.Stream) { s.ParsedFile.Subtitles = l } }
+func tier(q string) opt         { return func(s *aiostreams.Stream) { s.ParsedFile.Quality = q } }
 
 func lang(audio, subs []string) config.Profile {
 	p := anyProfile
@@ -221,5 +222,45 @@ func TestSeasonPacksFaceTheAudioRuleAndRankBySubtitles(t *testing.T) {
 	got := chooser.Packs([]aiostreams.Stream{dub, plain, subbed}, chooser.Context{Kind: "series", Season: 1, Now: now, Profile: p, OriginalLanguage: "en"})
 	if want := []string{subbed.Filename, plain.Filename}; !slices.Equal(names(got), want) {
 		t.Errorf("packs = %v, want %v", names(got), want)
+	}
+}
+
+func TestAParsedLanguageNextToSubsIsASubtitleNotTheAudio(t *testing.T) {
+	p := lang([]string{"en"}, []string{"es"})
+	subbed := rel("Show.S01E01.1080p.ATVP.WEB-DL.SUBS.SPA.mkv", 900*mb, parsed([]int{1}, []int{1}), langs("Spanish"))
+	plain := rel("Show.S01E01.1080p.AMZN.WEB-DL.mkv", 900*mb, parsed([]int{1}, []int{1}), langs("English"))
+	ctx := chooser.Context{Kind: "series", Season: 1, Episode: 1, Now: now, Profile: p, OriginalLanguage: "en"}
+	got := chooser.Choose([]aiostreams.Stream{plain, subbed}, ctx)
+	if !slices.Equal(names(got.Candidates), []string{subbed.Filename, plain.Filename}) || len(got.Dropped) != 0 {
+		t.Errorf("candidates %v, dropped %+v", names(got.Candidates), got.Dropped)
+	}
+	got = chooser.Choose([]aiostreams.Stream{subbed}, chooser.Context{Kind: "series", Season: 1, Episode: 1, Now: now, Profile: lang([]string{"es"}, nil), OriginalLanguage: "en"})
+	if len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguageUnknown {
+		t.Errorf("with its Spanish not counted as audio the release is judged by its original language: %+v", got)
+	}
+}
+
+func TestParsedSubtitleLanguagesRankLikeNamedOnes(t *testing.T) {
+	p := lang(nil, []string{"es-419", "es"})
+	none := rel("Film.2021.1080p.WEB-DL.AMZN.mkv", 2000*mb, subtitled("English", "French"))
+	spanish := rel("Film.2021.1080p.WEB-DL.NF.mkv", 2000*mb, subtitled("English", "Spanish"))
+	latino := rel("Film.2021.1080p.WEB-DL.ATVP.mkv", 2000*mb, subtitled("English", "Latino"))
+	got := chooser.Choose([]aiostreams.Stream{none, spanish, latino}, movieIn(p, "en"))
+	if want := []string{latino.Filename, spanish.Filename, none.Filename}; !slices.Equal(names(got.Candidates), want) {
+		t.Errorf("order = %v, want %v", names(got.Candidates), want)
+	}
+	br := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, subtitled("Portuguese (Brazil)"))
+	other := rel("Film.2021.1080p.WEB-DL.x264.mkv", 2000*mb)
+	got = chooser.Choose([]aiostreams.Stream{other, br}, movieIn(lang(nil, []string{"pt-BR"}), "en"))
+	if got.Candidates[0].Stream.Filename != br.Filename {
+		t.Errorf("a regional name is read: %v", names(got.Candidates))
+	}
+}
+
+func TestTMDBsCnIsChinese(t *testing.T) {
+	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb)
+	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"zh"}, nil), "cn"))
+	if len(got.Candidates) != 1 {
+		t.Errorf("a Cantonese original is wanted by zh: %+v", got.Dropped)
 	}
 }

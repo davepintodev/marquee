@@ -32,7 +32,6 @@ var languageWords = map[string]string{
 	"indonesian": "id", "tamil": "ta", "telugu": "te", "romanian": "ro", "bulgarian": "bg",
 }
 
-// languageNames are how a message names a code.
 var languageNames = map[string]string{
 	"en": "English", "es": "Spanish", "es-419": "Latin American Spanish", "fr": "French", "de": "German",
 	"it": "Italian", "pt": "Portuguese", "ru": "Russian", "ja": "Japanese", "ko": "Korean", "zh": "Chinese",
@@ -57,13 +56,10 @@ func languageList(codes []string) string {
 	return strings.Join(names, " or ")
 }
 
-var (
-	// A name's own title may be a language word ("The Italian Job"), so
-	// words are only read after the first thing that ends a title.
-	titleEnd = regexp.MustCompile(`(?:^|[^a-z0-9])(?:(?:19|20)\d\d|s\d{1,2}(?:e\d{1,3})?|\d{3,4}p|[24]k|uhd)(?:$|[^a-z0-9])`)
-)
+// A title may be a language word ("The Italian Job"), so words are only read
+// after the first thing that ends a title.
+var titleEnd = regexp.MustCompile(`(?:^|[^a-z0-9])(?:(?:19|20)\d\d|s\d{1,2}(?:e\d{1,3})?|\d{3,4}p|[24]k|uhd)(?:$|[^a-z0-9])`)
 
-// nameTokens splits a release name after its title into lower-case words.
 func nameTokens(name string) []string {
 	name = strings.ToLower(name)
 	if loc := titleEnd.FindStringIndex(name); loc != nil {
@@ -94,10 +90,9 @@ func languageAt(t string, inSubs bool) (string, bool) {
 	return "", false
 }
 
-// readName is what a release name says: the languages of its audio, whether
-// it says "multi" without naming them, and the languages of its subtitles.
-// A language next to "subs" is a subtitle, never audio. "Multi-Subs" and a
-// bare "Subs" name no language, so they say nothing.
+// readName splits what a name says into audio languages, "multi" without
+// languages, and subtitle languages: a language next to "subs" is a subtitle,
+// never audio, and "Multi-Subs" or a bare "Subs" says nothing.
 func readName(name string) (audio []string, multi bool, subs []string) {
 	toks := nameTokens(name)
 	isSub := make([]bool, len(toks))
@@ -152,11 +147,41 @@ func readName(name string) (audio []string, multi bool, subs []string) {
 	return audio, multi, subs
 }
 
+// parsedLanguage is the code for a language as AIOStreams spells it: an
+// English name, optionally with a region in brackets ("Portuguese (Brazil)").
+func parsedLanguage(l string) (string, bool) {
+	l = strings.ToLower(strings.TrimSpace(l))
+	if l == "portuguese (brazil)" {
+		return "pt-BR", true
+	}
+	if c, ok := languageWords[l]; ok {
+		return c, true
+	}
+	if base, _, ok := strings.Cut(l, " ("); ok {
+		c, ok := languageWords[base]
+		return c, ok
+	}
+	return config.NormalizeLanguage(l)
+}
+
+func sameLanguage(a, b string) bool {
+	return config.LanguageMatches(strings.SplitN(a, "-", 2)[0], b)
+}
+
 // audioLanguages are the audio languages a release is known to carry and
 // whether it also says it has several (Multi, Dual Audio) without naming
-// them. AIOStreams' own parse is read together with the file and folder
-// names, as format tags are. A release that names none is unknown.
+// them. AIOStreams' parse can list a language the name only gives as a
+// subtitle (SUBS.SPA), so a parsed language the name puts next to Subs is
+// not audio.
 func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
+	var nameSubs []string
+	var named [][]string
+	for _, n := range []string{s.Filename, s.FolderName} {
+		a, m, subs := readName(n)
+		named = append(named, a)
+		nameSubs = append(nameSubs, subs...)
+		multi = multi || m
+	}
 	add := func(c string) {
 		if !slices.Contains(langs, c) {
 			langs = append(langs, c)
@@ -164,48 +189,46 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
 	}
 	if p := s.ParsedFile; p != nil {
 		for _, l := range p.Languages {
-			l = strings.ToLower(strings.TrimSpace(l))
-			switch l {
-			case "multi", "dual audio":
+			if v := strings.ToLower(strings.TrimSpace(l)); v == "multi" || v == "dual audio" {
 				multi = true
-			default:
-				if c, ok := languageWords[l]; ok {
-					add(c)
-				} else if c, ok := config.NormalizeLanguage(l); ok {
-					add(c)
-				}
+			} else if c, ok := parsedLanguage(l); ok && !slices.ContainsFunc(nameSubs, func(sc string) bool { return sameLanguage(c, sc) }) {
+				add(c)
 			}
 		}
 	}
-	for _, n := range []string{s.Filename, s.FolderName} {
-		a, m, _ := readName(n)
+	for _, a := range named {
 		for _, c := range a {
 			add(c)
 		}
-		multi = multi || m
 	}
 	return langs, multi
 }
 
-// subtitleLanguages are the subtitle languages a release name states, which
-// is rare: AIOStreams does not parse them, and names mostly say "Subs" or
-// "Multi-Subs" without a language.
+// subtitleLanguages are the subtitle languages AIOStreams parsed for the
+// release and the ones its name states.
 func subtitleLanguages(s aiostreams.Stream) []string {
 	var out []string
+	add := func(c string) {
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	if p := s.ParsedFile; p != nil {
+		for _, l := range p.Subtitles {
+			if c, ok := parsedLanguage(l); ok {
+				add(c)
+			}
+		}
+	}
 	for _, n := range []string{s.Filename, s.FolderName} {
 		_, _, subs := readName(n)
 		for _, c := range subs {
-			if !slices.Contains(out, c) {
-				out = append(out, c)
-			}
+			add(c)
 		}
 	}
 	return out
 }
 
-// subtitleRank is 0 for a release with none of the profile's preferred
-// subtitle languages, and higher the earlier in the profile's list the best
-// one it carries stands.
 func subtitleRank(s aiostreams.Stream, p config.Profile) int {
 	if len(p.SubtitleLanguages) == 0 {
 		return 0
@@ -228,6 +251,10 @@ func audioRefuses(s aiostreams.Stream, p config.Profile, original string) (Reaso
 		return "", ""
 	}
 	origin := []string{}
+	if original == "cn" {
+		// TMDB's own code for Cantonese, which is not ISO 639-1.
+		original = "zh"
+	}
 	if original != "" && original != "xx" {
 		origin = []string{original}
 	}
