@@ -53,7 +53,6 @@ interface Props {
   onSelect?: (title: TitleSummary) => void;
   notice?: ReactNode;
   active?: boolean;
-  // True when marquee has a TorBox key, so a title can be Caching and the legend has a square for it.
   torbox?: boolean;
 }
 

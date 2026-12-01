@@ -1,7 +1,6 @@
 import type { BadgeState } from "./api/types";
 
 export interface LegendEntry {
-  // The bar state whose colour the square wears.
   swatch: BadgeState;
   name: string;
   says: string;

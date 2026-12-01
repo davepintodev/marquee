@@ -30,7 +30,7 @@ export function Legend({ torbox }: { torbox: boolean }) {
             type="button"
             className="legend-btn"
             aria-label={e.name}
-            aria-describedby={`${id}-${i}`}
+            aria-describedby={`${id}-${i}-says`}
             onPointerEnter={(ev) => ev.pointerType === "mouse" && show(i)}
             onPointerLeave={(ev) => ev.pointerType === "mouse" && hide(i)}
             onFocus={() => show(i)}
@@ -41,9 +41,9 @@ export function Legend({ torbox }: { torbox: boolean }) {
               <i />
             </span>
           </button>
-          <span id={`${id}-${i}`} role="tooltip" className="legend-tip" hidden={open !== i}>
+          <span role="tooltip" className="legend-tip" hidden={open !== i}>
             <b>{e.name}</b>
-            {e.says}
+            <span id={`${id}-${i}-says`}>{e.says}</span>
           </span>
         </span>
       ))}

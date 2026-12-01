@@ -85,9 +85,9 @@ test("each square is announced with its name and described by its explanation", 
   await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
   for (const b of (await legend()).getAllByRole("button")) {
     const entry = LEGEND.find((e) => e.name === b.getAttribute("aria-label"))!;
-    const tip = document.getElementById(b.getAttribute("aria-describedby")!)!;
-    expect(tip.getAttribute("role")).toBe("tooltip");
-    expect(tip.textContent).toContain(entry.says);
+    const description = document.getElementById(b.getAttribute("aria-describedby")!)!;
+    expect(description.textContent).toBe(entry.says);
+    expect(description.closest("[role=tooltip]")).not.toBeNull();
   }
 });
 
