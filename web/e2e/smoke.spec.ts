@@ -346,7 +346,7 @@ test("every control on the front and in the app is reachable by keyboard", async
 
   await openApp(page);
   const inApp = new Set<string>();
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Tab");
     inApp.add(
       await page.evaluate(
@@ -360,6 +360,7 @@ test("every control on the front and in the app is reachable by keyboard", async
   for (const want of [
     "Activity",
     "Health",
+    "Settings",
     "Library",
     "Trending",
     "Downloading",
@@ -482,8 +483,8 @@ for (const s of screens.slice(0, 2)) {
       0,
     );
     const tabs = page.getByRole("group", { name: "Filter the library" });
-    const health = await page
-      .locator(".nav-link", { hasText: "Health" })
+    const lastLink = await page
+      .locator(".nav-link", { hasText: "Settings" })
       .boundingBox();
     const box = await legend.boundingBox();
     const row = await tabs.boundingBox();
@@ -496,8 +497,8 @@ for (const s of screens.slice(0, 2)) {
       "right edge stays on screen",
     ).toBeLessThanOrEqual(s.width);
     expect(
-      Math.abs(box!.x + box!.width - (health!.x + health!.width)),
-      "under Health",
+      Math.abs(box!.x + box!.width - (lastLink!.x + lastLink!.width)),
+      "under the last link",
     ).toBeLessThanOrEqual(16);
     expect(
       await tabs.evaluate((el) => el.scrollWidth - el.clientWidth),
