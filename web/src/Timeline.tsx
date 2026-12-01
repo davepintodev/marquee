@@ -10,7 +10,8 @@ interface Props {
   onRetry: (e: HistoryEntry) => void;
 }
 
-const clock = (d: Date) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const clock = (d: Date) =>
+  d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 export function Timeline({ entries, retrying, onRetry }: Props) {
   return (
@@ -26,20 +27,32 @@ export function Timeline({ entries, retrying, onRetry }: Props) {
                     <time dateTime={h.at} title={ago(h.at)}>
                       {clock(new Date(h.at))}
                     </time>
-                    <a href={hrefOf({ name: "title", id: h.titleId })}>{h.titleName}</a>
-                    {h.episode && <span className="log-ep">{h.episode.toUpperCase()}</span>}
+                    <a href={hrefOf({ name: "title", id: h.titleId })}>
+                      {h.titleName}
+                    </a>
+                    {h.episode && (
+                      <span className="log-ep">{h.episode.toUpperCase()}</span>
+                    )}
                   </p>
                   <p className="log-note">
                     {h.kind === "failed" && (
                       <>
-                        <b className="log-reason">{reasonLabel(h.reason)}</b>{" "}
+                        <b className="log-reason">
+                          {reasonLabel(h.reason)}
+                        </b>{" "}
                       </>
                     )}
                     {h.message}
                   </p>
                 </div>
                 {h.retryable && (
-                  <button type="button" className="link-btn" aria-label={`Retry ${h.titleName}`} aria-disabled={retrying === h.id} onClick={() => onRetry(h)}>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    aria-label={`Retry ${h.titleName}`}
+                    aria-disabled={retrying === h.id}
+                    onClick={() => onRetry(h)}
+                  >
                     {retrying === h.id ? <Busy say="Searching" /> : "Retry"}
                   </button>
                 )}

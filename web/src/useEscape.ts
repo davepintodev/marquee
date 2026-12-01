@@ -21,7 +21,8 @@ export function useEscape(active: boolean, close: () => void) {
     if (layers.length === 1) document.addEventListener("keydown", onKeyDown);
     return () => {
       layers.splice(layers.indexOf(latest), 1);
-      if (layers.length === 0) document.removeEventListener("keydown", onKeyDown);
+      if (layers.length === 0)
+        document.removeEventListener("keydown", onKeyDown);
     };
   }, [active]);
 }

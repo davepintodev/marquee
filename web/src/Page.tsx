@@ -14,8 +14,19 @@ export function Page({ heading, onClose, children, wide, className }: Props) {
   useEffect(() => close.current?.focus(), []);
   return (
     <div className="page-layer">
-      <main className={["page", wide && "page-wide", className].filter(Boolean).join(" ")} aria-labelledby={id}>
-        <button ref={close} type="button" className="popup-close" aria-label="Close" onClick={onClose}>
+      <main
+        className={["page", wide && "page-wide", className]
+          .filter(Boolean)
+          .join(" ")}
+        aria-labelledby={id}
+      >
+        <button
+          ref={close}
+          type="button"
+          className="popup-close"
+          aria-label="Close"
+          onClick={onClose}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>

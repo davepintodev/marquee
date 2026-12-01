@@ -1,10 +1,22 @@
-import { useMemo, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useMemo,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Art } from "./Art";
 import { Invite } from "./Invite";
 import { tileName } from "./year";
-import { carveWall, EDGE_INSET, nearestTile, snapTile, spreadTitles, tilesTouching } from "./wall/layout";
+import {
+  carveWall,
+  EDGE_INSET,
+  nearestTile,
+  snapTile,
+  spreadTitles,
+  tilesTouching,
+} from "./wall/layout";
 
 interface Props {
   api: Api;
@@ -25,7 +37,12 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
     if (!titles) return null;
     return spreadTitles(tiles, titles.length).map((k, i) => {
       const t = titles[k];
-      return { title: t, src: api.imageUrl(tiles[i].shape === "portrait" ? t.posterPath : t.backdropPath) };
+      return {
+        title: t,
+        src: api.imageUrl(
+          tiles[i].shape === "portrait" ? t.posterPath : t.backdropPath,
+        ),
+      };
     });
   }, [api, tiles, titles]);
 
@@ -33,11 +50,20 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
   const ox = origin.x + origin.w / 2;
   const oy = origin.y + origin.h / 2;
 
-  const rest = useMemo(() => (placed && text ? tilesTouching(tiles, text, bleed, width, height).map((i) => placed[i].src) : []), [placed, tiles, text, bleed, width, height]);
+  const rest = useMemo(
+    () =>
+      placed && text
+        ? tilesTouching(tiles, text, bleed, width, height).map(
+            (i) => placed[i].src,
+          )
+        : [],
+    [placed, tiles, text, bleed, width, height],
+  );
 
   const [hover, setHover] = useState<number | null>(null);
   const track = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".slot")) return;
+    if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".slot"))
+      return;
     const box = e.currentTarget.getBoundingClientRect();
     const i = nearestTile(tiles, e.clientX - box.left, e.clientY - box.top);
     setHover(i >= 0 ? i : null);
@@ -53,13 +79,28 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
       onPointerLeave={() => setHover(null)}
     >
       {tiles.map((s, i) => {
-        const r = Math.round(Math.hypot(s.x + s.w / 2 - ox, s.y + s.h / 2 - oy) * 0.5);
+        const r = Math.round(
+          Math.hypot(s.x + s.w / 2 - ox, s.y + s.h / 2 - oy) * 0.5,
+        );
         const style = { ...snapTile(s), "--r": r } as CSSProperties;
-        if (!placed) return items === null ? <div key={i} className="ptile pplaceholder" style={style} /> : null;
+        if (!placed)
+          return items === null ? (
+            <div key={i} className="ptile pplaceholder" style={style} />
+          ) : null;
         const { title: t, src } = placed[i];
         const label = tileName(t);
         return (
-          <button key={i} type="button" className="ptile" data-tid={t.id} data-shape={s.shape} style={style} aria-label={label} title={label} onClick={() => onSelect(t)}>
+          <button
+            key={i}
+            type="button"
+            className="ptile"
+            data-tid={t.id}
+            data-shape={s.shape}
+            style={style}
+            aria-label={label}
+            title={label}
+            onClick={() => onSelect(t)}
+          >
             <span className="ptile-frame">
               <Art src={src} title={t.title} year={t.year} />
             </span>
@@ -67,7 +108,13 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
         );
       })}
       {placed && text && arrow && (
-        <Invite onEnter={onEnter} rest={rest} pointerSrc={hover !== null ? (placed[hover]?.src ?? null) : null} textStyle={snapTile(text)} arrowStyle={snapTile(arrow)} />
+        <Invite
+          onEnter={onEnter}
+          rest={rest}
+          pointerSrc={hover !== null ? (placed[hover]?.src ?? null) : null}
+          textStyle={snapTile(text)}
+          arrowStyle={snapTile(arrow)}
+        />
       )}
     </div>
   );

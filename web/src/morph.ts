@@ -9,21 +9,29 @@ if (typeof document !== "undefined") {
   document.addEventListener(
     "click",
     (e) => {
-      const hit = e.target instanceof Element ? e.target.closest("[data-tid]") : null;
+      const hit =
+        e.target instanceof Element ? e.target.closest("[data-tid]") : null;
       if (hit) clicked = hit;
     },
     true,
   );
 }
 
-const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const shown = (el: Element) => el.isConnected && !el.closest("[inert]");
-const artOf = (tile: Element | null) => tile?.querySelector<HTMLElement>(".ptile-frame, .cell-art") ?? null;
-const mark = (el: HTMLElement | null, on: boolean) => (on ? el?.style.setProperty("view-transition-name", NAME) : el?.style.removeProperty("view-transition-name"));
+const artOf = (tile: Element | null) =>
+  tile?.querySelector<HTMLElement>(".ptile-frame, .cell-art") ?? null;
+const mark = (el: HTMLElement | null, on: boolean) =>
+  on
+    ? el?.style.setProperty("view-transition-name", NAME)
+    : el?.style.removeProperty("view-transition-name");
 
 function tileFor(id: string) {
-  if (clicked?.getAttribute("data-tid") === id && shown(clicked)) return artOf(clicked);
-  for (const t of document.querySelectorAll(`[data-tid="${id}"]`)) if (shown(t)) return artOf(t);
+  if (clicked?.getAttribute("data-tid") === id && shown(clicked))
+    return artOf(clicked);
+  for (const t of document.querySelectorAll(`[data-tid="${id}"]`))
+    if (shown(t)) return artOf(t);
   return null;
 }
 
@@ -32,8 +40,18 @@ function tileFor(id: string) {
 export function morphRoute(prev: Route, next: Route, commit: () => void) {
   const opening = next.name === "title" && prev.name !== "title";
   const closing = prev.name === "title" && next.name !== "title";
-  const id = next.name === "title" && opening ? next.id : prev.name === "title" && closing ? prev.id : null;
-  if (id === null || typeof document.startViewTransition !== "function" || reduced()) return commit();
+  const id =
+    next.name === "title" && opening
+      ? next.id
+      : prev.name === "title" && closing
+        ? prev.id
+        : null;
+  if (
+    id === null ||
+    typeof document.startViewTransition !== "function" ||
+    reduced()
+  )
+    return commit();
 
   const root = document.documentElement;
   const from = opening ? tileFor(id) : null;

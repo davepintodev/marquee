@@ -5,15 +5,22 @@ import { Art } from "./Art";
 import { IconChevron } from "./icons";
 import { LogoImdb, LogoRottenTomatoes, LogoTmdb } from "./logos";
 
-type AboutLoad = { status: "loading" } | { status: "ok"; about: TitleAbout } | { status: "none" };
+type AboutLoad =
+  | { status: "loading" }
+  | { status: "ok"; about: TitleAbout }
+  | { status: "none" };
 
 // Scores, cast and similar titles are extras: when they cannot be had, the screen simply goes without.
 export function useAbout(api: Api, id: string): AboutLoad {
-  const [state, setState] = useState<{ id: string; load: AboutLoad }>({ id, load: { status: "loading" } });
+  const [state, setState] = useState<{ id: string; load: AboutLoad }>({
+    id,
+    load: { status: "loading" },
+  });
   useEffect(() => {
     const ctl = new AbortController();
     api.about(id, ctl.signal).then(
-      (about) => !ctl.signal.aborted && setState({ id, load: { status: "ok", about } }),
+      (about) =>
+        !ctl.signal.aborted && setState({ id, load: { status: "ok", about } }),
       () => !ctl.signal.aborted && setState({ id, load: { status: "none" } }),
     );
     return () => ctl.abort();
@@ -21,24 +28,38 @@ export function useAbout(api: Api, id: string): AboutLoad {
   return state.id === id ? state.load : { status: "loading" };
 }
 
-const fullNames: Record<Rating["source"], string> = { tmdb: "TMDB", imdb: "IMDb", rotten_tomatoes: "Rotten Tomatoes" };
+const fullNames: Record<Rating["source"], string> = {
+  tmdb: "TMDB",
+  imdb: "IMDb",
+  rotten_tomatoes: "Rotten Tomatoes",
+};
 const logos: Record<Rating["source"], () => React.ReactElement> = {
   tmdb: () => <LogoTmdb />,
   imdb: () => <LogoImdb />,
   rotten_tomatoes: () => <LogoRottenTomatoes />,
 };
 
-const valueOf = (r: Rating) => (r.scale === 100 ? `${Math.round(r.score)}%` : r.score.toFixed(1));
+const valueOf = (r: Rating) =>
+  r.scale === 100 ? `${Math.round(r.score)}%` : r.score.toFixed(1);
 
 export function Ratings({ about }: { about: AboutLoad }) {
-  if (about.status === "loading") return <div className="ts-rates" data-wait="true" aria-hidden="true" />;
+  if (about.status === "loading")
+    return <div className="ts-rates" data-wait="true" aria-hidden="true" />;
   if (about.status === "none" || about.about.ratings.length === 0) return null;
   return (
     <ul className="ts-rates" aria-label="Scores">
       {about.about.ratings.map((r) => {
-        const detail = r.scale === 100 ? `${fullNames[r.source]} rating: ${Math.round(r.score)} percent` : `${fullNames[r.source]} rating: ${valueOf(r)} out of 10${r.votes ? `, ${r.votes.toLocaleString()} votes` : ""}`;
+        const detail =
+          r.scale === 100
+            ? `${fullNames[r.source]} rating: ${Math.round(r.score)} percent`
+            : `${fullNames[r.source]} rating: ${valueOf(r)} out of 10${r.votes ? `, ${r.votes.toLocaleString()} votes` : ""}`;
         return (
-          <li key={r.source} data-source={r.source} title={detail} aria-label={detail}>
+          <li
+            key={r.source}
+            data-source={r.source}
+            title={detail}
+            aria-label={detail}
+          >
             {logos[r.source]()}
             <b aria-hidden="true">{valueOf(r)}</b>
           </li>
@@ -87,10 +108,22 @@ function hueOf(name: string) {
 function Face({ api, person }: { api: Api; person: CastMember }) {
   const [broken, setBroken] = useState(false);
   if (person.profilePath && !broken) {
-    return <img src={api.imageUrl(person.profilePath)} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} />;
+    return (
+      <img
+        src={api.imageUrl(person.profilePath)}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onError={() => setBroken(true)}
+      />
+    );
   }
   return (
-    <span className="ts-initials" style={{ ["--h" as string]: hueOf(person.name) }} aria-hidden="true">
+    <span
+      className="ts-initials"
+      style={{ ["--h" as string]: hueOf(person.name) }}
+      aria-hidden="true"
+    >
       {initialsOf(person.name)}
     </span>
   );
@@ -98,7 +131,15 @@ function Face({ api, person }: { api: Api; person: CastMember }) {
 
 const FIRST_CAST = 12;
 
-export function AboutSections({ api, about, onOpen }: { api: Api; about: AboutLoad; onOpen?: (t: TitleSummary) => void }) {
+export function AboutSections({
+  api,
+  about,
+  onOpen,
+}: {
+  api: Api;
+  about: AboutLoad;
+  onOpen?: (t: TitleSummary) => void;
+}) {
   const [all, setAll] = useState(false);
   if (about.status !== "ok") return null;
   const a = about.about;
@@ -122,7 +163,12 @@ export function AboutSections({ api, about, onOpen }: { api: Api; about: AboutLo
             ))}
           </ul>
           {a.cast.length > FIRST_CAST && (
-            <button type="button" className="fold-btn ts-more" aria-expanded={all} onClick={() => setAll(!all)}>
+            <button
+              type="button"
+              className="fold-btn ts-more"
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            >
               {all ? "Show fewer" : `Show all ${a.cast.length}`}
               <IconChevron open={all} />
             </button>
@@ -137,9 +183,17 @@ export function AboutSections({ api, about, onOpen }: { api: Api; about: AboutLo
           <ul className="ts-sim">
             {a.similar.map((s) => (
               <li key={s.id}>
-                <button type="button" onClick={() => onOpen?.(s)} aria-label={s.year > 0 ? `${s.title}, ${s.year}` : s.title}>
+                <button
+                  type="button"
+                  onClick={() => onOpen?.(s)}
+                  aria-label={s.year > 0 ? `${s.title}, ${s.year}` : s.title}
+                >
                   <span className="ts-sim-art">
-                    <Art src={api.imageUrl(s.posterPath)} title={s.title} year={s.year} />
+                    <Art
+                      src={api.imageUrl(s.posterPath)}
+                      title={s.title}
+                      year={s.year}
+                    />
                   </span>
                   <b>{s.title}</b>
                   {s.year > 0 && <small>{s.year}</small>}

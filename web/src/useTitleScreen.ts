@@ -3,16 +3,48 @@ import { ApiError, type Api } from "./api/client";
 import type { LiveEvent, Title, TitleSummary } from "./api/types";
 import { useLive } from "./useLive";
 
-export type Load = { status: "loading" } | { status: "ok"; title: Title } | { status: "error"; message: string };
+export type Load =
+  | { status: "loading" }
+  | { status: "ok"; title: Title }
+  | { status: "error"; message: string };
 
-export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
-const unadded = (s: TitleSummary): Title => ({ ...s, seasons: [], historySummary: "", history: [] });
+export const messageOf = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong.";
+const isAbort = (e: unknown) =>
+  e instanceof DOMException && e.name === "AbortError";
+const unadded = (s: TitleSummary): Title => ({
+  ...s,
+  seasons: [],
+  historySummary: "",
+  history: [],
+});
 
-function withProgress(t: Title, episode: string | undefined, percent: number, state: "caching" | "downloading"): Title {
+function withProgress(
+  t: Title,
+  episode: string | undefined,
+  percent: number,
+  state: "caching" | "downloading",
+): Title {
   const word = state === "caching" ? "Caching" : "Downloading";
-  if (!episode) return { ...t, badge: t.badge && { ...t.badge, state, label: `${word} ${percent}%`, percent } };
-  return { ...t, seasons: t.seasons.map((s) => ({ ...s, episodes: s.episodes.map((e) => (e.id === episode ? { ...e, state, percent } : e)) })) };
+  if (!episode)
+    return {
+      ...t,
+      badge: t.badge && {
+        ...t.badge,
+        state,
+        label: `${word} ${percent}%`,
+        percent,
+      },
+    };
+  return {
+    ...t,
+    seasons: t.seasons.map((s) => ({
+      ...s,
+      episodes: s.episodes.map((e) =>
+        e.id === episode ? { ...e, state, percent } : e,
+      ),
+    })),
+  };
 }
 
 interface Opts {
@@ -24,7 +56,14 @@ interface Opts {
   onToast: (text: string) => void;
 }
 
-export function useTitleScreen({ api, id, seed, onChanged, onRemoved, onToast }: Opts) {
+export function useTitleScreen({
+  api,
+  id,
+  seed,
+  onChanged,
+  onRemoved,
+  onToast,
+}: Opts) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -44,7 +83,10 @@ export function useTitleScreen({ api, id, seed, onChanged, onRemoved, onToast }:
         if (ctl.signal.aborted || isAbort(e)) return;
         if (e instanceof ApiError && e.status === 404) {
           let s = seeded.current;
-          if (!s) s = (await api.wall(ctl.signal).catch(() => [])).map((i) => i.title).find((t) => t.id === id);
+          if (!s)
+            s = (await api.wall(ctl.signal).catch(() => []))
+              .map((i) => i.title)
+              .find((t) => t.id === id);
           if (ctl.signal.aborted) return;
           if (s) return setLoad({ status: "ok", title: unadded(s) });
         }
@@ -55,18 +97,37 @@ export function useTitleScreen({ api, id, seed, onChanged, onRemoved, onToast }:
   }, [api, id, attempt]);
 
   const refetch = useCallback(() => {
-    api.title(id).then((title) => setLoad({ status: "ok", title }), () => {});
+    api.title(id).then(
+      (title) => setLoad({ status: "ok", title }),
+      () => {},
+    );
   }, [api, id]);
 
   useLive(api, (e: LiveEvent) => {
     if (e.type === "reconnected" || e.type === "downloads") return refetch();
     if (e.data.titleId !== id) return;
     if (e.type === "title") return refetch();
-    setLoad((l) => (l.status === "ok" ? { status: "ok", title: withProgress(l.title, e.data.episode, e.data.percent, e.data.state === "caching" ? "caching" : "downloading") } : l));
+    setLoad((l) =>
+      l.status === "ok"
+        ? {
+            status: "ok",
+            title: withProgress(
+              l.title,
+              e.data.episode,
+              e.data.percent,
+              e.data.state === "caching" ? "caching" : "downloading",
+            ),
+          }
+        : l,
+    );
   });
 
   // Resolves to whether the action went through; a refusal is left in `error`.
-  const run = async (key: string, act: () => Promise<Title>, toast?: string | ((title: Title) => string)): Promise<boolean> => {
+  const run = async (
+    key: string,
+    act: () => Promise<Title>,
+    toast?: string | ((title: Title) => string),
+  ): Promise<boolean> => {
     if (working.current) return false;
     working.current = true;
     setBusy(key);

@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { morphRoute } from "./morph";
 
-export type Route = { name: "wall" } | { name: "grid" } | { name: "activity" } | { name: "health" } | { name: "title"; id: string };
+export type Route =
+  | { name: "wall" }
+  | { name: "grid" }
+  | { name: "activity" }
+  | { name: "health" }
+  | { name: "title"; id: string };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
@@ -54,7 +59,11 @@ function goTo(r: Route) {
 // Screens the app opened itself carry a marker in the history entry, so leaving them is the
 // browser's own back and the back button and Esc agree on where they lead.
 export function pushTo(r: Route, marker: "grid" | "page") {
-  window.history.pushState({ marquee: marker, from: parseRoute(window.location.hash).name }, "", hrefOf(r));
+  window.history.pushState(
+    { marquee: marker, from: parseRoute(window.location.hash).name },
+    "",
+    hrefOf(r),
+  );
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
@@ -69,15 +78,24 @@ export function goHome() {
 export const BACK_FROM_TITLE: "library" | "origin" = "library";
 
 export function leaveTitle() {
-  const state = window.history.state as { marquee?: string; from?: string } | null;
+  const state = window.history.state as {
+    marquee?: string;
+    from?: string;
+  } | null;
   if (state?.marquee !== "page") return goTo({ name: "grid" });
-  if (BACK_FROM_TITLE === "origin" || state.from === "grid") return window.history.back();
+  if (BACK_FROM_TITLE === "origin" || state.from === "grid")
+    return window.history.back();
   // Opened from the wall: the grid takes the title's place above the wall's entry, so the browser's back still reaches the wall.
-  window.history.replaceState({ marquee: "grid" }, "", hrefOf({ name: "grid" }));
+  window.history.replaceState(
+    { marquee: "grid" },
+    "",
+    hrefOf({ name: "grid" }),
+  );
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 export function leaveTo(r: Route, marker: "grid" | "page") {
-  if ((window.history.state as { marquee?: string } | null)?.marquee === marker) window.history.back();
+  if ((window.history.state as { marquee?: string } | null)?.marquee === marker)
+    window.history.back();
   else goTo(r);
 }

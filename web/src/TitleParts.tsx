@@ -1,8 +1,24 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Title } from "./api/types";
 import { IconBack, IconChevron, IconTrash } from "./icons";
 
-export function BackBar({ title, solid, onClose, back }: { title?: string; solid: boolean; onClose: () => void; back: React.Ref<HTMLButtonElement> }) {
+export function BackBar({
+  title,
+  solid,
+  onClose,
+  back,
+}: {
+  title?: string;
+  solid: boolean;
+  onClose: () => void;
+  back: React.Ref<HTMLButtonElement>;
+}) {
   return (
     <header className="ts-bar" data-solid={solid}>
       <div className="ts-bar-in">
@@ -21,7 +37,15 @@ export function BackBar({ title, solid, onClose, back }: { title?: string; solid
 }
 
 // Keep takes focus when the question opens, so a stray Enter cannot remove anything.
-export function RemoveBlock({ title, busy, onRemove }: { title: Title; busy: boolean; onRemove: (deleteFiles: boolean) => void }) {
+export function RemoveBlock({
+  title,
+  busy,
+  onRemove,
+}: {
+  title: Title;
+  busy: boolean;
+  onRemove: (deleteFiles: boolean) => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const open = useRef<HTMLButtonElement>(null);
@@ -53,7 +77,9 @@ export function RemoveBlock({ title, busy, onRemove }: { title: Title; busy: boo
       }}
     >
       <div className="rm-text">
-        <p className="rm-title">{confirming ? `Remove “${title.title}”?` : "Remove from marquee"}</p>
+        <p className="rm-title">
+          {confirming ? `Remove “${title.title}”?` : "Remove from marquee"}
+        </p>
         <p className="rm-sub">
           {confirming && deleteFiles
             ? "marquee stops searching for it and deletes every file it has on disk, with the subtitles beside them. This cannot be undone."
@@ -61,20 +87,34 @@ export function RemoveBlock({ title, busy, onRemove }: { title: Title; busy: boo
         </p>
         {confirming && (
           <label className="rm-check">
-            <input type="checkbox" checked={deleteFiles} onChange={(e) => setDeleteFiles(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={deleteFiles}
+              onChange={(e) => setDeleteFiles(e.target.checked)}
+            />
             Also delete files from disk
           </label>
         )}
       </div>
       <div className="rm-act" aria-live="polite">
         {!confirming ? (
-          <button ref={open} type="button" className="rm-btn" onClick={() => ask(true)}>
+          <button
+            ref={open}
+            type="button"
+            className="rm-btn"
+            onClick={() => ask(true)}
+          >
             <IconTrash />
             Remove…
           </button>
         ) : (
           <>
-            <button ref={keep} type="button" className="rm-btn" onClick={() => ask(false)}>
+            <button
+              ref={keep}
+              type="button"
+              className="rm-btn"
+              onClick={() => ask(false)}
+            >
               Keep it
             </button>
             <button
@@ -95,13 +135,27 @@ export function RemoveBlock({ title, busy, onRemove }: { title: Title; busy: boo
   );
 }
 
-export function Collapse({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
+export function Collapse({
+  label,
+  aside,
+  children,
+}: {
+  label: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <div className="ts-sec-head ts-hist-head">
         <h2 className="collapse">
-          <button type="button" className="fold-btn" aria-expanded={open} aria-controls="detail-collapse" onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="fold-btn"
+            aria-expanded={open}
+            aria-controls="detail-collapse"
+            onClick={() => setOpen(!open)}
+          >
             {label}
             <IconChevron open={open} />
           </button>

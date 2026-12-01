@@ -12,7 +12,12 @@ const start = vi.fn((update: () => void) => {
 });
 
 function motion(reduce: boolean) {
-  window.matchMedia = ((query: string) => ({ matches: reduce && query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: reduce && query.includes("reduce"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
 }
 
 const grid = { name: "grid" } as const;
@@ -38,7 +43,9 @@ test("opening a title runs the view transition around the switch and marks the p
   expect(commit).toHaveBeenCalledTimes(1);
   expect(document.documentElement.hasAttribute("data-morph")).toBe(true);
   finish();
-  await vi.waitFor(() => expect(document.documentElement.hasAttribute("data-morph")).toBe(false));
+  await vi.waitFor(() =>
+    expect(document.documentElement.hasAttribute("data-morph")).toBe(false),
+  );
 });
 
 test("the clicked poster is named for the transition while the old screen is captured, and the name is gone after", () => {
@@ -47,7 +54,9 @@ test("the clicked poster is named for the transition while the old screen is cap
   document.querySelector("button")!.click();
   let during = "";
   start.mockImplementationOnce((update: () => void) => {
-    during = art.style.viewTransitionName || art.style.getPropertyValue("view-transition-name");
+    during =
+      art.style.viewTransitionName ||
+      art.style.getPropertyValue("view-transition-name");
     update();
     return { finished: Promise.resolve() };
   });
@@ -102,5 +111,7 @@ test("leaving a title carries the poster back to its tile", () => {
   expect(art.scrollIntoView).toHaveBeenCalled();
   expect(art.style.getPropertyValue("view-transition-name")).toBe("poster");
   finish();
-  return vi.waitFor(() => expect(art.style.getPropertyValue("view-transition-name")).toBe(""));
+  return vi.waitFor(() =>
+    expect(art.style.getPropertyValue("view-transition-name")).toBe(""),
+  );
 });

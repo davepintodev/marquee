@@ -8,9 +8,15 @@ afterEach(cleanup);
 
 test("an error state is announced, says its message and offers one action", () => {
   const onClick = vi.fn();
-  render(<ErrorState action={{ label: "Try again", onClick }}>marquee can’t reach its service.</ErrorState>);
+  render(
+    <ErrorState action={{ label: "Try again", onClick }}>
+      marquee can’t reach its service.
+    </ErrorState>,
+  );
 
-  expect(screen.getByRole("alert").textContent).toContain("marquee can’t reach its service.");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "marquee can’t reach its service.",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onClick).toHaveBeenCalledTimes(1);
 });

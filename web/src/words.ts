@@ -1,4 +1,10 @@
-import type { Badge, Episode, FailureReason, LibraryRescan, Title } from "./api/types";
+import type {
+  Badge,
+  Episode,
+  FailureReason,
+  LibraryRescan,
+  Title,
+} from "./api/types";
 
 const reasons: Record<FailureReason, string> = {
   stalled: "Stalled",
@@ -40,7 +46,9 @@ export function stateLabel(e: Pick<Episode, "state"> & { percent?: number }) {
 }
 
 export function seasonBadgeLabel(badge: Badge) {
-  return badge.state === "partial_season" && badge.missingCount !== undefined ? `${badge.missingCount} missing` : badge.label;
+  return badge.state === "partial_season" && badge.missingCount !== undefined
+    ? `${badge.missingCount} missing`
+    : badge.label;
 }
 
 // Rounds the way the backend words its history sentence ("retrying in 6h").
@@ -55,17 +63,29 @@ export type WaitState = "wanted" | "searching" | "not_found";
 
 const SOON_MS = 60_000;
 
-export function waitLine(state: WaitState, next?: string | null, now = new Date()) {
+export function waitLine(
+  state: WaitState,
+  next?: string | null,
+  now = new Date(),
+) {
   if (state === "searching") return "Searching now";
   if (!next) return state === "not_found" ? "Nothing found" : null;
   const soon = new Date(next).getTime() - now.getTime() < SOON_MS;
-  if (state === "wanted") return soon ? "Next search shortly" : `Next search in ${inHours(next, now)}`;
-  return soon ? "Nothing found · trying again shortly" : `Nothing found · next try in ${inHours(next, now)}`;
+  if (state === "wanted")
+    return soon
+      ? "Next search shortly"
+      : `Next search in ${inHours(next, now)}`;
+  return soon
+    ? "Nothing found · trying again shortly"
+    : `Nothing found · next try in ${inHours(next, now)}`;
 }
 
-export const isWait = (s: string | undefined): s is WaitState => s === "wanted" || s === "searching" || s === "not_found";
+export const isWait = (s: string | undefined): s is WaitState =>
+  s === "wanted" || s === "searching" || s === "not_found";
 
-export function waitOf(t: Pick<Title, "kind" | "badge" | "seasons">): WaitState | null {
+export function waitOf(
+  t: Pick<Title, "kind" | "badge" | "seasons">,
+): WaitState | null {
   if (t.kind === "movie") return isWait(t.badge?.state) ? t.badge.state : null;
   const eps = t.seasons.flatMap((s) => s.episodes);
   if (eps.some((e) => e.state === "searching")) return "searching";
@@ -83,7 +103,12 @@ export function ago(iso: string, now = new Date()) {
   const days = Math.floor(s / 86400);
   if (days === 1) return "1 day ago";
   if (days <= 7) return `${days} days ago`;
-  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString(
+    undefined,
+    d.getFullYear() === now.getFullYear()
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
+  );
 }
 
 const units = ["B", "KB", "MB", "GB", "TB"];
@@ -95,7 +120,10 @@ export function bytesOf(n: number) {
     v /= 1024;
     i++;
   }
-  const text = i === 0 || v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, "");
+  const text =
+    i === 0 || v >= 10
+      ? String(Math.round(v))
+      : v.toFixed(1).replace(/\.0$/, "");
   return `${text} ${units[i]}`;
 }
 
@@ -103,12 +131,19 @@ export function sizeOf(done: number, total: number) {
   const a = bytesOf(done);
   const b = bytesOf(total);
   const unit = b.slice(b.indexOf(" "));
-  return a.endsWith(unit) ? `${a.slice(0, a.length - unit.length)} of ${b}` : `${a} of ${b}`;
+  return a.endsWith(unit)
+    ? `${a.slice(0, a.length - unit.length)} of ${b}`
+    : `${a} of ${b}`;
 }
 
-export const rateOf = (bytesPerSecond: number) => `${bytesOf(bytesPerSecond)}/s`;
+export const rateOf = (bytesPerSecond: number) =>
+  `${bytesOf(bytesPerSecond)}/s`;
 
-export function leftOf(d: { bytesDone: number; bytesTotal: number; bytesPerSecond: number }) {
+export function leftOf(d: {
+  bytesDone: number;
+  bytesTotal: number;
+  bytesPerSecond: number;
+}) {
   const left = d.bytesTotal - d.bytesDone;
   if (d.bytesPerSecond <= 0 || left <= 0) return null;
   const s = Math.ceil(left / d.bytesPerSecond);
@@ -142,16 +177,31 @@ const TAG_WORDS: Record<string, string> = {
 
 export const tagWord = (tag: string) => TAG_WORDS[tag] ?? tag.toUpperCase();
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
 
 export function rescanSummary(r: LibraryRescan) {
   const head = `Rescanned ${count(r.titlesScanned, "title", "titles")}`;
-  const parts = [r.adopted > 0 && `${r.adopted} adopted`, r.foundOnDisk > 0 && `${r.foundOnDisk} found on disk`, r.missingOnDisk > 0 && `${r.missingOnDisk} gone from disk`].filter(Boolean);
-  return parts.length > 0 ? `${head}: ${parts.join(", ")}.` : `${head}. Nothing changed.`;
+  const parts = [
+    r.adopted > 0 && `${r.adopted} adopted`,
+    r.foundOnDisk > 0 && `${r.foundOnDisk} found on disk`,
+    r.missingOnDisk > 0 && `${r.missingOnDisk} gone from disk`,
+  ].filter(Boolean);
+  return parts.length > 0
+    ? `${head}: ${parts.join(", ")}.`
+    : `${head}. Nothing changed.`;
 }
 
 const haveOf = (t: Pick<Title, "kind" | "badge" | "seasons">) =>
-  new Set(t.kind === "movie" ? (t.badge?.state === "downloaded" ? ["movie"] : []) : t.seasons.flatMap((s) => s.episodes.filter((e) => e.state === "downloaded").map((e) => e.id)));
+  new Set(
+    t.kind === "movie"
+      ? t.badge?.state === "downloaded"
+        ? ["movie"]
+        : []
+      : t.seasons.flatMap((s) =>
+          s.episodes.filter((e) => e.state === "downloaded").map((e) => e.id),
+        ),
+  );
 
 export function titleRescanSummary(before: Title, after: Title) {
   const had = haveOf(before);
@@ -159,7 +209,17 @@ export function titleRescanSummary(before: Title, after: Title) {
   const found = [...has].filter((id) => !had.has(id)).length;
   const gone = [...had].filter((id) => !has.has(id)).length;
   const head = `Rescanned “${after.title}”`;
-  if (after.kind === "movie") return found ? `${head}: its file is on disk.` : gone ? `${head}: its file is gone from disk.` : `${head}. Nothing changed.`;
-  const parts = [found > 0 && `${count(found, "file", "files")} found on disk`, gone > 0 && `${count(gone, "file", "files")} gone from disk`].filter(Boolean);
-  return parts.length > 0 ? `${head}: ${parts.join(", ")}.` : `${head}. Nothing changed.`;
+  if (after.kind === "movie")
+    return found
+      ? `${head}: its file is on disk.`
+      : gone
+        ? `${head}: its file is gone from disk.`
+        : `${head}. Nothing changed.`;
+  const parts = [
+    found > 0 && `${count(found, "file", "files")} found on disk`,
+    gone > 0 && `${count(gone, "file", "files")} gone from disk`,
+  ].filter(Boolean);
+  return parts.length > 0
+    ? `${head}: ${parts.join(", ")}.`
+    : `${head}. Nothing changed.`;
 }

@@ -1,9 +1,9 @@
 GO_PKGS := ./cmd/... ./internal/... ./web
 WEB := web
 
-.PHONY: gate smoke smokeserve fake-art api vet lint test web-api web-api-check web-typecheck web-lint web-test web-build build
+.PHONY: gate smoke smokeserve fake-art api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
-gate: vet lint test web-api-check web-typecheck web-lint web-test build
+gate: vet format-check lint test web-api-check web-typecheck web-lint web-test build
 
 $(WEB)/node_modules: $(WEB)/package-lock.json
 	cd $(WEB) && npm ci
@@ -11,6 +11,25 @@ $(WEB)/node_modules: $(WEB)/package-lock.json
 
 vet:
 	go vet $(GO_PKGS)
+
+# Tracked and untracked-but-not-ignored files that exist, so a new file is
+# checked before it is staged and web/node_modules (gitignored) is never
+# walked. gofmt -l exits 0 even when it lists files, so the target fails on
+# its output, and on gofmt itself failing.
+GO_FILES = $$(git ls-files --cached --others --exclude-standard -- '*.go' | while read -r f; do [ -f "$$f" ] && echo "$$f"; done)
+
+go-format-check:
+	@out=$$(gofmt -l $(GO_FILES)) || { echo "gofmt failed"; exit 1; }; \
+	if [ -n "$$out" ]; then echo "$$out"; echo "not gofmt-formatted: run 'make format' and commit"; exit 1; fi
+
+web-format-check: $(WEB)/node_modules
+	cd $(WEB) && npm run format:check
+
+format-check: go-format-check web-format-check
+
+format: $(WEB)/node_modules
+	gofmt -w $(GO_FILES)
+	cd $(WEB) && npm run format
 
 lint:
 	golangci-lint run $(GO_PKGS)

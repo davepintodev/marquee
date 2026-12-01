@@ -180,7 +180,11 @@
 
 .grp[data-state="caching"] .grp-bar i,
 .drow[data-state="caching"] .drow-bar i {
-  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 4px, transparent 4px 8px);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.28) 0 4px,
+    transparent 4px 8px
+  );
 }
 
 .grp-act {
@@ -350,7 +354,6 @@
   .rows-alone {
     padding-left: 0;
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {

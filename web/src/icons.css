@@ -65,7 +65,8 @@
   font-size: var(--text-sm);
   padding-block: 2px;
   border-radius: 2px;
-  background: linear-gradient(var(--ul, var(--fg)), var(--ul, var(--fg))) left bottom / 0% 1px no-repeat;
+  background: linear-gradient(var(--ul, var(--fg)), var(--ul, var(--fg))) left
+    bottom / 0% 1px no-repeat;
   transition:
     background-size 0.3s var(--ease-out),
     color var(--dur-fast),
@@ -107,4 +108,3 @@
     transition: none;
   }
 }
-

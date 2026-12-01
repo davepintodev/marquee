@@ -5,11 +5,27 @@ export type AddChoice = MonitorChoice | "select";
 
 export const addChoices: { value: AddChoice; label: string; said: string }[] = [
   { value: "all", label: "All episodes", said: "all episodes monitored" },
-  { value: "future", label: "Future episodes", said: "future episodes monitored" },
-  { value: "first_season", label: "First season", said: "first season monitored" },
-  { value: "latest_season", label: "Latest season", said: "latest season monitored" },
+  {
+    value: "future",
+    label: "Future episodes",
+    said: "future episodes monitored",
+  },
+  {
+    value: "first_season",
+    label: "First season",
+    said: "first season monitored",
+  },
+  {
+    value: "latest_season",
+    label: "Latest season",
+    said: "latest season monitored",
+  },
   { value: "none", label: "None", said: "nothing monitored yet" },
-  { value: "select", label: "Select seasons and episodes…", said: "nothing monitored yet" },
+  {
+    value: "select",
+    label: "Select seasons and episodes…",
+    said: "nothing monitored yet",
+  },
 ];
 
 interface Props {
@@ -31,13 +47,15 @@ export function AddMenu({ busy, onChoose }: Props) {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false);
+      if (e.target instanceof Node && !root.current?.contains(e.target))
+        setOpen(false);
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
-  const move = (to: number) => items.current[(to + addChoices.length) % addChoices.length]?.focus();
+  const move = (to: number) =>
+    items.current[(to + addChoices.length) % addChoices.length]?.focus();
 
   const onToggleKey = (e: KeyboardEvent) => {
     if (e.key !== "ArrowDown" || busy) return;
@@ -46,7 +64,9 @@ export function AddMenu({ busy, onChoose }: Props) {
   };
 
   const onMenuKey = (e: KeyboardEvent) => {
-    const at = items.current.indexOf(document.activeElement as HTMLButtonElement);
+    const at = items.current.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
     switch (e.key) {
       case "ArrowDown":
         move(at + 1);
@@ -81,7 +101,12 @@ export function AddMenu({ busy, onChoose }: Props) {
       onKeyDown={onRootKey}
       onBlur={(e) => {
         // A click on a button Safari does not focus blurs to null; only focus landing elsewhere closes.
-        if (open && e.relatedTarget instanceof Node && !root.current?.contains(e.relatedTarget)) setOpen(false);
+        if (
+          open &&
+          e.relatedTarget instanceof Node &&
+          !root.current?.contains(e.relatedTarget)
+        )
+          setOpen(false);
       }}
     >
       <button
@@ -101,7 +126,13 @@ export function AddMenu({ busy, onChoose }: Props) {
         </svg>
       </button>
       {open && (
-        <div id={menuId} className="add-menu" role="menu" aria-label="Choose what to monitor" onKeyDown={onMenuKey}>
+        <div
+          id={menuId}
+          className="add-menu"
+          role="menu"
+          aria-label="Choose what to monitor"
+          onKeyDown={onMenuKey}
+        >
           {addChoices.map((c, i) => (
             <button
               key={c.value}

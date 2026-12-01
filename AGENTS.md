@@ -44,12 +44,13 @@ MARQUEE_LISTEN=:8080 bin/marquee --fake
 `make gate` is the one check before a commit and the CI job named `gate`. It runs, in order:
 
 1. `go vet`
-2. `golangci-lint run`
-3. `go test` (includes the contract test: `api/openapi.yaml` must validate and every operation must match the fake)
-4. web API types check: `web/src/api/schema.d.ts` is generated from the contract and committed; the gate regenerates it and fails when it differs (`make api` rewrites it)
-5. web typecheck (`tsc --noEmit`)
-6. web lint (`eslint`)
-7. web tests (`vitest`)
-8. build: Vite build into `web/dist`, then `go build -o bin/marquee ./cmd/marquee`
+2. format check: `gofmt -l` for Go and `prettier --check` for `web/` (`make format` rewrites both; fails and lists the offending files)
+3. `golangci-lint run`
+4. `go test` (includes the contract test: `api/openapi.yaml` must validate and every operation must match the fake)
+5. web API types check: `web/src/api/schema.d.ts` is generated from the contract and committed; the gate regenerates it and fails when it differs (`make api` rewrites it)
+6. web typecheck (`tsc --noEmit`)
+7. web lint (`eslint`)
+8. web tests (`vitest`)
+9. build: Vite build into `web/dist`, then `go build -o bin/marquee ./cmd/marquee`
 
 CI also runs a `gitleaks` job.

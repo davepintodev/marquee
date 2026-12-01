@@ -1,6 +1,14 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+const base = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
 
 export const IconSearch = () => (
   <svg {...base}>
@@ -9,7 +17,12 @@ export const IconSearch = () => (
   </svg>
 );
 export const IconChevron = ({ open }: { open: boolean }) => (
-  <svg className="fold-chev" data-open={open} viewBox="0 0 12 12" aria-hidden="true">
+  <svg
+    className="fold-chev"
+    data-open={open}
+    viewBox="0 0 12 12"
+    aria-hidden="true"
+  >
     <path d="M3 4.5l3 3 3-3" />
   </svg>
 );
@@ -34,7 +47,10 @@ export const IconCheck = () => (
   </svg>
 );
 
-interface IbProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "title"> {
+interface IbProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "children" | "title"
+> {
   label: string;
   name?: string;
   children: ReactNode;
@@ -42,10 +58,24 @@ interface IbProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
   quiet?: boolean;
 }
 
-
-export function IconButton({ label, name, children, pressed, quiet, className = "", ...rest }: IbProps) {
+export function IconButton({
+  label,
+  name,
+  children,
+  pressed,
+  quiet,
+  className = "",
+  ...rest
+}: IbProps) {
   return (
-    <button type="button" className={`ib${quiet ? " quiet" : ""} ${className}`} aria-label={name ?? label} title={label} aria-pressed={pressed} {...rest}>
+    <button
+      type="button"
+      className={`ib${quiet ? " quiet" : ""} ${className}`}
+      aria-label={name ?? label}
+      title={label}
+      aria-pressed={pressed}
+      {...rest}
+    >
       {children}
     </button>
   );

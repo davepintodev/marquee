@@ -185,7 +185,7 @@ Adopted titles keep their file names. marquee reads episode lists from TMDB whil
 You need Go (the version in `go.mod`), Node 24 and `golangci-lint` v2.15 or newer.
 
 ```sh
-make gate    # vet, lint, tests, web checks, build
+make gate    # vet, format, lint, tests, web checks, build
 bin/marquee --fake    # serves fixture data on :8080, no settings needed
 ```
 

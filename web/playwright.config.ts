@@ -19,8 +19,16 @@ export default defineConfig({
   },
   metadata: { shots: out },
   projects: [
-    { name: "fake", testIgnore: "real.spec.ts", use: { baseURL: `http://${listen}` } },
-    { name: "real", testMatch: "real.spec.ts", use: { baseURL: `http://${realListen}` } },
+    {
+      name: "fake",
+      testIgnore: "real.spec.ts",
+      use: { baseURL: `http://${listen}` },
+    },
+    {
+      name: "real",
+      testMatch: "real.spec.ts",
+      use: { baseURL: `http://${realListen}` },
+    },
   ],
   webServer: [
     {

@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { ago, bytesOf, inHours, leftOf, rateOf, reasonLabel, seasonBadgeLabel, sizeOf, stateLabel } from "./words";
+import {
+  ago,
+  bytesOf,
+  inHours,
+  leftOf,
+  rateOf,
+  reasonLabel,
+  seasonBadgeLabel,
+  sizeOf,
+  stateLabel,
+} from "./words";
 
 const NOW = new Date("2026-11-18T12:00:00Z");
 
@@ -33,9 +43,20 @@ test("a past time reads as how long ago, switching to a short date after 7 days"
   expect(ago(before(4 * 86400_000), NOW)).toBe("4 days ago");
   expect(ago(before(7 * 86400_000), NOW)).toBe("7 days ago");
   const tenDaysAgo = before(10 * 86400_000);
-  expect(ago(tenDaysAgo, NOW)).toBe(new Date(tenDaysAgo).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  expect(ago(tenDaysAgo, NOW)).toBe(
+    new Date(tenDaysAgo).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    }),
+  );
   const lastYear = "2025-10-05T12:00:00Z";
-  expect(ago(lastYear, NOW)).toBe(new Date(lastYear).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
+  expect(ago(lastYear, NOW)).toBe(
+    new Date(lastYear).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+  );
 });
 
 test("sizes read in the biggest unit that keeps a number small", () => {
@@ -46,18 +67,44 @@ test("sizes read in the biggest unit that keeps a number small", () => {
 });
 
 test("an episode's state reads in words, with the percent while it downloads", () => {
-  expect(stateLabel({ state: "downloading", percent: 40 })).toBe("Downloading 40%");
+  expect(stateLabel({ state: "downloading", percent: 40 })).toBe(
+    "Downloading 40%",
+  );
   expect(stateLabel({ state: "caching", percent: 42 })).toBe("Caching 42%");
   expect(stateLabel({ state: "unaired" })).toBe("Not aired yet");
   expect(stateLabel({ state: "missing" })).toBe("Missing");
 });
 
 test("a season row's badge drops the season name the row already shows", () => {
-  expect(seasonBadgeLabel({ state: "partial_season", label: "Season 4 · 3 missing", season: 4, missingCount: 3 })).toBe("3 missing");
-  expect(seasonBadgeLabel({ state: "partial_season", label: "Season 4 · 1 missing", season: 4, missingCount: 1 })).toBe("1 missing");
-  expect(seasonBadgeLabel({ state: "downloaded", label: "Downloaded" })).toBe("Downloaded");
-  expect(seasonBadgeLabel({ state: "searching", label: "Searching" })).toBe("Searching");
-  expect(seasonBadgeLabel({ state: "downloading", label: "Downloading 43%", percent: 43 })).toBe("Downloading 43%");
+  expect(
+    seasonBadgeLabel({
+      state: "partial_season",
+      label: "Season 4 · 3 missing",
+      season: 4,
+      missingCount: 3,
+    }),
+  ).toBe("3 missing");
+  expect(
+    seasonBadgeLabel({
+      state: "partial_season",
+      label: "Season 4 · 1 missing",
+      season: 4,
+      missingCount: 1,
+    }),
+  ).toBe("1 missing");
+  expect(seasonBadgeLabel({ state: "downloaded", label: "Downloaded" })).toBe(
+    "Downloaded",
+  );
+  expect(seasonBadgeLabel({ state: "searching", label: "Searching" })).toBe(
+    "Searching",
+  );
+  expect(
+    seasonBadgeLabel({
+      state: "downloading",
+      label: "Downloading 43%",
+      percent: 43,
+    }),
+  ).toBe("Downloading 43%");
 });
 
 test("a torrent TorBox could not finish in time reads as a timeout", () => {
@@ -68,9 +115,12 @@ test.each([
   [3_328_599_654, 3_865_470_566, "3.1 of 3.6 GB"],
   [900_000_000, 3_865_470_566, "858 MB of 3.6 GB"],
   [0, 3_865_470_566, "0 B of 3.6 GB"],
-])("sizeOf(%i, %i) drops the unit only when both sides share it", (done, total, want) => {
-  expect(sizeOf(done, total)).toBe(want);
-});
+])(
+  "sizeOf(%i, %i) drops the unit only when both sides share it",
+  (done, total, want) => {
+    expect(sizeOf(done, total)).toBe(want);
+  },
+);
 
 test("rateOf says bytes a second", () => {
   expect(rateOf(50_331_648)).toBe("48 MB/s");
@@ -79,9 +129,15 @@ test("rateOf says bytes a second", () => {
 
 test.each([
   [{ bytesDone: 0, bytesTotal: 11_000, bytesPerSecond: 1_000 }, "11 s left"],
-  [{ bytesDone: 1_000, bytesTotal: 11_000, bytesPerSecond: 1_000 }, "10 s left"],
+  [
+    { bytesDone: 1_000, bytesTotal: 11_000, bytesPerSecond: 1_000 },
+    "10 s left",
+  ],
   [{ bytesDone: 0, bytesTotal: 300_000, bytesPerSecond: 1_000 }, "5 min left"],
-  [{ bytesDone: 0, bytesTotal: 3_900_000, bytesPerSecond: 1_000 }, "1 h 5 min left"],
+  [
+    { bytesDone: 0, bytesTotal: 3_900_000, bytesPerSecond: 1_000 },
+    "1 h 5 min left",
+  ],
   [{ bytesDone: 0, bytesTotal: 7_200_000, bytesPerSecond: 1_000 }, "2 h left"],
   [{ bytesDone: 0, bytesTotal: 100, bytesPerSecond: 1_000 }, "1 s left"],
   [{ bytesDone: 500, bytesTotal: 1_000, bytesPerSecond: 0 }, null],

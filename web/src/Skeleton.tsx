@@ -50,7 +50,6 @@ export function Busy({ say, width = 56 }: { say: string; width?: number }) {
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-
 export function ActivitySkeleton() {
   return (
     <div aria-busy="true">

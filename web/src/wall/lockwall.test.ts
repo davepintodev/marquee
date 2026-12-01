@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { carveWall } from "./layout";
-import { lockColour, peelOf, planLockWall, PEEL_SPREAD, underForm } from "./lockwall";
+import {
+  lockColour,
+  peelOf,
+  planLockWall,
+  PEEL_SPREAD,
+  underForm,
+} from "./lockwall";
 
 const screens = [
   { name: "laptop", w: 1280, h: 800 },
@@ -20,7 +26,13 @@ describe.each(screens)("lock wall at $name ($w×$h)", ({ w, h }) => {
 
   test("the form's slot is empty of tiles unless the screen is too small, and then the tiles under it are marked", () => {
     const s = plan.slot;
-    const inside = plan.tiles.filter((t) => t.x < s.x + s.w - 1 && t.x + t.w > s.x + 1 && t.y < s.y + s.h - 1 && t.y + t.h > s.y + 1);
+    const inside = plan.tiles.filter(
+      (t) =>
+        t.x < s.x + s.w - 1 &&
+        t.x + t.w > s.x + 1 &&
+        t.y < s.y + s.h - 1 &&
+        t.y + t.h > s.y + 1,
+    );
     if (plan.hole) {
       expect(inside.length).toBeGreaterThan(0);
       expect(inside.every((t) => underForm(t, plan.hole))).toBe(true);
@@ -56,7 +68,13 @@ test("tile colours are the same on every call and stay calm: dark-wall saturatio
 
 describe("ring peel", () => {
   const slot = { x: 400, y: 300, w: 300, h: 200, shape: "wide" as const };
-  const tile = (x: number, y: number) => ({ x, y, w: 120, h: 180, shape: "portrait" as const });
+  const tile = (x: number, y: number) => ({
+    x,
+    y,
+    w: 120,
+    h: 180,
+    shape: "portrait" as const,
+  });
   const far = 900;
 
   test("tiles nearer the words start earlier, the farthest by the whole spread", () => {
@@ -65,7 +83,10 @@ describe("ring peel", () => {
     const edge = peelOf(tile(1000, 800), slot, far);
     expect(near.delay).toBeLessThan(mid.delay);
     expect(mid.delay).toBeLessThan(edge.delay);
-    expect(peelOf(tile(1500, 1500), slot, 100).delay).toBeCloseTo(PEEL_SPREAD, 5);
+    expect(peelOf(tile(1500, 1500), slot, 100).delay).toBeCloseTo(
+      PEEL_SPREAD,
+      5,
+    );
     expect(near.delay).toBeGreaterThanOrEqual(0);
   });
 
@@ -81,7 +102,15 @@ describe("ring peel", () => {
   });
 
   test("a tile centred on the words does not divide by zero", () => {
-    const r = peelOf({ x: 400, y: 300, w: 300, h: 200, shape: "wide" }, slot, far);
-    expect(Number.isFinite(r.dx) && Number.isFinite(r.dy) && Number.isFinite(r.delay)).toBe(true);
+    const r = peelOf(
+      { x: 400, y: 300, w: 300, h: 200, shape: "wide" },
+      slot,
+      far,
+    );
+    expect(
+      Number.isFinite(r.dx) &&
+        Number.isFinite(r.dy) &&
+        Number.isFinite(r.delay),
+    ).toBe(true);
   });
 });

@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "./api/client";
-import type { Download, DownloadQueue, HistoryEntry, LiveEvent, TitleSummary } from "./api/types";
-import { groupsOf, pausable, runningOf, settling, summaryOf, waitersOf, type Group, type Waiter } from "./activity";
+import type {
+  Download,
+  DownloadQueue,
+  HistoryEntry,
+  LiveEvent,
+  TitleSummary,
+} from "./api/types";
+import {
+  groupsOf,
+  pausable,
+  runningOf,
+  settling,
+  summaryOf,
+  waitersOf,
+  type Group,
+  type Waiter,
+} from "./activity";
 import { GroupCard, PauseAll, type Ops } from "./Downloads";
 import { Page } from "./Page";
 import { Timeline } from "./Timeline";
@@ -38,13 +53,23 @@ function merged(prev: Data | undefined, fresh: Data): Data {
   if (!prev?.older || !fresh.next) return fresh;
   const seen = new Set(fresh.history.map((h) => h.id));
   if (!prev.history.some((h) => seen.has(h.id))) return fresh;
-  return { ...fresh, history: [...fresh.history, ...prev.history.filter((h) => !seen.has(h.id))], next: prev.next, older: true };
+  return {
+    ...fresh,
+    history: [...fresh.history, ...prev.history.filter((h) => !seen.has(h.id))],
+    next: prev.next,
+    older: true,
+  };
 }
 
-type Load = { status: "loading" } | { status: "ok"; data: Data } | { status: "error"; message: string };
+type Load =
+  | { status: "loading" }
+  | { status: "ok"; data: Data }
+  | { status: "error"; message: string };
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+const messageOf = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong.";
+const isAbort = (e: unknown) =>
+  e instanceof DOMException && e.name === "AbortError";
 
 const BURST = 250;
 
@@ -56,7 +81,9 @@ interface Touch {
 function restored(now: Data, before: Data, touch: Touch): Data {
   const known = new Set(before.downloads.map((d) => d.id));
   const downloads = [
-    ...before.downloads.flatMap((b) => (touch.ids.has(b.id) ? [b] : now.downloads.filter((d) => d.id === b.id))),
+    ...before.downloads.flatMap((b) =>
+      touch.ids.has(b.id) ? [b] : now.downloads.filter((d) => d.id === b.id),
+    ),
     ...now.downloads.filter((d) => !known.has(d.id)),
   ];
   return { ...now, downloads, paused: touch.flag ? before.paused : now.paused };
@@ -72,8 +99,19 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
 
   const fetchAll = useCallback(
     async (signal?: AbortSignal): Promise<Data> => {
-      const [queue, page, library] = await Promise.all([api.downloads(signal), api.history({ limit: PAGE }, signal), api.library(signal)]);
-      return { downloads: queue.downloads, paused: queue.paused, history: page.entries, next: page.next, older: false, waiting: waitersOf(library) };
+      const [queue, page, library] = await Promise.all([
+        api.downloads(signal),
+        api.history({ limit: PAGE }, signal),
+        api.library(signal),
+      ]);
+      return {
+        downloads: queue.downloads,
+        paused: queue.paused,
+        history: page.entries,
+        next: page.next,
+        older: false,
+        waiting: waitersOf(library),
+      };
     },
     [api],
   );
@@ -82,14 +120,21 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     const ctl = new AbortController();
     fetchAll(ctl.signal).then(
       (data) => !ctl.signal.aborted && setLoad({ status: "ok", data }),
-      (e) => !ctl.signal.aborted && !isAbort(e) && setLoad({ status: "error", message: messageOf(e) }),
+      (e) =>
+        !ctl.signal.aborted &&
+        !isAbort(e) &&
+        setLoad({ status: "error", message: messageOf(e) }),
     );
     return () => ctl.abort();
   }, [fetchAll, attempt]);
 
   const refetch = useCallback(() => {
     fetchAll().then(
-      (data) => setLoad((l) => ({ status: "ok", data: merged(l.status === "ok" ? l.data : undefined, data) })),
+      (data) =>
+        setLoad((l) => ({
+          status: "ok",
+          data: merged(l.status === "ok" ? l.data : undefined, data),
+        })),
       () => {},
     );
   }, [fetchAll]);
@@ -103,12 +148,20 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
 
   useLive(api, (e: LiveEvent) => {
     if (e.type === "downloads") {
-      setLoad((l) => (l.status === "ok" ? { status: "ok", data: { ...l.data, paused: e.data.paused } } : l));
+      setLoad((l) =>
+        l.status === "ok"
+          ? { status: "ok", data: { ...l.data, paused: e.data.paused } }
+          : l,
+      );
       return refetchSoon();
     }
     if (e.type !== "progress") return refetchSoon();
     const p = e.data;
-    if (load.status !== "ok" || !load.data.downloads.some((d) => d.id === p.downloadId)) return refetchSoon();
+    if (
+      load.status !== "ok" ||
+      !load.data.downloads.some((d) => d.id === p.downloadId)
+    )
+      return refetchSoon();
     setLoad((l) =>
       l.status !== "ok"
         ? l
@@ -117,7 +170,17 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
             data: {
               ...l.data,
               downloads: l.data.downloads.map((d) =>
-                d.id === p.downloadId ? { ...d, state: p.state, percent: p.percent, bytesDone: p.bytesDone, bytesTotal: p.bytesTotal, bytesPerSecond: p.bytesPerSecond, stalled: p.state === "downloading" && d.stalled } : d,
+                d.id === p.downloadId
+                  ? {
+                      ...d,
+                      state: p.state,
+                      percent: p.percent,
+                      bytesDone: p.bytesDone,
+                      bytesTotal: p.bytesTotal,
+                      bytesPerSecond: p.bytesPerSecond,
+                      stalled: p.state === "downloading" && d.stalled,
+                    }
+                  : d,
               ),
             },
           },
@@ -134,12 +197,26 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       return next;
     });
 
-  const edit = (change: (d: Data) => Data) => setLoad((l) => (l.status === "ok" ? { status: "ok", data: change(l.data) } : l));
-  const replace = (changed: Download[]) => edit((d) => ({ ...d, downloads: d.downloads.map((x) => changed.find((c) => c.id === x.id) ?? x) }));
+  const edit = (change: (d: Data) => Data) =>
+    setLoad((l) =>
+      l.status === "ok" ? { status: "ok", data: change(l.data) } : l,
+    );
+  const replace = (changed: Download[]) =>
+    edit((d) => ({
+      ...d,
+      downloads: d.downloads.map(
+        (x) => changed.find((c) => c.id === x.id) ?? x,
+      ),
+    }));
 
   // A refusal puts back only the downloads the action touched (and the Pause all flag when it did), so a
   // live update to another row, or another action in flight, survives it.
-  const act = async (touch: Touch, optimistic: (d: Data) => Data, call: () => Promise<void>, again: () => void) => {
+  const act = async (
+    touch: Touch,
+    optimistic: (d: Data) => Data,
+    call: () => Promise<void>,
+    again: () => void,
+  ) => {
     const before = data.current;
     edit(optimistic);
     try {
@@ -147,29 +224,63 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     } catch (e) {
       if (before) edit((d) => restored(d, before, touch));
       refetch();
-      onToast(messageOf(e), { kind: "error", action: { label: "Try again", onClick: again } });
+      onToast(messageOf(e), {
+        kind: "error",
+        action: { label: "Try again", onClick: again },
+      });
     }
   };
 
-  const labelOf = (d: Download) => (d.episode ? `${d.episode.toUpperCase()} of ${d.titleName}` : d.titleName);
-  const gone = (ids: Set<string>) => (d: Data): Data => ({ ...d, downloads: d.downloads.filter((x) => !ids.has(x.id)) });
-  const held = (d: Download): Download => ({ ...d, state: "paused", stalled: false, bytesPerSecond: 0 });
-  const freed = (d: Download): Download => ({ ...d, state: d.percent > 0 ? "downloading" : "queued" });
-  const mapIds = (ids: Set<string>, to: (d: Download) => Download) => (d: Data): Data => ({ ...d, downloads: d.downloads.map((x) => (ids.has(x.id) ? to(x) : x)) });
+  const labelOf = (d: Download) =>
+    d.episode ? `${d.episode.toUpperCase()} of ${d.titleName}` : d.titleName;
+  const gone =
+    (ids: Set<string>) =>
+    (d: Data): Data => ({
+      ...d,
+      downloads: d.downloads.filter((x) => !ids.has(x.id)),
+    });
+  const held = (d: Download): Download => ({
+    ...d,
+    state: "paused",
+    stalled: false,
+    bytesPerSecond: 0,
+  });
+  const freed = (d: Download): Download => ({
+    ...d,
+    state: d.percent > 0 ? "downloading" : "queued",
+  });
+  const mapIds =
+    (ids: Set<string>, to: (d: Download) => Download) =>
+    (d: Data): Data => ({
+      ...d,
+      downloads: d.downloads.map((x) => (ids.has(x.id) ? to(x) : x)),
+    });
 
   const current = (id: string) => {
     const d = data.current;
-    return d ? groupsOf(d.downloads, d.waiting).find((g) => g.id === id) : undefined;
+    return d
+      ? groupsOf(d.downloads, d.waiting).find((g) => g.id === id)
+      : undefined;
   };
 
   const ops: Ops = {
     pause: function pause(d) {
       const ids = new Set([d.id]);
-      return void act({ ids }, mapIds(ids, held), async () => replace([await api.pauseDownload(d.id)]), () => pause(d));
+      return void act(
+        { ids },
+        mapIds(ids, held),
+        async () => replace([await api.pauseDownload(d.id)]),
+        () => pause(d),
+      );
     },
     resume: function resume(d) {
       const ids = new Set([d.id]);
-      return void act({ ids }, mapIds(ids, freed), async () => replace([await api.resumeDownload(d.id)]), () => resume(d));
+      return void act(
+        { ids },
+        mapIds(ids, freed),
+        async () => replace([await api.resumeDownload(d.id)]),
+        () => resume(d),
+      );
     },
     cancel: function cancel(d) {
       const ids = new Set([d.id]);
@@ -185,23 +296,39 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       );
     },
     pauseGroup: function pauseGroup(g) {
-      const ids = new Set(g.downloads.filter((d) => !settling(d) && pausable(d)).map((d) => d.id));
+      const ids = new Set(
+        g.downloads.filter((d) => !settling(d) && pausable(d)).map((d) => d.id),
+      );
       const again = () => {
         const now = current(g.id);
         if (now) pauseGroup(now);
       };
-      return void act({ ids }, mapIds(ids, held), async () => replace(await api.pauseTitleDownloads(g.id)), again);
+      return void act(
+        { ids },
+        mapIds(ids, held),
+        async () => replace(await api.pauseTitleDownloads(g.id)),
+        again,
+      );
     },
     resumeGroup: function resumeGroup(g) {
-      const ids = new Set(g.downloads.filter((d) => d.state === "paused").map((d) => d.id));
+      const ids = new Set(
+        g.downloads.filter((d) => d.state === "paused").map((d) => d.id),
+      );
       const again = () => {
         const now = current(g.id);
         if (now) resumeGroup(now);
       };
-      return void act({ ids }, mapIds(ids, freed), async () => replace(await api.resumeTitleDownloads(g.id)), again);
+      return void act(
+        { ids },
+        mapIds(ids, freed),
+        async () => replace(await api.resumeTitleDownloads(g.id)),
+        again,
+      );
     },
     cancelGroup: function cancelGroup(g) {
-      const ids = new Set(g.downloads.filter((d) => !settling(d)).map((d) => d.id));
+      const ids = new Set(
+        g.downloads.filter((d) => !settling(d)).map((d) => d.id),
+      );
       const again = () => {
         const now = current(g.id);
         if (now) cancelGroup(now);
@@ -211,7 +338,9 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
         gone(ids),
         async () => {
           await api.cancelTitleDownloads(g.id);
-          onToast(`Cancelled ${ids.size === 1 ? "the download" : `${ids.size} downloads`} of ${g.name}. Looking for other releases.`);
+          onToast(
+            `Cancelled ${ids.size === 1 ? "the download" : `${ids.size} downloads`} of ${g.name}. Looking for other releases.`,
+          );
           refetch();
         },
         again,
@@ -219,13 +348,32 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     },
   };
 
-  const settle = (queue: DownloadQueue) => edit((d) => ({ ...d, downloads: queue.downloads, paused: queue.paused }));
+  const settle = (queue: DownloadQueue) =>
+    edit((d) => ({ ...d, downloads: queue.downloads, paused: queue.paused }));
   const pauseAll = function pauseAll(): void {
-    const ids = new Set((data.current?.downloads ?? []).filter((d) => d.state === "downloading" || d.state === "caching").map((d) => d.id));
-    void act({ ids, flag: true }, (d) => ({ ...d, paused: true, downloads: mapIds(ids, held)(d).downloads }), async () => settle(await api.pauseAllDownloads()), pauseAll);
+    const ids = new Set(
+      (data.current?.downloads ?? [])
+        .filter((d) => d.state === "downloading" || d.state === "caching")
+        .map((d) => d.id),
+    );
+    void act(
+      { ids, flag: true },
+      (d) => ({
+        ...d,
+        paused: true,
+        downloads: mapIds(ids, held)(d).downloads,
+      }),
+      async () => settle(await api.pauseAllDownloads()),
+      pauseAll,
+    );
   };
   const resumeAll = function resumeAll(): void {
-    void act({ ids: new Set(), flag: true }, (d) => ({ ...d, paused: false }), async () => settle(await api.resumeAllDownloads()), resumeAll);
+    void act(
+      { ids: new Set(), flag: true },
+      (d) => ({ ...d, paused: false }),
+      async () => settle(await api.resumeAllDownloads()),
+      resumeAll,
+    );
   };
 
   const retry = async (h: HistoryEntry) => {
@@ -238,9 +386,15 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       onChanged(title);
       onToast(`Searching for “${h.titleName}” again.`);
       const data = await fetchAll();
-      setLoad((l) => ({ status: "ok", data: merged(l.status === "ok" ? l.data : undefined, data) }));
+      setLoad((l) => ({
+        status: "ok",
+        data: merged(l.status === "ok" ? l.data : undefined, data),
+      }));
     } catch (e) {
-      onToast(messageOf(e), { kind: "error", action: { label: "Try again", onClick: () => retry(h) } });
+      onToast(messageOf(e), {
+        kind: "error",
+        action: { label: "Try again", onClick: () => retry(h) },
+      });
     } finally {
       working.current = false;
       setRetrying(null);
@@ -257,7 +411,18 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       setLoad((l) => {
         if (l.status !== "ok" || l.data.next !== cursor) return l;
         const seen = new Set(l.data.history.map((h) => h.id));
-        return { status: "ok", data: { ...l.data, history: [...l.data.history, ...page.entries.filter((h) => !seen.has(h.id))], next: page.next, older: true } };
+        return {
+          status: "ok",
+          data: {
+            ...l.data,
+            history: [
+              ...l.data.history,
+              ...page.entries.filter((h) => !seen.has(h.id)),
+            ],
+            next: page.next,
+            older: true,
+          },
+        };
       });
     } catch (e) {
       setError(messageOf(e));
@@ -295,26 +460,48 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   if (groups.length === 0 && history.length === 0 && !paused) {
     return (
       <Page heading="Activity" onClose={onClose} className="page-activity">
-        <EmptyState fit="page">Nothing is happening yet. Downloads, searches and what they found will show up here.</EmptyState>
+        <EmptyState fit="page">
+          Nothing is happening yet. Downloads, searches and what they found will
+          show up here.
+        </EmptyState>
       </Page>
     );
   }
   const summary = summaryOf({
-    downloading: downloads.filter((d) => d.state !== "queued" && d.state !== "paused").length,
+    downloading: downloads.filter(
+      (d) => d.state !== "queued" && d.state !== "paused",
+    ).length,
     paused: downloads.filter((d) => d.state === "paused").length,
     allPaused: paused,
     waiting: groups.reduce((n, g) => n + g.waiting, 0),
     retryable: history.filter((h) => h.retryable).length,
   });
-  const card = (g: Group) => <GroupCard key={g.id} api={api} g={g} paused={paused} open={open.has(g.id)} onToggle={() => toggle(g.id)} ops={ops} />;
+  const card = (g: Group) => (
+    <GroupCard
+      key={g.id}
+      api={api}
+      g={g}
+      paused={paused}
+      open={open.has(g.id)}
+      onToggle={() => toggle(g.id)}
+      ops={ops}
+    />
+  );
   return (
     <Page heading="Activity" onClose={onClose} className="page-activity">
       <p className="board-sum">{summary}</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="board-cols">
         <div className="board-main">
-          <section className="section board-section" aria-labelledby="act-downloading">
-            <PauseAll paused={paused} onPauseAll={pauseAll} onResumeAll={resumeAll}>
+          <section
+            className="section board-section"
+            aria-labelledby="act-downloading"
+          >
+            <PauseAll
+              paused={paused}
+              onPauseAll={pauseAll}
+              onResumeAll={resumeAll}
+            >
               {going.length === 0 ? (
                 <Notice tone="quiet">Nothing is downloading.</Notice>
               ) : (
@@ -325,21 +512,37 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
             </PauseAll>
           </section>
           {waiting.length > 0 && (
-            <section className="section board-section" aria-labelledby="act-waiting">
+            <section
+              className="section board-section"
+              aria-labelledby="act-waiting"
+            >
               <h2 id="act-waiting">Waiting</h2>
-              <p className="board-hint">Queued behind a download, or searching for a release.</p>
+              <p className="board-hint">
+                Queued behind a download, or searching for a release.
+              </p>
               <ul className="groups" aria-label="Waiting">
                 {waiting.map(card)}
               </ul>
             </section>
           )}
         </div>
-        <section className="section board-section" aria-labelledby="act-history">
+        <section
+          className="section board-section"
+          aria-labelledby="act-history"
+        >
           <h2 id="act-history">History</h2>
           <p className="board-hint">What finished and what failed.</p>
-          {history.length === 0 ? <Notice tone="quiet">Nothing has happened yet.</Notice> : <Timeline entries={history} retrying={retrying} onRetry={retry} />}
+          {history.length === 0 ? (
+            <Notice tone="quiet">Nothing has happened yet.</Notice>
+          ) : (
+            <Timeline entries={history} retrying={retrying} onRetry={retry} />
+          )}
           {load.data.next && (
-            <button type="button" className="link-btn more" onClick={() => loadOlder(load.data.next as string)}>
+            <button
+              type="button"
+              className="link-btn more"
+              onClick={() => loadOlder(load.data.next as string)}
+            >
               Show older
             </button>
           )}
