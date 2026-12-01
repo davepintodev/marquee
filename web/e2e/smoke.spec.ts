@@ -282,6 +282,7 @@ for (const s of screens.slice(0, 2)) {
     const legend = page.getByRole("group", { name: "What the bar colours mean" });
     const squares = legend.getByRole("button");
     await expect(squares).toHaveCount(4);
+    await expect(squares.first()).toHaveCSS("cursor", "pointer");
     await expect(legend.getByRole("button", { name: "Caching" })).toHaveCount(0);
     const tabs = page.getByRole("group", { name: "Filter the library" });
     const health = await page.locator(".nav-link", { hasText: "Health" }).boundingBox();
