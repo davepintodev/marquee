@@ -183,7 +183,7 @@ func New(opts Options) *Fake {
 	load("about.json", &f.aboutBy)
 	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")
-	f.settings = newSettings()
+	f.settings = newSettings(f.profileTitles)
 	if opts.TorBox {
 		f.health = withTorBoxCheck(f.health)
 	}

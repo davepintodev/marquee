@@ -190,6 +190,13 @@ func (a *api) addTitle(w http.ResponseWriter, r *http.Request) {
 	}
 	n := catalog.NewTitleFromTMDB(d)
 	n.Profile, n.Monitor = profile, monitor
+	if profile != "" {
+		defer a.holdProfiles()()
+		if !a.knownProfile(profile) {
+			fail(w, http.StatusBadRequest, "profile must be the name of a profile from GET /api/profiles")
+			return
+		}
+	}
 	t, created, err := a.Catalog.Add(r.Context(), n)
 	if err != nil {
 		a.internal(w, r, err)
@@ -226,6 +233,7 @@ func (a *api) updateTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p catalog.Patch
+	held := false
 	for k, v := range raw {
 		switch k {
 		case "monitored":
@@ -238,6 +246,10 @@ func (a *api) updateTitle(w http.ResponseWriter, r *http.Request) {
 		case "profile":
 			name := ""
 			if !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+				if !held {
+					held = true
+					defer a.holdProfiles()()
+				}
 				if err := json.Unmarshal(v, &name); err != nil || !a.knownProfile(name) {
 					fail(w, http.StatusBadRequest, "profile must be the name of a profile from GET /api/profiles, or null")
 					return

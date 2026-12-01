@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/davepintodev/marquee/internal/config"
 	"github.com/davepintodev/marquee/internal/settings"
 )
 
@@ -16,6 +17,11 @@ import (
 type Settings interface {
 	List() []settings.Entry
 	Save(ctx context.Context, patch map[string]any) error
+	CreateProfile(ctx context.Context, name string, p config.Profile) error
+	UpdateProfile(ctx context.Context, name string, p config.Profile) error
+	DeleteProfile(ctx context.Context, name string) error
+	// HoldProfiles keeps a profile from being deleted until release is called.
+	HoldProfiles() (release func())
 }
 
 func (a *api) getSettings(w http.ResponseWriter, _ *http.Request) {

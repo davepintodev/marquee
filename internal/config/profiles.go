@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Profile is a named quality and format rule set. A release whose quality
@@ -91,13 +93,57 @@ func DefaultProfile() Profile {
 	}
 }
 
-func (p Profile) validate(name string) error {
+// ProfileProblem is one thing wrong with a profile. Field is the name in
+// the config file, such as size_limits.min_mb.
+type ProfileProblem struct {
+	Field, Message string
+}
+
+// APIField is the field as the HTTP API names it, such as sizeLimits.minMb.
+func (p ProfileProblem) APIField() string {
+	parts := strings.Split(p.Field, ".")
+	for i, part := range parts {
+		words := strings.Split(part, "_")
+		for j := 1; j < len(words); j++ {
+			words[j] = strings.ToUpper(words[j][:1]) + words[j][1:]
+		}
+		parts[i] = strings.Join(words, "")
+	}
+	return strings.Join(parts, ".")
+}
+
+// maxProfileName bounds a profile's name so it stays readable and fits a URL.
+const maxProfileName = 64
+
+// CheckProfileName says what is wrong with a name given to a profile
+// saved through the API; the empty string means it is fine.
+func CheckProfileName(name string) string {
+	switch {
+	case strings.TrimSpace(name) == "":
+		return "needs a name"
+	case name != strings.TrimSpace(name):
+		return "must not start or end with a space"
+	case utf8.RuneCountInString(name) > maxProfileName:
+		return fmt.Sprintf("must be at most %d characters", maxProfileName)
+	case strings.ContainsFunc(name, func(r rune) bool { return r == '/' || unicode.IsControl(r) }):
+		return "must not contain a slash or a control character"
+	}
+	return ""
+}
+
+// Normalize returns the profile with its language codes in canonical form
+// and without repeats, or everything that is wrong with it.
+func (p Profile) Normalize() (Profile, []ProfileProblem) {
+	var out []ProfileProblem
+	add := func(field, format string, args ...any) {
+		out = append(out, ProfileProblem{field, fmt.Sprintf(format, args...)})
+	}
 	if len(p.Qualities) == 0 {
-		return fmt.Errorf("profiles.%s.qualities: needs at least one quality", name)
+		add("qualities", "needs at least one quality")
 	}
 	for _, q := range p.Qualities {
 		if !slices.Contains(qualityTiers, q) {
-			return fmt.Errorf("profiles.%s.qualities: unknown quality %q (one of %s)", name, q, strings.Join(qualityTiers, ", "))
+			add("qualities", "unknown quality %q (one of %s)", q, strings.Join(qualityTiers, ", "))
 		}
 	}
 	for _, list := range []struct {
@@ -106,26 +152,30 @@ func (p Profile) validate(name string) error {
 	}{{"reject", p.Reject}, {"prefer", p.Prefer}} {
 		for _, t := range list.tags {
 			if !slices.Contains(formatTags, t) {
-				return fmt.Errorf("profiles.%s.%s: unknown tag %q (one of %s)", name, list.field, t, strings.Join(formatTags, ", "))
+				add(list.field, "unknown tag %q (one of %s)", t, strings.Join(formatTags, ", "))
 			}
 		}
 	}
 	l := p.SizeLimits
 	switch {
 	case l.MinMB < 0:
-		return fmt.Errorf("profiles.%s.size_limits.min_mb: must not be negative", name)
+		add("size_limits.min_mb", "must not be negative")
 	case l.MaxMB < 0:
-		return fmt.Errorf("profiles.%s.size_limits.max_mb: must not be negative", name)
+		add("size_limits.max_mb", "must not be negative")
 	case l.MinMB > 0 && l.MaxMB > 0 && l.MinMB > l.MaxMB:
-		return fmt.Errorf("profiles.%s.size_limits: min_mb (%d) is above max_mb (%d)", name, l.MinMB, l.MaxMB)
+		add("size_limits", "min_mb (%d) is above max_mb (%d)", l.MinMB, l.MaxMB)
 	}
-	return nil
+	var err error
+	if p.AudioLanguages, err = normalizeLanguages(p.AudioLanguages); err != nil {
+		add("audio_languages", "%s", err)
+	}
+	if p.SubtitleLanguages, err = normalizeLanguages(p.SubtitleLanguages); err != nil {
+		add("subtitle_languages", "%s", err)
+	}
+	return p, out
 }
 
 func resolveProfiles(c *Config, movie, series string) error {
-	if len(c.Profiles) == 0 {
-		c.Profiles = map[string]Profile{DefaultProfileName: DefaultProfile()}
-	}
 	names := make([]string, 0, len(c.Profiles))
 	for n := range c.Profiles {
 		names = append(names, n)
@@ -135,16 +185,9 @@ func resolveProfiles(c *Config, movie, series string) error {
 		if n == "" {
 			return fmt.Errorf("profiles: a profile needs a non-empty name")
 		}
-		p := c.Profiles[n]
-		if err := p.validate(n); err != nil {
-			return err
-		}
-		var err error
-		if p.AudioLanguages, err = normalizeLanguages(n, "audio_languages", p.AudioLanguages); err != nil {
-			return err
-		}
-		if p.SubtitleLanguages, err = normalizeLanguages(n, "subtitle_languages", p.SubtitleLanguages); err != nil {
-			return err
+		p, problems := c.Profiles[n].Normalize()
+		if len(problems) > 0 {
+			return fmt.Errorf("profiles.%s.%s: %s", n, problems[0].Field, problems[0].Message)
 		}
 		c.Profiles[n] = p
 	}
@@ -170,14 +213,16 @@ func resolveProfiles(c *Config, movie, series string) error {
 // ProfileSet is the profiles a running marquee knows and which one each
 // kind of title uses when it names none.
 type ProfileSet struct {
-	Profiles      map[string]Profile
+	Profiles map[string]Profile
+	// Sources says where each profile comes from; a name missing from it is built in.
+	Sources       map[string]Source
 	DefaultMovie  string
 	DefaultSeries string
 }
 
 // ProfileSet returns the profiles the config defines.
 func (c Config) ProfileSet() ProfileSet {
-	return ProfileSet{Profiles: c.Profiles, DefaultMovie: c.DefaultMovieProfile, DefaultSeries: c.DefaultSeriesProfile}
+	return ProfileSet{Profiles: c.Profiles, Sources: c.ProfileSources, DefaultMovie: c.DefaultMovieProfile, DefaultSeries: c.DefaultSeriesProfile}
 }
 
 // Names lists the profile names in alphabetical order.
@@ -219,4 +264,19 @@ func (s ProfileSet) Resolve(kind, name string) (p Profile, resolved string, fell
 		return p, resolved, fellBack
 	}
 	return DefaultProfile(), DefaultProfileName, fellBack
+}
+
+// Usage counts the titles that use each profile, given how many titles of
+// each kind name each profile (the empty name is a title that names none).
+// A title takes the default of its kind when it names none, or names one
+// that is gone.
+func (s ProfileSet) Usage(movies, series map[string]int) map[string]int {
+	out := map[string]int{}
+	for kind, counts := range map[string]map[string]int{"movie": movies, "series": series} {
+		for name, n := range counts {
+			_, resolved, _ := s.Resolve(kind, name)
+			out[resolved] += n
+		}
+	}
+	return out
 }

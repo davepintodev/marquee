@@ -1,48 +1,115 @@
 package httpapi
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/settings"
 )
 
-type profileJSON struct {
-	Name       string   `json:"name"`
-	Qualities  []string `json:"qualities"`
-	Reject     []string `json:"reject"`
-	Prefer     []string `json:"prefer"`
-	SizeLimits struct {
-		MinMB int64 `json:"minMb"`
-		MaxMB int64 `json:"maxMb"`
-	} `json:"sizeLimits"`
+func (a *api) listProfiles(w http.ResponseWriter, r *http.Request) {
+	view, err := a.profilesView(r)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
-func nonNil(xs []string) []string {
-	if xs == nil {
-		return []string{}
+func (a *api) profilesView(r *http.Request) (settings.ProfilesView, error) {
+	movies, series, err := a.Catalog.ProfileTitles(r.Context())
+	if err != nil {
+		return settings.ProfilesView{}, err
 	}
-	return xs
+	return settings.ViewProfiles(a.lv().Profiles, movies, series), nil
 }
 
-func (a *api) listProfiles(w http.ResponseWriter, _ *http.Request) {
-	ps := a.lv().Profiles
-	out := struct {
-		Profiles             []profileJSON `json:"profiles"`
-		DefaultMovieProfile  string        `json:"defaultMovieProfile"`
-		DefaultSeriesProfile string        `json:"defaultSeriesProfile"`
-	}{
-		Profiles:             []profileJSON{},
-		DefaultMovieProfile:  ps.Default("movie"),
-		DefaultSeriesProfile: ps.Default("series"),
+func (a *api) createProfile(w http.ResponseWriter, r *http.Request) {
+	a.saveProfile(w, r, "", true)
+}
+
+func (a *api) updateProfile(w http.ResponseWriter, r *http.Request) {
+	a.saveProfile(w, r, r.PathValue("name"), false)
+}
+
+func (a *api) saveProfile(w http.ResponseWriter, r *http.Request, pathName string, create bool) {
+	if a.Settings == nil {
+		fail(w, http.StatusNotImplemented, "settings are not available")
+		return
 	}
-	for _, name := range ps.Names() {
-		p := ps.Profiles[name]
-		j := profileJSON{Name: name, Qualities: nonNil(p.Qualities), Reject: nonNil(p.Reject), Prefer: nonNil(p.Prefer)}
-		j.SizeLimits.MinMB, j.SizeLimits.MaxMB = p.SizeLimits.MinMB, p.SizeLimits.MaxMB
-		out.Profiles = append(out.Profiles, j)
+	name, p, err := settings.DecodeProfile(r.Body, create)
+	if err == nil {
+		if create {
+			err = a.Settings.CreateProfile(r.Context(), name, p)
+		} else {
+			name = pathName
+			err = a.Settings.UpdateProfile(r.Context(), name, p)
+		}
 	}
-	writeJSON(w, http.StatusOK, out)
+	if !a.profileOK(w, r, name, err) {
+		return
+	}
+	view, err := a.profilesView(r)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if create {
+		status = http.StatusCreated
+	}
+	for _, p := range view.Profiles {
+		if p.Name == name {
+			writeJSON(w, status, p)
+			return
+		}
+	}
+	a.internal(w, r, errors.New("a saved profile is missing from the list"))
+}
+
+func (a *api) deleteProfile(w http.ResponseWriter, r *http.Request) {
+	if a.Settings == nil {
+		fail(w, http.StatusNotImplemented, "settings are not available")
+		return
+	}
+	name := r.PathValue("name")
+	if a.profileOK(w, r, name, a.Settings.DeleteProfile(r.Context(), name)) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (a *api) holdProfiles() (release func()) {
+	if a.Settings == nil {
+		return func() {}
+	}
+	return a.Settings.HoldProfiles()
+}
+
+func (a *api) profileOK(w http.ResponseWriter, r *http.Request, name string, err error) bool {
+	var invalid *settings.ValidationError
+	var conflict *settings.ProfileConflict
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &invalid):
+		fails := make([]failureJSON, 0, len(invalid.Failures))
+		for _, f := range invalid.Failures {
+			fails = append(fails, failureJSON{f.Key, f.Message})
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": invalid.Error(), "failures": fails})
+	case errors.Is(err, settings.ErrProfileNotFound):
+		fail(w, http.StatusNotFound, "no such profile")
+	case errors.Is(err, settings.ErrProfileExists):
+		fail(w, http.StatusConflict, fmt.Sprintf("a profile named %q already exists; edit it instead", name))
+	case errors.As(err, &conflict):
+		fail(w, http.StatusConflict, conflict.Reason)
+	default:
+		a.internal(w, r, err)
+	}
+	return false
 }
 
 // profileFor is the profile a title is judged by and the name the owner
@@ -61,4 +128,11 @@ func (a *api) profileFor(t catalog.Title) (config.Profile, string) {
 func (a *api) knownProfile(name string) bool {
 	_, ok := a.lv().Profiles.Profiles[name]
 	return ok
+}
+
+func nonNil(xs []string) []string {
+	if xs == nil {
+		return []string{}
+	}
+	return xs
 }

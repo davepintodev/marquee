@@ -59,7 +59,11 @@ paths:
     get:
       tags: [titles]
       operationId: listProfiles
-      summary: The quality profiles from the config file, and which one each kind of title uses by default.
+      summary: The quality profiles, where each comes from and how many titles use it, and which one each kind of title uses by default.
+      description: >-
+        A profile saved through this API beats a config file profile of the
+        same name, which beats the built-in one. The built-in `default`
+        profile exists only while the config file defines no profiles.
       responses:
         "200":
           description: Profiles by name, and the default of each kind.
@@ -67,6 +71,87 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Profiles" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [titles]
+      operationId: createProfile
+      summary: Add a profile.
+      description: >-
+        The profile is checked with the checks startup makes and saved, and
+        the next search or grab of a title that uses it applies it, without a
+        restart. A refused profile answers 400 naming every failing field and
+        stores nothing. A name that is already taken, by a saved, file or
+        built-in profile, answers 409; edit it with `PUT` instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileCreate" }
+      responses:
+        "201":
+          description: The profile as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400":
+          description: Nothing was saved. `failures` names every field that was refused and why.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/profiles/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    put:
+      tags: [titles]
+      operationId: updateProfile
+      summary: Replace a profile with the one in the body.
+      description: >-
+        Saving a profile that comes from the config file or is built in saves
+        a profile of the same name that beats it. Editing a profile changes
+        only later searches and grabs: no title is searched again and no file
+        is replaced, because marquee never upgrades files by itself. A
+        refused profile answers 400 naming every failing field and changes
+        nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileFields" }
+      responses:
+        "200":
+          description: The profile as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400":
+          description: Nothing was saved. `failures` names every field that was refused and why.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [titles]
+      operationId: deleteProfile
+      summary: Delete a saved profile.
+      description: >-
+        Only a saved profile can be deleted. When a file or built-in profile
+        of the same name lies under it, that one applies again and the name
+        stays. Otherwise a profile that a title names, or that is the default
+        of movies or series, answers 409 saying why and stays; so does one
+        that comes from the config file or is built in.
+      responses:
+        "204": { description: The saved profile is gone. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/settings:
     get:
       tags: [settings]
@@ -1001,6 +1086,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The request conflicts with how things stand; the error says why and nothing changed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
       description: An API token is required and was missing or wrong.
       content:
@@ -1067,7 +1157,7 @@ components:
                 type: array
                 items: { $ref: "#/components/schemas/Download" }
     NotFound:
-      description: No such title, episode, release, download or entry.
+      description: No such title, episode, release, download, profile or entry.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -1337,13 +1427,65 @@ components:
           anyOf:
             - { type: string, minLength: 1 }
             - { type: "null" }
+    ProfileFields:
+      type: object
+      description: >
+        What a profile holds. A release whose quality is not in `qualities`,
+        that carries a `reject` tag, whose size is outside `sizeLimits`, or
+        whose audio is in none of `audioLanguages` is dropped from automatic
+        search.
+      required: [qualities]
+      properties:
+        qualities:
+          type: array
+          description: Canonical quality names such as `WEBDL-1080p`, best first. At least one.
+          minItems: 1
+          items: { type: string }
+        reject:
+          type: array
+          description: Format tags that are never downloaded automatically, such as `truehd` or `dv-p7`.
+          items: { type: string }
+        prefer:
+          type: array
+          description: Format tags that rank a release higher within one quality, most wanted first.
+          items: { type: string }
+        sizeLimits:
+          type: object
+          description: Zero means no limit.
+          properties:
+            minMb: { type: integer, minimum: 0 }
+            maxMb: { type: integer, minimum: 0 }
+        audioLanguages:
+          type: array
+          description: >-
+            ISO 639-1 codes with an optional region, such as `en` or `es-419`;
+            a release's audio must include one. Empty means English.
+          items: { type: string }
+        subtitleLanguages:
+          type: array
+          description: The same codes, best first. They only rank; a release with one of them beats an otherwise equal one. Empty means no preference.
+          items: { type: string }
+    ProfileCreate:
+      allOf:
+        - type: object
+          required: [name]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 64, description: "Not blank, no slash." }
+        - $ref: "#/components/schemas/ProfileFields"
+    ProfileSource:
+      type: string
+      description: >-
+        `saved` was saved through this API, `file` comes from the config file,
+        `default` is the built-in profile.
+      enum: [saved, file, default]
     Profile:
       type: object
       description: >
-        A named rule set from the config file. A release whose quality is not
-        in `qualities`, that carries a `reject` tag, or whose size is outside
-        `sizeLimits` is dropped from automatic search as `profile_rejected`.
-      required: [name, qualities, reject, prefer, sizeLimits]
+        A named rule set. A release whose quality is not in `qualities`, that
+        carries a `reject` tag, whose size is outside `sizeLimits`, or whose
+        audio is in none of `audioLanguages` is dropped from automatic search
+        as `profile_rejected` or `audio_language`.
+      required: [name, qualities, reject, prefer, sizeLimits, audioLanguages, subtitleLanguages, source, isDefault, titles]
       properties:
         name: { type: string }
         qualities:
@@ -1365,6 +1507,33 @@ components:
           properties:
             minMb: { type: integer, minimum: 0 }
             maxMb: { type: integer, minimum: 0 }
+        audioLanguages:
+          type: array
+          description: Codes a release's audio must include one of; empty means English.
+          items: { type: string }
+        subtitleLanguages:
+          type: array
+          description: Codes that rank a release higher, best first; empty means no preference.
+          items: { type: string }
+        source: { $ref: "#/components/schemas/ProfileSource" }
+        isDefault: { type: boolean, description: "The profile is the default of movies, series or both." }
+        titles:
+          type: integer
+          minimum: 0
+          description: Titles that use it, by naming it or by taking the default of their kind.
+    ProfileError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: A plain-language reason naming each failing field. }
+        failures:
+          type: array
+          items:
+            type: object
+            required: [key, message]
+            properties:
+              key: { type: string, description: "The field, such as `qualities` or `sizeLimits.minMb`." }
+              message: { type: string }
     Profiles:
       type: object
       required: [profiles, defaultMovieProfile, defaultSeriesProfile]

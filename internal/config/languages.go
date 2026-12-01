@@ -78,7 +78,7 @@ func LanguageIndex(wants, have []string) int {
 	return -1
 }
 
-func normalizeLanguages(name, field string, in []string) ([]string, error) {
+func normalizeLanguages(in []string) ([]string, error) {
 	if in == nil {
 		return nil, nil
 	}
@@ -86,7 +86,7 @@ func normalizeLanguages(name, field string, in []string) ([]string, error) {
 	for _, c := range in {
 		n, ok := NormalizeLanguage(c)
 		if !ok {
-			return nil, fmt.Errorf("profiles.%s.%s: unknown language %q (an ISO 639-1 code such as en or es, with an optional region such as es-419 or pt-BR)", name, field, c)
+			return nil, fmt.Errorf("unknown language %q (an ISO 639-1 code such as en or es, with an optional region such as es-419 or pt-BR)", c)
 		}
 		if !slices.Contains(out, n) {
 			out = append(out, n)

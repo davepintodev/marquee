@@ -76,6 +76,9 @@ var calls = map[string]call{
 	"getImage":             {"GET", "/api/images/poster/movie-438631", "", 200},
 	"getHealth":            {"GET", "/api/health", "", 200},
 	"listProfiles":         {"GET", "/api/profiles", "", 200},
+	"createProfile":        {"POST", "/api/profiles", `{"name":"kids","qualities":["WEBDL-1080p","WEBDL-720p"],"reject":["truehd"],"sizeLimits":{"minMb":0,"maxMb":8000},"audioLanguages":["en","es"]}`, 201},
+	"updateProfile":        {"PUT", "/api/profiles/everything", `{"qualities":["WEBDL-2160p","WEBDL-1080p"],"prefer":["dd+"]}`, 200},
+	"deleteProfile":        {"DELETE", "/api/profiles/default", "", 409},
 	"getSettings":          {"GET", "/api/settings", "", 200},
 	"updateSettings":       {"PATCH", "/api/settings", `{"rescan_interval":"15m","jellyfin_url":"http://jellyfin.example.test:8096"}`, 200},
 	"getTitleAbout":        {"GET", "/api/titles/series-95396/about", "", 200},
@@ -234,7 +237,7 @@ func TestMissingResourcesAnswerWithTheContractsError(t *testing.T) {
 		"series-1408", "series-1", "movie-693134", "movie-1", "movie-13187", "movie-1",
 		"movie-329865", "movie-1", "movie-335984", "movie-1", "movie-438631", "movie-1", "movie-687163", "movie-1",
 		"h-failed-stalled", "h-none", "rel-movie-1", "rel-none", "series-95396", "series-1", "people/9", "people/8",
-		"dl-1", "dl-none", "dl-3", "dl-none", "S01E03E04", "S09E99",
+		"dl-1", "dl-none", "dl-3", "dl-none", "S01E03E04", "S09E99", "/profiles/everything", "/profiles/ghost", "/profiles/default", "/profiles/ghost",
 	)
 	for path, item := range doc.Paths.Map() {
 		for _, op := range item.Operations() {
