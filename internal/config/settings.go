@@ -181,12 +181,33 @@ func (b Base) Inspect(saved map[string]string) []Resolved {
 	return out
 }
 
-// Profiles are the profiles the config file defines; none means the built-in default.
-func (b Base) Profiles() map[string]Profile {
+// layeredProfiles merges the profiles by precedence, saved over file over
+// built in, and says where each one comes from. The built-in profile is
+// there only when the file defines none.
+func (b Base) layeredProfiles() (map[string]Profile, map[string]Source) {
+	all := make(map[string]Profile, len(b.profiles)+len(b.saved)+1)
+	sources := make(map[string]Source, len(b.profiles)+len(b.saved)+1)
 	if len(b.profiles) == 0 {
-		return map[string]Profile{DefaultProfileName: DefaultProfile()}
+		all[DefaultProfileName] = DefaultProfile()
+		sources[DefaultProfileName] = SourceDefault
 	}
-	return b.profiles
+	for n, p := range b.profiles {
+		all[n], sources[n] = p, SourceFile
+	}
+	for n, p := range b.saved {
+		all[n], sources[n] = p, SourceSaved
+	}
+	return all, sources
+}
+
+// DefinesProfile says whether a profile of this name exists below the saved
+// ones: in the file, or built in when the file has none.
+func (b Base) DefinesProfile(name string) bool {
+	if len(b.profiles) == 0 {
+		return name == DefaultProfileName
+	}
+	_, ok := b.profiles[name]
+	return ok
 }
 
 // Resolve builds the configuration with the precedence environment, saved,
@@ -237,20 +258,12 @@ func (b Base) Resolve(saved map[string]string) (Config, error) {
 		TorBoxStallTimeout:     stall,
 		TorBoxMaxLifetime:      lifetime,
 		TorBoxDeleteOnComplete: deleteDone,
-		Profiles:               cloneProfiles(b.profiles),
 	}
+	c.Profiles, c.ProfileSources = b.layeredProfiles()
 	if err := resolveProfiles(&c, v["default_movie_profile"], v["default_series_profile"]); err != nil {
 		return Config{}, err
 	}
 	return c, nil
-}
-
-func cloneProfiles(in map[string]Profile) map[string]Profile {
-	out := make(map[string]Profile, len(in))
-	for k, p := range in {
-		out[k] = p
-	}
-	return out
 }
 
 // NewBase builds a Base from values given directly: env is what the

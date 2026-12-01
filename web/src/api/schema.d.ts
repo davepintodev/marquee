@@ -45,11 +45,44 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The quality profiles from the config file, and which one each kind of title uses by default. */
+        /**
+         * The quality profiles, where each comes from and how many titles use it, and which one each kind of title uses by default.
+         * @description A profile saved through this API beats a config file profile of the same name, which beats the built-in one. The built-in `default` profile exists only while the config file defines no profiles.
+         */
         get: operations["listProfiles"];
         put?: never;
-        post?: never;
+        /**
+         * Add a profile.
+         * @description The profile is checked with the checks startup makes and saved, and the next search or grab of a title that uses it applies it, without a restart. A refused profile answers 400 naming every failing field and stores nothing. A name that is already taken, by a saved, file or built-in profile, answers 409; edit it with `PUT` instead.
+         */
+        post: operations["createProfile"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profiles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a profile with the one in the body.
+         * @description Saving a profile that comes from the config file or is built in saves a profile of the same name that beats it. Editing a profile changes only later searches and grabs: no title is searched again and no file is replaced, because marquee never upgrades files by itself. A refused profile answers 400 naming every failing field and changes nothing.
+         */
+        put: operations["updateProfile"];
+        post?: never;
+        /**
+         * Delete a saved profile.
+         * @description Only a saved profile can be deleted. When a file or built-in profile of the same name lies under it, that one applies again and the name stays. Otherwise a profile that a title names, or that is the default of movies or series, answers 409 saying why and stays; so does one that comes from the config file or is built in.
+         */
+        delete: operations["deleteProfile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -946,7 +979,34 @@ export interface components {
             /** @description A profile name from `GET /api/profiles`, or null to use the default of the title's kind. An unknown name answers 400. */
             profile?: string | null;
         };
-        /** @description A named rule set from the config file. A release whose quality is not in `qualities`, that carries a `reject` tag, or whose size is outside `sizeLimits` is dropped from automatic search as `profile_rejected`. */
+        /** @description What a profile holds. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, or whose audio is in none of `audioLanguages` is dropped from automatic search. */
+        ProfileFields: {
+            /** @description Canonical quality names such as `WEBDL-1080p`, best first. At least one. */
+            qualities: string[];
+            /** @description Format tags that are never downloaded automatically, such as `truehd` or `dv-p7`. */
+            reject?: string[];
+            /** @description Format tags that rank a release higher within one quality, most wanted first. */
+            prefer?: string[];
+            /** @description Zero means no limit. */
+            sizeLimits?: {
+                minMb?: number;
+                maxMb?: number;
+            };
+            /** @description ISO 639-1 codes with an optional region, such as `en` or `es-419`; a release's audio must include one. Empty means English. */
+            audioLanguages?: string[];
+            /** @description The same codes, best first. They only rank; a release with one of them beats an otherwise equal one. Empty means no preference. */
+            subtitleLanguages?: string[];
+        };
+        ProfileCreate: {
+            /** @description Not blank, no slash. */
+            name: string;
+        } & components["schemas"]["ProfileFields"];
+        /**
+         * @description `saved` was saved through this API, `file` comes from the config file, `default` is the built-in profile.
+         * @enum {string}
+         */
+        ProfileSource: "saved" | "file" | "default";
+        /** @description A named rule set. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, or whose audio is in none of `audioLanguages` is dropped from automatic search as `profile_rejected` or `audio_language`. */
         Profile: {
             name: string;
             /** @description Canonical quality names such as `WEBDL-1080p`, best first. */
@@ -960,6 +1020,24 @@ export interface components {
                 minMb: number;
                 maxMb: number;
             };
+            /** @description Codes a release's audio must include one of; empty means English. */
+            audioLanguages: string[];
+            /** @description Codes that rank a release higher, best first; empty means no preference. */
+            subtitleLanguages: string[];
+            source: components["schemas"]["ProfileSource"];
+            /** @description The profile is the default of movies, series or both. */
+            isDefault: boolean;
+            /** @description Titles that use it, by naming it or by taking the default of their kind. */
+            titles: number;
+        };
+        ProfileError: {
+            /** @description A plain-language reason naming each failing field. */
+            error: string;
+            failures?: {
+                /** @description The field, such as `qualities` or `sizeLimits.minMb`. */
+                key: string;
+                message: string;
+            }[];
         };
         Profiles: {
             /** @description Alphabetical by name. */
@@ -1184,6 +1262,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description The request conflicts with how things stand; the error says why and nothing changed. */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description An API token is required and was missing or wrong. */
         Unauthorized: {
             headers: {
@@ -1280,7 +1367,7 @@ export interface components {
                 };
             };
         };
-        /** @description No such title, episode, release, download or entry. */
+        /** @description No such title, episode, release, download, profile or entry. */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -1367,6 +1454,104 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    createProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileCreate"];
+            };
+        };
+        responses: {
+            /** @description The profile as saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Nothing was saved. `failures` names every field that was refused and why. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileFields"];
+            };
+        };
+        responses: {
+            /** @description The profile as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Nothing was saved. `failures` names every field that was refused and why. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved profile is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
         };
     };
     getSettings: {

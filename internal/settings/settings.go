@@ -21,6 +21,12 @@ import (
 type Store interface {
 	Settings(ctx context.Context) (map[string]string, error)
 	SaveSettings(ctx context.Context, set map[string]string, drop []string) error
+	SavedProfiles(ctx context.Context) (map[string]config.Profile, error)
+	SaveProfile(ctx context.Context, name string, p config.Profile) error
+	DeleteProfile(ctx context.Context, name string) error
+	// ProfileTitles counts titles by the profile they name, movies and series
+	// apart; the empty name counts those that name none.
+	ProfileTitles(ctx context.Context) (movies, series map[string]int, err error)
 }
 
 // Failure is one setting a save refused, with a reason that never quotes a value.
@@ -79,8 +85,13 @@ type Manager struct {
 }
 
 type state struct {
-	cfg   config.Config
-	saved map[string]string
+	cfg      config.Config
+	saved    map[string]string
+	profiles map[string]config.Profile
+}
+
+func (m *Manager) resolve(saved map[string]string, profiles map[string]config.Profile) (config.Config, error) {
+	return m.base.WithSavedProfiles(profiles).Resolve(saved)
 }
 
 // New reads the saved values and resolves the configuration from them.
@@ -89,12 +100,16 @@ func New(ctx context.Context, base config.Base, store Store) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := base.Resolve(saved)
+	profiles, err := store.SavedProfiles(ctx)
 	if err != nil {
 		return nil, err
 	}
 	m := &Manager{base: base, store: store}
-	m.state.Store(&state{cfg: cfg, saved: saved})
+	cfg, err := m.resolve(saved, profiles)
+	if err != nil {
+		return nil, err
+	}
+	m.state.Store(&state{cfg: cfg, saved: saved, profiles: profiles})
 	return m, nil
 }
 
@@ -231,14 +246,14 @@ func (m *Manager) Save(ctx context.Context, patch map[string]any) error {
 	for _, k := range drop {
 		delete(next, k)
 	}
-	cfg, err := m.base.Resolve(next)
+	cfg, err := m.resolve(next, st.profiles)
 	if err != nil {
 		return &ValidationError{Failures: []Failure{{Message: err.Error()}}}
 	}
 	if err := m.store.SaveSettings(ctx, set, drop); err != nil {
 		return err
 	}
-	m.state.Store(&state{cfg: cfg, saved: next})
+	m.state.Store(&state{cfg: cfg, saved: next, profiles: st.profiles})
 	for _, f := range m.hooks {
 		f(st.cfg, cfg)
 	}

@@ -73,7 +73,9 @@ type Config struct {
 
 	// Profiles is never empty after Load: without any in the file it holds
 	// the built-in "default". Both defaults name one of them.
-	Profiles             map[string]Profile
+	Profiles map[string]Profile
+	// ProfileSources says where each profile in Profiles comes from.
+	ProfileSources       map[string]Source
 	DefaultMovieProfile  string
 	DefaultSeriesProfile string
 }
@@ -158,6 +160,15 @@ type Base struct {
 	getenv   func(string) string
 	file     map[string]string
 	profiles map[string]Profile
+	// saved are the profiles saved through the API; they beat the file's.
+	saved map[string]Profile
+}
+
+// WithSavedProfiles returns the base with the profiles saved through the
+// API layered over the file's and the built-in one.
+func (b Base) WithSavedProfiles(saved map[string]Profile) Base {
+	b.saved = saved
+	return b
 }
 
 // ReadBase reads the file named by MARQUEE_CONFIG, if any.

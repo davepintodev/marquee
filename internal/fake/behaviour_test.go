@@ -1122,3 +1122,34 @@ func TestTheFakeRefusesAndFollowsSavedSettingsAsTheRealServiceDoes(t *testing.T)
 		t.Errorf("the profiles route must follow the saved defaults: %v", p)
 	}
 }
+
+func TestTheFakeSavesEditsAndDeletesProfilesAndKeepsTheOnesInUse(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFakeTick(t, time.Hour)
+	list := func() map[string]map[string]any {
+		out := map[string]map[string]any{}
+		for _, p := range exchange(t, srv, router, "GET", "/api/profiles", "", 200)["profiles"].([]any) {
+			out[p.(map[string]any)["name"].(string)] = p.(map[string]any)
+		}
+		return out
+	}
+	if p := list()["everything"]; p["source"] != "file" || p["isDefault"] != false {
+		t.Fatalf("fixture profile: %v", p)
+	}
+	exchange(t, srv, router, "POST", "/api/profiles", `{"name":"kids","qualities":["WEBDL-720p"]}`, 201)
+	exchange(t, srv, router, "POST", "/api/profiles", `{"name":"kids","qualities":["WEBDL-720p"]}`, 409)
+	exchange(t, srv, router, "POST", "/api/profiles", `{"name":"bad","qualities":["nope"]}`, 400)
+	if p := list()["kids"]; p["source"] != "saved" || p["titles"] != float64(0) {
+		t.Fatalf("saved: %v", p)
+	}
+	exchange(t, srv, router, "PATCH", "/api/titles/movie-693134", `{"profile":"kids"}`, 200)
+	if p := list()["kids"]; p["titles"] != float64(1) {
+		t.Errorf("a title that names it counts: %v", p)
+	}
+	exchange(t, srv, router, "DELETE", "/api/profiles/kids", "", 409)
+	exchange(t, srv, router, "PATCH", "/api/titles/movie-693134", `{"profile":null}`, 200)
+	exchange(t, srv, router, "DELETE", "/api/profiles/kids", "", 204)
+	if _, ok := list()["kids"]; ok {
+		t.Error("deleted but listed")
+	}
+}

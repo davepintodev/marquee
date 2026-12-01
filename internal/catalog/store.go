@@ -308,6 +308,11 @@ CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+`, `
+CREATE TABLE profiles (
+  name TEXT PRIMARY KEY,
+  body TEXT NOT NULL
+);
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {

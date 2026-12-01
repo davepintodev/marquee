@@ -19,8 +19,41 @@ type settingsFixture struct {
 
 // memoryStore keeps the saved settings for as long as the fake runs.
 type memoryStore struct {
-	mu    sync.Mutex
-	saved map[string]string
+	mu       sync.Mutex
+	saved    map[string]string
+	profiles map[string]config.Profile
+	// titles counts the fake's titles by the profile they name; it is called
+	// from a request, which already holds the fake's lock.
+	titles func() (movies, series map[string]int)
+}
+
+func (m *memoryStore) SavedProfiles(context.Context) (map[string]config.Profile, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]config.Profile, len(m.profiles))
+	for k, v := range m.profiles {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (m *memoryStore) SaveProfile(_ context.Context, name string, p config.Profile) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.profiles[name] = p
+	return nil
+}
+
+func (m *memoryStore) DeleteProfile(_ context.Context, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.profiles, name)
+	return nil
+}
+
+func (m *memoryStore) ProfileTitles(context.Context) (movies, series map[string]int, err error) {
+	movies, series = m.titles()
+	return movies, series, nil
 }
 
 func (m *memoryStore) Settings(context.Context) (map[string]string, error) {
@@ -45,10 +78,15 @@ func (m *memoryStore) SaveSettings(_ context.Context, set map[string]string, dro
 	return nil
 }
 
-func newSettings() *settings.Manager {
+func newSettings(titles func() (movies, series map[string]int)) *settings.Manager {
 	var fx settingsFixture
 	load("settings.json", &fx)
-	m, err := settings.New(context.Background(), config.NewBase(fx.Env, fx.File, fakeProfiles()), &memoryStore{saved: map[string]string{}})
+	var pf struct {
+		File map[string]config.Profile `json:"file"`
+	}
+	load("profiles.json", &pf)
+	store := &memoryStore{saved: map[string]string{}, profiles: map[string]config.Profile{}, titles: titles}
+	m, err := settings.New(context.Background(), config.NewBase(fx.Env, fx.File, pf.File), store)
 	if err != nil {
 		panic("fixtures/settings.json: " + err.Error())
 	}
