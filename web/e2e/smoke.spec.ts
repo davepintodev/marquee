@@ -376,10 +376,11 @@ test("scrolling a search panel taller than its room moves only the panel", async
 
   const box = (await panel.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 400);
+  await page.mouse.wheel(0, 5000);
 
   await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  expect(await page.locator(".library-stage").evaluate((el) => el.scrollTop)).toBe(0);
+  const ancestors = () => page.evaluate(() => [document.querySelector(".grid-screen")!.scrollTop, document.scrollingElement!.scrollTop]);
+  expect(await ancestors()).toEqual([0, 0]);
 });
 
 test("a search that finds nothing says so", async ({ page }) => {
