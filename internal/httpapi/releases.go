@@ -69,7 +69,7 @@ func (a *api) target(r *http.Request, id, kind string, tmdbID int) (searchTarget
 	if err != nil {
 		return searchTarget{}, err
 	}
-	profile, _, _ := a.Profiles.Resolve(kind, "")
+	profile, _, _ := a.lv().Profiles.Resolve(kind, "")
 	return searchTarget{
 		kind: kind, tmdbID: tmdbID, imdbID: d.IMDbID, tvdbID: d.TVDBID, profile: profile,
 		originalLanguage: func(ctx context.Context) string {
@@ -222,7 +222,7 @@ func (a *api) searchReleases(w http.ResponseWriter, r *http.Request, id, episode
 	}
 	out.result = chooser.Choose(streams, chooser.Context{
 		Kind: kind, Season: out.season, Episode: out.episode, OwnedEpisodes: owned, Profile: t.profile,
-		OriginalLanguage: original, AllowUncached: a.TorBox != nil, Blocklist: blocked, Now: a.Now(),
+		OriginalLanguage: original, AllowUncached: a.lv().TorBox != nil, Blocklist: blocked, Now: a.Now(),
 	})
 	return out, true
 }
@@ -262,7 +262,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	id := r.PathValue("id")
-	if a.DryRun {
+	if a.lv().DryRun {
 		fail(w, http.StatusConflict, "dry-run is on, so nothing is downloaded; turn it off to grab a release")
 		return
 	}

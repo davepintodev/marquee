@@ -1106,3 +1106,19 @@ func TestTheFakeShowsEverySubtitleStateAndHealthListsSubfit(t *testing.T) {
 		t.Error("Health lists no subfit stop")
 	}
 }
+
+func TestTheFakeRefusesAndFollowsSavedSettingsAsTheRealServiceDoes(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFake(t)
+
+	v := exchange(t, srv, router, "PATCH", "/api/settings", `{"aiostreams_manifest_url":"http://aio.example.test/manifest.json"}`, 400)
+	if f, _ := v["failures"].([]any); len(f) != 1 || f[0].(map[string]any)["key"] != "aiostreams_manifest_url" {
+		t.Errorf("a manifest URL of the wrong shape: %v", v)
+	}
+
+	exchange(t, srv, router, "PATCH", "/api/settings", `{"default_movie_profile":"everything"}`, 200)
+	p := exchange(t, srv, router, "GET", "/api/profiles", "", 200)
+	if p["defaultMovieProfile"] != "everything" || p["defaultSeriesProfile"] != "default" {
+		t.Errorf("the profiles route must follow the saved defaults: %v", p)
+	}
+}

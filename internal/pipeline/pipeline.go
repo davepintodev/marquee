@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
@@ -78,10 +79,12 @@ type TorrentDeleter interface {
 	DeleteTorrent(ctx context.Context, torrentID int) error
 }
 
-// Options are the manager's dependencies.
-type Options struct {
-	Catalog *catalog.Store
-	// Downloader replaces the HTTP downloader built from Tuning.Download.
+// Live is what a saved setting can change while the manager runs. A
+// download already running keeps the Live it started with.
+type Live struct {
+	// DryRun keeps the queue from starting any download.
+	DryRun bool
+	// Downloader replaces the plain HTTP downloader; nil is that downloader.
 	Downloader download.Downloader
 	// JellyfinURL and JellyfinKey are optional; without a URL nothing is refreshed.
 	JellyfinURL string
@@ -89,17 +92,30 @@ type Options struct {
 	// Subfit is optional: when set, an import or replace is told to subfit
 	// once it is final.
 	Subfit *subfit.Client
-	// MoviesPath, SeriesPath and TempPath come from the configuration; the
-	// temp path must be on the libraries' filesystem.
-	MoviesPath, SeriesPath, TempPath string
-	Log                              *slog.Logger
-	Tuning                           Tuning
 	// TorBoxMaxActive is how many uncached downloads TorBox may be caching
 	// at once; zero means TorBox is not set up and no download is uncached.
 	TorBoxMaxActive int
 	// TorBoxCleanup, when set, deletes a torrent from the TorBox account
 	// once its file has been imported and no other download uses it.
 	TorBoxCleanup TorrentDeleter
+}
+
+type live struct {
+	Live
+	dl download.Downloader
+	jf *importer.Jellyfin
+}
+
+// Options are the manager's dependencies.
+type Options struct {
+	Catalog *catalog.Store
+	// Live is what a saved setting changes later; SetLive replaces it.
+	Live Live
+	// MoviesPath, SeriesPath and TempPath come from the configuration; the
+	// temp path must be on the libraries' filesystem.
+	MoviesPath, SeriesPath, TempPath string
+	Log                              *slog.Logger
+	Tuning                           Tuning
 }
 
 // Job is one release to download into the library.
@@ -134,9 +150,8 @@ type Job struct {
 // Manager runs the downloads.
 type Manager struct {
 	cat     *catalog.Store
-	dl      download.Downloader
-	jf      *importer.Jellyfin
-	sf      *subfit.Client
+	httpDL  download.Downloader
+	live    atomic.Pointer[live]
 	movies  string
 	series  string
 	tempDir string
@@ -153,9 +168,6 @@ type Manager struct {
 	idSource func() string
 	// meters are the rates of the downloads moving bytes, by id, under mu.
 	meters map[string]*meter
-
-	torboxMax int
-	cleanup   TorrentDeleter
 
 	// leaving holds the downloads that are giving up on their TorBox torrent,
 	// so that two downloads of one torrent failing together do not each
@@ -261,23 +273,31 @@ func New(o Options) *Manager {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	dl := o.Downloader
-	if dl == nil {
-		if t.Download.Log == nil {
-			t.Download.Log = log
-		}
-		dl = download.NewHTTP(t.Download)
+	if t.Download.Log == nil {
+		t.Download.Log = log
 	}
 	m := &Manager{
-		cat: o.Catalog, dl: dl, sf: o.Subfit, movies: o.MoviesPath, series: o.SeriesPath,
+		cat: o.Catalog, httpDL: download.NewHTTP(t.Download), movies: o.MoviesPath, series: o.SeriesPath,
 		tempDir: filepath.Join(o.TempPath, "marquee"), log: log, tune: t,
 		wake: make(chan struct{}, 1), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
-		claims: map[string]claim{}, leaving: map[string]bool{}, deleted: map[int]bool{}, idSource: newID, torboxMax: o.TorBoxMaxActive, cleanup: o.TorBoxCleanup,
+		claims: map[string]claim{}, leaving: map[string]bool{}, deleted: map[int]bool{}, idSource: newID,
 	}
-	if o.JellyfinURL != "" {
-		m.jf = importer.NewJellyfin(o.JellyfinURL, o.JellyfinKey, t.JellyfinTimeout)
-	}
+	m.SetLive(o.Live)
 	return m
+}
+
+// SetLive replaces what saved settings change. Downloads running now go on
+// with the values they started with; the next one uses these.
+func (m *Manager) SetLive(l Live) {
+	lv := &live{Live: l, dl: l.Downloader}
+	if lv.dl == nil {
+		lv.dl = m.httpDL
+	}
+	if l.JellyfinURL != "" {
+		lv.jf = importer.NewJellyfin(l.JellyfinURL, l.JellyfinKey, m.tune.JellyfinTimeout)
+	}
+	m.live.Store(lv)
+	m.kick()
 }
 
 // ErrBadJob is returned for a job that names no such title or episode.
@@ -336,12 +356,19 @@ func (m *Manager) kick() {
 // Run works the queue until ctx ends and returns once every download in
 // flight has stopped, leaving partial files for the next run to resume.
 func (m *Manager) Run(ctx context.Context) {
-	m.pruneTemp(ctx)
 	var wg sync.WaitGroup
 	tick := time.NewTicker(m.tune.Poll)
 	defer tick.Stop()
+	pruned := false
 	for {
-		m.dispatch(ctx, &wg)
+		// A dry-run never downloads, so it leaves the temp folder alone too.
+		if !m.live.Load().DryRun {
+			if !pruned {
+				m.pruneTemp(ctx)
+				pruned = true
+			}
+			m.dispatch(ctx, &wg)
+		}
 		select {
 		case <-ctx.Done():
 			wg.Wait()
@@ -370,6 +397,7 @@ func (m *Manager) dispatch(ctx context.Context, wg *sync.WaitGroup) {
 	if len(active) > 0 && m.tune.HoldDispatch != nil {
 		m.tune.HoldDispatch()
 	}
+	torboxMax := m.live.Load().TorBoxMaxActive
 	slots := m.cachingSlotsUsed(active)
 	for _, d := range active {
 		if d.Paused || (all && transferable(d)) {
@@ -380,7 +408,7 @@ func (m *Manager) dispatch(ctx context.Context, wg *sync.WaitGroup) {
 		skip := m.running[d.ID]
 		switch {
 		case skip:
-		case waiting && d.State == catalog.StateQueued && m.torboxMax > 0 && slots >= m.torboxMax:
+		case waiting && d.State == catalog.StateQueued && torboxMax > 0 && slots >= torboxMax:
 			skip = true
 		case !waiting && len(m.running)-len(m.caching) >= m.tune.Concurrency:
 			skip = true
@@ -592,7 +620,7 @@ func (m *Manager) discard(ctx context.Context, id string) {
 		}
 		return
 	}
-	m.deleteTorrent(ctx, d)
+	m.deleteTorrent(ctx, d, m.live.Load())
 }
 
 // PauseTitle pauses every download of a title that can still be paused
@@ -698,13 +726,14 @@ func (m *Manager) fail(ctx context.Context, d catalog.Download, reason, detail s
 }
 
 func (m *Manager) process(ctx context.Context, d catalog.Download) {
-	if d.Uncached && m.torboxMax == 0 {
+	lv := m.live.Load()
+	if d.Uncached && lv.TorBoxMaxActive == 0 {
 		m.fail(ctx, d, ReasonLocalError, "TorBox is not set up, so a release that is not cached cannot be fetched", false)
 		return
 	}
 	state := d.State
 	if state == catalog.StateQueued || state == catalog.StateCaching || state == catalog.StateDownloading {
-		if !m.fetch(ctx, &d) {
+		if !m.fetch(ctx, &d, lv) {
 			return
 		}
 		state = catalog.StateVerifying
@@ -714,10 +743,10 @@ func (m *Manager) process(ctx context.Context, d catalog.Download) {
 			return
 		}
 	}
-	m.place(ctx, d)
+	m.place(ctx, d, lv)
 }
 
-func (m *Manager) fetch(ctx context.Context, d *catalog.Download) bool {
+func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool {
 	if err := os.MkdirAll(m.tempDir, 0o750); err != nil {
 		m.fail(ctx, *d, ReasonLocalError, "cannot create the temp folder", false)
 		return false
@@ -741,7 +770,7 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download) bool {
 		mu.Unlock()
 		cancel()
 	}
-	res, err := m.dl.Download(fctx, download.Request{
+	res, err := lv.dl.Download(fctx, download.Request{
 		URL: d.URL, Dest: m.partPath(d.ID), ReleaseSize: d.Release.Size,
 		Cached: !d.Uncached, InfoHash: d.Release.InfoHash, FileName: d.Release.FileName,
 		Season: d.Season, Number: d.Number, TorBoxTorrentID: d.TorBoxTorrentID, TorBoxFileID: d.TorBoxFileID,
@@ -909,7 +938,7 @@ func (m *Manager) isDuplicate(ctx context.Context, d catalog.Download, t catalog
 	return true
 }
 
-func (m *Manager) place(ctx context.Context, d catalog.Download) {
+func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live) {
 	t, err := m.cat.Get(ctx, d.TitleID)
 	if err != nil {
 		m.gone(ctx, d, err)
@@ -961,19 +990,19 @@ func (m *Manager) place(ctx context.Context, d catalog.Download) {
 	}
 	m.log.Info("imported", "download", d.ID, "title", d.TitleID)
 	if replaced {
-		m.sf.Replace(subfit.Library(t.Kind), rel, old)
+		lv.Subfit.Replace(subfit.Library(t.Kind), rel, old)
 	} else {
-		m.sf.Import(subfit.Library(t.Kind), rel)
+		lv.Subfit.Import(subfit.Library(t.Kind), rel)
 	}
-	m.deleteTorrent(ctx, d)
-	m.refreshJellyfin(ctx)
+	m.deleteTorrent(ctx, d, lv)
+	m.refreshJellyfin(ctx, lv)
 }
 
 // deleteTorrent removes the torrent TorBox fetched for an imported download
 // from the account, unless another unfinished download still reads from it.
 // The file is in the library already, so a failure is only logged.
-func (m *Manager) deleteTorrent(ctx context.Context, d catalog.Download) {
-	if m.cleanup == nil || d.TorBoxTorrentID == 0 {
+func (m *Manager) deleteTorrent(ctx context.Context, d catalog.Download, lv *live) {
+	if lv.TorBoxCleanup == nil || d.TorBoxTorrentID == 0 {
 		return
 	}
 	// One lock for the check and the delete: a sibling that gives up marks
@@ -997,7 +1026,7 @@ func (m *Manager) deleteTorrent(ctx context.Context, d catalog.Download) {
 		}
 	}
 	m.deleted[d.TorBoxTorrentID] = true
-	if err := m.cleanup.DeleteTorrent(context.WithoutCancel(ctx), d.TorBoxTorrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) && ctx.Err() == nil {
+	if err := lv.TorBoxCleanup.DeleteTorrent(context.WithoutCancel(ctx), d.TorBoxTorrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) && ctx.Err() == nil {
 		m.log.Warn("cannot delete an imported torrent from TorBox", "download", d.ID, "err", err)
 	}
 }
@@ -1110,15 +1139,15 @@ func (m *Manager) relPath(t catalog.Title, dst string) string {
 
 // RefreshLibrary asks Jellyfin to scan, as an import does, for a change
 // made to the library by something else, such as deleting files.
-func (m *Manager) RefreshLibrary(ctx context.Context) { m.refreshJellyfin(ctx) }
+func (m *Manager) RefreshLibrary(ctx context.Context) { m.refreshJellyfin(ctx, m.live.Load()) }
 
 // refreshJellyfin asks Jellyfin to scan. The import has already succeeded;
 // a failure here is recorded for the Health page and nothing more.
-func (m *Manager) refreshJellyfin(ctx context.Context) {
-	if m.jf == nil {
+func (m *Manager) refreshJellyfin(ctx context.Context, lv *live) {
+	if lv.jf == nil {
 		return
 	}
-	err := m.jf.Refresh(ctx)
+	err := lv.jf.Refresh(ctx)
 	if ctx.Err() != nil {
 		return
 	}

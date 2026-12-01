@@ -40,7 +40,8 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []subtitleFileJSON{}
-	if a.Subtitles == nil {
+	subtitles := a.lv().Subtitles
+	if subtitles == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"files": out})
 		return
 	}
@@ -56,7 +57,7 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"files": out})
 		return
 	}
-	known, err := a.Subtitles.Status(r.Context(), asked)
+	known, err := subtitles.Status(r.Context(), asked)
 	if err != nil {
 		if r.Context().Err() == nil {
 			a.Log.Warn("subfit's subtitle states are not available", "err", err)
@@ -90,9 +91,9 @@ const maxSubfitProblems = 3
 
 // checkSubfit warns, never fails: subfit down delays subtitles, and imports
 // and downloads go on.
-func (a *api) checkSubfit(ctx context.Context) check {
+func (a *api) checkSubfit(ctx context.Context, subtitles Subtitles) check {
 	const id, name = "subfit", "subfit"
-	err := a.Subtitles.Ping(ctx)
+	err := subtitles.Ping(ctx)
 	var unhealthy *subfit.ErrUnhealthy
 	var status *subfit.ErrStatus
 	switch {

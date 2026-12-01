@@ -52,7 +52,7 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 		a.internal(w, r, err)
 		return false
 	}
-	if a.DryRun {
+	if a.lv().DryRun {
 		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
 		return false
 	}
@@ -81,8 +81,9 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 			return false
 		}
 	}
+	hooks := a.lv().Subfit
 	for _, p := range paths {
-		a.Subfit.Delete(subfit.Library(kind), p)
+		hooks.Delete(subfit.Library(kind), p)
 	}
 	for _, p := range paths {
 		if err := importer.PruneEmptyDirs(root, p); err != nil {
@@ -135,7 +136,7 @@ func (a *api) wrongFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case a.DryRun:
+	case a.lv().DryRun:
 		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
 		return
 	case !f.Have:
@@ -153,7 +154,7 @@ func (a *api) wrongFile(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	a.Subfit.Delete(subfit.Library(kind), f.Path)
+	a.lv().Subfit.Delete(subfit.Library(kind), f.Path)
 	_, err = a.Catalog.ResetWrongFile(r.Context(), catalog.WrongFile{TitleID: id, Season: season, Number: number, Path: f.Path, ReSearch: reSearch})
 	switch {
 	case errors.Is(err, catalog.ErrFileChanged), errors.Is(err, catalog.ErrNotFound):

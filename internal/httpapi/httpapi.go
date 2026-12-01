@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
@@ -55,24 +56,12 @@ type Transfers interface {
 	Speed(id string) int64
 }
 
-type Deps struct {
-	Catalog   *catalog.Store
-	Transfers Transfers
-	TMDB      TMDB
+// Live is what saved settings change while marquee runs; SetLive replaces
+// all of it at once, and a request in flight keeps the one it started with.
+type Live struct {
+	DryRun bool
 	// OMDb is nil when no OMDb key is set, which leaves the scores to TMDB's own.
-	OMDb   Scorer
-	Source Source
-	// Scanner reads the library folders again; nil leaves the rescan routes unanswered.
-	Scanner Scanner
-	Images  *metadata.Images
-	Log     *slog.Logger
-	DryRun  bool
-	// Now is the clock the blocklist's expiry is judged by; nil is the system clock.
-	Now func() time.Time
-	// Wake tells the scheduler a Search now was asked for; nil does nothing.
-	Wake func()
-	// Paths are the folders Health looks at.
-	Paths config.Paths
+	OMDb Scorer
 	// Profiles are the quality profiles a title can use; the zero value
 	// has only the built-in default.
 	Profiles config.ProfileSet
@@ -86,6 +75,26 @@ type Deps struct {
 	// TorBox is nil when no TorBox key is set: releases the debrid service
 	// has not cached are then unusable, and TorBox is left off Health.
 	TorBox Pinger
+}
+
+type Deps struct {
+	Live Live
+	// Settings reads and saves the settings; nil answers the settings routes with 501.
+	Settings  Settings
+	Catalog   *catalog.Store
+	Transfers Transfers
+	TMDB      TMDB
+	Source    Source
+	// Scanner reads the library folders again; nil leaves the rescan routes unanswered.
+	Scanner Scanner
+	Images  *metadata.Images
+	Log     *slog.Logger
+	// Now is the clock the blocklist's expiry is judged by; nil is the system clock.
+	Now func() time.Time
+	// Wake tells the scheduler a Search now was asked for; nil does nothing.
+	Wake func()
+	// Paths are the folders Health looks at.
+	Paths config.Paths
 	// HealthTimeout bounds each probe a Health read makes; zero is eight seconds.
 	HealthTimeout time.Duration
 	// EventsEvery is how often the event stream looks for changes while a
@@ -98,6 +107,7 @@ type Deps struct {
 
 type api struct {
 	Deps
+	live   atomic.Pointer[Live]
 	adds   keylock.Locks
 	abouts keylock.Locks
 	names  keylock.Locks
@@ -109,12 +119,30 @@ var (
 	episodeIDRe = regexp.MustCompile(`^s([0-9]{2,3})e([0-9]{2,3})$`)
 )
 
-// New returns the handler for every /api/ request.
-func New(d Deps) http.Handler {
-	a := &api{Deps: d}
-	if len(a.Profiles.Profiles) == 0 {
-		a.Profiles.Profiles = map[string]config.Profile{config.DefaultProfileName: config.DefaultProfile()}
+// API is the handler for every /api/ request.
+type API struct {
+	*api
+	mux http.Handler
+}
+
+func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
+
+// SetLive applies new settings: requests that start after it see them.
+func (h *API) SetLive(l Live) { h.setLive(l) }
+
+func (a *api) setLive(l Live) {
+	if len(l.Profiles.Profiles) == 0 {
+		l.Profiles.Profiles = map[string]config.Profile{config.DefaultProfileName: config.DefaultProfile()}
 	}
+	a.live.Store(&l)
+}
+
+func (a *api) lv() *Live { return a.live.Load() }
+
+// New returns the handler for every /api/ request.
+func New(d Deps) *API {
+	a := &api{Deps: d}
+	a.setLive(d.Live)
 	a.hub = newHub(a, d.EventsEvery)
 	if a.Now == nil {
 		a.Now = time.Now
@@ -142,6 +170,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/wall", a.wall)
 	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/profiles", a.listProfiles)
+	mux.HandleFunc("GET /api/settings", a.getSettings)
+	mux.HandleFunc("PATCH /api/settings", a.patchSettings)
 	mux.HandleFunc("GET /api/titles", a.listTitles)
 	mux.HandleFunc("POST /api/titles", a.addTitle)
 	mux.HandleFunc("GET /api/titles/{id}", a.getTitle)
@@ -167,7 +197,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		fail(w, http.StatusNotFound, "not found")
 	})
-	return mux
+	return &API{api: a, mux: mux}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

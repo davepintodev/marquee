@@ -1,0 +1,18 @@
+{
+  "env": {
+    "MARQUEE_TMDB_KEY": "fixture-tmdb-key"
+  },
+  "file": {
+    "aiostreams_manifest_url": "http://aiostreams.example.test/stremio/fixture-uuid/fixture-password/manifest.json",
+    "jellyfin_url": "http://jellyfin.example.test:8096",
+    "jellyfin_key": "fixture-jellyfin-key",
+    "subfit_url": "http://subfit.example.test:8099",
+    "rescan_interval": "30m",
+    "dry_run": "true",
+    "movies_path": "/media/movies",
+    "series_path": "/media/series",
+    "temp_path": "/media/tmp",
+    "data_dir": "/data",
+    "api_token": "fixture-api-token"
+  }
+}

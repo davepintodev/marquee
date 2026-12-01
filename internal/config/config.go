@@ -8,17 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 )
 
-const (
-	redacted              = "[redacted]"
-	defaultRescanInterval = 30 * time.Minute
-)
+const redacted = "[redacted]"
 
 // Secret holds a credential. Every formatting path prints a placeholder;
 // the value is only reachable through Reveal.
@@ -143,164 +138,93 @@ type fileConfig struct {
 // environment variables override it, and checks the essentials. No
 // returned error ever contains a setting's value.
 func Load(getenv func(string) string) (Config, error) {
-	var f fileConfig
-	if path := getenv("MARQUEE_CONFIG"); path != "" {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return Config{}, fmt.Errorf("MARQUEE_CONFIG: cannot read %s", path)
-		}
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&f); err != nil {
-			// A syntax error's text quotes a character of the file, which may be a secret.
-			var syn *json.SyntaxError
-			if errors.As(err, &syn) {
-				return Config{}, fmt.Errorf("MARQUEE_CONFIG: %s is not a valid config file: invalid JSON near byte %d", path, syn.Offset)
-			}
-			return Config{}, fmt.Errorf("MARQUEE_CONFIG: %s is not a valid config file: %w", path, err)
-		}
-	}
-
-	pick := func(env, fromFile string) string {
-		if v := getenv(env); v != "" {
-			return v
-		}
-		return fromFile
-	}
-
-	c := Config{
-		AIOStreamsManifestURL: Secret(pick("MARQUEE_AIOSTREAMS_MANIFEST_URL", f.AIOStreamsManifestURL)),
-		TMDBKey:               Secret(pick("MARQUEE_TMDB_KEY", f.TMDBKey)),
-		OMDbKey:               Secret(pick("MARQUEE_OMDB_KEY", f.OMDbKey)),
-		MoviesPath:            pick("MARQUEE_MOVIES_PATH", f.MoviesPath),
-		SeriesPath:            pick("MARQUEE_SERIES_PATH", f.SeriesPath),
-		TempPath:              pick("MARQUEE_TEMP_PATH", f.TempPath),
-		DataDir:               pick("MARQUEE_DATA_DIR", f.DataDir),
-		JellyfinURL:           pick("MARQUEE_JELLYFIN_URL", f.JellyfinURL),
-		JellyfinKey:           Secret(pick("MARQUEE_JELLYFIN_KEY", f.JellyfinKey)),
-		SubfitURL:             Secret(pick("MARQUEE_SUBFIT_URL", f.SubfitURL)),
-		Listen:                pick("MARQUEE_LISTEN", f.Listen),
-		APIToken:              Secret(pick("MARQUEE_API_TOKEN", f.APIToken)),
-		SubfitToken:           Secret(pick("MARQUEE_SUBFIT_TOKEN", f.SubfitToken)),
-		Profiles:              f.Profiles,
-	}
-	if c.Listen == "" {
-		c.Listen = ":8080"
-	}
-	if f.DryRun != nil {
-		c.DryRun = *f.DryRun
-	}
-	if v := getenv("MARQUEE_DRY_RUN"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return Config{}, errors.New("MARQUEE_DRY_RUN must be true or false")
-		}
-		c.DryRun = b
-	}
-
-	c.RescanInterval = defaultRescanInterval
-	if v := pick("MARQUEE_RESCAN_INTERVAL", f.RescanInterval); v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil || d < 0 {
-			return Config{}, errors.New("MARQUEE_RESCAN_INTERVAL (rescan_interval in the config file) must be a duration such as 30m, or 0 to turn the timer off")
-		}
-		c.RescanInterval = d
-	}
-
-	if err := loadTorBox(&c, &f, getenv, pick); err != nil {
-		return Config{}, err
-	}
-
-	var missing []string
-	for _, e := range []struct {
-		env, key, value string
-	}{
-		{"MARQUEE_AIOSTREAMS_MANIFEST_URL", "aiostreams_manifest_url", c.AIOStreamsManifestURL.Reveal()},
-		{"MARQUEE_TMDB_KEY", "tmdb_key", c.TMDBKey.Reveal()},
-		{"MARQUEE_MOVIES_PATH", "movies_path", c.MoviesPath},
-		{"MARQUEE_SERIES_PATH", "series_path", c.SeriesPath},
-		{"MARQUEE_TEMP_PATH", "temp_path", c.TempPath},
-		{"MARQUEE_DATA_DIR", "data_dir", c.DataDir},
-	} {
-		if e.value == "" {
-			missing = append(missing, fmt.Sprintf("%s (%s in the config file)", e.env, e.key))
-		}
-	}
-	if len(missing) > 0 {
-		return Config{}, fmt.Errorf("missing required setting(s): %s", strings.Join(missing, ", "))
-	}
-
-	// url.Parse errors quote the input, which here is a credential.
-	u, err := url.Parse(c.AIOStreamsManifestURL.Reveal())
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return Config{}, errors.New("MARQUEE_AIOSTREAMS_MANIFEST_URL is not a valid http(s) URL")
-	}
-	if c.SubfitURL != "" {
-		su, err := url.Parse(c.SubfitURL.Reveal())
-		if err != nil || (su.Scheme != "http" && su.Scheme != "https") || su.Host == "" {
-			return Config{}, errors.New("MARQUEE_SUBFIT_URL (subfit_url in the config file) is not a valid http(s) URL")
-		}
-	}
-	if err := resolveProfiles(&c,
-		pick("MARQUEE_DEFAULT_MOVIE_PROFILE", f.DefaultMovieProfile),
-		pick("MARQUEE_DEFAULT_SERIES_PROFILE", f.DefaultSeriesProfile)); err != nil {
-		return Config{}, err
-	}
-	return c, nil
+	return LoadWith(getenv, nil)
 }
 
-const (
-	defaultTorBoxMaxActive    = 2
-	defaultTorBoxStallTimeout = 30 * time.Minute
-	defaultTorBoxMaxLifetime  = 4 * time.Hour
-)
-
-func loadTorBox(c *Config, f *fileConfig, getenv func(string) string, pick func(env, fromFile string) string) error {
-	c.TorBoxAPIKey = Secret(pick("MARQUEE_TORBOX_API_KEY", f.TorBoxAPIKey))
-
-	c.TorBoxMaxActive = defaultTorBoxMaxActive
-	if f.TorBoxMaxActive != nil {
-		c.TorBoxMaxActive = *f.TorBoxMaxActive
+// LoadWith is Load with saved values between the environment and the file:
+// the precedence is environment, saved, file, default.
+func LoadWith(getenv func(string) string, saved map[string]string) (Config, error) {
+	b, err := ReadBase(getenv)
+	if err != nil {
+		return Config{}, err
 	}
-	if v := getenv("MARQUEE_TORBOX_MAX_ACTIVE"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			n = 0
+	return b.Resolve(saved)
+}
+
+// Base is the part of the configuration that never changes while marquee
+// runs: the environment, the file and its profiles. Saved values are
+// layered over it.
+type Base struct {
+	getenv   func(string) string
+	file     map[string]string
+	profiles map[string]Profile
+}
+
+// ReadBase reads the file named by MARQUEE_CONFIG, if any.
+func ReadBase(getenv func(string) string) (Base, error) {
+	f, err := readFile(getenv)
+	if err != nil {
+		return Base{}, err
+	}
+	return Base{getenv: getenv, file: f.values(), profiles: f.Profiles}, nil
+}
+
+// DataDir is where the database lives, from the environment or the file
+// only: it has to be known before saved settings can be read. Empty means
+// it is not set.
+func (b Base) DataDir() string {
+	if v := b.getenv("MARQUEE_DATA_DIR"); v != "" {
+		return v
+	}
+	return b.file["data_dir"]
+}
+
+func readFile(getenv func(string) string) (fileConfig, error) {
+	var f fileConfig
+	path := getenv("MARQUEE_CONFIG")
+	if path == "" {
+		return f, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return f, fmt.Errorf("MARQUEE_CONFIG: cannot read %s", path)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		// A syntax error's text quotes a character of the file, which may be a secret.
+		var syn *json.SyntaxError
+		if errors.As(err, &syn) {
+			return f, fmt.Errorf("MARQUEE_CONFIG: %s is not a valid config file: invalid JSON near byte %d", path, syn.Offset)
 		}
-		c.TorBoxMaxActive = n
+		return f, fmt.Errorf("MARQUEE_CONFIG: %s is not a valid config file: %w", path, err)
 	}
-	if c.TorBoxMaxActive < 1 {
-		return errors.New("MARQUEE_TORBOX_MAX_ACTIVE (torbox_max_active in the config file) must be a whole number of at least 1")
-	}
+	return f, nil
+}
 
-	for _, d := range []struct {
-		dst           *time.Duration
-		def           time.Duration
-		env, key, val string
-	}{
-		{&c.TorBoxStallTimeout, defaultTorBoxStallTimeout, "MARQUEE_TORBOX_STALL_TIMEOUT", "torbox_stall_timeout", f.TorBoxStallTimeout},
-		{&c.TorBoxMaxLifetime, defaultTorBoxMaxLifetime, "MARQUEE_TORBOX_MAX_LIFETIME", "torbox_max_lifetime", f.TorBoxMaxLifetime},
+func (f fileConfig) values() map[string]string {
+	v := map[string]string{}
+	for k, s := range map[string]string{
+		"aiostreams_manifest_url": f.AIOStreamsManifestURL, "tmdb_key": f.TMDBKey, "omdb_key": f.OMDbKey,
+		"movies_path": f.MoviesPath, "series_path": f.SeriesPath, "temp_path": f.TempPath, "data_dir": f.DataDir,
+		"jellyfin_url": f.JellyfinURL, "jellyfin_key": f.JellyfinKey, "subfit_url": f.SubfitURL,
+		"listen": f.Listen, "api_token": f.APIToken, "subfit_token": f.SubfitToken,
+		"rescan_interval": f.RescanInterval, "torbox_api_key": f.TorBoxAPIKey,
+		"torbox_stall_timeout": f.TorBoxStallTimeout, "torbox_max_lifetime": f.TorBoxMaxLifetime,
+		"default_movie_profile": f.DefaultMovieProfile, "default_series_profile": f.DefaultSeriesProfile,
 	} {
-		*d.dst = d.def
-		if v := pick(d.env, d.val); v != "" {
-			parsed, err := time.ParseDuration(v)
-			if err != nil || parsed < time.Second {
-				return fmt.Errorf("%s (%s in the config file) must be a duration of at least 1s, such as 30m", d.env, d.key)
-			}
-			*d.dst = parsed
+		if s != "" {
+			v[k] = s
 		}
 	}
-
-	c.TorBoxDeleteOnComplete = true
+	if f.DryRun != nil {
+		v["dry_run"] = strconv.FormatBool(*f.DryRun)
+	}
+	if f.TorBoxMaxActive != nil {
+		v["torbox_max_active"] = strconv.Itoa(*f.TorBoxMaxActive)
+	}
 	if f.TorBoxDeleteOnComplete != nil {
-		c.TorBoxDeleteOnComplete = *f.TorBoxDeleteOnComplete
+		v["torbox_delete_on_complete"] = strconv.FormatBool(*f.TorBoxDeleteOnComplete)
 	}
-	if v := getenv("MARQUEE_TORBOX_DELETE_ON_COMPLETE"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return errors.New("MARQUEE_TORBOX_DELETE_ON_COMPLETE must be true or false")
-		}
-		c.TorBoxDeleteOnComplete = b
-	}
-	return nil
+	return v
 }

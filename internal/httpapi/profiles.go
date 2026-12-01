@@ -26,17 +26,18 @@ func nonNil(xs []string) []string {
 }
 
 func (a *api) listProfiles(w http.ResponseWriter, _ *http.Request) {
+	ps := a.lv().Profiles
 	out := struct {
 		Profiles             []profileJSON `json:"profiles"`
 		DefaultMovieProfile  string        `json:"defaultMovieProfile"`
 		DefaultSeriesProfile string        `json:"defaultSeriesProfile"`
 	}{
 		Profiles:             []profileJSON{},
-		DefaultMovieProfile:  a.Profiles.Default("movie"),
-		DefaultSeriesProfile: a.Profiles.Default("series"),
+		DefaultMovieProfile:  ps.Default("movie"),
+		DefaultSeriesProfile: ps.Default("series"),
 	}
-	for _, name := range a.Profiles.Names() {
-		p := a.Profiles.Profiles[name]
+	for _, name := range ps.Names() {
+		p := ps.Profiles[name]
 		j := profileJSON{Name: name, Qualities: nonNil(p.Qualities), Reject: nonNil(p.Reject), Prefer: nonNil(p.Prefer)}
 		j.SizeLimits.MinMB, j.SizeLimits.MaxMB = p.SizeLimits.MinMB, p.SizeLimits.MaxMB
 		out.Profiles = append(out.Profiles, j)
@@ -49,7 +50,7 @@ func (a *api) listProfiles(w http.ResponseWriter, _ *http.Request) {
 // the config no longer defines is judged by that default and counts as
 // not chosen, with a warning.
 func (a *api) profileFor(t catalog.Title) (config.Profile, string) {
-	p, name, fellBack := a.Profiles.Resolve(t.Kind, t.Profile)
+	p, name, fellBack := a.lv().Profiles.Resolve(t.Kind, t.Profile)
 	if fellBack {
 		a.Log.Warn("a title names a profile the config does not define; using the default", "title", t.ID, "profile", t.Profile, "default", name)
 		return p, ""
@@ -58,6 +59,6 @@ func (a *api) profileFor(t catalog.Title) (config.Profile, string) {
 }
 
 func (a *api) knownProfile(name string) bool {
-	_, ok := a.Profiles.Profiles[name]
+	_, ok := a.lv().Profiles.Profiles[name]
 	return ok
 }

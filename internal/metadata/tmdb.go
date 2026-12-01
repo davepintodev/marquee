@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
@@ -49,15 +50,19 @@ type Options struct {
 
 type Client struct {
 	apiBase, imageBase string
-	key                config.Secret
+	key                atomic.Pointer[config.Secret]
 	timeout            time.Duration
 	imageTimeout       time.Duration
 	http               *http.Client
 	sleep              func(ctx context.Context, d time.Duration) error
 }
 
+// SetKey replaces the API key; a call already started, retries included, keeps the one it began with.
+func (c *Client) SetKey(k config.Secret) { c.key.Store(&k) }
+
 func New(o Options) *Client {
-	c := &Client{apiBase: o.APIBase, imageBase: o.ImageBase, key: o.Key, timeout: o.Timeout, imageTimeout: o.ImageTimeout, sleep: o.Sleep}
+	c := &Client{apiBase: o.APIBase, imageBase: o.ImageBase, timeout: o.Timeout, imageTimeout: o.ImageTimeout, sleep: o.Sleep}
+	c.SetKey(o.Key)
 	if c.apiBase == "" {
 		c.apiBase = defaultAPIBase
 	}
@@ -338,8 +343,9 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 // every failure to one of the package errors. Errors from net/http quote
 // the URL, which carries the key, so they never leave this function.
 func (c *Client) do(ctx context.Context, u *url.URL, withKey bool) (*http.Response, error) {
+	key := c.key.Load()
 	for attempt := 0; ; attempt++ {
-		resp, err := c.once(ctx, u, withKey)
+		resp, err := c.once(ctx, u, withKey, key.Reveal())
 		if err != nil {
 			if ctx.Err() != nil && !errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				return nil, ctx.Err()
@@ -371,16 +377,16 @@ func (c *Client) do(ctx context.Context, u *url.URL, withKey bool) (*http.Respon
 	}
 }
 
-func (c *Client) once(ctx context.Context, u *url.URL, withKey bool) (*http.Response, error) {
+func (c *Client) once(ctx context.Context, u *url.URL, withKey bool, key string) (*http.Response, error) {
 	u2 := *u
 	var bearer string
 	if withKey {
 		// A v4 read token is a JWT and travels as a bearer token; a v3 key is a query parameter.
-		if k := c.key.Reveal(); strings.HasPrefix(k, "eyJ") {
-			bearer = k
+		if strings.HasPrefix(key, "eyJ") {
+			bearer = key
 		} else {
 			q := u2.Query()
-			q.Set("api_key", k)
+			q.Set("api_key", key)
 			u2.RawQuery = q.Encode()
 		}
 	}

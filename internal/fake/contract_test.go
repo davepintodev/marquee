@@ -76,6 +76,8 @@ var calls = map[string]call{
 	"getImage":             {"GET", "/api/images/poster/movie-438631", "", 200},
 	"getHealth":            {"GET", "/api/health", "", 200},
 	"listProfiles":         {"GET", "/api/profiles", "", 200},
+	"getSettings":          {"GET", "/api/settings", "", 200},
+	"updateSettings":       {"PATCH", "/api/settings", `{"rescan_interval":"15m","jellyfin_url":"http://jellyfin.example.test:8096"}`, 200},
 	"getTitleAbout":        {"GET", "/api/titles/series-95396/about", "", 200},
 	"getPersonImage":       {"GET", "/api/people/9/image", "", 404},
 	"getTitleSubtitles":    {"GET", "/api/titles/series-1408/subtitles", "", 200},
