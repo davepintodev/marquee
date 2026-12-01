@@ -21,7 +21,7 @@ const emptyPack = "empty_pack"
 // A cached pack beats any single release, but a cached single release beats
 // an uncached pack.
 func (s *Scheduler) tryPack(ctx context.Context, now time.Time, t catalog.Target, streams []aiostreams.Stream, cc chooser.Context, pick *chooser.Candidate) bool {
-	if s.tb == nil || s.torbox == 0 || t.Kind != "series" {
+	if s.cur.TorBox == nil || s.cur.TorBoxMaxActive == 0 || t.Kind != "series" {
 		return false
 	}
 	packs := chooser.Packs(streams, cc)
@@ -41,10 +41,10 @@ func (s *Scheduler) tryPack(ctx context.Context, now time.Time, t catalog.Target
 		return false
 	}
 	switch {
-	case s.dry && p.Stream.Cached:
+	case s.cur.DryRun && p.Stream.Cached:
 		s.wouldGrabPack(ctx, now, t, p, len(missing))
 		return true
-	case s.dry, !p.Stream.Cached && s.noRoomOnTorBox(ctx):
+	case s.cur.DryRun, !p.Stream.Cached && s.noRoomOnTorBox(ctx):
 		return false
 	}
 	return s.grabPack(ctx, now, t, p, cc)
@@ -64,7 +64,7 @@ func (s *Scheduler) wouldGrabPack(ctx context.Context, now time.Time, t catalog.
 
 func (s *Scheduler) grabPack(ctx context.Context, now time.Time, t catalog.Target, p chooser.Candidate, cc chooser.Context) bool {
 	st := p.Stream
-	created, err := s.tb.CreateTorrent(ctx, st.InfoHash)
+	created, err := s.cur.TorBox.CreateTorrent(ctx, st.InfoHash)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Warn("TorBox would not take a season pack", "title", t.TitleID, "err", err)
@@ -73,7 +73,7 @@ func (s *Scheduler) grabPack(ctx context.Context, now time.Time, t catalog.Targe
 	}
 	resolution, quality := parsedQuality(st)
 	job := packJob{titleID: t.TitleID, infoHash: st.InfoHash, resolution: resolution, quality: quality, torrentID: created.ID, cc: cc}
-	tor, err := s.tb.GetTorrent(ctx, created.ID)
+	tor, err := s.cur.TorBox.GetTorrent(ctx, created.ID)
 	if err == nil && tor.DownloadPresent {
 		// Episodes can be grabbed or imported while TorBox answers, so the
 		// season is read again rather than trusted from before the lookup.
@@ -151,7 +151,7 @@ func (s *Scheduler) ExpandPack(ctx context.Context, d catalog.Download, torrentI
 	if err != nil {
 		return x, err
 	}
-	profile, _, _ := s.profiles.Resolve(t.Kind, t.Profile)
+	profile, _, _ := s.live.Load().Profiles.Resolve(t.Kind, t.Profile)
 	cc := chooser.Context{Kind: t.Kind, Season: d.Season, Profile: profile, Blocklist: blocked, Now: now}
 	matches := chooser.MatchPack(packFiles(files), d.Release.InfoHash, d.Season, append(slices.Clone(missing), d.Number), owned, cc)
 	if i := slices.IndexFunc(matches, func(m chooser.PackMatch) bool { return slices.Contains(m.Episodes, d.Number) }); i >= 0 {
@@ -216,7 +216,7 @@ func (s *Scheduler) dropTorrent(ctx context.Context, torrentID int) {
 	if users, err := s.cat.TorrentUsers(ctx, torrentID, ""); err != nil || len(users) > 0 {
 		return
 	}
-	if err := s.tb.DeleteTorrent(ctx, torrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) {
+	if err := s.cur.TorBox.DeleteTorrent(ctx, torrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) {
 		s.log.Warn("cannot delete a torrent from TorBox", "err", err)
 	}
 }

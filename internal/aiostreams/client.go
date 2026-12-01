@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
@@ -43,20 +44,50 @@ type Options struct {
 }
 
 type Client struct {
+	target atomic.Pointer[target]
+	http   *http.Client
+}
+
+type target struct {
 	base       string
 	user, pass config.Secret
-	http       *http.Client
 }
 
 func New(o Options) (*Client, error) {
-	m := manifestRe.FindStringSubmatch(o.Manifest.Reveal())
-	if m == nil {
-		return nil, ErrManifest
+	t, err := parseManifest(o.Manifest)
+	if err != nil {
+		return nil, err
 	}
 	if o.Timeout == 0 {
 		o.Timeout = defaultTimeout
 	}
-	return &Client{base: m[1], user: config.Secret(m[2]), pass: config.Secret(m[3]), http: &http.Client{Timeout: o.Timeout}}, nil
+	c := &Client{http: &http.Client{Timeout: o.Timeout}}
+	c.target.Store(t)
+	return c, nil
+}
+
+func parseManifest(manifest config.Secret) (*target, error) {
+	m := manifestRe.FindStringSubmatch(manifest.Reveal())
+	if m == nil {
+		return nil, ErrManifest
+	}
+	return &target{base: m[1], user: config.Secret(m[2]), pass: config.Secret(m[3])}, nil
+}
+
+// CheckManifest says whether a manifest URL has the shape marquee can use.
+func CheckManifest(manifest config.Secret) error {
+	_, err := parseManifest(manifest)
+	return err
+}
+
+// SetManifest points the client at another instance; a search already sent keeps the old one.
+func (c *Client) SetManifest(manifest config.Secret) error {
+	t, err := parseManifest(manifest)
+	if err != nil {
+		return err
+	}
+	c.target.Store(t)
+	return nil
 }
 
 // Search returns the releases for a Stremio id of the given type
@@ -66,11 +97,12 @@ func New(o Options) (*Client, error) {
 // outage for an empty catalogue.
 func (c *Client) Search(ctx context.Context, typ, id string) ([]Stream, error) {
 	q := url.Values{"type": {typ}, "id": {id}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/api/v1/search?"+q.Encode(), nil)
+	t := c.target.Load()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.base+"/api/v1/search?"+q.Encode(), nil)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	req.SetBasicAuth(c.user.Reveal(), c.pass.Reveal())
+	req.SetBasicAuth(t.user.Reveal(), t.pass.Reveal())
 	req.Header.Set("User-Agent", "marquee")
 	resp, err := c.http.Do(req)
 	if err != nil {

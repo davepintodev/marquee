@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
@@ -49,15 +50,19 @@ type Options struct {
 
 type Client struct {
 	apiBase, imageBase string
-	key                config.Secret
+	key                atomic.Pointer[config.Secret]
 	timeout            time.Duration
 	imageTimeout       time.Duration
 	http               *http.Client
 	sleep              func(ctx context.Context, d time.Duration) error
 }
 
+// SetKey replaces the API key; a call already sent keeps the one it used.
+func (c *Client) SetKey(k config.Secret) { c.key.Store(&k) }
+
 func New(o Options) *Client {
-	c := &Client{apiBase: o.APIBase, imageBase: o.ImageBase, key: o.Key, timeout: o.Timeout, imageTimeout: o.ImageTimeout, sleep: o.Sleep}
+	c := &Client{apiBase: o.APIBase, imageBase: o.ImageBase, timeout: o.Timeout, imageTimeout: o.ImageTimeout, sleep: o.Sleep}
+	c.SetKey(o.Key)
 	if c.apiBase == "" {
 		c.apiBase = defaultAPIBase
 	}
@@ -376,7 +381,7 @@ func (c *Client) once(ctx context.Context, u *url.URL, withKey bool) (*http.Resp
 	var bearer string
 	if withKey {
 		// A v4 read token is a JWT and travels as a bearer token; a v3 key is a query parameter.
-		if k := c.key.Reveal(); strings.HasPrefix(k, "eyJ") {
+		if k := c.key.Load().Reveal(); strings.HasPrefix(k, "eyJ") {
 			bearer = k
 		} else {
 			q := u2.Query()

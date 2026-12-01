@@ -20,6 +20,7 @@ tags:
   - name: releases
   - name: activity
   - name: system
+  - name: settings
 
 paths:
   /api/wall:
@@ -66,6 +67,64 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Profiles" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      summary: Every setting with its value, where the value comes from, and whether it can be changed.
+      description: >-
+        Precedence, highest first: an environment variable, a value saved
+        here, the config file, the default. A setting an environment variable
+        sets is locked: `source` is `env`, `envVar` names the variable and
+        `editable` is false. Movies, series and temp paths, `listen`,
+        `data_dir` and `api_token` are always read only. Secrets are write
+        only: `value` is null and `set` says whether one exists.
+      responses:
+        "200":
+          description: The settings, grouped by `group`, in display order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [settings]
+      operationId: updateSettings
+      summary: Save, clear or revert settings, all together or not at all.
+      description: >-
+        The body holds only the settings to change, by key. A string, integer
+        or boolean saves that value; an empty string clears an optional
+        setting, which turns its feature off and drops its Health check; null
+        reverts the setting, deleting the saved value so the file's value or
+        the default applies again. Every field is checked first, with the
+        checks startup makes, and one that fails answers 400 naming every
+        failing setting and stores nothing. A setting an environment variable
+        sets, or a read-only one, is refused the same way. Clearing the TMDB
+        key or the AIOStreams manifest URL is refused too.
+
+
+        A save that succeeds applies at once: downloads, searches and rescans
+        already running finish with the old values, and the next one uses the
+        new. Saving a URL or key of a service that stays on then runs that
+        service's Health check and returns it in `checks`; a check that fails
+        still leaves the value saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsPatch" }
+      responses:
+        "200":
+          description: The settings as they now stand, and the Health check of each service whose URL or key was saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsSaved" }
+        "400":
+          description: Nothing was saved. `failures` names every setting that was refused and why; no reason quotes a value.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/titles:
     get:
       tags: [titles]
@@ -1042,6 +1101,73 @@ components:
           episodeTitle: Pilot
           originalLanguage: en
           alternativeTitles: ["House, M.D."]
+    SettingGroup:
+      type: string
+      enum: [sources, media_server, subtitles, schedule, torbox, profiles, paths, server]
+    Setting:
+      type: object
+      required: [key, label, group, type, secret, value, set, source, envVar, editable, clearable]
+      properties:
+        key: { type: string, description: "The name in the config file and in a save." }
+        label: { type: string }
+        group: { $ref: "#/components/schemas/SettingGroup" }
+        type:
+          type: string
+          enum: [text, url, duration, integer, boolean, profile, path]
+          description: How the value is written. A duration is text such as `30m`, `0` where it turns a timer off.
+        secret: { type: boolean, description: "Write only; `value` is always null." }
+        value:
+          type: [string, integer, boolean, "null"]
+          description: The value in force; null for a secret, and for a setting that is not set and has no default.
+        set: { type: boolean, description: "Whether a value is in force, whatever its source; false for an optional setting that is off." }
+        source:
+          type: string
+          enum: [env, saved, file, default]
+        envVar:
+          type: [string, "null"]
+          description: The environment variable that sets this setting, when `source` is `env`; otherwise null.
+        editable: { type: boolean, description: "False for a read-only setting and for one an environment variable locks." }
+        clearable: { type: boolean, description: "An optional setting that can be saved empty to turn its feature off." }
+      examples:
+        - { key: rescan_interval, label: Rescan interval, group: schedule, type: duration, secret: false, value: 30m, set: true, source: default, envVar: null, editable: true, clearable: false }
+    SettingsList:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          items: { $ref: "#/components/schemas/Setting" }
+    SettingsPatch:
+      type: object
+      minProperties: 1
+      additionalProperties:
+        type: [string, integer, boolean, "null"]
+      examples:
+        - { rescan_interval: 15m, torbox_max_active: 3, omdb_key: "", default_movie_profile: null }
+    SettingsSaved:
+      type: object
+      required: [settings, checks]
+      properties:
+        settings:
+          type: array
+          items: { $ref: "#/components/schemas/Setting" }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/HealthCheck" }
+    SettingFailure:
+      type: object
+      required: [key, message]
+      properties:
+        key: { type: string, description: "The setting; empty when the save as a whole is refused." }
+        message: { type: string }
+    SettingsError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: A plain-language reason naming each failing setting. }
+        failures:
+          type: array
+          items: { $ref: "#/components/schemas/SettingFailure" }
     Error:
       type: object
       required: [error]

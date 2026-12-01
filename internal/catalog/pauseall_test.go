@@ -98,7 +98,7 @@ func TestPauseAllSurvivesReopeningTheCatalogAndAnOlderLibraryStartsWithItOff(t *
 	if _, err := db.Exec(dropTitleNames + `DROP TABLE pause_all`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, have-2)); err != nil {
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, have-3)); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {

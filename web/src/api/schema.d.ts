@@ -55,6 +55,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every setting with its value, where the value comes from, and whether it can be changed.
+         * @description Precedence, highest first: an environment variable, a value saved here, the config file, the default. A setting an environment variable sets is locked: `source` is `env`, `envVar` names the variable and `editable` is false. Movies, series and temp paths, `listen`, `data_dir` and `api_token` are always read only. Secrets are write only: `value` is null and `set` says whether one exists.
+         */
+        get: operations["getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save, clear or revert settings, all together or not at all.
+         * @description The body holds only the settings to change, by key. A string, integer or boolean saves that value; an empty string clears an optional setting, which turns its feature off and drops its Health check; null reverts the setting, deleting the saved value so the file's value or the default applies again. Every field is checked first, with the checks startup makes, and one that fails answers 400 naming every failing setting and stores nothing. A setting an environment variable sets, or a read-only one, is refused the same way. Clearing the TMDB key or the AIOStreams manifest URL is refused too.
+         *
+         *     A save that succeeds applies at once: downloads, searches and rescans already running finish with the old values, and the next one uses the new. Saving a URL or key of a service that stays on then runs that service's Health check and returns it in `checks`; a check that fails still leaves the value saved.
+         */
+        patch: operations["updateSettings"];
+        trace?: never;
+    };
     "/api/titles": {
         parameters: {
             query?: never;
@@ -729,6 +755,76 @@ export interface components {
             /** @description Other titles TMDB knows, the original title first when it differs, without repeats or the title itself. */
             alternativeTitles: string[];
         };
+        /** @enum {string} */
+        SettingGroup: "sources" | "media_server" | "subtitles" | "schedule" | "torbox" | "profiles" | "paths" | "server";
+        /**
+         * @example {
+         *       "key": "rescan_interval",
+         *       "label": "Rescan interval",
+         *       "group": "schedule",
+         *       "type": "duration",
+         *       "secret": false,
+         *       "value": "30m",
+         *       "set": true,
+         *       "source": "default",
+         *       "envVar": null,
+         *       "editable": true,
+         *       "clearable": false
+         *     }
+         */
+        Setting: {
+            /** @description The name in the config file and in a save. */
+            key: string;
+            label: string;
+            group: components["schemas"]["SettingGroup"];
+            /**
+             * @description How the value is written. A duration is text such as `30m`, `0` where it turns a timer off.
+             * @enum {string}
+             */
+            type: "text" | "url" | "duration" | "integer" | "boolean" | "profile" | "path";
+            /** @description Write only; `value` is always null. */
+            secret: boolean;
+            /** @description The value in force; null for a secret, and for a setting that is not set and has no default. */
+            value: string | number | boolean | null;
+            /** @description Whether a value is in force, whatever its source; false for an optional setting that is off. */
+            set: boolean;
+            /** @enum {string} */
+            source: "env" | "saved" | "file" | "default";
+            /** @description The environment variable that sets this setting, when `source` is `env`; otherwise null. */
+            envVar: string | null;
+            /** @description False for a read-only setting and for one an environment variable locks. */
+            editable: boolean;
+            /** @description An optional setting that can be saved empty to turn its feature off. */
+            clearable: boolean;
+        };
+        SettingsList: {
+            settings: components["schemas"]["Setting"][];
+        };
+        /**
+         * @example {
+         *       "rescan_interval": "15m",
+         *       "torbox_max_active": 3,
+         *       "omdb_key": "",
+         *       "default_movie_profile": null
+         *     }
+         */
+        SettingsPatch: {
+            [key: string]: string | number | boolean | null;
+        };
+        SettingsSaved: {
+            settings: components["schemas"]["Setting"][];
+            checks: components["schemas"]["HealthCheck"][];
+        };
+        SettingFailure: {
+            /** @description The setting; empty when the save as a whole is refused. */
+            key: string;
+            message: string;
+        };
+        SettingsError: {
+            /** @description A plain-language reason naming each failing setting. */
+            error: string;
+            failures?: components["schemas"]["SettingFailure"][];
+        };
         /**
          * @example {
          *       "error": "not found"
@@ -1271,6 +1367,62 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings, grouped by `group`, in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The settings as they now stand, and the Health check of each service whose URL or key was saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSaved"];
+                };
+            };
+            /** @description Nothing was saved. `failures` names every setting that was refused and why; no reason quotes a value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
         };
     };
     listTitles: {

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/davepintodev/marquee/internal/settings"
 )
 
 //go:embed fixtures/*.json
@@ -136,6 +138,7 @@ type Fake struct {
 	releases  map[string][]release
 	aboutBy   map[string]aboutEntry
 	health    json.RawMessage
+	settings  *settings.Manager
 	subtitles map[string]map[string]subtitle
 	nextID    int
 	subs      map[chan event]struct{}
@@ -180,6 +183,7 @@ func New(opts Options) *Fake {
 	load("about.json", &f.aboutBy)
 	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")
+	f.settings = newSettings()
 	if opts.TorBox {
 		f.health = withTorBoxCheck(f.health)
 	}

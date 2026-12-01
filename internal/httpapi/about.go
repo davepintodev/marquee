@@ -169,8 +169,8 @@ func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc
 		}
 		doc.Cast = append(doc.Cast, cj)
 	}
-	if a.OMDb != nil && m.IMDbID != "" {
-		s, err := a.OMDb.Scores(r.Context(), m.IMDbID)
+	if scores := a.lv().OMDb; scores != nil && m.IMDbID != "" {
+		s, err := scores.Scores(r.Context(), m.IMDbID)
 		switch {
 		case errors.Is(err, omdb.ErrNotFound):
 			// OMDb answered: it has no scores for this title.

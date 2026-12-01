@@ -42,6 +42,7 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 
+	lv := a.lv()
 	var aio, tmdb, jf, tb, sf check
 	var wg sync.WaitGroup
 	probe := func(into *check, f func(context.Context) check) {
@@ -53,14 +54,14 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	}
 	probe(&aio, a.checkAIOStreams)
 	probe(&tmdb, a.checkTMDB)
-	if a.TorBox != nil {
-		probe(&tb, a.checkTorBox)
+	if lv.TorBox != nil {
+		probe(&tb, func(ctx context.Context) check { return a.checkTorBox(ctx, lv.TorBox) })
 	}
-	if a.Jellyfin != nil {
-		probe(&jf, a.checkJellyfin)
+	if lv.Jellyfin != nil {
+		probe(&jf, func(ctx context.Context) check { return a.checkJellyfin(ctx, lv.Jellyfin) })
 	}
-	if a.Subtitles != nil {
-		probe(&sf, a.checkSubfit)
+	if lv.Subtitles != nil {
+		probe(&sf, func(ctx context.Context) check { return a.checkSubfit(ctx, lv.Subtitles) })
 	}
 	library, temp := a.checkLibrary(), a.checkTemp()
 	wg.Wait()
@@ -69,18 +70,18 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	}
 
 	checks := []check{}
-	if a.DryRun {
+	if lv.DryRun {
 		checks = append(checks, warn("dry_run", "Dry-run", "Dry-run is on: marquee searches and chooses but never downloads."))
 	}
 	checks = append(checks, aio)
-	if a.TorBox != nil {
+	if lv.TorBox != nil {
 		checks = append(checks, tb)
 	}
 	checks = append(checks, tmdb, library, temp)
-	if a.Jellyfin != nil {
+	if lv.Jellyfin != nil {
 		checks = append(checks, jf)
 	}
-	if a.Subtitles != nil {
+	if lv.Subtitles != nil {
 		checks = append(checks, sf)
 	}
 	status := "ok"
@@ -110,7 +111,7 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 		library2 = append(library2, problemJSON(p))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status": status, "dryRun": a.DryRun, "checks": checks, "libraryProblems": library2,
+		"status": status, "dryRun": lv.DryRun, "checks": checks, "libraryProblems": library2,
 		"libraryTotals": map[string]map[string]int{
 			"movies":   {"monitored": movies.Monitored, "onDisk": movies.OnDisk, "total": movies.Total},
 			"episodes": {"monitored": episodes.Monitored, "onDisk": episodes.OnDisk, "total": episodes.Total},
@@ -154,9 +155,9 @@ func (a *api) checkTMDB(ctx context.Context) check {
 	return failing(id, name, "TMDB is not answering; try again shortly.")
 }
 
-func (a *api) checkTorBox(ctx context.Context) check {
+func (a *api) checkTorBox(ctx context.Context, tb Pinger) check {
 	const id, name = "torbox", "TorBox"
-	err := a.TorBox.Ping(ctx)
+	err := tb.Ping(ctx)
 	switch {
 	case err == nil:
 		return healthy(id, name, "Key accepted.")
@@ -189,9 +190,9 @@ func (a *api) checkTemp() check {
 // checkJellyfin separates two failures: a server that does not answer, seen
 // by pinging it now, and one that answers but refused the last refresh, which
 // the importer recorded.
-func (a *api) checkJellyfin(ctx context.Context) check {
+func (a *api) checkJellyfin(ctx context.Context, jf Pinger) check {
 	const id, name = "jellyfin", "Jellyfin"
-	if err := a.Jellyfin.Ping(ctx); err != nil {
+	if err := jf.Ping(ctx); err != nil {
 		if timedOut(err) {
 			return failing(id, name, "Jellyfin did not answer in time. Imports still succeed; refreshes are skipped.")
 		}

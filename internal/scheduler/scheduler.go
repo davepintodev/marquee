@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/aiostreams"
@@ -96,20 +97,28 @@ type Options struct {
 	Tuning Tuning
 }
 
+// Live is what a saved setting can change while the scheduler runs; a
+// pass that has begun finishes with the Live it started with.
+type Live struct {
+	DryRun          bool
+	Profiles        config.ProfileSet
+	TorBoxMaxActive int
+	TorBox          TorBox
+}
+
 // Scheduler searches for what is missing. Every time it reads is the
 // catalog's clock, which tests control.
 type Scheduler struct {
-	cat      *catalog.Store
-	src      Source
-	tmdb     TMDB
-	tr       Transfers
-	dry      bool
-	profiles config.ProfileSet
-	log      *slog.Logger
-	tick     time.Duration
-	wake     chan struct{}
-	torbox   int
-	tb       TorBox
+	cat  *catalog.Store
+	src  Source
+	tmdb TMDB
+	tr   Transfers
+	live atomic.Pointer[Live]
+	log  *slog.Logger
+	tick time.Duration
+	wake chan struct{}
+	// cur is the Live of the pass under way; it is only used under mu.
+	cur *Live
 
 	mu         sync.Mutex
 	lastSearch time.Time
@@ -132,10 +141,19 @@ func New(o Options) *Scheduler {
 	if tick == 0 {
 		tick = time.Second
 	}
-	return &Scheduler{
-		cat: o.Catalog, src: o.Source, tmdb: o.TMDB, tr: o.Transfers, dry: o.DryRun, profiles: o.Profiles, log: log,
-		tick: tick, wake: make(chan struct{}, 1), torbox: o.TorBoxMaxActive, tb: o.TorBox, deferred: map[slot]bool{},
+	s := &Scheduler{
+		cat: o.Catalog, src: o.Source, tmdb: o.TMDB, tr: o.Transfers, log: log,
+		tick: tick, wake: make(chan struct{}, 1), deferred: map[slot]bool{},
 	}
+	s.SetLive(Live{DryRun: o.DryRun, Profiles: o.Profiles, TorBoxMaxActive: o.TorBoxMaxActive, TorBox: o.TorBox})
+	s.cur = s.live.Load()
+	return s
+}
+
+// SetLive replaces what saved settings change; the next pass uses it.
+func (s *Scheduler) SetLive(l Live) {
+	s.live.Store(&l)
+	s.Wake()
 }
 
 // Wake makes the loop look for work now, as Search now does.
@@ -171,6 +189,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 func (s *Scheduler) Step(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.cur = s.live.Load()
 	s.refreshOne(ctx)
 	s.searchOne(ctx)
 }
@@ -260,14 +279,14 @@ func (s *Scheduler) searchOne(ctx context.Context) {
 // torboxFull reports whether TorBox has no place for another uncached
 // download. When it has one again, every deferred target is searched afresh.
 func (s *Scheduler) torboxFull(ctx context.Context) (bool, error) {
-	if s.torbox == 0 || len(s.deferred) == 0 {
+	if s.cur.TorBoxMaxActive == 0 || len(s.deferred) == 0 {
 		return false, nil
 	}
 	n, err := s.cat.UncachedActive(ctx)
 	if err != nil {
 		return false, err
 	}
-	if n < s.torbox {
+	if n < s.cur.TorBoxMaxActive {
 		clear(s.deferred)
 		s.cat.ReleaseHolds()
 		return false, nil
@@ -318,7 +337,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 		s.logErr(ctx, "cannot read the blocklist", err)
 		return
 	}
-	profile, name, fellBack := s.profiles.Resolve(t.Kind, t.Profile)
+	profile, name, fellBack := s.cur.Profiles.Resolve(t.Kind, t.Profile)
 	if fellBack {
 		s.log.Warn("a title names a profile the config does not define; using the default", "title", t.TitleID, "profile", t.Profile, "default", name)
 	}
@@ -335,7 +354,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	}
 	cc := chooser.Context{
 		Kind: t.Kind, Season: t.Season, Episode: t.Number, OwnedEpisodes: owned, Profile: profile,
-		OriginalLanguage: original, AllowUncached: s.torbox > 0, Blocklist: blocked, Now: now,
+		OriginalLanguage: original, AllowUncached: s.cur.TorBoxMaxActive > 0, Blocklist: blocked, Now: now,
 	}
 	res := chooser.Choose(streams, cc)
 	if !s.stillWanted(ctx, now, t) {
@@ -355,7 +374,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	switch {
 	case pick == nil:
 		s.backOff(ctx, now, t, nothingUsable(len(streams), res.Dropped))
-	case s.dry:
+	case s.cur.DryRun:
 		s.wouldGrab(ctx, now, t, *pick)
 	case !pick.Stream.Cached && s.noRoomOnTorBox(ctx):
 		s.deferTarget(ctx, t, now)
@@ -397,7 +416,7 @@ func (s *Scheduler) noRoomOnTorBox(ctx context.Context) bool {
 		s.logErr(ctx, "cannot count the torrents TorBox is caching", err)
 		return true
 	}
-	return n >= s.torbox
+	return n >= s.cur.TorBoxMaxActive
 }
 
 // deferTarget sets a target aside until TorBox has a place for its release.

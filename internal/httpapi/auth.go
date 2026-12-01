@@ -29,13 +29,19 @@ const (
 // the API token, and 401 when neither is configured. The lookup token
 // opens nothing else and earns no session.
 func RequireToken(token, lookup config.Secret, next http.Handler) http.Handler {
+	return RequireTokenLive(token, func() config.Secret { return lookup }, next)
+}
+
+// RequireTokenLive is RequireToken with a lookup token that may change
+// while marquee runs; it is read on every lookup request.
+func RequireTokenLive(token config.Secret, lookup func() config.Secret, next http.Handler) http.Handler {
 	api := requireAPIToken(token, next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != IdentityPath {
 			api.ServeHTTP(w, r)
 			return
 		}
-		if given, ok := bearer(r); ok && (matches(given, lookup) || matches(given, token)) {
+		if given, ok := bearer(r); ok && (matches(given, lookup()) || matches(given, token)) {
 			next.ServeHTTP(w, r)
 			return
 		}

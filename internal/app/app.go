@@ -18,17 +18,13 @@ import (
 	"github.com/davepintodev/marquee/internal/aiostreams"
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/config"
-	"github.com/davepintodev/marquee/internal/download"
 	"github.com/davepintodev/marquee/internal/fake"
 	"github.com/davepintodev/marquee/internal/httpapi"
-	"github.com/davepintodev/marquee/internal/importer"
 	"github.com/davepintodev/marquee/internal/metadata"
-	"github.com/davepintodev/marquee/internal/omdb"
 	"github.com/davepintodev/marquee/internal/pipeline"
 	"github.com/davepintodev/marquee/internal/scheduler"
 	"github.com/davepintodev/marquee/internal/server"
-	"github.com/davepintodev/marquee/internal/subfit"
-	"github.com/davepintodev/marquee/internal/torbox"
+	"github.com/davepintodev/marquee/internal/settings"
 )
 
 // Options are the seams tests use to replace what the outside world
@@ -97,7 +93,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 	var (
 		listen string
 		token  config.Secret
-		lookup config.Secret
+		lookup func() config.Secret
 		api    http.Handler
 		closer func()
 		msg    string
@@ -117,24 +113,46 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			listen = ":8080"
 		}
 		token = config.Secret(getenv("MARQUEE_API_TOKEN"))
-		lookup = config.Secret(getenv("MARQUEE_SUBFIT_TOKEN"))
+		fakeLookup := config.Secret(getenv("MARQUEE_SUBFIT_TOKEN"))
+		lookup = func() config.Secret { return fakeLookup }
 		f := fake.New(fake.Options{ArtDir: getenv("MARQUEE_FAKE_ART_DIR"), TorBox: getenv("MARQUEE_FAKE_TORBOX") != ""})
 		defer f.Close()
 		api, closer = f, f.Close
 		msg = "marquee starting in fake mode: the API serves committed fixtures and nothing is downloaded; TMDB key, library paths and the other essential settings are not required"
 	} else {
-		cfg, err := config.Load(getenv)
+		base, err := config.ReadBase(getenv)
 		if err != nil {
 			return err
 		}
-		if err := cfg.CheckPaths(); err != nil {
-			return err
+		dataDir := base.DataDir()
+		if dataDir == "" {
+			// Saved settings live in the data directory, so without one
+			// nothing else can be read; Load names every missing essential.
+			if _, err := config.Load(getenv); err != nil {
+				return err
+			}
+			return errors.New("missing required setting(s): MARQUEE_DATA_DIR (data_dir in the config file)")
 		}
-		store, err := catalog.Open(cfg.DataDir, opts.Now)
+		store, err := catalog.Open(dataDir, opts.Now)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = store.Close() }()
+		mgr, err := settings.New(context.Background(), base, store, settings.Options{Check: map[string]func(string) string{
+			"aiostreams_manifest_url": func(raw string) string {
+				if aiostreams.CheckManifest(config.Secret(raw)) != nil {
+					return aiostreams.ErrManifest.Error()
+				}
+				return ""
+			},
+		}})
+		if err != nil {
+			return err
+		}
+		cfg := mgr.Config()
+		if err := cfg.CheckPaths(); err != nil {
+			return err
+		}
 		reset, err := store.RecordRunMode(context.Background(), cfg.DryRun)
 		if err != nil {
 			return err
@@ -142,70 +160,34 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		if reset {
 			log.Info("left dry-run: search backoffs and the daily search budget were reset")
 		}
-		// Dry-run never changes the library, so subfit has nothing to be told.
-		var subfitHooks *subfit.Client
-		if cfg.SubfitURL != "" && !cfg.DryRun {
-			subfitHooks, err = subfit.New(subfit.Options{URL: cfg.SubfitURL, Timeout: opts.SubfitTimeout, CloseGrace: opts.SubfitCloseGrace, Log: log})
-			if err != nil {
-				return fmt.Errorf("MARQUEE_SUBFIT_URL %w", err)
-			}
-			// Closed last of what can send, so an event from a download that finishes while stopping still goes out.
-			defer subfitHooks.Close()
+		svc := &services{opts: opts, log: log, store: store, rescan: make(chan struct{}, 1)}
+		live, _, err := svc.build(cfg)
+		if err != nil {
+			return err
 		}
-		// Reading subfit changes nothing, so a dry-run reads it too.
-		var subtitles httpapi.Subtitles
-		if cfg.SubfitURL != "" {
-			reader, err := subfit.NewReader(subfit.Options{URL: cfg.SubfitURL, Timeout: opts.SubfitTimeout})
-			if err != nil {
-				return fmt.Errorf("MARQUEE_SUBFIT_URL %w", err)
-			}
-			subtitles = reader
-		}
-		var tbClient *torbox.Client
-		popts := pipeline.Options{
-			Catalog: store, JellyfinURL: cfg.JellyfinURL, JellyfinKey: cfg.JellyfinKey, Subfit: subfitHooks,
+		// Closed last of what can send, so an event from a download that finishes while stopping still goes out.
+		defer func() { svc.hooks.Close() }()
+		transfers := pipeline.New(pipeline.Options{
+			Catalog: store, Live: live.pipe,
 			MoviesPath: cfg.MoviesPath, SeriesPath: cfg.SeriesPath, TempPath: cfg.TempPath,
 			Log: log, Tuning: opts.Transfers,
-		}
-		if cfg.TorBoxAPIKey != "" {
-			if tbClient, err = torbox.New(torbox.Options{APIKey: cfg.TorBoxAPIKey, Base: opts.TorBoxAPIBase}); err != nil {
-				return fmt.Errorf("MARQUEE_TORBOX_API_KEY: %w", err)
-			}
-			tbHTTP := opts.Transfers.Download
-			if tbHTTP.Log == nil {
-				tbHTTP.Log = log
-			}
-			now := opts.TorBoxNow
-			if now == nil {
-				now = opts.Now
-			}
-			popts.Downloader = download.NewTorBox(download.TorBoxOptions{
-				Client: tbClient, HTTP: download.NewHTTP(tbHTTP), Poll: opts.TorBoxPoll,
-				StallTimeout: cfg.TorBoxStallTimeout, MaxLifetime: cfg.TorBoxMaxLifetime, Now: now, Log: log,
-			})
-			popts.TorBoxMaxActive = cfg.TorBoxMaxActive
-			if cfg.TorBoxDeleteOnComplete {
-				popts.TorBoxCleanup = tbClient
-			}
-		}
-		transfers := pipeline.New(popts)
+		})
+		svc.transfers = transfers
 		if opts.OnPipeline != nil {
 			opts.OnPipeline(transfers)
 		}
-		// Dry-run never downloads or writes to the library, so the queue is not worked at all.
-		if !cfg.DryRun {
-			transfersCtx, stopTransfers := context.WithCancel(context.Background())
-			transfersDone := make(chan struct{})
-			go func() {
-				defer close(transfersDone)
-				transfers.Run(transfersCtx)
-			}()
-			// The database closes after this: a download in flight must stop and save its progress first.
-			defer func() {
-				stopTransfers()
-				<-transfersDone
-			}()
-		}
+		// A dry-run never starts a download; leaving it starts them without a restart.
+		transfersCtx, stopTransfers := context.WithCancel(context.Background())
+		transfersDone := make(chan struct{})
+		go func() {
+			defer close(transfersDone)
+			transfers.Run(transfersCtx)
+		}()
+		// The database closes after this: a download in flight must stop and save its progress first.
+		defer func() {
+			stopTransfers()
+			<-transfersDone
+		}()
 		tmdb := metadata.New(metadata.Options{
 			APIBase: opts.TMDBAPIBase, ImageBase: opts.TMDBImageBase, Key: cfg.TMDBKey,
 			Timeout: opts.TMDBTimeout, ImageTimeout: opts.TMDBImageTimeout, Sleep: opts.Sleep,
@@ -214,6 +196,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		if err != nil {
 			return fmt.Errorf("MARQUEE_AIOSTREAMS_MANIFEST_URL %w", err)
 		}
+		svc.tmdb, svc.source = tmdb, source
 		// Scans read the library and record it; they run whatever the dry-run
 		// setting says, since they never write to the library.
 		scanner := adopter.New(adopter.Options{
@@ -230,26 +213,20 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			if opts.OnAdopted != nil {
 				opts.OnAdopted(err)
 			}
-			if cfg.RescanInterval > 0 {
-				rescanEvery(adoptCtx, scanner, cfg.RescanInterval, opts.RescanTick, log)
-			}
+			rescanEvery(adoptCtx, scanner, func() time.Duration { return mgr.Config().RescanInterval }, svc.rescan, opts.RescanTick, log)
 		}()
 		// The database closes after this: a run in flight must stop first.
 		defer func() {
 			stopAdopt()
 			<-adoptDone
 		}()
-		sopts := scheduler.Options{
-			Catalog: store, Source: source, TMDB: tmdb, Transfers: transfers, DryRun: cfg.DryRun, Profiles: cfg.ProfileSet(),
-			TorBoxMaxActive: popts.TorBoxMaxActive, Log: log, Tuning: opts.Scheduler,
-		}
-		if tbClient != nil {
-			sopts.TorBox = tbClient
-		}
-		sched := scheduler.New(sopts)
-		if tbClient != nil {
-			transfers.SetPacks(sched)
-		}
+		sched := scheduler.New(scheduler.Options{
+			Catalog: store, Source: source, TMDB: tmdb, Transfers: transfers,
+			Log: log, Tuning: opts.Scheduler,
+		})
+		sched.SetLive(live.sched)
+		transfers.SetPacks(sched)
+		svc.sched = sched
 		if opts.OnScheduler != nil {
 			opts.OnScheduler(sched)
 		}
@@ -265,27 +242,19 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			<-schedDone
 		}()
 		listen = cfg.Listen
-		token, lookup = cfg.APIToken, cfg.SubfitToken
+		token = cfg.APIToken
+		lookup = func() config.Secret { return mgr.Config().SubfitToken }
 		streamsStop := make(chan struct{})
 		closer = func() { close(streamsStop) }
-		var jellyfin httpapi.Pinger
-		if cfg.JellyfinURL != "" {
-			jellyfin = importer.NewJellyfin(cfg.JellyfinURL, cfg.JellyfinKey, opts.HealthTimeout)
-		}
-		var tbPing httpapi.Pinger
-		if tbClient != nil {
-			tbPing = tbClient
-		}
-		var scores httpapi.Scorer
-		if cfg.OMDbKey != "" {
-			scores = omdb.New(omdb.Options{Base: opts.OMDbBase, Key: cfg.OMDbKey, Timeout: opts.OMDbTimeout})
-		}
-		api = httpapi.New(httpapi.Deps{
-			Catalog: store, Transfers: transfers, TMDB: tmdb, OMDb: scores, Source: source, Scanner: scanner, Now: opts.Now, Log: log, DryRun: cfg.DryRun, Wake: sched.Wake,
-			Paths: cfg.Paths(), Profiles: cfg.ProfileSet(), Subfit: subfitHooks, Subtitles: subtitles, Jellyfin: jellyfin, TorBox: tbPing, HealthTimeout: opts.HealthTimeout,
+		httpAPI := httpapi.New(httpapi.Deps{
+			Catalog: store, Transfers: transfers, TMDB: tmdb, Source: source, Scanner: scanner, Now: opts.Now, Log: log, Wake: sched.Wake,
+			Paths: cfg.Paths(), Live: live.api, Settings: mgr, HealthTimeout: opts.HealthTimeout,
 			Images:      metadata.NewImages(filepath.Join(cfg.DataDir, "images"), metadata.DefaultCacheBytes, tmdb),
 			EventsEvery: opts.EventsEvery, Stop: streamsStop,
 		})
+		svc.api = httpAPI
+		api = httpAPI
+		mgr.OnChange(svc.apply)
 		msg, attrs = "marquee starting", []any{"config", cfg}
 	}
 
@@ -293,7 +262,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 	if err != nil {
 		return fmt.Errorf("MARQUEE_LISTEN: cannot listen on %s: %w", listen, err)
 	}
-	srv := &http.Server{Handler: server.New(ui, httpapi.RequireToken(token, lookup, api)), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: server.New(ui, httpapi.RequireTokenLive(token, lookup, api)), ReadHeaderTimeout: 10 * time.Second}
 	// Shutdown waits for handlers, and an event stream only returns once it is told to stop.
 	srv.RegisterOnShutdown(closer)
 
@@ -321,26 +290,34 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 }
 
 // rescanEvery scans the library on every tick until ctx ends. A scan that
-// fails is logged and tried again at the next tick.
-func rescanEvery(ctx context.Context, scanner *adopter.Adopter, every time.Duration, tick func(time.Duration) (<-chan time.Time, func()), log *slog.Logger) {
-	var ticks <-chan time.Time
-	if tick != nil {
-		var stop func()
-		ticks, stop = tick(every)
-		defer stop()
-	} else {
-		t := time.NewTicker(every)
-		defer t.Stop()
-		ticks = t.C
-	}
+// fails is logged and tried again at the next tick. The interval is read
+// again whenever changed fires; zero stops the timer until it is set.
+func rescanEvery(ctx context.Context, scanner *adopter.Adopter, interval func() time.Duration, changed <-chan struct{}, tick func(time.Duration) (<-chan time.Time, func()), log *slog.Logger) {
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticks:
-			if _, err := scanner.ScanAll(ctx); err != nil && ctx.Err() == nil {
-				log.Error("library rescan stopped; it will run again at the next tick", "err", err)
+		every := interval()
+		var ticks <-chan time.Time
+		stop := func() {}
+		switch {
+		case every <= 0:
+		case tick != nil:
+			ticks, stop = tick(every)
+		default:
+			t := time.NewTicker(every)
+			ticks, stop = t.C, t.Stop
+		}
+		for reset := false; !reset; {
+			select {
+			case <-ctx.Done():
+				stop()
+				return
+			case <-changed:
+				reset = interval() != every
+			case <-ticks:
+				if _, err := scanner.ScanAll(ctx); err != nil && ctx.Err() == nil {
+					log.Error("library rescan stopped; it will run again at the next tick", "err", err)
+				}
 			}
 		}
+		stop()
 	}
 }
