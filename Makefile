@@ -12,10 +12,11 @@ $(WEB)/node_modules: $(WEB)/package-lock.json
 vet:
 	go vet $(GO_PKGS)
 
-# Tracked files only, so web/node_modules is never walked. gofmt -l exits 0
-# even when it lists files, so the target fails on its output, and on gofmt
-# itself failing.
-GO_FILES = $$(git ls-files '*.go')
+# Tracked and untracked-but-not-ignored files that exist, so a new file is
+# checked before it is staged and web/node_modules (gitignored) is never
+# walked. gofmt -l exits 0 even when it lists files, so the target fails on
+# its output, and on gofmt itself failing.
+GO_FILES = $$(git ls-files --cached --others --exclude-standard -- '*.go' | while read -r f; do [ -f "$$f" ] && echo "$$f"; done)
 
 go-format-check:
 	@out=$$(gofmt -l $(GO_FILES)) || { echo "gofmt failed"; exit 1; }; \
