@@ -289,6 +289,22 @@ func TestGrabTakesAProfileRejectedReleaseButNotAWrongEpisode(t *testing.T) {
 	}
 }
 
+func TestAReleaseDroppedForItsAudioLanguageIsListedAndCanBeGrabbed(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFakeTick(t, time.Hour)
+	out := exchange(t, srv, router, "GET", "/api/titles/movie-335984/releases", "", 200)
+	var reason string
+	for _, d := range out["dropped"].([]any) {
+		if d.(map[string]any)["release"].(map[string]any)["id"] == "rel-movie-15" {
+			reason = d.(map[string]any)["reason"].(string)
+		}
+	}
+	if reason != "audio_language" {
+		t.Fatalf("rel-movie-15 dropped as %q, want audio_language", reason)
+	}
+	exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-15/grab", "", 202)
+}
+
 func TestDetailTellsWhatWasTriedAndWhenTheNextSearchIs(t *testing.T) {
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)

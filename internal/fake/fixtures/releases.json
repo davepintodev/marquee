@@ -169,6 +169,20 @@
    "cached": true,
    "drop": "blocklisted",
    "message": "failed before: wrong size, 1.4 GB for a 4 GB release"
+  },
+  {
+   "id": "rel-movie-15",
+   "name": "Blade.Runner.2049.2017.LATINO.1080p.WEB-DL.DD5.1.H.264-GRP",
+   "quality": "WEBDL-1080p",
+   "tags": [
+    "dd",
+    "avc"
+   ],
+   "sizeBytes": 3221225472,
+   "source": "Comet",
+   "cached": true,
+   "drop": "audio_language",
+   "message": "audio language: Latin American Spanish, but this profile wants English"
   }
  ],
  "series": [

@@ -761,7 +761,7 @@ for (const s of screens.slice(0, 2)) {
     const dropped = title.getByRole("list", { name: "Dropped releases" });
     await expect(dropped.getByText("a .exe file, not a video")).toBeVisible();
     await expect(dropped.getByRole("listitem").filter({ hasText: "a .exe file" }).getByRole("button")).toHaveCount(0);
-    await expect(dropped.getByRole("button", { name: /^Pick anyway/ })).toHaveCount(4);
+    await expect(dropped.getByRole("button", { name: /^Pick anyway/ })).toHaveCount(5);
     await noSideScroll(page, s.width);
     await page.screenshot({ path: join(shots, `releases-movie-dropped-${s.name}.png`) });
 

@@ -18,6 +18,12 @@ type ParsedFile struct {
 	AudioChannels []string `json:"audioChannels"`
 	VisualTags    []string `json:"visualTags"`
 	SeasonPack    bool     `json:"seasonPack"`
+	// Languages are the audio languages AIOStreams read from the release,
+	// by English name ("English", "Spanish", "Latino") or "Multi".
+	Languages []string `json:"languages"`
+	// Subtitles are the subtitle languages AIOStreams read for the release,
+	// named like Languages.
+	Subtitles []string `json:"subtitles"`
 }
 
 // Stream is one result of a search: one playable file. Its URL is a

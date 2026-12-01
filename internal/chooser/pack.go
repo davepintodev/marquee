@@ -51,7 +51,7 @@ func PackName(s aiostreams.Stream) string {
 func Packs(releases []aiostreams.Stream, c Context) []Candidate {
 	type ranked struct {
 		Candidate
-		tier, boost int
+		tier, boost, subs int
 	}
 	var kept []ranked
 	seen := map[string]bool{}
@@ -67,10 +67,13 @@ func Packs(releases []aiostreams.Stream, c Context) []Candidate {
 		if profileRefuses(s, config.Profile{Qualities: c.Profile.Qualities, Reject: c.Profile.Reject}) != "" {
 			continue
 		}
+		if reason, _ := audioRefuses(s, c.Profile, c.OriginalLanguage); reason != "" {
+			continue
+		}
 		if at, ok := c.Blocklist[id]; ok && c.Now.Sub(at) < BlockExpiry {
 			continue
 		}
-		kept = append(kept, ranked{Candidate{ID: id, Stream: s}, slices.Index(c.Profile.Qualities, Tier(s)), boost(c.Profile, ExtractTags(s))})
+		kept = append(kept, ranked{Candidate{ID: id, Stream: s}, slices.Index(c.Profile.Qualities, Tier(s)), boost(c.Profile, ExtractTags(s)), subtitleRank(s, c.Profile)})
 	}
 	sort.SliceStable(kept, func(i, j int) bool {
 		if kept[i].Stream.Cached != kept[j].Stream.Cached {
@@ -78,6 +81,9 @@ func Packs(releases []aiostreams.Stream, c Context) []Candidate {
 		}
 		if kept[i].tier != kept[j].tier {
 			return kept[i].tier < kept[j].tier
+		}
+		if kept[i].subs != kept[j].subs {
+			return kept[i].subs > kept[j].subs
 		}
 		return kept[i].boost > kept[j].boost
 	})

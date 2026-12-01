@@ -12,6 +12,8 @@ type Load = { status: "loading" } | { status: "ok"; data: Releases } | { status:
 
 const NONE: Release[] = [];
 
+const PICKABLE_DROPS = new Set(["blocklisted", "profile_rejected", "audio_language", "audio_language_unknown"]);
+
 const FIRST = 3;
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -232,7 +234,7 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
             <>
               <p className="rl-skip-note">marquee will not try these.</p>
               <ul className="rt-list" aria-label="Dropped releases">
-                {dropped.map((d, i) => tableRow(d.release, i, { why: d.message, pick: d.reason === "blocklisted" || d.reason === "profile_rejected" ? "anyway" : undefined }))}
+                {dropped.map((d, i) => tableRow(d.release, i, { why: d.message, pick: PICKABLE_DROPS.has(d.reason) ? "anyway" : undefined }))}
               </ul>
             </>
           )}

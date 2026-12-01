@@ -94,7 +94,9 @@ To define your own, write a JSON config file, add `profiles` to it and point `MA
       "qualities": ["WEBDL-1080p", "WEBRip-1080p", "Bluray-1080p", "WEBDL-720p"],
       "reject": ["truehd", "dts-hd", "dts-x", "dv-p7"],
       "prefer": ["dd+-atmos", "dd+", "hdr10+"],
-      "size_limits": { "min_mb": 200, "max_mb": 30000 }
+      "size_limits": { "min_mb": 200, "max_mb": 30000 },
+      "audio_languages": ["en"],
+      "subtitle_languages": ["es-419", "es"]
     },
     "anything-1080p": {
       "qualities": ["Remux-1080p", "Bluray-1080p", "WEBDL-1080p"]
@@ -111,6 +113,8 @@ To define your own, write a JSON config file, add `profiles` to it and point `MA
 | `reject` | Format tags that rule a release out, however good its quality. |
 | `prefer` | Format tags that rank a release higher among those of the same quality, first tag first. |
 | `size_limits` | `min_mb` and `max_mb`, in MiB. `0` or missing means no limit. |
+| `audio_languages` | The languages a release's audio must include one of, in [language codes](#audio-and-subtitle-languages). Missing or empty means `["en"]`. |
+| `subtitle_languages` | The subtitle languages you would like a release to carry, best first. Only a preference: a release without them is never dropped. Missing or empty means no preference. |
 | `default_movie_profile`, `default_series_profile` | The profile a title gets when it names none. Each must be one of `profiles`. Defining any `profiles` replaces the built-in `default`, so name your own profile here (or keep one called `default`). |
 
 Qualities: `Remux-2160p`, `Bluray-2160p`, `WEBDL-2160p`, `WEBRip-2160p`, `HDTV-2160p`, `Remux-1080p`, `Bluray-1080p`, `WEBDL-1080p`, `WEBRip-1080p`, `HDTV-1080p`, `Bluray-720p`, `WEBDL-720p`, `WEBRip-720p`, `HDTV-720p`, `Bluray-576p`, `Bluray-480p`, `WEBDL-480p`, `WEBRip-480p`, `DVD`, `SDTV`, `CAM`, `TELESYNC`, `TELECINE`, `DVDSCR`, `Unknown`.
@@ -118,6 +122,15 @@ Qualities: `Remux-2160p`, `Bluray-2160p`, `WEBDL-2160p`, `WEBRip-2160p`, `HDTV-2
 Tags: `truehd`, `dts-hd`, `dts-x`, `dd+-atmos`, `dd+`, `dts`, `dd`, `aac`, `flac`, `opus`, `dv-p7`, `dv`, `hdr10+`, `hdr10`, `hdr`, `av1`, `hevc`, `avc`.
 
 A name or tag marquee does not know stops startup with a message naming it. marquee reads tags from the release's file name, since a web release does not announce its Dolby Vision profile; a Dolby Vision Remux is always assumed to be Profile 7, and a Dolby Vision Blu-ray encode with no web marker is assumed to be Profile 7 unless it says Profile 8.
+
+### Audio and subtitle languages
+
+Both fields take ISO 639-1 codes (`en`, `es`, `ja`), each with an optional region (`es-419` for Latin American Spanish, `pt-BR`). A code without a region matches the language in any region; a code with one matches only that region. A code marquee does not know stops startup with a message naming it.
+
+- **Audio.** A release must carry one of `audio_languages`, so a Spanish-only dub is dropped for the reason "audio language" (still listed in **Search releases**, with **Pick anyway**). A release with several audio tracks that includes one of them passes. A release that names no audio language is taken to be in the title's original language, as TMDB lists it: it passes when that language is in `audio_languages` and is dropped as "audio language unknown" when it is not. For a title originally in Japanese, list `["ja", "en"]` to keep the many releases that name no language.
+- **Subtitles.** Among the releases that pass, one that carries a preferred subtitle language ranks above an otherwise equal one: after the quality order and the owned-episode overlap rule, and before `prefer`. It never beats a better quality. subfit still adds subtitles to whatever is downloaded, so a built-in track is a bonus.
+
+marquee reads languages from AIOStreams' parse of the release (its `languages` and `subtitles`) and from words in the release name (`SPANISH`, `LATINO`, `GERMAN`, `MULTi`, `Dual`). A language the name puts next to `Subs` (`SUBS.SPA`) is a subtitle, never audio. The name gives a subtitle language only when it states one, such as `SUBS.SPA`, `Spanish.Subs`, `ESub` (English) or `VOSTFR` (French); `MULTi-SUBS` or plain `SUBS` names none. TMDB's `cn` (Cantonese) counts as `zh`.
 
 Each title picks its profile on its page or when you add it (the **Profile** menu); a title that picks none follows the default of its kind. marquee never swaps a file just because a better release appeared; to change one, use **Replace file** (below). In **Search releases**, a release the profile rules out is listed with the reason and a **Pick anyway** button.
 
