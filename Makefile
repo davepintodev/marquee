@@ -12,9 +12,13 @@ $(WEB)/node_modules: $(WEB)/package-lock.json
 vet:
 	go vet $(GO_PKGS)
 
-# gofmt -l exits 0 even when it lists files, so the target fails on its output.
+# Tracked files only, so web/node_modules is never walked. gofmt -l exits 0
+# even when it lists files, so the target fails on its output, and on gofmt
+# itself failing.
+GO_FILES = $$(git ls-files '*.go')
+
 go-format-check:
-	@out=$$(gofmt -l cmd internal web); \
+	@out=$$(gofmt -l $(GO_FILES)) || { echo "gofmt failed"; exit 1; }; \
 	if [ -n "$$out" ]; then echo "$$out"; echo "not gofmt-formatted: run 'make format' and commit"; exit 1; fi
 
 web-format-check: $(WEB)/node_modules
@@ -23,7 +27,7 @@ web-format-check: $(WEB)/node_modules
 format-check: go-format-check web-format-check
 
 format: $(WEB)/node_modules
-	gofmt -w cmd internal web
+	gofmt -w $(GO_FILES)
 	cd $(WEB) && npm run format
 
 lint:
