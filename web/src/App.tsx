@@ -135,6 +135,11 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     setQuery("");
     bar.current?.focus();
   }, []);
+  // A tap outside the panel must not raise the on-screen keyboard.
+  const dismiss = useCallback(() => {
+    setQuery("");
+    if (!touch) bar.current?.focus();
+  }, [touch]);
 
   useEffect(() => {
     if (!keys) return;
@@ -260,7 +265,7 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
       </div>
 
       <div ref={gridScreen} className="grid-screen" inert={atFront}>
-        <header className="top" inert={onPage}>
+        <header className="top" inert={onPage} onClick={(e) => e.target === e.currentTarget && searching && dismiss()}>
           <a className="mark" href="#/" onClick={home}>
             marquee
           </a>
@@ -326,26 +331,30 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
           </div>
         </div>
 
-        <div className="stage results-stage" aria-hidden={!searching || onPage} inert={!searching || onPage}>
-          <div className="stage-in">
-            {searching && results.status === "error" && (
-              <ErrorState
-                action={{
-                  label: "Try again",
-                  onClick: () => {
-                    setAnswer({ query: "", load: { status: "loading" } });
-                    setSearchTry((n) => n + 1);
-                  },
-                }}
-              >
-                {results.message}
-              </ErrorState>
-            )}
-            {searching && results.status === "loading" && <ResultsSkeleton />}
-            {searching && results.status === "ok" && results.data.length === 0 && <EmptyState>Nothing found for “{q}”.</EmptyState>}
-            {searching && results.status === "ok" && results.data.length > 0 && <Results api={api} results={results.data} onSelect={openTitle} />}
-          </div>
-        </div>
+        {searching && (
+          <>
+            {!onPage && <div className="search-scrim" onClick={dismiss} />}
+            <div className="search-panel" role="region" aria-label="Search results" inert={onPage}>
+              {results.status === "error" && (
+                <ErrorState
+                  fit="inline"
+                  action={{
+                    label: "Try again",
+                    onClick: () => {
+                      setAnswer({ query: "", load: { status: "loading" } });
+                      setSearchTry((n) => n + 1);
+                    },
+                  }}
+                >
+                  {results.message}
+                </ErrorState>
+              )}
+              {results.status === "loading" && <ResultsSkeleton />}
+              {results.status === "ok" && results.data.length === 0 && <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>}
+              {results.status === "ok" && results.data.length > 0 && <Results api={api} results={results.data} onSelect={openTitle} />}
+            </div>
+          </>
+        )}
       </div>
 
       {route.name === "title" && (

@@ -216,7 +216,7 @@ test("a wall with no trending titles says so in the Trending section, per kind",
   expect(grid().getByText("No trending series right now.")).toBeTruthy();
 });
 
-test("typing switches to search mode and shows the results in the same grid, with year, kind and state", async () => {
+test("typing opens the results in a floating panel over the dimmed library, with year, kind and state", async () => {
   const { calls } = setup((url) => {
     if (url.pathname === "/api/wall") return json(wall);
     return json({ results: [dune, house] });
@@ -227,6 +227,10 @@ test("typing switches to search mode and shows the results in the same grid, wit
 
   await waitFor(() => expect(root().dataset.mode).toBe("search"));
   const results = await screen.findByRole("list", { name: /results/i });
+  expect(results.closest(".search-panel")).toBeTruthy();
+  const library = document.querySelector<HTMLElement>(".library-stage")!;
+  expect(library.hasAttribute("inert")).toBe(true);
+  expect(within(library).getAllByRole("button", { name: /house/i, hidden: true }).length).toBeGreaterThan(0);
   const items = within(results).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(screen.getByText("2 results")).toBeTruthy();
@@ -252,6 +256,48 @@ test("Esc clears the search and brings the library back", async () => {
   expect((bar() as HTMLInputElement).value).toBe("");
   expect(screen.queryByRole("list", { name: /results/i })).toBeNull();
   expect(document.activeElement).toBe(bar());
+});
+
+test("clicking outside the panel closes the search, clears the query and opens no title", async () => {
+  const { calls } = setup((url) => (url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] })));
+  await grid().findAllByRole("button", { name: /house/i });
+  type("dune");
+  await screen.findByRole("list", { name: /results/i });
+
+  const scrim = document.querySelector<HTMLElement>(".search-scrim")!;
+  fireEvent.click(scrim);
+
+  expect(root().dataset.mode).toBe("library");
+  expect((bar() as HTMLInputElement).value).toBe("");
+  expect(screen.queryByRole("list", { name: /results/i })).toBeNull();
+  expect(document.querySelector(".search-scrim")).toBeNull();
+  expect(document.querySelector(".library-stage")!.hasAttribute("inert")).toBe(false);
+  expect(window.location.hash).toBe("#/grid");
+  expect(calls.some((u) => u.pathname.startsWith("/api/titles"))).toBe(false);
+});
+
+test("clicking inside the panel keeps the search open", async () => {
+  setup((url) => (url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] })));
+  await grid().findAllByRole("button", { name: /house/i });
+  type("dune");
+  await screen.findByRole("list", { name: /results/i });
+
+  fireEvent.click(document.querySelector(".search-panel")!);
+
+  expect(root().dataset.mode).toBe("search");
+  expect((bar() as HTMLInputElement).value).toBe("dune");
+});
+
+test("the panel shows loading, nothing found and errors inside itself", async () => {
+  setup((url) => {
+    if (url.pathname === "/api/wall") return json(wall);
+    return json({ results: [] });
+  });
+  await grid().findAllByRole("button", { name: /house/i });
+  type("qqq");
+  expect(document.querySelector(".search-panel [aria-busy]")).toBeTruthy();
+  const none = await screen.findByText("Nothing found for “qqq”.");
+  expect(none.closest(".search-panel")).toBeTruthy();
 });
 
 test("a blank query never reaches the API and stays on the library", async () => {
@@ -316,7 +362,9 @@ test("a search error shows the API's message, then clears when the query does", 
   await grid().findAllByRole("button", { name: /house/i });
 
   type("dune");
-  expect((await screen.findByRole("alert")).textContent).toContain("TMDB did not answer");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("TMDB did not answer");
+  expect(alert.closest(".search-panel")).toBeTruthy();
 
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("alert")).toBeNull();
@@ -779,7 +827,7 @@ test("search shows skeleton placeholders while results are loading", async () =>
   type("dune");
 
   await waitFor(() => expect(root().dataset.mode).toBe("search"));
-  const resultsStage = document.querySelector<HTMLElement>(".results-stage")!;
+  const resultsStage = document.querySelector<HTMLElement>(".search-panel")!;
   expect(resultsStage.querySelectorAll(".sk").length).toBeGreaterThan(0);
 
   resolveSearch(json({ results: [dune] }));

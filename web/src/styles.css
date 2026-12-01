@@ -232,11 +232,6 @@ button {
 }
 
 [data-mode="search"] .library-stage,
-.app:not([data-mode="search"]) .results-stage {
-  opacity: 0;
-  visibility: hidden;
-}
-
 [data-mode="page"] .stage {
   filter: var(--wall-dim);
   pointer-events: none;

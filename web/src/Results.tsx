@@ -1,9 +1,17 @@
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
-import { colsOf } from "./Library";
 import { useViewport } from "./useViewport";
 import { Say, Sk } from "./Skeleton";
+
+const PANEL_MAX = 800;
+const PANEL_PAD = 20;
+
+// The panel is narrower than the page, so its columns follow its own width (see .search-panel in search.css).
+export function panelCols(viewport: number) {
+  const inner = Math.min(viewport - 32, PANEL_MAX) - 2 * PANEL_PAD;
+  return Math.max(2, Math.floor((inner + 16) / (136 + 16)));
+}
 
 interface Props {
   api: Api;
@@ -13,7 +21,7 @@ interface Props {
 
 export function Results({ api, results, onSelect }: Props) {
   const { width } = useViewport();
-  const cols = colsOf(width);
+  const cols = panelCols(width);
   return (
     <div className="found">
       <p className="found-count">{results.length === 1 ? "1 result" : `${results.length} results`}</p>
@@ -30,7 +38,7 @@ export function Results({ api, results, onSelect }: Props) {
 
 export function ResultsSkeleton() {
   const { width } = useViewport();
-  const cols = colsOf(width);
+  const cols = panelCols(width);
   return (
     <div className="found" aria-busy="true">
       <Say>Searching</Say>
