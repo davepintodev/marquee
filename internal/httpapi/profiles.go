@@ -49,7 +49,7 @@ func (a *api) saveProfile(w http.ResponseWriter, r *http.Request, pathName strin
 			err = a.Settings.UpdateProfile(r.Context(), name, p)
 		}
 	}
-	if !a.profileFailed(w, r, name, err) {
+	if !a.profileOK(w, r, name, err) {
 		return
 	}
 	view, err := a.profilesView(r)
@@ -76,13 +76,19 @@ func (a *api) deleteProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("name")
-	if a.profileFailed(w, r, name, a.Settings.DeleteProfile(r.Context(), name)) {
+	if a.profileOK(w, r, name, a.Settings.DeleteProfile(r.Context(), name)) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-// profileFailed answers a profile operation's error, and reports false once it has.
-func (a *api) profileFailed(w http.ResponseWriter, r *http.Request, name string, err error) bool {
+func (a *api) holdProfiles() (release func()) {
+	if a.Settings == nil {
+		return func() {}
+	}
+	return a.Settings.HoldProfiles()
+}
+
+func (a *api) profileOK(w http.ResponseWriter, r *http.Request, name string, err error) bool {
 	var invalid *settings.ValidationError
 	var conflict *settings.ProfileConflict
 	switch {

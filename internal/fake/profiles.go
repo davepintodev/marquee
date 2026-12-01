@@ -17,7 +17,6 @@ func (f *Fake) knownProfile(name string) bool {
 	return ok
 }
 
-// profileTitles counts the titles in the library by the profile they name.
 func (f *Fake) profileTitles() (movies, series map[string]int) {
 	movies, series = map[string]int{}, map[string]int{}
 	for _, t := range f.titles {
@@ -60,7 +59,7 @@ func (f *Fake) saveProfile(w http.ResponseWriter, r *http.Request, pathName stri
 			err = f.settings.UpdateProfile(r.Context(), name, p)
 		}
 	}
-	if !profileFailed(w, name, err) {
+	if !profileOK(w, name, err) {
 		return
 	}
 	status := http.StatusOK
@@ -76,12 +75,12 @@ func (f *Fake) saveProfile(w http.ResponseWriter, r *http.Request, pathName stri
 }
 
 func (f *Fake) deleteProfile(w http.ResponseWriter, r *http.Request) {
-	if profileFailed(w, r.PathValue("name"), f.settings.DeleteProfile(r.Context(), r.PathValue("name"))) {
+	if profileOK(w, r.PathValue("name"), f.settings.DeleteProfile(r.Context(), r.PathValue("name"))) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func profileFailed(w http.ResponseWriter, name string, err error) bool {
+func profileOK(w http.ResponseWriter, name string, err error) bool {
 	var invalid *settings.ValidationError
 	var conflict *settings.ProfileConflict
 	switch {

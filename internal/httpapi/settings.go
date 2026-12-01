@@ -20,6 +20,8 @@ type Settings interface {
 	CreateProfile(ctx context.Context, name string, p config.Profile) error
 	UpdateProfile(ctx context.Context, name string, p config.Profile) error
 	DeleteProfile(ctx context.Context, name string) error
+	// HoldProfiles keeps a profile from being deleted until release is called.
+	HoldProfiles() (release func())
 }
 
 func (a *api) getSettings(w http.ResponseWriter, _ *http.Request) {

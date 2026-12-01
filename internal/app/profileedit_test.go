@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -190,10 +191,20 @@ func TestEditingAProfileOfATitleWithFilesSearchesNothingAndReplacesNoFile(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.step()
 	searches := r.searchedID("tvdb:403000:1:1")
+	all := r.searched()
 	history := len(r.history())
+	schedule := r.scheduleRows()
 
 	r.mustCall("PUT", "/api/profiles/tv", profileJSON("", "WEBDL-2160p"), 200)
+	if got := r.scheduleRows(); got != schedule {
+		t.Errorf("the save changed the title's schedule:\n%s\nwas\n%s", got, schedule)
+	}
+	r.step()
+	if got := r.searched(); got != all {
+		t.Errorf("a step right after the save searched: %d searches, had %d", got, all)
+	}
 	for range 3 {
 		r.advance(25 * time.Hour)
 		r.step()
@@ -216,6 +227,26 @@ func TestEditingAProfileOfATitleWithFilesSearchesNothingAndReplacesNoFile(t *tes
 			t.Errorf("a new entry besides the other episodes' searches: %v", e)
 		}
 	}
+}
+
+func (r *schedRig) scheduleRows() string {
+	r.t.Helper()
+	rows, err := r.catalogDB().Query(`SELECT title_id, season, number, attempts, next_at, forced, follow_up FROM schedule ORDER BY title_id, season, number`)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out strings.Builder
+	for rows.Next() {
+		var id string
+		var season, number, attempts, forced, followUp int
+		var nextAt sql.NullInt64
+		if err := rows.Scan(&id, &season, &number, &attempts, &nextAt, &forced, &followUp); err != nil {
+			r.t.Fatal(err)
+		}
+		fmt.Fprintln(&out, id, season, number, attempts, nextAt, forced, followUp)
+	}
+	return out.String()
 }
 
 func TestAnInvalidProfileAnswers400NamingEachFieldAndStoresNothing(t *testing.T) {
@@ -254,7 +285,6 @@ func TestAnInvalidProfileAnswers400NamingEachFieldAndStoresNothing(t *testing.T)
 			t.Errorf("%s: no reason", c.name)
 		}
 	}
-	// An edit that fails leaves the old profile as it was.
 	v := r.bad("PUT", "/api/profiles/low", `{"qualities":["Remux-1080p"],"sizeLimits":{"minMb":-3}}`).json(t)
 	if !slices.Equal(failedKeys(v), []string{"sizeLimits.minMb"}) {
 		t.Errorf("edit: %v", v)
@@ -311,7 +341,6 @@ func TestADeleteOfAProfileInUseOrADefaultAnswers409WithTheReasonAndKeepsIt(t *te
 		t.Errorf("%d rows", n)
 	}
 
-	// Once nothing uses it, it can go.
 	r.mustCall("PATCH", "/api/titles/movie-438631", `{"profile":null}`, 200)
 	r.mustCall("PATCH", "/api/titles/movie-7", `{"profile":"high"}`, 200)
 	r.mustCall("DELETE", "/api/profiles/used", "", 204)

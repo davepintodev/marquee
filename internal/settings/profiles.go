@@ -95,6 +95,8 @@ func (m *Manager) DeleteProfile(ctx context.Context, name string) error {
 		}
 		return &ProfileConflict{fmt.Sprintf("profile %q is the built-in profile and cannot be deleted; edit it here to replace it", name)}
 	}
+	m.profileMu.Lock()
+	defer m.profileMu.Unlock()
 	if !m.base.DefinesProfile(name) {
 		if err := m.checkUnused(ctx, st.cfg, name); err != nil {
 			return err
@@ -115,6 +117,14 @@ func (m *Manager) DeleteProfile(ctx context.Context, name string) error {
 		f(st.cfg, cfg)
 	}
 	return nil
+}
+
+// HoldProfiles stops a profile being deleted until the returned function is
+// called. A title write that names a profile holds it from checking that the
+// profile exists until the title is stored.
+func (m *Manager) HoldProfiles() (release func()) {
+	m.profileMu.RLock()
+	return m.profileMu.RUnlock
 }
 
 func (m *Manager) checkUnused(ctx context.Context, cfg config.Config, name string) error {

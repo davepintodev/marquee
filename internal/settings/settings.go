@@ -79,9 +79,13 @@ type Manager struct {
 	base  config.Base
 	store Store
 
-	mu    sync.Mutex // serialises saves and the hooks they run
-	state atomic.Pointer[state]
-	hooks []func(old, now config.Config)
+	mu sync.Mutex // serialises saves and the hooks they run
+	// profileMu is held shared by a title write that names a profile, and
+	// exclusively by a delete from its check to its end, so a title cannot
+	// take a profile that is being deleted.
+	profileMu sync.RWMutex
+	state     atomic.Pointer[state]
+	hooks     []func(old, now config.Config)
 }
 
 type state struct {
