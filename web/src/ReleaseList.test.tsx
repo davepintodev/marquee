@@ -183,6 +183,28 @@ test("a release the profile rejected says why in words and can be picked anyway,
   expect(within(rows[0]).getByText("Queued")).toBeTruthy();
 });
 
+const dubbed: Releases = {
+  candidates: [release("rel-1", "Dune.2021.1080p.WEB-DL", "WEBDL-1080p", 6_442_450_944, "Comet")],
+  dropped: [
+    { release: release("rel-5", "Dune.2021.LATINO.1080p.WEB-DL", "WEBDL-1080p", 6_442_450_944, "Comet"), reason: "audio_language", message: "audio language: Latin American Spanish, but this profile wants English" },
+    { release: release("rel-6", "Dune.2021.1080p.BluRay", "Bluray-1080p", 6_442_450_944, "Comet"), reason: "audio_language_unknown", message: "audio language unknown: the release names none" },
+  ],
+};
+
+test("a release dropped for its audio language says why and can be picked anyway", async () => {
+  const { writes } = await openMovie(dubbed, (_url, init) => (init.method === "POST" ? json(queued({ releaseName: "Dune.2021.LATINO.1080p.WEB-DL" }), 202) : undefined));
+  await table();
+  fireEvent.click(screen.getByRole("button", { name: "Show 2 dropped releases" }));
+  const rows = within(screen.getByRole("list", { name: "Dropped releases" })).getAllByRole("listitem");
+
+  expect(within(rows[0]).getByText("audio language: Latin American Spanish, but this profile wants English")).toBeTruthy();
+  expect(within(rows[1]).getByRole("button", { name: "Pick anyway Dune.2021.1080p.BluRay" })).toBeTruthy();
+  fireEvent.click(within(rows[0]).getByRole("button", { name: "Pick anyway Dune.2021.LATINO.1080p.WEB-DL" }));
+
+  expect((await screen.findByRole("status")).textContent).toBe("Queued Dune.2021.LATINO.1080p.WEB-DL.");
+  expect(writes).toEqual([{ method: "POST", path: "/api/titles/movie-1/releases/rel-5/grab", body: undefined }]);
+});
+
 test("picking a release grabs it, confirms with a toast and refreshes the title", async () => {
   const { writes, calls } = await openMovie(rels, (url, init) => (init.method === "POST" && url.pathname === "/api/titles/movie-1/releases/rel-1/grab" ? json(queued(), 202) : undefined));
   await table();

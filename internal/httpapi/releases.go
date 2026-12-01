@@ -30,6 +30,9 @@ type searchTarget struct {
 	tvdbID     int
 	profile    config.Profile
 	hasEpisode func(season, number int) bool
+	// originalLanguage is TMDB's code for the title's original language,
+	// empty when it cannot be had.
+	originalLanguage func(ctx context.Context) string
 }
 
 // target describes the title from the library, or, for one marquee does
@@ -40,6 +43,13 @@ func (a *api) target(r *http.Request, id, kind string, tmdbID int) (searchTarget
 		profile, _ := a.profileFor(t)
 		return searchTarget{
 			kind: kind, tmdbID: tmdbID, imdbID: t.IMDbID, tvdbID: t.TVDBID, profile: profile,
+			originalLanguage: func(ctx context.Context) string {
+				n, err := a.keptNames(ctx, t.ID, kind, tmdbID, t.Title)
+				if err != nil || n == nil {
+					return ""
+				}
+				return n.OriginalLanguage
+			},
 			hasEpisode: func(season, number int) bool {
 				for _, s := range t.Seasons {
 					for _, e := range s.Episodes {
@@ -62,6 +72,13 @@ func (a *api) target(r *http.Request, id, kind string, tmdbID int) (searchTarget
 	profile, _, _ := a.Profiles.Resolve(kind, "")
 	return searchTarget{
 		kind: kind, tmdbID: tmdbID, imdbID: d.IMDbID, tvdbID: d.TVDBID, profile: profile,
+		originalLanguage: func(ctx context.Context) string {
+			n, err := a.TMDB.Names(ctx, kind, tmdbID, d.Title)
+			if err != nil {
+				return ""
+			}
+			return n.OriginalLanguage
+		},
 		hasEpisode: func(season, number int) bool {
 			for _, s := range d.Seasons {
 				for _, e := range s.Episodes {
@@ -199,9 +216,13 @@ func (a *api) searchReleases(w http.ResponseWriter, r *http.Request, id, episode
 			return releaseSearch{}, false
 		}
 	}
+	var original string
+	if chooser.NeedsOriginalLanguage(streams) {
+		original = t.originalLanguage(r.Context())
+	}
 	out.result = chooser.Choose(streams, chooser.Context{
 		Kind: kind, Season: out.season, Episode: out.episode, OwnedEpisodes: owned, Profile: t.profile,
-		AllowUncached: a.TorBox != nil, Blocklist: blocked, Now: a.Now(),
+		OriginalLanguage: original, AllowUncached: a.TorBox != nil, Blocklist: blocked, Now: a.Now(),
 	})
 	return out, true
 }
@@ -226,8 +247,9 @@ func (a *api) listReleases(w http.ResponseWriter, r *http.Request) {
 
 // grabRelease queues the release the owner picked. The same search is made
 // again to find it, since a release's playback link is never kept or sent
-// to the browser; a blocklisted release or one its profile rejected can be
-// picked, one the chooser drops for being unusable cannot.
+// to the browser; a blocklisted release, one its profile rejected or one
+// dropped for its audio language can be picked, one the chooser drops for
+// being unusable cannot.
 func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Episode string `json:"episode"`
@@ -268,7 +290,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 		for i, d := range found.result.Dropped {
 			switch {
 			case d.ID != releaseID:
-			case d.Reason == chooser.ProfileRejected:
+			case d.Reason.Overridable():
 				pick = &found.result.Dropped[i].Candidate
 			default:
 				fail(w, http.StatusConflict, "this release cannot be grabbed: "+d.Message)

@@ -11,11 +11,18 @@ import (
 // is not in Qualities, or that carries a Reject tag, is never downloaded
 // automatically; Qualities is also the preference order, best first, and
 // Prefer ranks releases within one quality.
+//
+// AudioLanguages are ISO 639-1 codes with an optional region; a release
+// must carry one of them, and none set means English. SubtitleLanguages,
+// best first, only rank: a release with one of them beats an otherwise
+// equal one, and none set means no preference.
 type Profile struct {
-	Qualities  []string   `json:"qualities"`
-	Reject     []string   `json:"reject"`
-	Prefer     []string   `json:"prefer"`
-	SizeLimits SizeLimits `json:"size_limits"`
+	Qualities         []string   `json:"qualities"`
+	Reject            []string   `json:"reject"`
+	Prefer            []string   `json:"prefer"`
+	SizeLimits        SizeLimits `json:"size_limits"`
+	AudioLanguages    []string   `json:"audio_languages"`
+	SubtitleLanguages []string   `json:"subtitle_languages"`
 }
 
 // SizeLimits bounds a release's size in MiB; zero means no limit.
@@ -128,9 +135,18 @@ func resolveProfiles(c *Config, movie, series string) error {
 		if n == "" {
 			return fmt.Errorf("profiles: a profile needs a non-empty name")
 		}
-		if err := c.Profiles[n].validate(n); err != nil {
+		p := c.Profiles[n]
+		if err := p.validate(n); err != nil {
 			return err
 		}
+		var err error
+		if p.AudioLanguages, err = normalizeLanguages(n, "audio_languages", p.AudioLanguages); err != nil {
+			return err
+		}
+		if p.SubtitleLanguages, err = normalizeLanguages(n, "subtitle_languages", p.SubtitleLanguages); err != nil {
+			return err
+		}
+		c.Profiles[n] = p
 	}
 	for _, d := range []struct {
 		env, key, value string

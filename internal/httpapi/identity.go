@@ -81,17 +81,23 @@ func insideLibrary(p string) (string, bool) {
 }
 
 func (a *api) fetchNames(r *http.Request, f catalog.FileIdentity) (*catalog.TitleNames, error) {
-	unlock := a.names.Lock(f.TitleID)
+	return a.keptNames(r.Context(), f.TitleID, f.Kind, f.TMDBID, f.Title)
+}
+
+// keptNames is what TMDB says about a library title's names, asked once
+// and then kept.
+func (a *api) keptNames(ctx context.Context, titleID, kind string, tmdbID int, title string) (*catalog.TitleNames, error) {
+	unlock := a.names.Lock(titleID)
 	defer unlock()
-	if kept, err := a.Catalog.TitleNamesOf(r.Context(), f.TitleID); err != nil || kept != nil {
+	if kept, err := a.Catalog.TitleNamesOf(ctx, titleID); err != nil || kept != nil {
 		return kept, err
 	}
-	n, err := a.TMDB.Names(r.Context(), f.Kind, f.TMDBID, f.Title)
+	n, err := a.TMDB.Names(ctx, kind, tmdbID, title)
 	if err != nil {
 		return nil, err
 	}
 	names := &catalog.TitleNames{OriginalLanguage: n.OriginalLanguage, AlternativeTitles: n.AlternativeTitles}
-	return names, a.Catalog.SetTitleNames(r.Context(), f.TitleID, *names)
+	return names, a.Catalog.SetTitleNames(ctx, titleID, *names)
 }
 
 func (a *api) namesFailed(w http.ResponseWriter, r *http.Request, err error) {

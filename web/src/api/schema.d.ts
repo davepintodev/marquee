@@ -924,8 +924,11 @@ export interface components {
             /** @description False for a release the debrid service does not hold; it is only listed when TorBox is set up, and TorBox has to fetch it first. */
             cached: boolean;
         };
-        /** @enum {string} */
-        DropReason: "not_cached" | "not_video" | "too_small" | "wrong_episode" | "profile_rejected" | "blocklisted";
+        /**
+         * @description `audio_language` is a release whose audio is in none of the profile's `audio_languages`; `audio_language_unknown` is one that names no audio language while the title's original language is not among them. Like `profile_rejected`, both can still be grabbed from Interactive Search.
+         * @enum {string}
+         */
+        DropReason: "not_cached" | "not_video" | "too_small" | "wrong_episode" | "profile_rejected" | "audio_language" | "audio_language_unknown" | "blocklisted";
         DroppedRelease: {
             release: components["schemas"]["Release"];
             reason: components["schemas"]["DropReason"];

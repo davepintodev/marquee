@@ -209,3 +209,72 @@ func TestProfilesAreNotSettableFromTheEnvironment(t *testing.T) {
 		t.Errorf("profiles come from the file only: %v", cfg.Profiles)
 	}
 }
+
+func TestProfileLanguagesLoadInTheirCanonicalForm(t *testing.T) {
+	cfg, err := loadWith(t, `"profiles":{
+		"default":{"qualities":["WEBDL-1080p"],"audio_languages":["EN","es-mx"],"subtitle_languages":["es-419","es","ES"]},
+		"plain":{"qualities":["WEBDL-1080p"]}
+	}`, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Profiles["default"]
+	if want := []string{"en", "es-MX"}; !reflect.DeepEqual(p.AudioLanguages, want) {
+		t.Errorf("audio_languages = %v, want %v", p.AudioLanguages, want)
+	}
+	if want := []string{"es-419", "es"}; !reflect.DeepEqual(p.SubtitleLanguages, want) {
+		t.Errorf("subtitle_languages = %v, want %v (repeats dropped)", p.SubtitleLanguages, want)
+	}
+	plain := cfg.Profiles["plain"]
+	if got := plain.AudioLanguageList(); !reflect.DeepEqual(got, []string{"en"}) {
+		t.Errorf("no audio_languages must mean English, got %v", got)
+	}
+	if len(plain.SubtitleLanguages) != 0 {
+		t.Errorf("no subtitle_languages must mean no preference, got %v", plain.SubtitleLanguages)
+	}
+}
+
+func TestAnUnknownLanguageStopsStartupNamingTheSetting(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		want       []string
+	}{
+		{"audio code", `"audio_languages":["en","xx"]`, []string{"profiles.default.audio_languages", `"xx"`}},
+		{"subtitle code", `"subtitle_languages":["spanish"]`, []string{"profiles.default.subtitle_languages", `"spanish"`}},
+		{"three letters", `"audio_languages":["eng"]`, []string{"profiles.default.audio_languages", `"eng"`}},
+		{"bad region", `"subtitle_languages":["es-41"]`, []string{"profiles.default.subtitle_languages", `"es-41"`}},
+		{"empty region", `"subtitle_languages":["es-"]`, []string{"profiles.default.subtitle_languages"}},
+		{"empty code", `"audio_languages":[""]`, []string{"profiles.default.audio_languages"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := loadWith(t, `"profiles":{"default":{"qualities":["WEBDL-1080p"],`+tc.body+`}}`, nil)
+			if err == nil {
+				t.Fatal("want a startup error")
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q should mention %q", err, w)
+				}
+			}
+		})
+	}
+}
+
+func TestLanguageMatching(t *testing.T) {
+	for _, tc := range []struct {
+		want, have string
+		ok         bool
+	}{
+		{"en", "en", true},
+		{"en", "en-GB", true},
+		{"es", "es-419", true},
+		{"es-419", "es-419", true},
+		{"es-419", "es", false},
+		{"es-419", "es-MX", false},
+		{"es", "pt", false},
+	} {
+		if got := config.LanguageMatches(tc.want, tc.have); got != tc.ok {
+			t.Errorf("LanguageMatches(%q, %q) = %v, want %v", tc.want, tc.have, got, tc.ok)
+		}
+	}
+}

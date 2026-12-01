@@ -54,6 +54,7 @@ type Source interface {
 // TMDB is the part of the metadata client the scheduler uses.
 type TMDB interface {
 	Details(ctx context.Context, kind string, id int) (metadata.Details, error)
+	Names(ctx context.Context, kind string, id int, title string) (metadata.Names, error)
 }
 
 // TorBox is the part of the TorBox client the scheduler resolves season
@@ -328,9 +329,13 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 			return
 		}
 	}
+	var original string
+	if chooser.NeedsOriginalLanguage(streams) {
+		original = s.originalLanguage(ctx, t)
+	}
 	cc := chooser.Context{
 		Kind: t.Kind, Season: t.Season, Episode: t.Number, OwnedEpisodes: owned, Profile: profile,
-		AllowUncached: s.torbox > 0, Blocklist: blocked, Now: now,
+		OriginalLanguage: original, AllowUncached: s.torbox > 0, Blocklist: blocked, Now: now,
 	}
 	res := chooser.Choose(streams, cc)
 	if !s.stillWanted(ctx, now, t) {
@@ -357,6 +362,33 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	default:
 		s.grab(ctx, now, t, *pick)
 	}
+}
+
+// originalLanguage is TMDB's code for the title's original language, or
+// empty when it cannot be had, which the chooser reads as nothing to judge
+// an unlabelled release by. It is asked once and kept with the title's
+// other names, where subfit's identity lookup finds it too.
+func (s *Scheduler) originalLanguage(ctx context.Context, t catalog.Target) string {
+	kept, err := s.cat.TitleNamesOf(ctx, t.TitleID)
+	if err != nil {
+		s.logErr(ctx, "cannot read a title's original language", err)
+		return ""
+	}
+	if kept != nil {
+		return kept.OriginalLanguage
+	}
+	if s.tmdb == nil {
+		return ""
+	}
+	n, err := s.tmdb.Names(ctx, t.Kind, t.TMDBID, t.Title)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.Warn("cannot ask TMDB for a title's original language", "title", t.TitleID, "err", err)
+		}
+		return ""
+	}
+	s.logErr(ctx, "cannot keep a title's original language", s.cat.SetTitleNames(ctx, t.TitleID, catalog.TitleNames{OriginalLanguage: n.OriginalLanguage, AlternativeTitles: n.AlternativeTitles}))
+	return n.OriginalLanguage
 }
 
 func (s *Scheduler) noRoomOnTorBox(ctx context.Context) bool {
@@ -521,6 +553,7 @@ func nothingUsable(found int, dropped []chooser.Drop) string {
 	}{
 		{chooser.NotCached, "not cached"}, {chooser.NotVideo, "not a video"}, {chooser.TooSmall, "too small"},
 		{chooser.WrongEpisode, "wrong episode"}, {chooser.ProfileRejected, "rejected by profile"},
+		{chooser.AudioLanguage, "wrong audio language"}, {chooser.AudioLanguageUnknown, "audio language unknown"},
 		{chooser.Blocklisted, "failed before"},
 	} {
 		if n := counts[r.reason]; n > 0 {

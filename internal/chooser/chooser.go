@@ -40,7 +40,17 @@ const (
 	WrongEpisode    Reason = "wrong_episode"
 	Blocklisted     Reason = "blocklisted"
 	ProfileRejected Reason = "profile_rejected"
+	// AudioLanguage and AudioLanguageUnknown are overridable in Interactive
+	// Search, like ProfileRejected: the owner knows what they will watch.
+	AudioLanguage        Reason = "audio_language"
+	AudioLanguageUnknown Reason = "audio_language_unknown"
 )
+
+// Overridable reports whether the owner may grab a release dropped for
+// this reason from Interactive Search.
+func (r Reason) Overridable() bool {
+	return r == ProfileRejected || r == AudioLanguage || r == AudioLanguageUnknown
+}
 
 var videoExtensions = map[string]bool{
 	".mkv": true, ".mp4": true, ".m4v": true, ".avi": true, ".mov": true,
@@ -61,6 +71,10 @@ type Context struct {
 	// Profile decides which qualities and formats are allowed and ranks
 	// what is left; a profile with no Qualities allows nothing.
 	Profile config.Profile
+	// OriginalLanguage is TMDB's code for the title's original language,
+	// empty when not known. A release whose audio language cannot be read
+	// is taken to be in it.
+	OriginalLanguage string
 	// AllowUncached keeps releases the debrid service has not cached, which
 	// TorBox can fetch; every cached release still ranks before every one of them.
 	AllowUncached bool
@@ -103,18 +117,18 @@ func IdentityOf(infoHash, fileName string, size int64) string {
 }
 
 // Choose filters releases in a fixed order (cached, video, size, episode,
-// profile, blocklist), so each drop names the first rule it broke. The
-// candidates are ranked cached before uncached, then by the profile's
-// quality order, then by how few
-// owned episodes they repeat, then by its prefer boosts, and keep
-// AIOStreams' order where those tie. The same file listed twice keeps its first listing.
+// profile, audio language, blocklist), so each drop names the first rule it
+// broke. The candidates are ranked cached before uncached, then by the
+// profile's quality order, then by how few owned episodes they repeat, then
+// by the profile's preferred subtitle languages, then by its prefer boosts,
+// and keep AIOStreams' order where those tie. The same file listed twice keeps its first listing.
 func Choose(releases []aiostreams.Stream, c Context) Result {
 	out := Result{Candidates: []Candidate{}, Dropped: []Drop{}}
 	seen := map[string]bool{}
 	type ranked struct {
 		Candidate
-		tier, boost, overlap int
-		uncached             bool
+		tier, boost, overlap, subs int
+		uncached                   bool
 	}
 	var kept []ranked
 	for _, s := range releases {
@@ -128,7 +142,7 @@ func Choose(releases []aiostreams.Stream, c Context) Result {
 			out.Dropped = append(out.Dropped, Drop{cand, reason, msg})
 			continue
 		}
-		kept = append(kept, ranked{cand, slices.Index(c.Profile.Qualities, Tier(s)), boost(c.Profile, ExtractTags(s)), overlap(s, c), !s.Cached})
+		kept = append(kept, ranked{cand, slices.Index(c.Profile.Qualities, Tier(s)), boost(c.Profile, ExtractTags(s)), overlap(s, c), subtitleRank(s, c.Profile), !s.Cached})
 	}
 	sort.SliceStable(kept, func(i, j int) bool {
 		if kept[i].uncached != kept[j].uncached {
@@ -139,6 +153,9 @@ func Choose(releases []aiostreams.Stream, c Context) Result {
 		}
 		if kept[i].overlap != kept[j].overlap {
 			return kept[i].overlap < kept[j].overlap
+		}
+		if kept[i].subs != kept[j].subs {
+			return kept[i].subs > kept[j].subs
 		}
 		return kept[i].boost > kept[j].boost
 	})
@@ -213,6 +230,9 @@ func check(s aiostreams.Stream, id string, c Context) (Reason, string) {
 	}
 	if msg := profileRefuses(s, c.Profile); msg != "" {
 		return ProfileRejected, msg
+	}
+	if reason, msg := audioRefuses(s, c.Profile, c.OriginalLanguage); reason != "" {
+		return reason, msg
 	}
 	if at, ok := c.Blocklist[id]; ok && c.Now.Sub(at) < BlockExpiry {
 		return Blocklisted, fmt.Sprintf("failed before, blocked on %s for %d days", at.UTC().Format("2006-01-02"), int(BlockExpiry/(24*time.Hour)))
