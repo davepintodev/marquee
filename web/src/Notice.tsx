@@ -16,11 +16,19 @@ interface Props {
 
 export function Notice({ tone, action, children }: Props) {
   return (
-    <div className="notice" data-tone={tone} role={tone === "error" ? "alert" : undefined}>
+    <div
+      className="notice"
+      data-tone={tone}
+      role={tone === "error" ? "alert" : undefined}
+    >
       <i aria-hidden="true" />
       <p>{children}</p>
       {action && (
-        <button type="button" className="link-btn notice-act" onClick={action.onClick}>
+        <button
+          type="button"
+          className="link-btn notice-act"
+          onClick={action.onClick}
+        >
           {action.label}
         </button>
       )}

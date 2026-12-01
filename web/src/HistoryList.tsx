@@ -16,7 +16,12 @@ export function HistoryList({ entries, retrying, onRetry, empty }: Props) {
   return (
     <ul className="hx" aria-label="History">
       {entries.map((h) => (
-        <li key={h.id} className="hx-row" data-failed={h.kind === "failed" || undefined} data-reason={h.reason ?? "other"}>
+        <li
+          key={h.id}
+          className="hx-row"
+          data-failed={h.kind === "failed" || undefined}
+          data-reason={h.reason ?? "other"}
+        >
           <p className="hx-head">
             {h.episode && (
               <>
@@ -31,7 +36,13 @@ export function HistoryList({ entries, retrying, onRetry, empty }: Props) {
             {h.message}
           </p>
           {h.retryable && (
-            <button type="button" className="link-btn hx-retry" aria-label={`Retry ${h.episode ? h.episode.toUpperCase() : h.titleName}`} aria-disabled={retrying === h.id} onClick={() => onRetry(h)}>
+            <button
+              type="button"
+              className="link-btn hx-retry"
+              aria-label={`Retry ${h.episode ? h.episode.toUpperCase() : h.titleName}`}
+              aria-disabled={retrying === h.id}
+              onClick={() => onRetry(h)}
+            >
               {retrying === h.id ? <Busy say="Searching" /> : "Retry"}
             </button>
           )}

@@ -10,7 +10,10 @@ export const BASE = "http://marquee.test";
 export type Handler = (url: URL, init: Request) => Response | Promise<Response>;
 
 export function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 // A stand-in for the browser's EventSource that tests push messages into.
@@ -30,7 +33,12 @@ export class FakeEventSource {
     this.closed = true;
   }
   emit(name: string, data: unknown) {
-    for (const fn of this.listeners.get(name) ?? []) fn(new MessageEvent(name, { data: typeof data === "string" ? data : JSON.stringify(data) }));
+    for (const fn of this.listeners.get(name) ?? [])
+      fn(
+        new MessageEvent(name, {
+          data: typeof data === "string" ? data : JSON.stringify(data),
+        }),
+      );
   }
   open() {
     this.emit("open", "");
@@ -50,7 +58,11 @@ export function setupApp(handler: Handler, hash: string) {
     calls.push(url);
     if (input.method !== "GET") {
       const text = await input.clone().text();
-      writes.push({ method: input.method, path: url.pathname, body: text ? JSON.parse(text) : undefined });
+      writes.push({
+        method: input.method,
+        path: url.pathname,
+        body: text ? JSON.parse(text) : undefined,
+      });
     }
     return handler(url, input);
   });
@@ -64,13 +76,19 @@ export function setupApp(handler: Handler, hash: string) {
 }
 
 // Serves one title's page: an empty wall, the title itself and, when given, its about; `extra` answers first.
-export function titleApi(title: Title, extra?: (url: URL, init: Request) => Response | Promise<Response> | undefined, about: TitleAbout | null = null): Handler {
+export function titleApi(
+  title: Title,
+  extra?: (url: URL, init: Request) => Response | Promise<Response> | undefined,
+  about: TitleAbout | null = null,
+): Handler {
   return async (url, init) => {
     const special = await extra?.(url, init);
     if (special) return special;
     if (url.pathname === "/api/wall") return json({ items: [] });
-    if (url.pathname === `/api/titles/${title.id}` && init.method === "GET") return json(title);
-    if (url.pathname === `/api/titles/${title.id}/about`) return about ? json(about) : json({ error: "nope" }, 404);
+    if (url.pathname === `/api/titles/${title.id}` && init.method === "GET")
+      return json(title);
+    if (url.pathname === `/api/titles/${title.id}/about`)
+      return about ? json(about) : json({ error: "nope" }, 404);
     return json({ error: "nope" }, 404);
   };
 }

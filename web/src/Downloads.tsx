@@ -1,7 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import type { Download } from "./api/types";
-import { groupPercent, groupState, groupSummary, pausable, runningOf, settling, type Group } from "./activity";
+import {
+  groupPercent,
+  groupState,
+  groupSummary,
+  pausable,
+  runningOf,
+  settling,
+  type Group,
+} from "./activity";
 import { Art } from "./Art";
 import { IconChevron } from "./icons";
 import { hrefOf } from "./route";
@@ -43,10 +51,22 @@ function Confirm({ label, say, no, yes, onNo, onYes }: ConfirmProps) {
   return (
     <div className="dl-confirm" role="group" aria-label={label}>
       <p>{say}</p>
-      <button ref={keep} type="button" className="dl-btn" aria-label={no.name} onClick={onNo}>
+      <button
+        ref={keep}
+        type="button"
+        className="dl-btn"
+        aria-label={no.name}
+        onClick={onNo}
+      >
         {no.text}
       </button>
-      <button type="button" className="dl-btn" data-danger="true" aria-label={yes.name} onClick={onYes}>
+      <button
+        type="button"
+        className="dl-btn"
+        data-danger="true"
+        aria-label={yes.name}
+        onClick={onYes}
+      >
         {yes.text}
       </button>
     </div>
@@ -65,7 +85,13 @@ function useAsk(stoppable: boolean) {
     trigger.current?.focus({ preventScroll: true });
   };
   useEscape(asking, dismiss);
-  return { asking, ask: () => setOpen(true), dismiss, answer: () => setOpen(false), trigger };
+  return {
+    asking,
+    ask: () => setOpen(true),
+    dismiss,
+    answer: () => setOpen(false),
+    trigger,
+  };
 }
 
 function successor(row: HTMLElement | null): HTMLElement | null {
@@ -73,34 +99,61 @@ function successor(row: HTMLElement | null): HTMLElement | null {
     const button = n.querySelector<HTMLElement>(".drow-act button");
     if (button) return button;
   }
-  return row?.closest(".grp")?.querySelector<HTMLElement>(".grp-name a") ?? null;
+  return (
+    row?.closest(".grp")?.querySelector<HTMLElement>(".grp-name a") ?? null
+  );
 }
 
-function Row({ d, name, paused, alone, ops }: { d: Download; name: string; paused: boolean; alone: boolean; ops: Ops }) {
+function Row({
+  d,
+  name,
+  paused,
+  alone,
+  ops,
+}: {
+  d: Download;
+  name: string;
+  paused: boolean;
+  alone: boolean;
+  ops: Ops;
+}) {
   const { asking, ask, dismiss, answer, trigger } = useAsk(!settling(d));
   const li = useRef<HTMLLIElement>(null);
   const label = d.episode ? `${d.episode.toUpperCase()} of ${name}` : name;
   const state = d.stalled ? "stalled" : d.state;
   const facts: string[] = [];
   if (d.state === "downloading" || d.state === "paused") {
-    if (d.bytesTotal > 0 && d.percent > 0) facts.push(sizeOf(d.bytesDone, d.bytesTotal));
-    if (d.state === "downloading" && d.bytesPerSecond > 0) facts.push(rateOf(d.bytesPerSecond));
+    if (d.bytesTotal > 0 && d.percent > 0)
+      facts.push(sizeOf(d.bytesDone, d.bytesTotal));
+    if (d.state === "downloading" && d.bytesPerSecond > 0)
+      facts.push(rateOf(d.bytesPerSecond));
     const left = d.state === "downloading" ? leftOf(d) : null;
     if (left) facts.push(left);
   }
   return (
     <li ref={li} className="drow" data-state={state}>
       <p className="drow-line">
-        <b className={d.episode ? "drow-ep" : "drow-ep drow-rel"} title={d.releaseName}>
+        <b
+          className={d.episode ? "drow-ep" : "drow-ep drow-rel"}
+          title={d.releaseName}
+        >
           {d.episode ? d.episode.toUpperCase() : d.releaseName}
         </b>
         <span className="drow-state">
           <i aria-hidden="true" />
           {d.stalled ? "Stalled" : stateWords[d.state]}
         </span>
-        {d.state !== "queued" && <span className="drow-pct">{`${d.percent}%`}</span>}
+        {d.state !== "queued" && (
+          <span className="drow-pct">{`${d.percent}%`}</span>
+        )}
       </p>
-      {(facts.length > 0 || d.stalled) && <p className="drow-facts">{d.stalled ? "No data has arrived for a while. marquee will try the next release." : facts.join(" · ")}</p>}
+      {(facts.length > 0 || d.stalled) && (
+        <p className="drow-facts">
+          {d.stalled
+            ? "No data has arrived for a while. marquee will try the next release."
+            : facts.join(" · ")}
+        </p>
+      )}
       {!alone && d.state !== "queued" && (
         <span className="drow-bar" aria-hidden="true">
           <i style={{ width: `${d.percent}%` }} />
@@ -108,17 +161,35 @@ function Row({ d, name, paused, alone, ops }: { d: Download; name: string; pause
       )}
       <div className="drow-act">
         {!paused && pausable(d) && (
-          <button type="button" className="dl-btn" aria-label={`Pause ${label}`} onClick={() => ops.pause(d)}>
+          <button
+            type="button"
+            className="dl-btn"
+            aria-label={`Pause ${label}`}
+            onClick={() => ops.pause(d)}
+          >
             Pause
           </button>
         )}
         {!paused && d.state === "paused" && (
-          <button type="button" className="dl-btn" aria-label={`Resume ${label}`} onClick={() => ops.resume(d)}>
+          <button
+            type="button"
+            className="dl-btn"
+            aria-label={`Resume ${label}`}
+            onClick={() => ops.resume(d)}
+          >
             Resume
           </button>
         )}
         {!settling(d) && (
-          <button ref={trigger} type="button" className="dl-btn" data-tone="bad" aria-label={`Cancel ${label}`} aria-expanded={asking} onClick={ask}>
+          <button
+            ref={trigger}
+            type="button"
+            className="dl-btn"
+            data-tone="bad"
+            aria-label={`Cancel ${label}`}
+            aria-expanded={asking}
+            onClick={ask}
+          >
             Cancel
           </button>
         )}
@@ -155,49 +226,100 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
   const running = runningOf(g);
   const alone = g.downloads.length === 1 && g.waiting === 0;
   const stoppable = g.downloads.filter((d) => !settling(d));
-  const { asking, ask, dismiss, answer, trigger } = useAsk(stoppable.length > 0);
+  const { asking, ask, dismiss, answer, trigger } = useAsk(
+    stoppable.length > 0,
+  );
   const rows = g.downloads.length > 0 && (alone || open);
   const percent = groupPercent(g);
-  const state = g.downloads.length === 0 ? (g.wait?.state ?? "queued") : groupState(g);
+  const state =
+    g.downloads.length === 0 ? (g.wait?.state ?? "queued") : groupState(g);
   const count = g.downloads.length;
   return (
     <li className="grp" data-state={state}>
       <div className="grp-head">
         <span className="grp-art" aria-hidden="true">
-          <Art src={api.imageUrl(`/api/images/poster/${g.id}`)} title={g.name} year={0} />
+          <Art
+            src={api.imageUrl(`/api/images/poster/${g.id}`)}
+            title={g.name}
+            year={0}
+          />
         </span>
         <div className="grp-main">
           <h3 className="grp-name">
-            <a href={hrefOf({ name: "title", id: g.id })} title={g.wait ? waitNote(g) : undefined}>
+            <a
+              href={hrefOf({ name: "title", id: g.id })}
+              title={g.wait ? waitNote(g) : undefined}
+            >
               {g.name}
             </a>
           </h3>
           {!alone && <p className="grp-sum">{groupSummary(g)}</p>}
           {running.length > 0 && (
-            <span className="grp-bar" role="progressbar" aria-label={`${g.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={alone ? g.downloads[0].percent : percent}>
-              <i style={{ width: `${alone ? g.downloads[0].percent : percent}%` }} />
+            <span
+              className="grp-bar"
+              role="progressbar"
+              aria-label={`${g.name} progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={alone ? g.downloads[0].percent : percent}
+            >
+              <i
+                style={{
+                  width: `${alone ? g.downloads[0].percent : percent}%`,
+                }}
+              />
             </span>
           )}
         </div>
         {count > 0 && !alone && (
           <div className="grp-act">
             {!paused && stoppable.some(pausable) && (
-              <button type="button" className="dl-btn" aria-label={`Pause all downloads of ${g.name}`} onClick={() => ops.pauseGroup(g)}>
+              <button
+                type="button"
+                className="dl-btn"
+                aria-label={`Pause all downloads of ${g.name}`}
+                onClick={() => ops.pauseGroup(g)}
+              >
                 Pause all
               </button>
             )}
             {!paused && g.downloads.some((d) => d.state === "paused") && (
-              <button type="button" className="dl-btn" aria-label={`Resume downloads of ${g.name}`} onClick={() => ops.resumeGroup(g)}>
+              <button
+                type="button"
+                className="dl-btn"
+                aria-label={`Resume downloads of ${g.name}`}
+                onClick={() => ops.resumeGroup(g)}
+              >
                 Resume
               </button>
             )}
             {stoppable.length > 0 && (
-              <button ref={trigger} type="button" className="dl-btn" data-tone="bad" aria-label={`Cancel all downloads of ${g.name}`} aria-expanded={asking} onClick={ask}>
+              <button
+                ref={trigger}
+                type="button"
+                className="dl-btn"
+                data-tone="bad"
+                aria-label={`Cancel all downloads of ${g.name}`}
+                aria-expanded={asking}
+                onClick={ask}
+              >
                 Cancel all
               </button>
             )}
-            <button type="button" className="dl-more" aria-expanded={open} aria-controls={rowsId} aria-label={`${open ? "Hide" : "Show"} ${count} ${count === 1 ? "download" : "downloads"} of ${g.name}`} onClick={onToggle}>
-              {count} {g.downloads.some((d) => d.episode) ? (count === 1 ? "episode" : "episodes") : "downloads"}
+            <button
+              type="button"
+              className="dl-more"
+              aria-expanded={open}
+              aria-controls={rowsId}
+              aria-label={`${open ? "Hide" : "Show"} ${count} ${count === 1 ? "download" : "downloads"} of ${g.name}`}
+              onClick={onToggle}
+            >
+              {count}{" "}
+              {g.downloads.some((d) => d.episode)
+                ? count === 1
+                  ? "episode"
+                  : "episodes"
+                : "downloads"}
               <IconChevron open={open} />
             </button>
           </div>
@@ -208,7 +330,10 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
           label={`Cancel all downloads of ${g.name}`}
           say={`Cancel ${stoppable.length === 1 ? "the download" : `all ${stoppable.length} downloads`} of ${g.name}? Their releases are blocked and marquee searches again.`}
           no={{ text: "Keep", name: `Keep downloads of ${g.name}` }}
-          yes={{ text: "Yes, cancel all", name: `Yes, cancel all downloads of ${g.name}` }}
+          yes={{
+            text: "Yes, cancel all",
+            name: `Yes, cancel all downloads of ${g.name}`,
+          }}
           onNo={dismiss}
           onYes={() => {
             answer();
@@ -217,9 +342,20 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
         />
       )}
       {rows && (
-        <ul id={rowsId} className={alone ? "rows rows-alone" : "rows"} aria-label={`${g.name} downloads`}>
+        <ul
+          id={rowsId}
+          className={alone ? "rows rows-alone" : "rows"}
+          aria-label={`${g.name} downloads`}
+        >
           {g.downloads.map((d) => (
-            <Row key={d.id} d={d} name={g.name} paused={paused} alone={alone} ops={ops} />
+            <Row
+              key={d.id}
+              d={d}
+              name={g.name}
+              paused={paused}
+              alone={alone}
+              ops={ops}
+            />
           ))}
         </ul>
       )}
@@ -229,7 +365,9 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
 
 function waitNote(g: Group) {
   const eps = g.wait?.episodes ?? [];
-  return eps.length > 0 ? `Waiting for ${eps.map((e) => e.toUpperCase()).join(", ")} to appear.` : "Waiting for a release to appear.";
+  return eps.length > 0
+    ? `Waiting for ${eps.map((e) => e.toUpperCase()).join(", ")} to appear.`
+    : "Waiting for a release to appear.";
 }
 
 interface SectionProps {
@@ -240,12 +378,22 @@ interface SectionProps {
 }
 
 // The one switch for every download. While it is on the section says so, so a row that reads Paused has its reason.
-export function PauseAll({ paused, onPauseAll, onResumeAll, children }: SectionProps) {
+export function PauseAll({
+  paused,
+  onPauseAll,
+  onResumeAll,
+  children,
+}: SectionProps) {
   return (
     <>
       <div className="dl-top">
         <h2 id="act-downloading">Downloading</h2>
-        <button type="button" className="dl-btn dl-all" aria-label={paused ? "Resume all downloads" : "Pause all downloads"} onClick={paused ? onResumeAll : onPauseAll}>
+        <button
+          type="button"
+          className="dl-btn dl-all"
+          aria-label={paused ? "Resume all downloads" : "Pause all downloads"}
+          onClick={paused ? onResumeAll : onPauseAll}
+        >
           {paused ? "Resume all" : "Pause all downloads"}
         </button>
       </div>
@@ -253,7 +401,10 @@ export function PauseAll({ paused, onPauseAll, onResumeAll, children }: SectionP
       {paused && (
         <p className="dl-paused" role="status">
           <b>Downloads paused</b>
-          <span>Nothing new starts. A download you paused on its own stays paused after Resume all.</span>
+          <span>
+            Nothing new starts. A download you paused on its own stays paused
+            after Resume all.
+          </span>
         </p>
       )}
       {children}

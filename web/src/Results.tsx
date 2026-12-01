@@ -24,8 +24,14 @@ export function Results({ api, results, onSelect }: Props) {
   const cols = panelCols(width);
   return (
     <div className="found">
-      <p className="found-count">{results.length === 1 ? "1 result" : `${results.length} results`}</p>
-      <ul className="grid" aria-label="Results" style={{ ["--cols" as string]: cols }}>
+      <p className="found-count">
+        {results.length === 1 ? "1 result" : `${results.length} results`}
+      </p>
+      <ul
+        className="grid"
+        aria-label="Results"
+        style={{ ["--cols" as string]: cols }}
+      >
         {results.map((t) => (
           <li key={t.id}>
             <Cell api={api} title={t} markOwned onSelect={onSelect} />
@@ -45,7 +51,11 @@ export function ResultsSkeleton() {
       <div className="found-count">
         <Sk shape="line" width={84} />
       </div>
-      <ul className="grid" aria-hidden="true" style={{ ["--cols" as string]: cols }}>
+      <ul
+        className="grid"
+        aria-hidden="true"
+        style={{ ["--cols" as string]: cols }}
+      >
         {Array.from({ length: cols * 2 }, (_, i) => (
           <li key={i} className="sk sk-poster" />
         ))}

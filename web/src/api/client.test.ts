@@ -2,7 +2,10 @@ import { expect, test, vi } from "vitest";
 import { ApiError, createApi } from "./client";
 
 const ok = (body: unknown) =>
-  new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 
 test("requests and image URLs go under the configured base path", async () => {
   const urls: string[] = [];
@@ -10,16 +13,23 @@ test("requests and image URLs go under the configured base path", async () => {
     urls.push(r.url);
     return ok({ items: [] });
   });
-  const api = createApi({ baseUrl: "http://host.test/marquee/", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test/marquee/",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await api.wall();
 
   expect(urls).toEqual(["http://host.test/marquee/api/wall"]);
-  expect(api.imageUrl("/api/images/poster/movie-1")).toBe("http://host.test/marquee/api/images/poster/movie-1");
+  expect(api.imageUrl("/api/images/poster/movie-1")).toBe(
+    "http://host.test/marquee/api/images/poster/movie-1",
+  );
 });
 
 test("same-origin by default: image URLs stay relative", () => {
-  expect(createApi({}).imageUrl("/api/images/poster/movie-1")).toBe("/api/images/poster/movie-1");
+  expect(createApi({}).imageUrl("/api/images/poster/movie-1")).toBe(
+    "/api/images/poster/movie-1",
+  );
 });
 
 test("search sends the query URL-encoded", async () => {
@@ -28,7 +38,10 @@ test("search sends the query URL-encoded", async () => {
     urls.push(r.url);
     return ok({ results: [] });
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await api.search("dune & más");
 
@@ -36,15 +49,29 @@ test("search sends the query URL-encoded", async () => {
 });
 
 test("an error body's message becomes the ApiError message, whatever the status", async () => {
-  const fetchStub = vi.fn(async () => new Response(JSON.stringify({ error: "TMDB did not answer" }), { status: 502, headers: { "Content-Type": "application/json" } }));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const fetchStub = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ error: "TMDB did not answer" }), {
+        status: 502,
+        headers: { "Content-Type": "application/json" },
+      }),
+  );
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
-  await expect(api.search("x")).rejects.toThrow(new ApiError("TMDB did not answer", 502));
+  await expect(api.search("x")).rejects.toThrow(
+    new ApiError("TMDB did not answer", 502),
+  );
 });
 
 test("a 200 with a body that is not the contract's shape is an ApiError, not a crash later", async () => {
   const fetchStub = vi.fn(async () => ok({ wrong: true }));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await expect(api.wall()).rejects.toBeInstanceOf(ApiError);
 });
@@ -59,7 +86,10 @@ test("an aborted request rethrows the abort so callers can ignore it", async () 
     });
     return ok({});
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   const p = api.wall(ctl.signal);
   ctl.abort();
@@ -68,12 +98,23 @@ test("an aborted request rethrows the abort so callers can ignore it", async () 
 });
 
 test("removing a title accepts the 204 with no body and turns an error body into its message", async () => {
-  const answers = [new Response(null, { status: 204 }), new Response(JSON.stringify({ error: "that title is not in the library" }), { status: 404, headers: { "Content-Type": "application/json" } })];
+  const answers = [
+    new Response(null, { status: 204 }),
+    new Response(
+      JSON.stringify({ error: "that title is not in the library" }),
+      { status: 404, headers: { "Content-Type": "application/json" } },
+    ),
+  ];
   const fetchStub = vi.fn(async () => answers.shift()!);
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await expect(api.removeTitle("series-1")).resolves.toBeUndefined();
-  await expect(api.removeTitle("series-1")).rejects.toThrow("that title is not in the library");
+  await expect(api.removeTitle("series-1")).rejects.toThrow(
+    "that title is not in the library",
+  );
 });
 
 test("removing with deleteFiles says so in the query and without it never mentions it", async () => {
@@ -82,13 +123,20 @@ test("removing with deleteFiles says so in the query and without it never mentio
     urls.push(input.url);
     return new Response(null, { status: 204 });
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await api.removeTitle("series-1");
   await api.removeTitle("series-1", false);
   await api.removeTitle("series-1", true);
 
-  expect(urls).toEqual(["http://host.test/api/titles/series-1", "http://host.test/api/titles/series-1", "http://host.test/api/titles/series-1?deleteFiles=true"]);
+  expect(urls).toEqual([
+    "http://host.test/api/titles/series-1",
+    "http://host.test/api/titles/series-1",
+    "http://host.test/api/titles/series-1?deleteFiles=true",
+  ]);
 });
 
 test("a grab sends only what was asked: nothing, the episode, replace, or both", async () => {
@@ -96,9 +144,15 @@ test("a grab sends only what was asked: nothing, the episode, replace, or both",
   const fetchStub = vi.fn(async (input: Request) => {
     const text = await input.text();
     bodies.push(text ? JSON.parse(text) : undefined);
-    return new Response(JSON.stringify({ id: "dl-1" }), { status: 202, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ id: "dl-1" }), {
+      status: 202,
+      headers: { "Content-Type": "application/json" },
+    });
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await api.grab("movie-1", "rel-1");
   await api.grab("movie-1", "rel-1", undefined, false);
@@ -106,7 +160,13 @@ test("a grab sends only what was asked: nothing, the episode, replace, or both",
   await api.grab("movie-1", "rel-1", undefined, true);
   await api.grab("series-1", "rel-1", "s01e02", true);
 
-  expect(bodies).toEqual([undefined, undefined, { episode: "s01e02" }, { replace: true }, { episode: "s01e02", replace: true }]);
+  expect(bodies).toEqual([
+    undefined,
+    undefined,
+    { episode: "s01e02" },
+    { replace: true },
+    { episode: "s01e02", replace: true },
+  ]);
 });
 
 class Stream {
@@ -126,7 +186,10 @@ class Stream {
 test("events delivers progress and title messages, skips garbage and says when the stream came back", () => {
   const stream = new Stream();
   const urls: string[] = [];
-  const api = createApi({ baseUrl: "http://host.test/", eventSource: (u) => (urls.push(u), stream as unknown as EventSource) });
+  const api = createApi({
+    baseUrl: "http://host.test/",
+    eventSource: (u) => (urls.push(u), stream as unknown as EventSource),
+  });
   const got: unknown[] = [];
 
   const stop = api.events((e) => got.push(e));
@@ -148,7 +211,13 @@ test("events delivers progress and title messages, skips garbage and says when t
 
 test("every listener shares one stream, which closes with the last of them", () => {
   const streams: Stream[] = [];
-  const api = createApi({ baseUrl: "http://host.test", eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource) });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
+  });
   const a: unknown[] = [];
   const b: unknown[] = [];
 
@@ -184,7 +253,11 @@ test("every request carries the token the caller holds, and none when there is n
     return ok({ items: [] });
   });
   let token: string | null = null;
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch, getToken: () => token });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+    getToken: () => token,
+  });
 
   await api.wall();
   token = "t0ken";
@@ -194,9 +267,19 @@ test("every request carries the token the caller holds, and none when there is n
 });
 
 test("a 401 tells the caller the token is needed and still fails the call", async () => {
-  const fetchStub = vi.fn(async () => new Response(JSON.stringify({ error: "this marquee needs its API token" }), { status: 401, headers: { "Content-Type": "application/json" } }));
+  const fetchStub = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({ error: "this marquee needs its API token" }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      ),
+  );
   const onUnauthorized = vi.fn();
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch, onUnauthorized });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+    onUnauthorized,
+  });
 
   await expect(api.wall()).rejects.toMatchObject({ status: 401 });
   expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -206,7 +289,12 @@ test("a caller is told when a request that carried the token was accepted, and n
   const fetchStub = vi.fn(async () => ok({ items: [] }));
   const onAuthorized = vi.fn();
   let token: string | null = null;
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch, getToken: () => token, onAuthorized });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+    getToken: () => token,
+    onAuthorized,
+  });
 
   await api.wall();
   expect(onAuthorized).not.toHaveBeenCalled();
@@ -223,7 +311,12 @@ test("a late acceptance of an older token does not count as the held token being
     token = "new";
     return ok({ items: [] });
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch, getToken: () => token, onAuthorized });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+    getToken: () => token,
+    onAuthorized,
+  });
 
   await api.wall();
 
@@ -231,9 +324,23 @@ test("a late acceptance of an older token does not count as the held token being
 });
 
 test("health reads the contract's shape", async () => {
-  const health = { status: "ok", dryRun: false, checks: [], libraryTotals: { movies: { monitored: 0, onDisk: 0, total: 0 }, episodes: { monitored: 0, onDisk: 0, total: 0 } }, libraryProblems: [] };
-  const fetchStub = vi.fn(async (r: Request) => (new URL(r.url).pathname === "/api/health" ? ok(health) : ok({})));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const health = {
+    status: "ok",
+    dryRun: false,
+    checks: [],
+    libraryTotals: {
+      movies: { monitored: 0, onDisk: 0, total: 0 },
+      episodes: { monitored: 0, onDisk: 0, total: 0 },
+    },
+    libraryProblems: [],
+  };
+  const fetchStub = vi.fn(async (r: Request) =>
+    new URL(r.url).pathname === "/api/health" ? ok(health) : ok({}),
+  );
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await expect(api.health()).resolves.toEqual(health);
 });
@@ -241,15 +348,27 @@ test("health reads the contract's shape", async () => {
 test("a health answer without the library totals is an ApiError, not a crash on the Health page", async () => {
   const old = { status: "ok", dryRun: false, checks: [], libraryProblems: [] };
   const fetchStub = vi.fn(async () => ok(old));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await expect(api.health()).rejects.toBeInstanceOf(ApiError);
 });
 
 test("a health answer with only the movie total is an ApiError too", async () => {
-  const half = { status: "ok", dryRun: false, checks: [], libraryTotals: { movies: { monitored: 3, onDisk: 3, total: 3 } }, libraryProblems: [] };
+  const half = {
+    status: "ok",
+    dryRun: false,
+    checks: [],
+    libraryTotals: { movies: { monitored: 3, onDisk: 3, total: 3 } },
+    libraryProblems: [],
+  };
   const fetchStub = vi.fn(async () => ok(half));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   await expect(api.health()).rejects.toBeInstanceOf(ApiError);
 });
@@ -262,7 +381,10 @@ test("while a token is held, the stream opens only after a request with it has b
     baseUrl: "http://host.test",
     fetch: answer as unknown as typeof fetch,
     getToken: () => "t0ken",
-    eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource),
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
   });
   const got: unknown[] = [];
 
@@ -286,7 +408,10 @@ test("a stream nobody listens to any more is not opened when the answer comes", 
     baseUrl: "http://host.test",
     fetch: (async () => ok({ items: [] })) as unknown as typeof fetch,
     getToken: () => "t0ken",
-    eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource),
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
   });
 
   api.events(() => {})();
@@ -299,9 +424,18 @@ test("a refused token makes the next stream wait for a request that is answered"
   let status = 200;
   const api = createApi({
     baseUrl: "http://host.test",
-    fetch: (async () => (status === 200 ? ok({ items: [] }) : new Response(JSON.stringify({ error: "no" }), { status, headers: { "Content-Type": "application/json" } }))) as unknown as typeof fetch,
+    fetch: (async () =>
+      status === 200
+        ? ok({ items: [] })
+        : new Response(JSON.stringify({ error: "no" }), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          })) as unknown as typeof fetch,
     getToken: () => "t0ken",
-    eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource),
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
   });
 
   await api.wall();
@@ -320,9 +454,18 @@ test("a refused token closes the stream it opened, and the next answer opens a n
   let status = 200;
   const api = createApi({
     baseUrl: "http://host.test",
-    fetch: (async () => (status === 200 ? ok({ items: [] }) : new Response(JSON.stringify({ error: "no" }), { status, headers: { "Content-Type": "application/json" } }))) as unknown as typeof fetch,
+    fetch: (async () =>
+      status === 200
+        ? ok({ items: [] })
+        : new Response(JSON.stringify({ error: "no" }), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          })) as unknown as typeof fetch,
     getToken: () => "t0ken",
-    eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource),
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
   });
   api.events(() => {});
 
@@ -345,11 +488,20 @@ test("a late refusal of a token that is no longer held leaves the stream alone",
     fetch: (async (r: Request) =>
       r.headers.get("Authorization") === "Bearer old"
         ? new Promise<Response>((resolve) => {
-            refuseOld = () => resolve(new Response(JSON.stringify({ error: "no" }), { status: 401, headers: { "Content-Type": "application/json" } }));
+            refuseOld = () =>
+              resolve(
+                new Response(JSON.stringify({ error: "no" }), {
+                  status: 401,
+                  headers: { "Content-Type": "application/json" },
+                }),
+              );
           })
         : ok({ items: [] })) as unknown as typeof fetch,
     getToken: () => token,
-    eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource),
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
   });
 
   const late = api.wall().catch(() => {});
@@ -364,16 +516,30 @@ test("a late refusal of a token that is no longer held leaves the stream alone",
 
 test("with no token held the stream opens at once", () => {
   const streams: Stream[] = [];
-  const api = createApi({ baseUrl: "http://host.test", eventSource: () => (streams.push(new Stream()), streams.at(-1) as unknown as EventSource) });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    eventSource: () => (
+      streams.push(new Stream()),
+      streams.at(-1) as unknown as EventSource
+    ),
+  });
   api.events(() => {});
   expect(streams).toHaveLength(1);
 });
 
 test("downloads answers the queue with the Pause all flag", async () => {
-  const fetchStub = vi.fn(async () => ok({ downloads: [{ id: "dl-1" }], paused: true }));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const fetchStub = vi.fn(async () =>
+    ok({ downloads: [{ id: "dl-1" }], paused: true }),
+  );
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
-  expect(await api.downloads()).toEqual({ downloads: [{ id: "dl-1" }], paused: true });
+  expect(await api.downloads()).toEqual({
+    downloads: [{ id: "dl-1" }],
+    paused: true,
+  });
 });
 
 test("pausing, resuming and cancelling go to the download, the title or every download", async () => {
@@ -381,11 +547,15 @@ test("pausing, resuming and cancelling go to the download, the title or every do
   const fetchStub = vi.fn(async (r: Request) => {
     seen.push(`${r.method} ${new URL(r.url).pathname}`);
     if (r.url.endsWith("/cancel")) return new Response(null, { status: 204 });
-    if (/downloads\/(pause|resume)$/.test(r.url) && !r.url.includes("/titles/")) return ok({ downloads: [], paused: true });
+    if (/downloads\/(pause|resume)$/.test(r.url) && !r.url.includes("/titles/"))
+      return ok({ downloads: [], paused: true });
     if (r.url.includes("/titles/")) return ok({ downloads: [{ id: "dl-1" }] });
     return ok({ id: "dl-1" });
   });
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
   expect(await api.pauseDownload("dl-1")).toEqual({ id: "dl-1" });
   expect(await api.resumeDownload("dl-1")).toEqual({ id: "dl-1" });
@@ -393,8 +563,14 @@ test("pausing, resuming and cancelling go to the download, the title or every do
   expect(await api.pauseTitleDownloads("series-1")).toEqual([{ id: "dl-1" }]);
   expect(await api.resumeTitleDownloads("series-1")).toEqual([{ id: "dl-1" }]);
   await api.cancelTitleDownloads("series-1");
-  expect(await api.pauseAllDownloads()).toEqual({ downloads: [], paused: true });
-  expect(await api.resumeAllDownloads()).toEqual({ downloads: [], paused: true });
+  expect(await api.pauseAllDownloads()).toEqual({
+    downloads: [],
+    paused: true,
+  });
+  expect(await api.resumeAllDownloads()).toEqual({
+    downloads: [],
+    paused: true,
+  });
 
   expect(seen).toEqual([
     "POST /api/downloads/dl-1/pause",
@@ -409,16 +585,34 @@ test("pausing, resuming and cancelling go to the download, the title or every do
 });
 
 test("a refused pause says why, as every other call does", async () => {
-  const fetchStub = vi.fn(async () => new Response(JSON.stringify({ error: "this download has already finished" }), { status: 409, headers: { "Content-Type": "application/json" } }));
-  const api = createApi({ baseUrl: "http://host.test", fetch: fetchStub as unknown as typeof fetch });
+  const fetchStub = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({ error: "this download has already finished" }),
+        { status: 409, headers: { "Content-Type": "application/json" } },
+      ),
+  );
+  const api = createApi({
+    baseUrl: "http://host.test",
+    fetch: fetchStub as unknown as typeof fetch,
+  });
 
-  await expect(api.pauseDownload("dl-1")).rejects.toMatchObject({ message: "this download has already finished", status: 409 });
-  await expect(api.cancelDownload("dl-1")).rejects.toMatchObject({ message: "this download has already finished", status: 409 });
+  await expect(api.pauseDownload("dl-1")).rejects.toMatchObject({
+    message: "this download has already finished",
+    status: 409,
+  });
+  await expect(api.cancelDownload("dl-1")).rejects.toMatchObject({
+    message: "this download has already finished",
+    status: 409,
+  });
 });
 
 test("events delivers the downloads message that says Pause all flipped", () => {
   const stream = new Stream();
-  const api = createApi({ baseUrl: "http://host.test", eventSource: () => stream as unknown as EventSource });
+  const api = createApi({
+    baseUrl: "http://host.test",
+    eventSource: () => stream as unknown as EventSource,
+  });
   const got: unknown[] = [];
 
   const stop = api.events((e) => got.push(e));

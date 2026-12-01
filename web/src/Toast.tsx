@@ -9,13 +9,22 @@ export interface ToastMsg {
   action?: NoticeAction;
 }
 
-export type ToastRaise = (text: string, more?: Pick<ToastMsg, "kind" | "action">) => void;
+export type ToastRaise = (
+  text: string,
+  more?: Pick<ToastMsg, "kind" | "action">,
+) => void;
 
 const OK_MS = 5000;
 const LONG_MS = 8000;
 const LEAVE_MS = 180;
 
-function ToastItem({ toast: t, onDismiss }: { toast: ToastMsg; onDismiss: () => void }) {
+function ToastItem({
+  toast: t,
+  onDismiss,
+}: {
+  toast: ToastMsg;
+  onDismiss: () => void;
+}) {
   const [pointer, setPointer] = useState(false);
   const [focus, setFocus] = useState(false);
   const held = pointer || focus;
@@ -23,7 +32,10 @@ function ToastItem({ toast: t, onDismiss }: { toast: ToastMsg; onDismiss: () => 
 
   useEffect(() => {
     if (held) return;
-    const timer = setTimeout(() => setLeaving(true), t.kind === "error" || t.kind === "warn" ? LONG_MS : OK_MS);
+    const timer = setTimeout(
+      () => setLeaving(true),
+      t.kind === "error" || t.kind === "warn" ? LONG_MS : OK_MS,
+    );
     return () => clearTimeout(timer);
   }, [t.kind, held]);
 
@@ -64,7 +76,13 @@ function ToastItem({ toast: t, onDismiss }: { toast: ToastMsg; onDismiss: () => 
           {t.action.label}
         </button>
       )}
-      <button type="button" className="toast-x" aria-label="Dismiss" title="Dismiss" onClick={() => setLeaving(true)}>
+      <button
+        type="button"
+        className="toast-x"
+        aria-label="Dismiss"
+        title="Dismiss"
+        onClick={() => setLeaving(true)}
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 7l10 10M17 7L7 17" />
         </svg>
@@ -73,7 +91,13 @@ function ToastItem({ toast: t, onDismiss }: { toast: ToastMsg; onDismiss: () => 
   );
 }
 
-export function Toaster({ toast, onDismiss }: { toast: ToastMsg | null; onDismiss: () => void }) {
+export function Toaster({
+  toast,
+  onDismiss,
+}: {
+  toast: ToastMsg | null;
+  onDismiss: () => void;
+}) {
   if (!toast) return null;
   return (
     <div className="toast-dock">

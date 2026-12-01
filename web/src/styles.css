@@ -86,7 +86,9 @@ body,
 body {
   background: var(--bg);
   color: var(--fg);
-  font: var(--text-md) / 1.4 system-ui, sans-serif;
+  font:
+    var(--text-md) / 1.4 system-ui,
+    sans-serif;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -122,7 +124,11 @@ button {
   text-align: center;
   font-weight: 600;
   text-wrap: balance;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 35%, var(--tile)), var(--tile));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--acc) 35%, var(--tile)),
+    var(--tile)
+  );
 }
 
 .art-fallback small {
@@ -347,7 +353,11 @@ button {
 }
 
 :is(.meter, .swatch)[data-state="caching"] i {
-  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 4px, transparent 4px 8px);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.28) 0 4px,
+    transparent 4px 8px
+  );
 }
 
 :is(.meter, .swatch)[data-state="stalled"] i,
@@ -463,8 +473,8 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   *,
-*::before,
-*::after {
+  *::before,
+  *::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
@@ -673,11 +683,9 @@ button {
 }
 
 @media (max-width: 640px) {
-
   .add-menu button {
     padding-block: 8px;
   }
-
 }
 
 .sr {
@@ -727,7 +735,11 @@ button {
   width: 100%;
   height: 100%;
   border-radius: var(--radius-tile);
-  background: linear-gradient(165deg, hsl(var(--th) var(--ts) var(--l)), hsl(calc(var(--th) + 24) calc(var(--ts) - 6%) calc(var(--l) - 9%)));
+  background: linear-gradient(
+    165deg,
+    hsl(var(--th) var(--ts) var(--l)),
+    hsl(calc(var(--th) + 24) calc(var(--ts) - 6%) calc(var(--l) - 9%))
+  );
 }
 
 .utile[data-under="true"] {
@@ -794,7 +806,7 @@ button {
 
 @keyframes peel-fade {
   30%,
-55% {
+  55% {
     opacity: 0.85;
   }
   to {
@@ -985,12 +997,12 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .unlock-error,
-.unlock-field {
+  .unlock-field {
     animation: none;
   }
 
   .unlock-words,
-.unlock-words em {
+  .unlock-words em {
     transition: none;
   }
 }
@@ -1341,7 +1353,8 @@ a.btn-secondary {
 .page.page-board {
   width: min(1180px, 100%);
   min-height: 0;
-  padding: calc(clamp(20px, 4vh, 40px) + env(safe-area-inset-top)) 0 calc(clamp(40px, 10vh, 112px) + env(safe-area-inset-bottom));
+  padding: calc(clamp(20px, 4vh, 40px) + env(safe-area-inset-top)) 0
+    calc(clamp(40px, 10vh, 112px) + env(safe-area-inset-bottom));
   border: 0;
   border-radius: 0;
   background: none;
@@ -1618,11 +1631,20 @@ a.btn-secondary {
 }
 
 .bd-stop[data-out="paused"] .bd-link {
-  background: repeating-linear-gradient(var(--a), var(--info) 0 6px, transparent 6px 12px);
+  background: repeating-linear-gradient(
+    var(--a),
+    var(--info) 0 6px,
+    transparent 6px 12px
+  );
 }
 
 .bd-stop[data-out="broken"] .bd-link {
-  background: linear-gradient(var(--a), var(--link) 0 30%, transparent 30% 70%, var(--bad) 70% 100%);
+  background: linear-gradient(
+    var(--a),
+    var(--link) 0 30%,
+    transparent 30% 70%,
+    var(--bad) 70% 100%
+  );
 }
 
 .bd-card {
@@ -1929,8 +1951,8 @@ button:where(.fold-btn):focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .bd-act,
-.forget,
-.bd-line {
+  .forget,
+  .bd-line {
     transition: none;
   }
 }
@@ -1944,7 +1966,8 @@ button:where(.fold-btn):focus-visible {
 .page.page-activity {
   width: min(1440px, 100%);
   min-height: 100%;
-  padding: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-top)) clamp(var(--edge), 4vw, 56px) calc(56px + env(safe-area-inset-bottom));
+  padding: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-top))
+    clamp(var(--edge), 4vw, 56px) calc(56px + env(safe-area-inset-bottom));
   border: 0;
   border-radius: 0;
   background: none;
@@ -1994,7 +2017,9 @@ button:where(.fold-btn):focus-visible {
 
 @media (min-width: 1000px) {
   .board-cols {
-    grid-template-columns: minmax(0, min(720px, calc(100% - 360px - var(--col-gap)))) minmax(360px, 720px);
+    grid-template-columns:
+      minmax(0, min(720px, calc(100% - 360px - var(--col-gap))))
+      minmax(360px, 720px);
     align-items: start;
   }
 }

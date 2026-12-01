@@ -1,6 +1,14 @@
 import { useState } from "react";
 
-export function Art({ src, title, year }: { src: string; title: string; year: number }) {
+export function Art({
+  src,
+  title,
+  year,
+}: {
+  src: string;
+  title: string;
+  year: number;
+}) {
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   if (brokenSrc === src) {
     return (
@@ -10,5 +18,13 @@ export function Art({ src, title, year }: { src: string; title: string; year: nu
       </span>
     );
   }
-  return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBrokenSrc(src)} />;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={() => setBrokenSrc(src)}
+    />
+  );
 }

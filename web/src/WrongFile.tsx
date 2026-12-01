@@ -26,7 +26,13 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
 
   if (!asking) {
     return (
-      <button ref={open} type="button" className="ul-link wf-open" data-tone="bad" onClick={() => ask(true)}>
+      <button
+        ref={open}
+        type="button"
+        className="ul-link wf-open"
+        data-tone="bad"
+        onClick={() => ask(true)}
+      >
         Wrong file
       </button>
     );
@@ -44,22 +50,41 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
       }}
     >
       <p className="wf-text">
-        This deletes {what} from disk, with its subtitles, and blocks the release it came from when marquee knows it.
+        This deletes {what} from disk, with its subtitles, and blocks the
+        release it came from when marquee knows it.
         {shared.length > 0 && (
           <>
             {" "}
-            <strong>This file also holds {shared.join(", ")}.</strong> They go missing together.
+            <strong>This file also holds {shared.join(", ")}.</strong> They go
+            missing together.
           </>
         )}
       </p>
       <div className="wf-act" aria-live="polite">
-        <button ref={cancel} type="button" className="rm-btn" onClick={() => ask(false)}>
+        <button
+          ref={cancel}
+          type="button"
+          className="rm-btn"
+          onClick={() => ask(false)}
+        >
           Cancel
         </button>
-        <button type="button" className="rm-btn" data-danger="true" aria-disabled={busy} onClick={() => !busy && onChoose(false)}>
+        <button
+          type="button"
+          className="rm-btn"
+          data-danger="true"
+          aria-disabled={busy}
+          onClick={() => !busy && onChoose(false)}
+        >
           Pick another release
         </button>
-        <button type="button" className="rm-btn" data-danger="true" aria-disabled={busy} onClick={() => !busy && onChoose(true)}>
+        <button
+          type="button"
+          className="rm-btn"
+          data-danger="true"
+          aria-disabled={busy}
+          onClick={() => !busy && onChoose(true)}
+        >
           Search automatically
         </button>
       </div>

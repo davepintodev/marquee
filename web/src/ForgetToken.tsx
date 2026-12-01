@@ -16,7 +16,12 @@ export function ForgetToken({ onForget }: { onForget: () => void }) {
 
   if (!asking) {
     return (
-      <button ref={ask} type="button" className="forget" onClick={() => setAsking(true)}>
+      <button
+        ref={ask}
+        type="button"
+        className="forget"
+        onClick={() => setAsking(true)}
+      >
         Forget on this device
       </button>
     );
@@ -33,10 +38,20 @@ export function ForgetToken({ onForget }: { onForget: () => void }) {
       }}
     >
       <span className="forget-q">Forget it?</span>
-      <button ref={keep} type="button" className="forget" onClick={() => setAsking(false)}>
+      <button
+        ref={keep}
+        type="button"
+        className="forget"
+        onClick={() => setAsking(false)}
+      >
         Keep it
       </button>
-      <button type="button" className="forget forget-yes" data-danger="true" onClick={onForget}>
+      <button
+        type="button"
+        className="forget forget-yes"
+        data-danger="true"
+        onClick={onForget}
+      >
         Forget
       </button>
     </span>

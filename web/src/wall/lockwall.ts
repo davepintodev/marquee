@@ -16,10 +16,17 @@ const HOLE_MARGIN = 16;
 export function planLockWall(width: number, height: number): LockPlan {
   const c = carveWall(width, height);
   const tiles = c.arrow ? [...c.tiles, c.arrow] : c.tiles;
-  if (c.text && c.text.w >= NEED.w && c.text.h >= NEED.h) return { tiles, slot: c.text, hole: null };
+  if (c.text && c.text.w >= NEED.w && c.text.h >= NEED.h)
+    return { tiles, slot: c.text, hole: null };
   const w = Math.min(HOLE_MAX.w, width - 2 * HOLE_MARGIN);
   const h = Math.min(HOLE_MAX.h, height - 2 * HOLE_MARGIN);
-  const slot: Tile = { x: (width - w) / 2, y: (height - h) / 2, w, h, shape: "wide" };
+  const slot: Tile = {
+    x: (width - w) / 2,
+    y: (height - h) / 2,
+    w,
+    h,
+    shape: "wide",
+  };
   // Too small for the field: the front's words slot becomes a tile too, and the tiles under the form fade back.
   return { tiles: c.text ? [...tiles, c.text] : tiles, slot, hole: slot };
 }
@@ -27,7 +34,12 @@ export function planLockWall(width: number, height: number): LockPlan {
 export function underForm(t: Tile, hole: Tile | null): boolean {
   if (!hole) return false;
   const m = 10;
-  return !(t.x + t.w <= hole.x - m || t.x >= hole.x + hole.w + m || t.y + t.h <= hole.y - m || t.y >= hole.y + hole.h + m);
+  return !(
+    t.x + t.w <= hole.x - m ||
+    t.x >= hole.x + hole.w + m ||
+    t.y + t.h <= hole.y - m ||
+    t.y >= hole.y + hole.h + m
+  );
 }
 
 const HUES = [212, 198, 262, 18, 344, 148, 232, 38];
@@ -43,11 +55,19 @@ export function lockColour(i: number): Tint {
 // Seconds between the nearest tile starting to peel and the farthest.
 export const PEEL_SPREAD = 0.55;
 
-export function peelOf(t: Tile, from: Tile, far: number): { dx: number; dy: number; delay: number } {
+export function peelOf(
+  t: Tile,
+  from: Tile,
+  far: number,
+): { dx: number; dy: number; delay: number } {
   const vx = t.x + t.w / 2 - (from.x + from.w / 2);
   const vy = t.y + t.h / 2 - (from.y + from.h / 2);
   const dist = Math.hypot(vx, vy);
   // Each tile slides about 100px outward along its own ray from the words, a little more the farther it is.
   const k = 100 / (dist || 1) + 0.1;
-  return { dx: vx * k, dy: vy * k, delay: Math.pow(Math.min(1, dist / far), 0.85) * PEEL_SPREAD };
+  return {
+    dx: vx * k,
+    dy: vy * k,
+    delay: Math.pow(Math.min(1, dist / far), 0.85) * PEEL_SPREAD,
+  };
 }

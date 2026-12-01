@@ -14,7 +14,14 @@ interface Props {
   onAdded: (title: Title) => void;
 }
 
-export function AddBar({ api, profiles, title, onChanged, onToast, onAdded }: Props) {
+export function AddBar({
+  api,
+  profiles,
+  title,
+  onChanged,
+  onToast,
+  onAdded,
+}: Props) {
   const working = useRef(false);
   const lastChoice = useRef<AddChoice>("all");
   const primary = useRef<HTMLButtonElement>(null);
@@ -41,9 +48,15 @@ export function AddBar({ api, profiles, title, onChanged, onToast, onAdded }: Pr
       onAdded(added);
       if (isSeries) {
         const said = addChoices.find((c) => c.value === choice)?.said;
-        onToast(choice === "select" ? `Added “${title.title}”, nothing monitored yet. Tick what you want here.` : `Added “${title.title}”, ${said}.`);
+        onToast(
+          choice === "select"
+            ? `Added “${title.title}”, nothing monitored yet. Tick what you want here.`
+            : `Added “${title.title}”, ${said}.`,
+        );
       } else {
-        onToast(`Added “${title.title}”. marquee will keep looking until it has it.`);
+        onToast(
+          `Added “${title.title}”. marquee will keep looking until it has it.`,
+        );
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -56,17 +69,35 @@ export function AddBar({ api, profiles, title, onChanged, onToast, onAdded }: Pr
   return (
     <>
       {error && (
-        <Notice tone="error" action={{ label: "Try again", onClick: () => press(lastChoice.current) }}>
+        <Notice
+          tone="error"
+          action={{
+            label: "Try again",
+            onClick: () => press(lastChoice.current),
+          }}
+        >
           {error}
         </Notice>
       )}
       <div className="add-split">
-        <button ref={primary} type="button" className="btn-primary" aria-disabled={busy} onClick={() => press()}>
+        <button
+          ref={primary}
+          type="button"
+          className="btn-primary"
+          aria-disabled={busy}
+          onClick={() => press()}
+        >
           Add & monitor
         </button>
         {isSeries && <AddMenu busy={busy} onChoose={press} />}
       </div>
-      {profiles && <ProfilePicker profiles={profiles} value={chosen ?? defaultProfile(profiles, title.kind)} onChange={setChosen} />}
+      {profiles && (
+        <ProfilePicker
+          profiles={profiles}
+          value={chosen ?? defaultProfile(profiles, title.kind)}
+          onChange={setChosen}
+        />
+      )}
     </>
   );
 }

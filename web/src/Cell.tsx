@@ -14,7 +14,14 @@ interface Props {
 export function Cell({ api, title: t, markOwned, onSelect }: Props) {
   const label = tileName(t);
   return (
-    <button type="button" className="cell" data-tid={t.id} aria-label={label} title={label} onClick={() => onSelect?.(t)}>
+    <button
+      type="button"
+      className="cell"
+      data-tid={t.id}
+      aria-label={label}
+      title={label}
+      onClick={() => onSelect?.(t)}
+    >
       <span className="cell-art">
         <Art src={api.imageUrl(t.posterPath)} title={t.title} year={t.year} />
         <Meter title={t} />

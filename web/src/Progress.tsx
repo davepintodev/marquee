@@ -15,7 +15,11 @@ export function Have({ title }: { title: Title }) {
     const f = figures(title);
     if (f.aired === 0) return null;
     return (
-      <p className="ts-have" role="img" aria-label={`${f.have} of ${f.aired} aired episodes downloaded`}>
+      <p
+        className="ts-have"
+        role="img"
+        aria-label={`${f.have} of ${f.aired} aired episodes downloaded`}
+      >
         <b>{`${f.have} of ${f.aired}`}</b>
         <span>downloaded</span>
       </p>

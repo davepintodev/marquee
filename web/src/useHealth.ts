@@ -15,17 +15,23 @@ export function useHealth(api: Api) {
   useEffect(() => {
     const ctl = new AbortController();
     api.health(ctl.signal).then(
-      (data) => !ctl.signal.aborted && setLoad({ status: "ok", data, busy: false }),
+      (data) =>
+        !ctl.signal.aborted && setLoad({ status: "ok", data, busy: false }),
       (e) => {
         if (ctl.signal.aborted) return;
-        setLoad({ status: "error", message: e instanceof Error ? e.message : "Something went wrong." });
+        setLoad({
+          status: "error",
+          message: e instanceof Error ? e.message : "Something went wrong.",
+        });
       },
     );
     return () => ctl.abort();
   }, [api, round]);
 
   const again = useCallback(() => {
-    setLoad((l) => (l.status === "ok" ? { ...l, busy: true } : { status: "loading" }));
+    setLoad((l) =>
+      l.status === "ok" ? { ...l, busy: true } : { status: "loading" },
+    );
     setRound((n) => n + 1);
   }, []);
 

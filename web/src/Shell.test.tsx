@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Shell } from "./Shell";
 
@@ -7,7 +14,10 @@ const BASE = "http://marquee.test";
 const TOKEN = "s3cret-token";
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 // A marquee that wants TOKEN on every call and has an empty wall.
@@ -16,7 +26,8 @@ function marquee(token: string | null = TOKEN) {
   const fetchStub = vi.fn(async (input: Request) => {
     const auth = input.headers.get("Authorization");
     seen.push(auth);
-    if (token !== null && auth !== `Bearer ${token}`) return json({ error: "this marquee needs its API token" }, 401);
+    if (token !== null && auth !== `Bearer ${token}`)
+      return json({ error: "this marquee needs its API token" }, 401);
     return json({ items: [] });
   });
   return { fetch: fetchStub as unknown as typeof fetch, seen };
@@ -66,7 +77,10 @@ test("a token marquee refuses is forgotten and asked for again, with the reason"
 
   unlock("wrong");
 
-  expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringMatching(/not accepted/i));
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    expect.stringMatching(/not accepted/i),
+  );
   await waitFor(() => expect(field().value).toBe(""));
   expect(localStorage.getItem("marquee.token")).toBeNull();
   expect(document.activeElement).toBe(field());
@@ -114,20 +128,37 @@ test("every page, by path or by hash, asks for the token on a 401 and comes back
     localStorage.clear();
     window.location.hash = hash;
     const answers = (input: Request) => {
-      if (input.headers.get("Authorization") !== `Bearer ${TOKEN}`) return json({ error: "this marquee needs its API token" }, 401);
+      if (input.headers.get("Authorization") !== `Bearer ${TOKEN}`)
+        return json({ error: "this marquee needs its API token" }, 401);
       const p = new URL(input.url).pathname;
-      if (p === "/api/health") return json({ status: "ok", dryRun: false, checks: [], libraryTotals: { movies: { monitored: 0, onDisk: 0, total: 0 }, episodes: { monitored: 0, onDisk: 0, total: 0 } }, libraryProblems: [] });
+      if (p === "/api/health")
+        return json({
+          status: "ok",
+          dryRun: false,
+          checks: [],
+          libraryTotals: {
+            movies: { monitored: 0, onDisk: 0, total: 0 },
+            episodes: { monitored: 0, onDisk: 0, total: 0 },
+          },
+          libraryProblems: [],
+        });
       if (p === "/api/wall") return json({ items: [] });
       return json({ error: "nope" }, 404);
     };
-    const f = vi.fn(async (input: Request) => answers(input)) as unknown as typeof fetch;
+    const f = vi.fn(async (input: Request) =>
+      answers(input),
+    ) as unknown as typeof fetch;
     const view = render(<Shell baseUrl={BASE} fetch={f} path={path} />);
 
     await screen.findByLabelText(/api token/i);
     expect(screen.queryByRole("main")).toBeNull();
     unlock(TOKEN);
     if (heading) await screen.findByRole("heading", { name: heading });
-    else await waitFor(() => expect(screen.queryByLabelText(/api token/i)).toBeNull(), { timeout: 3000 });
+    else
+      await waitFor(
+        () => expect(screen.queryByLabelText(/api token/i)).toBeNull(),
+        { timeout: 3000 },
+      );
     expect(window.location.hash).toBe(hash || "#/health");
     view.unmount();
     window.location.hash = "";
@@ -148,9 +179,12 @@ function slowMarquee(token = TOKEN) {
   const gate = new Promise<void>((resolve) => (release = resolve));
   const f = vi.fn(async (input: Request) => {
     const auth = input.headers.get("Authorization");
-    if (auth === null) return json({ error: "this marquee needs its API token" }, 401);
+    if (auth === null)
+      return json({ error: "this marquee needs its API token" }, 401);
     await gate;
-    return auth === `Bearer ${token}` ? json({ items: [] }) : json({ error: "no" }, 401);
+    return auth === `Bearer ${token}`
+      ? json({ items: [] })
+      : json({ error: "no" }, 401);
   });
   return { fetch: f as unknown as typeof fetch, release };
 }
@@ -160,7 +194,12 @@ const screenEl = () => document.querySelector<HTMLElement>(".screen");
 const appWrap = () => document.querySelector<HTMLElement>(".shell-app");
 
 function reduceMotion() {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("prefers-reduced-motion"), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: q.includes("prefers-reduced-motion"),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 }
 
 test("a right token holds the lock until marquee accepts it, then hands over, then leaves nothing behind", async () => {
@@ -178,7 +217,9 @@ test("a right token holds the lock until marquee accepts it, then hands over, th
     expect(appWrap()!.hasAttribute("inert")).toBe(true);
 
     m.release();
-    await waitFor(() => expect(screenEl()!.getAttribute("data-phase")).toBe("open"));
+    await waitFor(() =>
+      expect(screenEl()!.getAttribute("data-phase")).toBe("open"),
+    );
     expect(screen.getByRole("button", { name: "Unlocked" })).toBeTruthy();
     expect(appWrap()!.hasAttribute("data-handover")).toBe(true);
     expect(appWrap()!.hasAttribute("inert")).toBe(true);
@@ -232,7 +273,9 @@ test("with reduced motion the hand-over is a short fade", async () => {
     unlock(TOKEN);
     await screen.findByRole("searchbox");
     m.release();
-    await waitFor(() => expect(screenEl()!.getAttribute("data-phase")).toBe("open"));
+    await waitFor(() =>
+      expect(screenEl()!.getAttribute("data-phase")).toBe("open"),
+    );
 
     await pass(400);
 
@@ -247,7 +290,11 @@ test("with reduced motion the hand-over is a short fade", async () => {
 test("a marquee that never answers does not hold the screen shut for ever", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    const f = vi.fn(async (input: Request) => (input.headers.get("Authorization") === null ? json({ error: "token" }, 401) : new Promise<Response>(() => {}))) as unknown as typeof fetch;
+    const f = vi.fn(async (input: Request) =>
+      input.headers.get("Authorization") === null
+        ? json({ error: "token" }, 401)
+        : new Promise<Response>(() => {}),
+    ) as unknown as typeof fetch;
     render(<Shell baseUrl={BASE} fetch={f} path="/" />);
     await screen.findByLabelText(/api token/i);
     unlock(TOKEN);
@@ -288,7 +335,9 @@ test("while the screen is over it, the app underneath ignores the keyboard", asy
     expect(window.location.hash).toBe("");
 
     m.release();
-    await waitFor(() => expect(screenEl()!.getAttribute("data-phase")).toBe("open"));
+    await waitFor(() =>
+      expect(screenEl()!.getAttribute("data-phase")).toBe("open"),
+    );
     fireEvent.keyDown(window, { key: "y" });
     expect(window.location.hash).toBe("");
 
@@ -322,9 +371,23 @@ test("Esc while unlocking onto a page does not close the page", async () => {
 
 function healthMarquee(token: string | null) {
   const f = vi.fn(async (input: Request) => {
-    if (token !== null && input.headers.get("Authorization") !== `Bearer ${token}`) return json({ error: "this marquee needs its API token" }, 401);
+    if (
+      token !== null &&
+      input.headers.get("Authorization") !== `Bearer ${token}`
+    )
+      return json({ error: "this marquee needs its API token" }, 401);
     const p = new URL(input.url).pathname;
-    if (p === "/api/health") return json({ status: "ok", dryRun: false, checks: [], libraryTotals: { movies: { monitored: 0, onDisk: 0, total: 0 }, episodes: { monitored: 0, onDisk: 0, total: 0 } }, libraryProblems: [] });
+    if (p === "/api/health")
+      return json({
+        status: "ok",
+        dryRun: false,
+        checks: [],
+        libraryTotals: {
+          movies: { monitored: 0, onDisk: 0, total: 0 },
+          episodes: { monitored: 0, onDisk: 0, total: 0 },
+        },
+        libraryProblems: [],
+      });
     return json({ items: [] });
   });
   return f as unknown as typeof fetch;
@@ -335,7 +398,9 @@ test("Forget on this device on the Health page forgets the token and asks for it
   localStorage.setItem("marquee.token", TOKEN);
   render(<Shell baseUrl={BASE} fetch={healthMarquee(TOKEN)} path="/" />);
 
-  fireEvent.click(await screen.findByRole("button", { name: /forget on this device/i }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /forget on this device/i }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Forget" }));
 
   await screen.findByLabelText(/api token/i);
@@ -352,14 +417,25 @@ test("Esc answers the forget question without closing the Health page, and close
   localStorage.setItem("marquee.token", TOKEN);
   render(<Shell baseUrl={BASE} fetch={healthMarquee(TOKEN)} path="/" />);
 
-  fireEvent.click(await screen.findByRole("button", { name: /forget on this device/i }));
-  fireEvent.keyDown(screen.getByRole("button", { name: "Keep it" }), { key: "Escape" });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /forget on this device/i }),
+  );
+  fireEvent.keyDown(screen.getByRole("button", { name: "Keep it" }), {
+    key: "Escape",
+  });
   expect(screen.getByRole("heading", { name: "Health" })).toBeTruthy();
-  expect(screen.queryByRole("group", { name: /forget the saved token/i })).toBeNull();
+  expect(
+    screen.queryByRole("group", { name: /forget the saved token/i }),
+  ).toBeNull();
   expect(localStorage.getItem("marquee.token")).toBe(TOKEN);
 
-  fireEvent.keyDown(screen.getByRole("button", { name: /forget on this device/i }), { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("heading", { name: "Health" })).toBeNull());
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: /forget on this device/i }),
+    { key: "Escape" },
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Health" })).toBeNull(),
+  );
   window.location.hash = "";
 });
 
@@ -367,6 +443,8 @@ test("a marquee with no token has nothing to forget", async () => {
   window.location.hash = "#/health";
   render(<Shell baseUrl={BASE} fetch={healthMarquee(null)} path="/" />);
   await screen.findByRole("heading", { name: "Health" });
-  expect(screen.queryByRole("button", { name: /forget on this device/i })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /forget on this device/i }),
+  ).toBeNull();
   window.location.hash = "";
 });

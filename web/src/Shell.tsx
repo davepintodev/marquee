@@ -18,10 +18,15 @@ const OPEN_CALM_MS = 300;
 // A marquee that never answers must not hold the screen shut: after this the app shows its own errors.
 const GIVE_UP_MS = 6000;
 
-export function Shell({ baseUrl, fetch: f, path = window.location.pathname }: Props) {
+export function Shell({
+  baseUrl,
+  fetch: f,
+  path = window.location.pathname,
+}: Props) {
   // /health stays a working address: it opens the same Health page the wall links to by hash.
   useState(() => {
-    if (path.replace(/\/+$/, "") === "/health") window.history.replaceState(null, "", "/#/health");
+    if (path.replace(/\/+$/, "") === "/health")
+      window.history.replaceState(null, "", "/#/health");
   });
   const store = useMemo(() => tokenStore(), []);
   // rejected: a token was sent and marquee refused it, as opposed to none being stored yet.
@@ -57,7 +62,10 @@ export function Shell({ baseUrl, fetch: f, path = window.location.pathname }: Pr
       return () => clearTimeout(t);
     }
     if (phase === "open") {
-      const t = setTimeout(() => setPhase("gone"), calm() ? OPEN_CALM_MS : OPEN_MS);
+      const t = setTimeout(
+        () => setPhase("gone"),
+        calm() ? OPEN_CALM_MS : OPEN_MS,
+      );
       return () => clearTimeout(t);
     }
   }, [phase]);
@@ -74,8 +82,17 @@ export function Shell({ baseUrl, fetch: f, path = window.location.pathname }: Pr
   return (
     <>
       {!lock && (
-        <div className="shell-app" inert={covered} data-handover={phase === "open" ? "" : undefined}>
-          <App key={round} api={api} keys={!covered} onForget={store.get() ? forget : undefined} />
+        <div
+          className="shell-app"
+          inert={covered}
+          data-handover={phase === "open" ? "" : undefined}
+        >
+          <App
+            key={round}
+            api={api}
+            keys={!covered}
+            onForget={store.get() ? forget : undefined}
+          />
         </div>
       )}
       {covered && (

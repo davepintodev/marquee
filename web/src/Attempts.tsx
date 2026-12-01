@@ -4,7 +4,9 @@ import { useEscape } from "./useEscape";
 import { ago, inHours, reasonLabel } from "./words";
 
 export function Attempts({ title }: { title: Title }) {
-  const failed = (title.history ?? []).filter((h) => h.kind === "failed").reverse();
+  const failed = (title.history ?? [])
+    .filter((h) => h.kind === "failed")
+    .reverse();
   const next = title.nextSearchAt;
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
@@ -29,7 +31,8 @@ export function Attempts({ title }: { title: Title }) {
   }, [open]);
 
   if (failed.length === 0) return null;
-  const summary = title.historySummary || (next ? `Next search in ${inHours(next)}.` : "");
+  const summary =
+    title.historySummary || (next ? `Next search in ${inHours(next)}.` : "");
 
   const onFocus = (e: FocusEvent) => {
     try {
@@ -55,17 +58,29 @@ export function Attempts({ title }: { title: Title }) {
         setDismissed(false);
       }}
     >
-      <button type="button" className="ts-att-info" aria-label="About these attempts" aria-expanded={open} aria-controls={tip} onClick={() => {
+      <button
+        type="button"
+        className="ts-att-info"
+        aria-label="About these attempts"
+        aria-expanded={open}
+        aria-controls={tip}
+        onClick={() => {
           setDismissed(false);
           setOpen(!open);
-        }}>
+        }}
+      >
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="8" cy="8" r="6.6" />
           <path d="M6.2 6.3a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3" />
           <circle cx="8" cy="11.6" r=".5" className="dot" />
         </svg>
       </button>
-      <span className="ts-att-tip" id={tip} role="tooltip" data-open={open || undefined}>
+      <span
+        className="ts-att-tip"
+        id={tip}
+        role="tooltip"
+        data-open={open || undefined}
+      >
         <b>{summary}</b>
         {failed.length > 0 && (
           <ul>

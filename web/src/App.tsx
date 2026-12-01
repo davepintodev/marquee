@@ -7,7 +7,14 @@ import { Health } from "./Health";
 import { Library } from "./Library";
 import { EmptyState, ErrorState } from "./State";
 import { Results, ResultsSkeleton } from "./Results";
-import { goHome, leaveTitle, leaveTo, parseRoute, pushTo, useRoute } from "./route";
+import {
+  goHome,
+  leaveTitle,
+  leaveTo,
+  parseRoute,
+  pushTo,
+  useRoute,
+} from "./route";
 import { TitleScreen } from "./TitleScreen";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
@@ -17,7 +24,10 @@ import { useViewport } from "./useViewport";
 // pause instead of one per letter.
 const TYPING_PAUSE_MS = 200;
 
-type Load<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; message: string };
+type Load<T> =
+  | { status: "loading" }
+  | { status: "ok"; data: T }
+  | { status: "error"; message: string };
 
 function messageOf(e: unknown) {
   return e instanceof Error ? e.message : "Something went wrong.";
@@ -28,14 +38,25 @@ function isAbort(e: unknown) {
 }
 
 // keys off: the screen is over the app, so the keyboard is not its to act on.
-export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; onForget?: () => void }) {
+export function App({
+  api,
+  keys = true,
+  onForget,
+}: {
+  api: Api;
+  keys?: boolean;
+  onForget?: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [wall, setWall] = useState<Load<Wall["items"]>>({ status: "loading" });
   const [wallTry, setWallTry] = useState(0);
   // Set by a rescan: the wall it fetches next is newer than the edits and events held in `changed` and `live`.
   const wallIsNewer = useRef(false);
   const [searchTry, setSearchTry] = useState(0);
-  const [answer, setAnswer] = useState<{ query: string; load: Load<TitleSummary[]> }>({ query: "", load: { status: "loading" } });
+  const [answer, setAnswer] = useState<{
+    query: string;
+    load: Load<TitleSummary[]>;
+  }>({ query: "", load: { status: "loading" } });
   // The title the owner last clicked: the title screen opens on it and uses it when the service does not know the title yet.
   const [selected, setSelected] = useState<TitleSummary | null>(null);
   const openTitle = useCallback((t: TitleSummary) => {
@@ -49,11 +70,16 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const bar = useRef<HTMLInputElement>(null);
   const gridScreen = useRef<HTMLDivElement>(null);
-  const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const touch =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
   const route = useRoute();
   const { width, height } = useViewport();
   const atFront = route.name === "wall";
-  const onPage = route.name === "activity" || route.name === "health" || route.name === "title";
+  const onPage =
+    route.name === "activity" ||
+    route.name === "health" ||
+    route.name === "title";
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
   // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
@@ -72,14 +98,21 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     setWall({ status: "loading" });
     setWallTry((n) => n + 1);
   }, []);
-  const closePage = useCallback(() => (parseRoute(window.location.hash).name === "title" ? leaveTitle() : leaveTo({ name: "grid" }, "page")), []);
+  const closePage = useCallback(
+    () =>
+      parseRoute(window.location.hash).name === "title"
+        ? leaveTitle()
+        : leaveTo({ name: "grid" }, "page"),
+    [],
+  );
   const openPage = (name: "activity" | "health") => (e: React.MouseEvent) => {
     e.preventDefault();
     pushTo({ name }, "page");
   };
 
   const home = (e: React.MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+      return;
     e.preventDefault();
     setQuery("");
     goHome();
@@ -97,13 +130,19 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
         if (ctl.signal.aborted) return;
         if (dropStale) {
           const ids = new Set(items.map((i) => i.title.id));
-          const rest = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([id]) => !ids.has(id)));
+          const rest = <T,>(o: Record<string, T>) =>
+            Object.fromEntries(
+              Object.entries(o).filter(([id]) => !ids.has(id)),
+            );
           setChanged(rest);
           setLive(rest);
         }
         setWall({ status: "ok", data: items });
       },
-      (e) => !ctl.signal.aborted && !isAbort(e) && setWall({ status: "error", message: messageOf(e) }),
+      (e) =>
+        !ctl.signal.aborted &&
+        !isAbort(e) &&
+        setWall({ status: "error", message: messageOf(e) }),
     );
     return () => ctl.abort();
   }, [api, wallTry]);
@@ -127,8 +166,16 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       api.search(q, ctl.signal).then(
-        (found) => !ctl.signal.aborted && setAnswer({ query: q, load: { status: "ok", data: found } }),
-        (e) => !ctl.signal.aborted && !isAbort(e) && setAnswer({ query: q, load: { status: "error", message: messageOf(e) } }),
+        (found) =>
+          !ctl.signal.aborted &&
+          setAnswer({ query: q, load: { status: "ok", data: found } }),
+        (e) =>
+          !ctl.signal.aborted &&
+          !isAbort(e) &&
+          setAnswer({
+            query: q,
+            load: { status: "error", message: messageOf(e) },
+          }),
       );
     }, TYPING_PAUSE_MS);
     return () => {
@@ -165,11 +212,15 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
-      const onControl = t instanceof HTMLElement && /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      const onControl =
+        t instanceof HTMLElement &&
+        /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       if (onControl && (e.key === "Enter" || e.key === " ")) return;
       if (e.key !== "Enter" && e.key.length !== 1) return;
       e.preventDefault();
-      enter(e.key === "Enter" || e.key.trim() === "" || e.key === "/" ? "" : e.key);
+      enter(
+        e.key === "Enter" || e.key.trim() === "" || e.key === "/" ? "" : e.key,
+      );
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -177,7 +228,8 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
 
   // A control left focused in the grid would swallow the keys that walk in from the wall.
   useEffect(() => {
-    if (atFront && gridScreen.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    if (atFront && gridScreen.current?.contains(document.activeElement))
+      (document.activeElement as HTMLElement).blur();
   }, [atFront]);
 
   // The search field takes focus as soon as the grid is showing, so letters typed right after the first
@@ -195,18 +247,24 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     const left = pageOf.current;
     pageOf.current = onTitle;
     if (!left || onTitle || atFront) return;
-    gridScreen.current?.querySelector<HTMLElement>(`:is(.stage, .search-panel):not([inert]) [data-tid="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
+    gridScreen.current
+      ?.querySelector<HTMLElement>(
+        `:is(.stage, .search-panel):not([inert]) [data-tid="${CSS.escape(left)}"]`,
+      )
+      ?.focus({ preventScroll: true });
   }, [onTitle, atFront]);
 
   // The wall is the library first, so a title that joins it is fetched for once the wall is up.
   const wallIds = useRef<Set<string> | null>(null);
   const asked = useRef(new Set<string>());
   useEffect(() => {
-    wallIds.current = wall.status === "ok" ? new Set(wall.data.map((i) => i.title.id)) : null;
+    wallIds.current =
+      wall.status === "ok" ? new Set(wall.data.map((i) => i.title.id)) : null;
     if (wall.status === "ok") asked.current.clear();
   }, [wall]);
   const joinWall = useCallback((id: string) => {
-    if (!wallIds.current || wallIds.current.has(id) || asked.current.has(id)) return;
+    if (!wallIds.current || wallIds.current.has(id) || asked.current.has(id))
+      return;
     asked.current.add(id);
     setWallTry((n) => n + 1);
   }, []);
@@ -225,9 +283,19 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
       e.type === "title"
         ? e.data.badge
         : e.data.state === "caching"
-          ? { state: "caching", label: `Caching ${e.data.percent}%`, percent: e.data.percent }
-          : { state: "downloading", label: `Downloading ${e.data.percent}%`, percent: e.data.percent };
-    setLive((l) => (l[id] === null && e.type === "progress" ? l : { ...l, [id]: badge }));
+          ? {
+              state: "caching",
+              label: `Caching ${e.data.percent}%`,
+              percent: e.data.percent,
+            }
+          : {
+              state: "downloading",
+              label: `Downloading ${e.data.percent}%`,
+              percent: e.data.percent,
+            };
+    setLive((l) =>
+      l[id] === null && e.type === "progress" ? l : { ...l, [id]: badge },
+    );
   });
 
   const current = useCallback(
@@ -235,43 +303,100 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
       const base = changed[t.id] ?? t;
       if (!(t.id in live)) return base;
       const badge = live[t.id];
-      return badge ? { ...base, inLibrary: true, monitored: base.monitored ?? true, badge } : { ...base, inLibrary: false, monitored: undefined, badge: undefined };
+      return badge
+        ? { ...base, inLibrary: true, monitored: base.monitored ?? true, badge }
+        : { ...base, inLibrary: false, monitored: undefined, badge: undefined };
     },
     [changed, live],
   );
-  const wallTitles = useMemo(() => (wall.status === "ok" ? wall.data.map((i) => current(i.title)) : wall.status === "error" ? [] : null), [wall, current]);
+  const wallTitles = useMemo(
+    () =>
+      wall.status === "ok"
+        ? wall.data.map((i) => current(i.title))
+        : wall.status === "error"
+          ? []
+          : null,
+    [wall, current],
+  );
   // What the last wall fetch called trending; a library title removed since is not on this list, so it does not land in Trending until a fetch says it is trending.
-  const trendingIds = useMemo(() => new Set(wall.status === "ok" ? wall.data.filter((i) => i.source === "trending").map((i) => i.title.id) : []), [wall]);
+  const trendingIds = useMemo(
+    () =>
+      new Set(
+        wall.status === "ok"
+          ? wall.data
+              .filter((i) => i.source === "trending")
+              .map((i) => i.title.id)
+          : [],
+      ),
+    [wall],
+  );
   const results: Load<TitleSummary[]> =
-    answer.query !== q ? { status: "loading" } : answer.load.status === "ok" ? { status: "ok", data: answer.load.data.map(current) } : answer.load;
+    answer.query !== q
+      ? { status: "loading" }
+      : answer.load.status === "ok"
+        ? { status: "ok", data: answer.load.data.map(current) }
+        : answer.load;
 
   // What the owner just saw from the service is newer than any event before it.
-  const keep = useCallback((t: TitleSummary) => {
-    if (t.inLibrary) joinWall(t.id);
-    setChanged((c) => ({ ...c, [t.id]: t }));
-    setLive((l) => {
-      const rest = { ...l };
-      delete rest[t.id];
-      return rest;
-    });
-  }, [joinWall]);
-  const notify = useCallback<ToastRaise>((text, more) => setToast((prev) => ({ kind: "ok", ...more, text, n: (prev?.n ?? 0) + 1 })), []);
+  const keep = useCallback(
+    (t: TitleSummary) => {
+      if (t.inLibrary) joinWall(t.id);
+      setChanged((c) => ({ ...c, [t.id]: t }));
+      setLive((l) => {
+        const rest = { ...l };
+        delete rest[t.id];
+        return rest;
+      });
+    },
+    [joinWall],
+  );
+  const notify = useCallback<ToastRaise>(
+    (text, more) =>
+      setToast((prev) => ({
+        kind: "ok",
+        ...more,
+        text,
+        n: (prev?.n ?? 0) + 1,
+      })),
+    [],
+  );
   const dismissToast = useCallback(() => setToast(null), []);
 
   return (
-    <div className="app" data-screen={atFront ? "front" : "grid"} data-mode={onPage ? "page" : searching ? "search" : "library"}>
+    <div
+      className="app"
+      data-screen={atFront ? "front" : "grid"}
+      data-mode={onPage ? "page" : searching ? "search" : "library"}
+    >
       <div className="front" inert={!atFront}>
-        <Front api={api} items={wallTitles} width={width} height={height} onEnter={() => enter()} onSelect={openTitle} />
+        <Front
+          api={api}
+          items={wallTitles}
+          width={width}
+          height={height}
+          onEnter={() => enter()}
+          onSelect={openTitle}
+        />
         {atFront && wall.status === "error" && (
-          <ErrorState action={{ label: "Try again", onClick: retryWall }}>{wall.message}</ErrorState>
+          <ErrorState action={{ label: "Try again", onClick: retryWall }}>
+            {wall.message}
+          </ErrorState>
         )}
         {atFront && wall.status === "ok" && wall.data.length === 0 && (
-          <EmptyState action={{ label: "Add a title", onClick: () => enter() }}>Nothing to show yet.</EmptyState>
+          <EmptyState action={{ label: "Add a title", onClick: () => enter() }}>
+            Nothing to show yet.
+          </EmptyState>
         )}
       </div>
 
       <div ref={gridScreen} className="grid-screen" inert={atFront}>
-        <header className="top" inert={onPage} onClick={(e) => e.target === e.currentTarget && searching && dismiss()}>
+        <header
+          className="top"
+          inert={onPage}
+          onClick={(e) =>
+            e.target === e.currentTarget && searching && dismiss()
+          }
+        >
           <a className="mark" href="#/" onClick={home}>
             marquee
           </a>
@@ -294,7 +419,12 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
               onChange={(e) => setQuery(e.target.value)}
             />
             {query && (
-              <button type="button" className="search-clear" aria-label="Clear search" onClick={clear}>
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Clear search"
+                onClick={clear}
+              >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M7 7l10 10M17 7L7 17" />
                 </svg>
@@ -302,14 +432,20 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
             )}
           </div>
           <nav className="nav" aria-label="Pages">
-            <a className="nav-link" href="#/activity" onClick={openPage("activity")}>
+            <a
+              className="nav-link"
+              href="#/activity"
+              onClick={openPage("activity")}
+            >
               Activity
             </a>
             <a
               className="nav-link"
               href="#/health"
               onClick={openPage("health")}
-              aria-label={attention ? "Health: something needs attention" : "Health"}
+              aria-label={
+                attention ? "Health: something needs attention" : "Health"
+              }
               title={attention ? "Health: something needs attention" : "Health"}
             >
               {attention && <i aria-hidden="true" />}
@@ -318,7 +454,11 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
           </nav>
         </header>
 
-        <div className="stage library-stage" aria-hidden={searching} inert={searching || onPage}>
+        <div
+          className="stage library-stage"
+          aria-hidden={searching}
+          inert={searching || onPage}
+        >
           <div className="stage-in">
             <Library
               api={api}
@@ -329,9 +469,15 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
               torbox={torbox}
               notice={
                 wall.status === "error" ? (
-                  <ErrorState action={{ label: "Try again", onClick: retryWall }}>{wall.message}</ErrorState>
+                  <ErrorState
+                    action={{ label: "Try again", onClick: retryWall }}
+                  >
+                    {wall.message}
+                  </ErrorState>
                 ) : wall.status === "ok" && wall.data.length === 0 ? (
-                  <EmptyState>Nothing to show yet. Search for a title to start.</EmptyState>
+                  <EmptyState>
+                    Nothing to show yet. Search for a title to start.
+                  </EmptyState>
                 ) : undefined
               }
             />
@@ -341,7 +487,12 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
         {searching && (
           <>
             {!onPage && <div className="search-scrim" onClick={dismiss} />}
-            <div className="search-panel" role="region" aria-label="Search results" inert={onPage}>
+            <div
+              className="search-panel"
+              role="region"
+              aria-label="Search results"
+              inert={onPage}
+            >
               {results.status === "error" && (
                 <ErrorState
                   fit="inline"
@@ -357,8 +508,16 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
                 </ErrorState>
               )}
               {results.status === "loading" && <ResultsSkeleton />}
-              {results.status === "ok" && results.data.length === 0 && <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>}
-              {results.status === "ok" && results.data.length > 0 && <Results api={api} results={results.data} onSelect={openTitle} />}
+              {results.status === "ok" && results.data.length === 0 && (
+                <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>
+              )}
+              {results.status === "ok" && results.data.length > 0 && (
+                <Results
+                  api={api}
+                  results={results.data}
+                  onSelect={openTitle}
+                />
+              )}
             </div>
           </>
         )}
@@ -373,16 +532,40 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
           onClose={closePage}
           onChanged={keep}
           onRemoved={(t: Title, deletedFiles: boolean) => {
-            keep({ ...t, inLibrary: false, monitored: undefined, badge: undefined });
+            keep({
+              ...t,
+              inLibrary: false,
+              monitored: undefined,
+              badge: undefined,
+            });
             closePage();
-            notify(deletedFiles ? `Removed “${t.title}” from marquee and deleted its files from disk.` : `Removed “${t.title}” from marquee. Its files are still on disk.`);
+            notify(
+              deletedFiles
+                ? `Removed “${t.title}” from marquee and deleted its files from disk.`
+                : `Removed “${t.title}” from marquee. Its files are still on disk.`,
+            );
           }}
           onToast={notify}
           onOpenTitle={openTitle}
         />
       )}
-      {route.name === "health" && <Health api={api} onClose={closePage} onForget={onForget} onToast={notify} onRescanned={refreshWall} />}
-      {route.name === "activity" && <Activity api={api} onClose={closePage} onChanged={keep} onToast={notify} />}
+      {route.name === "health" && (
+        <Health
+          api={api}
+          onClose={closePage}
+          onForget={onForget}
+          onToast={notify}
+          onRescanned={refreshWall}
+        />
+      )}
+      {route.name === "activity" && (
+        <Activity
+          api={api}
+          onClose={closePage}
+          onChanged={keep}
+          onToast={notify}
+        />
+      )}
       <Toaster toast={toast} onDismiss={dismissToast} />
     </div>
   );

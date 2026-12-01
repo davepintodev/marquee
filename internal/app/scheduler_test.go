@@ -197,7 +197,7 @@ type listed struct {
 	// hash overrides the info hash, which is otherwise made from the position.
 	hash string
 	// pack lists a season pack: the season and no episode.
-	pack bool
+	pack                 bool
 	languages, subtitles []string
 }
 

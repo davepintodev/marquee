@@ -1,4 +1,16 @@
-export function MonitorMark({ have, on, name, busy, onToggle }: { have: boolean; on: boolean; name: string; busy: boolean; onToggle: () => void }) {
+export function MonitorMark({
+  have,
+  on,
+  name,
+  busy,
+  onToggle,
+}: {
+  have: boolean;
+  on: boolean;
+  name: string;
+  busy: boolean;
+  onToggle: () => void;
+}) {
   const label = on ? "Monitored. Stop monitoring" : "Not monitored. Monitor";
   return (
     <button
@@ -7,7 +19,13 @@ export function MonitorMark({ have, on, name, busy, onToggle }: { have: boolean;
       data-have={have}
       data-on={on}
       aria-label={`${label} ${name}`}
-      title={on ? (have ? "Have it, monitored. Click to stop monitoring" : "Monitored. Click to stop monitoring") : "Not monitored. Click to monitor"}
+      title={
+        on
+          ? have
+            ? "Have it, monitored. Click to stop monitoring"
+            : "Monitored. Click to stop monitoring"
+          : "Not monitored. Click to monitor"
+      }
       aria-disabled={busy}
       onClick={() => !busy && onToggle()}
     >

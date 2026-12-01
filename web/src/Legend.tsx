@@ -16,14 +16,20 @@ export function Legend({ torbox }: { torbox: boolean }) {
   useEffect(() => {
     if (open === null) return;
     const away = (e: PointerEvent) => {
-      if (!(e.target instanceof Node && root.current?.contains(e.target))) setOpen(null);
+      if (!(e.target instanceof Node && root.current?.contains(e.target)))
+        setOpen(null);
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
   return (
-    <div ref={root} className="legend" role="group" aria-label="What the bar colours mean">
+    <div
+      ref={root}
+      className="legend"
+      role="group"
+      aria-label="What the bar colours mean"
+    >
       {entries.map((e, i) => (
         <span key={e.swatch} className="legend-item">
           <button

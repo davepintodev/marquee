@@ -1,5 +1,7 @@
 .toast-dock {
-  --toast-top: calc(var(--top-h, 76px) + env(safe-area-inset-top) + 44px + var(--space-3));
+  --toast-top: calc(
+    var(--top-h, 76px) + env(safe-area-inset-top) + 44px + var(--space-3)
+  );
   position: fixed;
   top: var(--toast-top);
   right: max(var(--edge), env(safe-area-inset-right));

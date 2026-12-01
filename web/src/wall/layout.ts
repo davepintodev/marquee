@@ -32,11 +32,20 @@ function rng(seed: number) {
   };
 }
 
-function compose(total: number, next: () => number, needWide: boolean): Cell[] | null {
+function compose(
+  total: number,
+  next: () => number,
+  needWide: boolean,
+): Cell[] | null {
   const walk = (rest: number, hasWide: boolean): Cell[] | null => {
     if (rest === 0) return needWide && !hasWide ? null : [];
     const r = next();
-    const order: Cell[] = r < 0.5 ? ["portrait", "stack", "hero"] : r < 0.85 ? ["stack", "portrait", "hero"] : ["hero", "stack", "portrait"];
+    const order: Cell[] =
+      r < 0.5
+        ? ["portrait", "stack", "hero"]
+        : r < 0.85
+          ? ["stack", "portrait", "hero"]
+          : ["hero", "stack", "portrait"];
     for (const c of order) {
       const left = rest - CELL_WIDTH[c];
       if (left < 0 || !reachable(left)) continue;
@@ -49,9 +58,18 @@ function compose(total: number, next: () => number, needWide: boolean): Cell[] |
 }
 
 export function layoutWall(width: number, height: number): Tile[] {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return [];
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  )
+    return [];
 
-  const bands = Math.max(1, Math.round(height / Math.min(380, Math.max(220, height / 3))));
+  const bands = Math.max(
+    1,
+    Math.round(height / Math.min(380, Math.max(220, height / 3))),
+  );
   const bandH = height / bands;
   const unit = bandH / 9;
   const want = width / unit;
@@ -64,7 +82,8 @@ export function layoutWall(width: number, height: number): Tile[] {
     let cells: Cell[] | null = null;
     for (let step = 0; !cells && step < want + 20; step++) {
       for (const n of [Math.round(want) + step, Math.round(want) - step]) {
-        if (n <= 0 || !reachable(n) || Math.abs(n - want) / want > 0.15) continue;
+        if (n <= 0 || !reachable(n) || Math.abs(n - want) / want > 0.15)
+          continue;
         cells = compose(n, next, needWide);
         if (cells) break;
       }
@@ -81,9 +100,18 @@ export function layoutWall(width: number, height: number): Tile[] {
       cursor += CELL_WIDTH[c];
       const w = (cursor * width) / total - x;
       if (c === "stack") {
-        tiles.push({ x, y, w, h: yMid - y, shape: "wide" }, { x, y: yMid, w, h: yEnd - yMid, shape: "wide" });
+        tiles.push(
+          { x, y, w, h: yMid - y, shape: "wide" },
+          { x, y: yMid, w, h: yEnd - yMid, shape: "wide" },
+        );
       } else {
-        tiles.push({ x, y, w, h: yEnd - y, shape: c === "portrait" ? "portrait" : "wide" });
+        tiles.push({
+          x,
+          y,
+          w,
+          h: yEnd - y,
+          shape: c === "portrait" ? "portrait" : "wide",
+        });
       }
     }
   }
@@ -104,8 +132,10 @@ export interface Carved {
   arrow: Tile | null;
 }
 
-const touches = (a: Tile, b: Tile) => Math.abs(a.x + a.w - b.x) < 1 || Math.abs(b.x + b.w - a.x) < 1;
-const sameRow = (a: Tile, b: Tile) => Math.abs(a.y - b.y) < 1 && Math.abs(a.h - b.h) < 1;
+const touches = (a: Tile, b: Tile) =>
+  Math.abs(a.x + a.w - b.x) < 1 || Math.abs(b.x + b.w - a.x) < 1;
+const sameRow = (a: Tile, b: Tile) =>
+  Math.abs(a.y - b.y) < 1 && Math.abs(a.h - b.h) < 1;
 const centreX = (t: Tile) => t.x + t.w / 2;
 const centreY = (t: Tile) => t.y + t.h / 2;
 
@@ -117,26 +147,39 @@ export function carveWall(width: number, height: number): Carved {
   const isFull = (t: Tile) => t.h >= bandH * 0.9;
   const onBottom = (t: Tile) => t.y + t.h >= height - 1;
   const mid = { x: width / 2, y: height / 2 };
-  const dist = (t: Tile) => Math.hypot(centreX(t) - mid.x, centreY(t) - mid.y) - 0.35 * t.w;
+  const dist = (t: Tile) =>
+    Math.hypot(centreX(t) - mid.x, centreY(t) - mid.y) - 0.35 * t.w;
   const upper = all.filter((t) => isFull(t) && !onBottom(t));
   const pool = upper.length >= 1 ? upper : all.filter((t) => !onBottom(t));
-  const first = (pool.length > 0 ? pool : all).reduce((best, t) => (dist(t) < dist(best) ? t : best));
+  const first = (pool.length > 0 ? pool : all).reduce((best, t) =>
+    dist(t) < dist(best) ? t : best,
+  );
 
   let text: Tile = first;
   let used = [first];
   const mate = all
-    .filter((t) => t !== first && sameRow(t, first) && touches(t, first) && !onBottom(t))
+    .filter(
+      (t) =>
+        t !== first && sameRow(t, first) && touches(t, first) && !onBottom(t),
+    )
     .sort((a, b) => dist(a) - dist(b))[0];
   if (mate) {
     const x = Math.min(first.x, mate.x);
-    text = { x, y: first.y, w: Math.max(first.x + first.w, mate.x + mate.w) - x, h: first.h, shape: "wide" };
+    text = {
+      x,
+      y: first.y,
+      w: Math.max(first.x + first.w, mate.x + mate.w) - x,
+      h: first.h,
+      shape: "wide",
+    };
     used = [first, mate];
   }
 
   const room = all.filter((t) => onBottom(t) && !used.includes(t));
   const base = room.length > 0 ? room : all.filter((t) => !used.includes(t));
   const chosen = base.reduce((best, t) => {
-    const score = (u: Tile) => Math.abs(centreX(u) - centreX(text)) + (u.w * u.h) / (bandH * 2);
+    const score = (u: Tile) =>
+      Math.abs(centreX(u) - centreX(text)) + (u.w * u.h) / (bandH * 2);
     return score(t) < score(best) ? t : best;
   });
 
@@ -144,14 +187,22 @@ export function carveWall(width: number, height: number): Carved {
   if (!isFull(chosen)) return { tiles: rest, text, arrow: chosen };
   const half = chosen.h / 2;
   const keep: Tile = { ...chosen, h: half, shape: "wide" };
-  const arrow: Tile = { ...chosen, y: chosen.y + half, h: chosen.h - half, shape: "wide" };
+  const arrow: Tile = {
+    ...chosen,
+    y: chosen.y + half,
+    h: chosen.h - half,
+    shape: "wide",
+  };
   return { tiles: [...rest, keep], text, arrow };
 }
 
 export function spreadTitles(tiles: Tile[], count: number): number[] {
   if (count <= 0) return tiles.map(() => 0);
   const used = new Array<number>(count).fill(0);
-  const placed: { x: number; y: number }[][] = Array.from({ length: count }, () => []);
+  const placed: { x: number; y: number }[][] = Array.from(
+    { length: count },
+    () => [],
+  );
   return tiles.map((t) => {
     const c = { x: centreX(t), y: centreY(t) };
     const least = Math.min(...used);
@@ -159,7 +210,10 @@ export function spreadTitles(tiles: Tile[], count: number): number[] {
     let bestGap = -1;
     for (let k = 0; k < count; k++) {
       if (used[k] > least + 1) continue;
-      const far = placed[k].length === 0 ? Infinity : Math.min(...placed[k].map((p) => Math.hypot(p.x - c.x, p.y - c.y)));
+      const far =
+        placed[k].length === 0
+          ? Infinity
+          : Math.min(...placed[k].map((p) => Math.hypot(p.x - c.x, p.y - c.y)));
       const gap = far - (used[k] - least) * 240;
       if (gap > bestGap) {
         best = k;
@@ -187,14 +241,23 @@ export interface Box {
 export function snapTile(t: Tile): Box {
   const left = Math.round(t.x);
   const top = Math.round(t.y);
-  return { left, top, width: Math.round(t.x + t.w) - left, height: Math.round(t.y + t.h) - top, padding: GAP / 2 };
+  return {
+    left,
+    top,
+    width: Math.round(t.x + t.w) - left,
+    height: Math.round(t.y + t.h) - top,
+    padding: GAP / 2,
+  };
 }
 
 export function nearestTile(tiles: Tile[], x: number, y: number): number {
   let best = -1;
   let bestDist = Infinity;
   tiles.forEach((t, i) => {
-    const d = Math.hypot(Math.max(t.x - x, 0, x - (t.x + t.w)), Math.max(t.y - y, 0, y - (t.y + t.h)));
+    const d = Math.hypot(
+      Math.max(t.x - x, 0, x - (t.x + t.w)),
+      Math.max(t.y - y, 0, y - (t.y + t.h)),
+    );
     if (d < bestDist) {
       bestDist = d;
       best = i;
@@ -203,9 +266,23 @@ export function nearestTile(tiles: Tile[], x: number, y: number): number {
   return best;
 }
 
-export function tilesTouching(tiles: Tile[], slot: Tile, bleed: number, width: number, height: number): number[] {
+export function tilesTouching(
+  tiles: Tile[],
+  slot: Tile,
+  bleed: number,
+  width: number,
+  height: number,
+): number[] {
   const m = GAP + 2;
-  const touching = (t: Tile) => t.x < slot.x + slot.w + m && t.x + t.w > slot.x - m && t.y < slot.y + slot.h + m && t.y + t.h > slot.y - m;
-  const shown = (t: Tile) => t.x + t.w > bleed && t.x < bleed + width && t.y + t.h > bleed && t.y < bleed + height;
+  const touching = (t: Tile) =>
+    t.x < slot.x + slot.w + m &&
+    t.x + t.w > slot.x - m &&
+    t.y < slot.y + slot.h + m &&
+    t.y + t.h > slot.y - m;
+  const shown = (t: Tile) =>
+    t.x + t.w > bleed &&
+    t.x < bleed + width &&
+    t.y + t.h > bleed &&
+    t.y < bleed + height;
   return tiles.flatMap((t, i) => (touching(t) && shown(t) ? [i] : []));
 }

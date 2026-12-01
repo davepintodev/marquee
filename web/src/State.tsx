@@ -22,7 +22,15 @@ function Strip({ hollow }: { hollow?: boolean }) {
         </g>
       ))}
       {[14, 62, 110].map((x) => (
-        <rect key={x} className={hollow ? "st-slot" : undefined} x={x} y="36" width="40" height="24" rx="4" />
+        <rect
+          key={x}
+          className={hollow ? "st-slot" : undefined}
+          x={x}
+          y="36"
+          width="40"
+          height="24"
+          rx="4"
+        />
       ))}
     </>
   );
@@ -34,7 +42,12 @@ function Art({ torn }: { torn: boolean }) {
   // The library and the results are both mounted, so two torn strips can exist at once; each needs its own clip ids.
   const id = `st${useId().replace(/\W/g, "")}`;
   return (
-    <svg className="state-art" viewBox="-10 0 188 100" aria-hidden="true" focusable="false">
+    <svg
+      className="state-art"
+      viewBox="-10 0 188 100"
+      aria-hidden="true"
+      focusable="false"
+    >
       {torn ? (
         <>
           <defs>
@@ -65,16 +78,32 @@ function Art({ torn }: { torn: boolean }) {
   );
 }
 
-function State({ kind, tone, fit = "area", action, children }: Props & { kind: "error" | "empty"; tone: "bad" | "mute" | "info" }) {
+function State({
+  kind,
+  tone,
+  fit = "area",
+  action,
+  children,
+}: Props & { kind: "error" | "empty"; tone: "bad" | "mute" | "info" }) {
   return (
-    <div className="state" data-kind={kind} data-tone={tone} data-fit={fit} role={kind === "error" ? "alert" : undefined}>
+    <div
+      className="state"
+      data-kind={kind}
+      data-tone={tone}
+      data-fit={fit}
+      role={kind === "error" ? "alert" : undefined}
+    >
       <Art torn={kind === "error"} />
       <p className="state-msg">
         <i aria-hidden="true" />
         {children}
       </p>
       {action && (
-        <button type="button" className="link-btn state-act" onClick={action.onClick}>
+        <button
+          type="button"
+          className="link-btn state-act"
+          onClick={action.onClick}
+        >
           {action.label}
         </button>
       )}
@@ -86,6 +115,9 @@ export function ErrorState(props: Props) {
   return <State {...props} kind="error" tone="bad" />;
 }
 
-export function EmptyState({ tone = "mute", ...props }: Props & { tone?: "mute" | "info" }) {
+export function EmptyState({
+  tone = "mute",
+  ...props
+}: Props & { tone?: "mute" | "info" }) {
   return <State {...props} kind="empty" tone={tone} />;
 }

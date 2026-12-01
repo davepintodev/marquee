@@ -8,15 +8,25 @@ import { Notice } from "./Notice";
 import { ReleasesSkeleton } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
 
-type Load = { status: "loading" } | { status: "ok"; data: Releases } | { status: "error"; message: string };
+type Load =
+  | { status: "loading" }
+  | { status: "ok"; data: Releases }
+  | { status: "error"; message: string };
 
 const NONE: Release[] = [];
 
-const PICKABLE_DROPS = new Set(["blocklisted", "profile_rejected", "audio_language", "audio_language_unknown"]);
+const PICKABLE_DROPS = new Set([
+  "blocklisted",
+  "profile_rejected",
+  "audio_language",
+  "audio_language_unknown",
+]);
 
 const FIRST = 3;
-const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+const isAbort = (e: unknown) =>
+  e instanceof DOMException && e.name === "AbortError";
+const messageOf = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong.";
 
 function split(quality: string) {
   const m = /^(.*?)-?(\d{3,4}p)$/.exec(quality);
@@ -36,17 +46,34 @@ interface Props {
   onToast: (text: string) => void;
 }
 
-export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile, manual, onChanged, onToast }: Props) {
+export function ReleaseList({
+  api,
+  titleId,
+  titleName,
+  episodeId,
+  what,
+  hasFile,
+  manual,
+  onChanged,
+  onToast,
+}: Props) {
   const key = `${titleId}/${episodeId ?? ""}`;
   const [started, setStarted] = useState<string | null>(manual ? null : key);
   const [attempt, setAttempt] = useState(0);
-  const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(
+    null,
+  );
   // Both belong to one episode's list, so a new episode starts them over.
-  const [pick, setPick] = useState<{ key: string; res: string; error: string | null }>({ key, res: "all", error: null });
+  const [pick, setPick] = useState<{
+    key: string;
+    res: string;
+    error: string | null;
+  }>({ key, res: "all", error: null });
   const res = pick.key === key ? pick.res : "all";
   const error = pick.key === key ? pick.error : null;
   const setRes = (v: string) => setPick({ key, res: v, error: null });
-  const setError = (e: string | null) => setPick((p) => ({ key, res: p.key === key ? p.res : "all", error: e }));
+  const setError = (e: string | null) =>
+    setPick((p) => ({ key, res: p.key === key ? p.res : "all", error: e }));
   const [busy, setBusy] = useState<string | null>(null);
   const [folds, setFolds] = useState({ more: false, dropped: false });
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
@@ -54,27 +81,52 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
 
   const go = started === key || !manual;
   const askKey = `${key}/${attempt}`;
-  const load: Load = answer?.key === askKey ? answer.load : { status: "loading" };
+  const load: Load =
+    answer?.key === askKey ? answer.load : { status: "loading" };
 
   useEffect(() => {
     if (!go) return;
     const ctl = new AbortController();
     api.releases(titleId, episodeId, ctl.signal).then(
-      (data) => !ctl.signal.aborted && setAnswer({ key: askKey, load: { status: "ok", data } }),
-      (e) => !ctl.signal.aborted && !isAbort(e) && setAnswer({ key: askKey, load: { status: "error", message: messageOf(e) } }),
+      (data) =>
+        !ctl.signal.aborted &&
+        setAnswer({ key: askKey, load: { status: "ok", data } }),
+      (e) =>
+        !ctl.signal.aborted &&
+        !isAbort(e) &&
+        setAnswer({
+          key: askKey,
+          load: { status: "error", message: messageOf(e) },
+        }),
     );
     return () => ctl.abort();
   }, [api, titleId, episodeId, askKey, go]);
 
   const candidates = load.status === "ok" ? load.data.candidates : NONE;
   const seen = new Map<string, number>();
-  for (const r of candidates) seen.set(split(r.quality).res, (seen.get(split(r.quality).res) ?? 0) + 1);
-  const resolutions = [...seen.entries()].sort((a, b) => parseInt(b[0]) - parseInt(a[0]));
-  const [sort, setSort] = useState<{ by: "rank" | "size" | "quality"; dir: 1 | -1 }>({ by: "rank", dir: 1 });
-  const filtered = res === "all" ? candidates : candidates.filter((r) => split(r.quality).res === res);
-  const sortKey = (r: Release) => (sort.by === "size" ? r.sizeBytes : parseInt(split(r.quality).res) || 0);
-  const shown = sort.by === "rank" ? filtered : [...filtered].sort((a, b) => (sortKey(a) - sortKey(b)) * sort.dir);
-  const sortBy = (by: "size" | "quality") => setSort((s) => (s.by === by ? { by, dir: (s.dir * -1) as 1 | -1 } : { by, dir: -1 }));
+  for (const r of candidates)
+    seen.set(split(r.quality).res, (seen.get(split(r.quality).res) ?? 0) + 1);
+  const resolutions = [...seen.entries()].sort(
+    (a, b) => parseInt(b[0]) - parseInt(a[0]),
+  );
+  const [sort, setSort] = useState<{
+    by: "rank" | "size" | "quality";
+    dir: 1 | -1;
+  }>({ by: "rank", dir: 1 });
+  const filtered =
+    res === "all"
+      ? candidates
+      : candidates.filter((r) => split(r.quality).res === res);
+  const sortKey = (r: Release) =>
+    sort.by === "size" ? r.sizeBytes : parseInt(split(r.quality).res) || 0;
+  const shown =
+    sort.by === "rank"
+      ? filtered
+      : [...filtered].sort((a, b) => (sortKey(a) - sortKey(b)) * sort.dir);
+  const sortBy = (by: "size" | "quality") =>
+    setSort((s) =>
+      s.by === by ? { by, dir: (s.dir * -1) as 1 | -1 } : { by, dir: -1 },
+    );
 
   const grab = async (r: Release) => {
     if (working.current) return;
@@ -95,22 +147,44 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
   };
 
   const act = (r: Release, pick: "plain" | "anyway" | undefined, i: number) => {
-    const word = hasFile ? (pick === "anyway" ? "Replace anyway" : "Replace file") : pick === "anyway" ? "Pick anyway" : "Pick";
+    const word = hasFile
+      ? pick === "anyway"
+        ? "Replace anyway"
+        : "Replace file"
+      : pick === "anyway"
+        ? "Pick anyway"
+        : "Pick";
     return queued.has(`${key}/${r.id}`) ? (
       <span className="rl-queued">Queued</span>
     ) : (
       pick && (
-        <button type="button" className="btn-small" data-pick={i} aria-label={`${word} ${r.name}`} aria-disabled={busy === r.id} onClick={() => grab(r)}>
+        <button
+          type="button"
+          className="btn-small"
+          data-pick={i}
+          aria-label={`${word} ${r.name}`}
+          aria-disabled={busy === r.id}
+          onClick={() => grab(r)}
+        >
           {word}
         </button>
       )
     );
   };
 
-  const tableRow = (r: Release, i: number, opts: { top?: boolean; why?: string; pick?: "plain" | "anyway" }) => {
+  const tableRow = (
+    r: Release,
+    i: number,
+    opts: { top?: boolean; why?: string; pick?: "plain" | "anyway" },
+  ) => {
     const { res: q, src } = split(r.quality);
     return (
-      <li key={r.id} className="rt-row" data-top={opts.top ? "true" : undefined} data-dropped={opts.why ? "true" : undefined}>
+      <li
+        key={r.id}
+        className="rt-row"
+        data-top={opts.top ? "true" : undefined}
+        data-dropped={opts.why ? "true" : undefined}
+      >
         <span className="rt-q">
           <b>{q}</b> <small>{src}</small>
         </span>
@@ -141,13 +215,34 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
 
   const head = (
     <div className="rt-head" role="presentation">
-      <button type="button" onClick={() => sortBy("quality")} aria-sort={sort.by === "quality" ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+      <button
+        type="button"
+        onClick={() => sortBy("quality")}
+        aria-sort={
+          sort.by === "quality"
+            ? sort.dir === 1
+              ? "ascending"
+              : "descending"
+            : undefined
+        }
+      >
         Quality{sort.by === "quality" ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
       </button>
       <span>Release</span>
       <span>Source</span>
       <span>Cache</span>
-      <button type="button" className="rt-h-size" onClick={() => sortBy("size")} aria-sort={sort.by === "size" ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+      <button
+        type="button"
+        className="rt-h-size"
+        onClick={() => sortBy("size")}
+        aria-sort={
+          sort.by === "size"
+            ? sort.dir === 1
+              ? "ascending"
+              : "descending"
+            : undefined
+        }
+      >
         Size{sort.by === "size" ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
       </button>
       <span />
@@ -156,8 +251,13 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
 
   if (!go) {
     return (
-      <EmptyState fit="inline" tone="info" action={{ label: "Search releases", onClick: () => setStarted(key) }}>
-        Search AIOStreams for <strong>{what}</strong> and choose the file yourself.
+      <EmptyState
+        fit="inline"
+        tone="info"
+        action={{ label: "Search releases", onClick: () => setStarted(key) }}
+      >
+        Search AIOStreams for <strong>{what}</strong> and choose the file
+        yourself.
       </EmptyState>
     );
   }
@@ -166,7 +266,10 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
   }
   if (load.status === "error") {
     return (
-      <ErrorState fit="inline" action={{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }}>
+      <ErrorState
+        fit="inline"
+        action={{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }}
+      >
         {load.message}
       </ErrorState>
     );
@@ -184,12 +287,27 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
         <div className="rl-head">
           <p className="rl-count">{inOrder ? "in marquee’s order" : ""}</p>
           {resolutions.length > 1 && (
-            <div className="rl-filters" role="group" aria-label="Filter by resolution">
-              <button type="button" className="rl-chip" aria-pressed={res === "all"} onClick={() => setRes("all")}>
+            <div
+              className="rl-filters"
+              role="group"
+              aria-label="Filter by resolution"
+            >
+              <button
+                type="button"
+                className="rl-chip"
+                aria-pressed={res === "all"}
+                onClick={() => setRes("all")}
+              >
                 All
               </button>
               {resolutions.map(([r]) => (
-                <button key={r} type="button" className="rl-chip" aria-pressed={res === r} onClick={() => setRes(r)}>
+                <button
+                  key={r}
+                  type="button"
+                  className="rl-chip"
+                  aria-pressed={res === r}
+                  onClick={() => setRes(r)}
+                >
                   {r}
                 </button>
               ))}
@@ -202,31 +320,55 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
         <div className="rl-main">
           {head}
           <ul className="rt-list" aria-label={`Releases for ${what}`}>
-            {lead.map((r, i) => tableRow(r, i, { top: inOrder && i === 0, pick: "plain" }))}
+            {lead.map((r, i) =>
+              tableRow(r, i, { top: inOrder && i === 0, pick: "plain" }),
+            )}
           </ul>
           {later > 0 && (
-            <button type="button" className="fold-btn rl-fold" data-fold="more" aria-expanded={folds.more} aria-label={`Show ${later} more releases`} onClick={() => setFolds((f) => ({ ...f, more: !f.more }))}>
+            <button
+              type="button"
+              className="fold-btn rl-fold"
+              data-fold="more"
+              aria-expanded={folds.more}
+              aria-label={`Show ${later} more releases`}
+              onClick={() => setFolds((f) => ({ ...f, more: !f.more }))}
+            >
               Show more
               <IconChevron open={folds.more} />
             </button>
           )}
         </div>
       ) : (
-        <EmptyState fit="inline" action={{ label: "Search again", onClick: () => setAttempt((n) => n + 1) }}>
+        <EmptyState
+          fit="inline"
+          action={{
+            label: "Search again",
+            onClick: () => setAttempt((n) => n + 1),
+          }}
+        >
           {dropped.length > 0 ? (
             <>
-              Every release for <strong>{what}</strong> was dropped. They are listed below if you want one anyway.
+              Every release for <strong>{what}</strong> was dropped. They are
+              listed below if you want one anyway.
             </>
           ) : (
             <>
-              AIOStreams has nothing for <strong>{what}</strong> in {titleName} right now.
+              AIOStreams has nothing for <strong>{what}</strong> in {titleName}{" "}
+              right now.
             </>
           )}
         </EmptyState>
       )}
       {dropped.length > 0 && (
         <div className="rl-skipped">
-          <button type="button" className="fold-btn rl-fold" data-fold="dropped" aria-expanded={folds.dropped} aria-label={`Show ${dropped.length} dropped releases`} onClick={() => setFolds((f) => ({ ...f, dropped: !f.dropped }))}>
+          <button
+            type="button"
+            className="fold-btn rl-fold"
+            data-fold="dropped"
+            aria-expanded={folds.dropped}
+            aria-label={`Show ${dropped.length} dropped releases`}
+            onClick={() => setFolds((f) => ({ ...f, dropped: !f.dropped }))}
+          >
             Dropped releases
             <IconChevron open={folds.dropped} />
           </button>
@@ -234,7 +376,12 @@ export function ReleaseList({ api, titleId, titleName, episodeId, what, hasFile,
             <>
               <p className="rl-skip-note">marquee will not try these.</p>
               <ul className="rt-list" aria-label="Dropped releases">
-                {dropped.map((d, i) => tableRow(d.release, i, { why: d.message, pick: PICKABLE_DROPS.has(d.reason) ? "anyway" : undefined }))}
+                {dropped.map((d, i) =>
+                  tableRow(d.release, i, {
+                    why: d.message,
+                    pick: PICKABLE_DROPS.has(d.reason) ? "anyway" : undefined,
+                  }),
+                )}
               </ul>
             </>
           )}

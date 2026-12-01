@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { createApi } from "./api/client";
@@ -8,7 +15,11 @@ import { LEGEND } from "./legend";
 
 const BASE = "http://marquee.test";
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 
 const dune: TitleSummary = {
   id: "movie-1",
@@ -29,9 +40,21 @@ const health = (torbox: boolean): Health => ({
   dryRun: false,
   checks: [
     { id: "tmdb", name: "TMDB", status: "ok", message: "Key accepted." },
-    ...(torbox ? [{ id: "torbox" as const, name: "TorBox", status: "ok" as const, message: "Key accepted." }] : []),
+    ...(torbox
+      ? [
+          {
+            id: "torbox" as const,
+            name: "TorBox",
+            status: "ok" as const,
+            message: "Key accepted.",
+          },
+        ]
+      : []),
   ],
-  libraryTotals: { movies: { monitored: 1, onDisk: 0, total: 1 }, episodes: { monitored: 0, onDisk: 0, total: 0 } },
+  libraryTotals: {
+    movies: { monitored: 1, onDisk: 0, total: 1 },
+    episodes: { monitored: 0, onDisk: 0, total: 0 },
+  },
   libraryProblems: [],
 });
 
@@ -43,7 +66,14 @@ function open(torbox: boolean) {
     if (url.pathname === "/api/health") return json(health(torbox));
     return json({ error: "nope" });
   });
-  render(<App api={createApi({ baseUrl: BASE, fetch: fetchStub as unknown as typeof fetch })} />);
+  render(
+    <App
+      api={createApi({
+        baseUrl: BASE,
+        fetch: fetchStub as unknown as typeof fetch,
+      })}
+    />,
+  );
 }
 
 beforeEach(() => {
@@ -54,48 +84,88 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const legend = async () => within(await screen.findByRole("group", { name: "What the bar colours mean" }));
-const names = async () => (await legend()).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+const legend = async () =>
+  within(
+    await screen.findByRole("group", { name: "What the bar colours mean" }),
+  );
+const names = async () =>
+  (await legend())
+    .getAllByRole("button")
+    .map((b) => b.getAttribute("aria-label"));
 
 test("the legend sits on the tab row after the tabs, one square per bar colour", async () => {
   open(true);
-  const group = await screen.findByRole("group", { name: "What the bar colours mean" });
+  const group = await screen.findByRole("group", {
+    name: "What the bar colours mean",
+  });
   const tabs = screen.getByRole("group", { name: /filter the library/i });
   expect(tabs.parentElement).toBe(group.parentElement);
-  expect(tabs.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await waitFor(async () => expect(await names()).toEqual(["Wanted", "Downloading or Searching", "Caching", "Stalled, Not found or Season partly missing", "Missing"]));
+  expect(
+    tabs.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await waitFor(async () =>
+    expect(await names()).toEqual([
+      "Wanted",
+      "Downloading or Searching",
+      "Caching",
+      "Stalled, Not found or Season partly missing",
+      "Missing",
+    ]),
+  );
 });
 
 test("every square wears the data-state its tile bar wears, so the CSS draws it with the same tokens", async () => {
   open(true);
-  await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
-  const states = (await legend()).getAllByRole("button").map((b) => b.querySelector<HTMLElement>(".swatch")?.dataset.state);
-  expect(states).toEqual(["wanted", "downloading", "caching", "stalled", "missing"]);
+  await waitFor(async () =>
+    expect((await legend()).getAllByRole("button")).toHaveLength(5),
+  );
+  const states = (await legend())
+    .getAllByRole("button")
+    .map((b) => b.querySelector<HTMLElement>(".swatch")?.dataset.state);
+  expect(states).toEqual([
+    "wanted",
+    "downloading",
+    "caching",
+    "stalled",
+    "missing",
+  ]);
 });
 
 test("without TorBox there is no Caching square", async () => {
   open(false);
   await screen.findByRole("group", { name: "What the bar colours mean" });
   await new Promise((r) => setTimeout(r, 20));
-  expect(await names()).toEqual(["Wanted", "Downloading or Searching", "Stalled, Not found or Season partly missing", "Missing"]);
+  expect(await names()).toEqual([
+    "Wanted",
+    "Downloading or Searching",
+    "Stalled, Not found or Season partly missing",
+    "Missing",
+  ]);
 });
 
 test("each square is announced with its name and described by its explanation", async () => {
   open(true);
-  await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
+  await waitFor(async () =>
+    expect((await legend()).getAllByRole("button")).toHaveLength(5),
+  );
   for (const b of (await legend()).getAllByRole("button")) {
     const entry = LEGEND.find((e) => e.name === b.getAttribute("aria-label"))!;
-    const description = document.getElementById(b.getAttribute("aria-describedby")!)!;
+    const description = document.getElementById(
+      b.getAttribute("aria-describedby")!,
+    )!;
     expect(description.textContent).toBe(entry.says);
     expect(description.closest("[role=tooltip]")).not.toBeNull();
   }
 });
 
-const tip = () => document.querySelector<HTMLElement>("[role=tooltip]:not([hidden])");
+const tip = () =>
+  document.querySelector<HTMLElement>("[role=tooltip]:not([hidden])");
 
 test("hovering a square shows its tooltip and leaving hides it", async () => {
   open(true);
-  await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
+  await waitFor(async () =>
+    expect((await legend()).getAllByRole("button")).toHaveLength(5),
+  );
   const wanted = (await legend()).getByRole("button", { name: "Wanted" });
   expect(tip()).toBeNull();
   fireEvent.pointerEnter(wanted, { pointerType: "mouse" });
@@ -106,7 +176,9 @@ test("hovering a square shows its tooltip and leaving hides it", async () => {
 
 test("keyboard focus shows the tooltip, blur and Esc hide it, and Esc does not leave the grid", async () => {
   open(true);
-  await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
+  await waitFor(async () =>
+    expect((await legend()).getAllByRole("button")).toHaveLength(5),
+  );
   const missing = (await legend()).getByRole("button", { name: "Missing" });
   fireEvent.focus(missing);
   expect(tip()?.textContent).toContain("Missing");
@@ -121,14 +193,18 @@ test("keyboard focus shows the tooltip, blur and Esc hide it, and Esc does not l
 
 test("a tap shows the tooltip, a second square replaces it, and a tap elsewhere closes it", async () => {
   open(true);
-  await waitFor(async () => expect((await legend()).getAllByRole("button")).toHaveLength(5));
+  await waitFor(async () =>
+    expect((await legend()).getAllByRole("button")).toHaveLength(5),
+  );
   const squares = (await legend()).getAllByRole("button");
   fireEvent.pointerEnter(squares[0], { pointerType: "touch" });
   fireEvent.pointerLeave(squares[0], { pointerType: "touch" });
   fireEvent.click(squares[0]);
   expect(tip()?.textContent).toContain(LEGEND[0].says);
   fireEvent.click(squares[1]);
-  expect(document.querySelectorAll("[role=tooltip]:not([hidden])")).toHaveLength(1);
+  expect(
+    document.querySelectorAll("[role=tooltip]:not([hidden])"),
+  ).toHaveLength(1);
   expect(tip()?.textContent).toContain("Downloading");
   fireEvent.pointerDown(document.body);
   expect(tip()).toBeNull();

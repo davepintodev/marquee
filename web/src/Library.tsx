@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
@@ -12,11 +20,23 @@ type Kind = "all" | "movies" | "series";
 type Section = "library" | "trending" | "downloading" | "missing";
 type Browsable = "library" | "trending";
 
-const ON = new Set(["downloading", "caching", "wanted", "searching", "not_found", "stalled"]);
+const ON = new Set([
+  "downloading",
+  "caching",
+  "wanted",
+  "searching",
+  "not_found",
+  "stalled",
+]);
 const isOn = (t: TitleSummary) => ON.has(t.badge?.state ?? "");
-const isMissing = (t: TitleSummary) => t.badge?.state === "missing" || t.badge?.state === "partial_season";
+const isMissing = (t: TitleSummary) =>
+  t.badge?.state === "missing" || t.badge?.state === "partial_season";
 
-const KINDS: { key: Kind; label: string; test: (t: TitleSummary) => boolean }[] = [
+const KINDS: {
+  key: Kind;
+  label: string;
+  test: (t: TitleSummary) => boolean;
+}[] = [
   { key: "all", label: "All", test: () => true },
   { key: "movies", label: "Movies", test: (t) => t.kind === "movie" },
   { key: "series", label: "Series", test: (t) => t.kind === "series" },
@@ -30,9 +50,21 @@ const SECTIONS: { key: Section; label: string }[] = [
 ];
 
 const NONE: Record<Section, Record<Kind, string>> = {
-  library: { all: "Nothing here yet.", movies: "No movies yet.", series: "No series yet." },
-  trending: { all: "No trending titles right now.", movies: "No trending movies right now.", series: "No trending series right now." },
-  downloading: { all: "Nothing is downloading right now.", movies: "", series: "" },
+  library: {
+    all: "Nothing here yet.",
+    movies: "No movies yet.",
+    series: "No series yet.",
+  },
+  trending: {
+    all: "No trending titles right now.",
+    movies: "No trending movies right now.",
+    series: "No trending series right now.",
+  },
+  downloading: {
+    all: "Nothing is downloading right now.",
+    movies: "",
+    series: "",
+  },
   missing: { all: "Nothing is missing.", movies: "", series: "" },
 };
 
@@ -58,24 +90,55 @@ interface Props {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
-export function Library({ api, items, trending = NO_IDS, onSelect, notice, active = true, torbox = false }: Props) {
+export function Library({
+  api,
+  items,
+  trending = NO_IDS,
+  onSelect,
+  notice,
+  active = true,
+  torbox = false,
+}: Props) {
   const [section, setSection] = useState<Section>("library");
-  const [kinds, setKinds] = useState<Record<Browsable, Kind>>({ library: "all", trending: "all" });
+  const [kinds, setKinds] = useState<Record<Browsable, Kind>>({
+    library: "all",
+    trending: "all",
+  });
   const strip = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
   const [slide, setSlide] = useState(false);
   const { width } = useViewport();
   const cols = colsOf(width);
-  const owned = useMemo(() => (items ?? []).filter((t) => t.inLibrary), [items]);
-  const trends = useMemo(() => (items ?? []).filter((t) => !t.inLibrary && trending.has(t.id)), [items, trending]);
+  const owned = useMemo(
+    () => (items ?? []).filter((t) => t.inLibrary),
+    [items],
+  );
+  const trends = useMemo(
+    () => (items ?? []).filter((t) => !t.inLibrary && trending.has(t.id)),
+    [items, trending],
+  );
   const downloading = useMemo(() => owned.filter(isOn), [owned]);
   const missing = useMemo(() => owned.filter(isMissing), [owned]);
-  const pools: Record<Section, TitleSummary[]> = { library: owned, trending: trends, downloading, missing };
+  const pools: Record<Section, TitleSummary[]> = {
+    library: owned,
+    trending: trends,
+    downloading,
+    missing,
+  };
   const pool = pools[section];
   const browsable = section === "library" || section === "trending";
   const kind = browsable ? kinds[section] : "all";
-  const kindCounts = useMemo(() => Object.fromEntries(KINDS.map((k) => [k.key, pool.filter(k.test).length])) as Record<Kind, number>, [pool]);
-  const shown = useMemo(() => pool.filter(KINDS.find((k) => k.key === kind)!.test), [pool, kind]);
+  const kindCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        KINDS.map((k) => [k.key, pool.filter(k.test).length]),
+      ) as Record<Kind, number>,
+    [pool],
+  );
+  const shown = useMemo(
+    () => pool.filter(KINDS.find((k) => k.key === kind)!.test),
+    [pool, kind],
+  );
   const none = NONE[section][kind];
   const loaded = items !== null && items.length > 0;
 
@@ -105,16 +168,41 @@ export function Library({ api, items, trending = NO_IDS, onSelect, notice, activ
     return () => ro.disconnect();
   }, [loaded]);
 
-  const slot = (i: number) => ({ ["--d" as string]: (i % cols) * 45 + Math.min(Math.floor(i / cols), STAGGER_ROWS) * 70 });
+  const slot = (i: number) => ({
+    ["--d" as string]:
+      (i % cols) * 45 + Math.min(Math.floor(i / cols), STAGGER_ROWS) * 70,
+  });
 
   return (
     <div className="library" aria-label="Library" aria-busy={items === null}>
       {loaded && (
         <>
           <div className="chips-row">
-            <div ref={strip} className="chips" role="group" aria-label="Filter the library" style={bar ? ({ "--bar-x": `${bar.x}px`, "--bar-w": `${bar.w}px` } as CSSProperties) : undefined} data-bar={bar ? "" : undefined} data-slide={slide || undefined}>
+            <div
+              ref={strip}
+              className="chips"
+              role="group"
+              aria-label="Filter the library"
+              style={
+                bar
+                  ? ({
+                      "--bar-x": `${bar.x}px`,
+                      "--bar-w": `${bar.w}px`,
+                    } as CSSProperties)
+                  : undefined
+              }
+              data-bar={bar ? "" : undefined}
+              data-slide={slide || undefined}
+            >
               {SECTIONS.map((c) => (
-                <button key={c.key} type="button" className="chip" aria-pressed={section === c.key} data-bar-on={section === c.key || undefined} onClick={() => setSection(c.key)}>
+                <button
+                  key={c.key}
+                  type="button"
+                  className="chip"
+                  aria-pressed={section === c.key}
+                  data-bar-on={section === c.key || undefined}
+                  onClick={() => setSection(c.key)}
+                >
                   {c.label}
                   <span>{pools[c.key].length}</span>
                 </button>
@@ -126,7 +214,14 @@ export function Library({ api, items, trending = NO_IDS, onSelect, notice, activ
           {browsable && (
             <div className="kinds" role="group" aria-label="Movies and series">
               {KINDS.map((k) => (
-                <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => setKinds((prev) => ({ ...prev, [section]: k.key }))}>
+                <button
+                  key={k.key}
+                  type="button"
+                  aria-pressed={kind === k.key}
+                  onClick={() =>
+                    setKinds((prev) => ({ ...prev, [section]: k.key }))
+                  }
+                >
                   {k.label}
                   <span>{kindCounts[k.key]}</span>
                 </button>
@@ -139,7 +234,13 @@ export function Library({ api, items, trending = NO_IDS, onSelect, notice, activ
         shown.length === 0 ? (
           <EmptyState fit="area">{none}</EmptyState>
         ) : (
-          <ul className="tiles" aria-label={section === "trending" ? "Trending titles" : "Library titles"} style={{ ["--cols" as string]: cols }}>
+          <ul
+            className="tiles"
+            aria-label={
+              section === "trending" ? "Trending titles" : "Library titles"
+            }
+            style={{ ["--cols" as string]: cols }}
+          >
             {shown.map((t, i) => (
               <li key={`${section}-${kind}-${t.id}`} style={slot(i)}>
                 <Cell api={api} title={t} onSelect={onSelect} />
@@ -155,7 +256,11 @@ export function Library({ api, items, trending = NO_IDS, onSelect, notice, activ
               <Sk key={i} shape="line" width={w} />
             ))}
           </div>
-          <ul className="tiles" aria-hidden="true" style={{ ["--cols" as string]: cols }}>
+          <ul
+            className="tiles"
+            aria-hidden="true"
+            style={{ ["--cols" as string]: cols }}
+          >
             {Array.from({ length: cols * 2 }, (_, i) => (
               <li key={i} className="sk sk-poster" />
             ))}

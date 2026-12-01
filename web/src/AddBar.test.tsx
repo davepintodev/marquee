@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { profiles } from "./fixtures";
@@ -16,9 +22,24 @@ const severance: TitleSummary = {
   backdropPath: "/api/images/backdrop/series-2",
   inLibrary: false,
 };
-const dune: TitleSummary = { ...severance, id: "movie-1", tmdbId: 1, kind: "movie", title: "Dune", year: 2021 };
+const dune: TitleSummary = {
+  ...severance,
+  id: "movie-1",
+  tmdbId: 1,
+  kind: "movie",
+  title: "Dune",
+  year: 2021,
+};
 
-const added = (t: TitleSummary): Title => ({ ...t, inLibrary: true, monitored: true, badge: { state: "searching", label: "Searching" }, seasons: [], historySummary: "Nothing tried yet.", history: [] });
+const added = (t: TitleSummary): Title => ({
+  ...t,
+  inLibrary: true,
+  monitored: true,
+  badge: { state: "searching", label: "Searching" },
+  seasons: [],
+  historySummary: "Nothing tried yet.",
+  history: [],
+});
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -29,16 +50,31 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-function serve(post: (init: Request) => Response | Promise<Response> = () => json(added(severance), 201), withProfiles = false) {
+function serve(
+  post: (init: Request) => Response | Promise<Response> = () =>
+    json(added(severance), 201),
+  withProfiles = false,
+) {
   return (url: URL, init: Request) => {
     if (withProfiles && url.pathname === "/api/profiles") return json(profiles);
-    if (url.pathname === "/api/wall") return json({ items: [{ source: "trending", title: severance }, { source: "trending", title: dune }] });
-    if (init.method === "POST" && url.pathname === "/api/titles") return post(init);
+    if (url.pathname === "/api/wall")
+      return json({
+        items: [
+          { source: "trending", title: severance },
+          { source: "trending", title: dune },
+        ],
+      });
+    if (init.method === "POST" && url.pathname === "/api/titles")
+      return post(init);
     return json({ error: "no such title in the library" }, 404);
   };
 }
 
-async function open(name: RegExp, post?: Parameters<typeof serve>[0], withProfiles = false) {
+async function open(
+  name: RegExp,
+  post?: Parameters<typeof serve>[0],
+  withProfiles = false,
+) {
   const app = setupApp(serve(post, withProfiles), "#/");
   fireEvent.click((await screen.findAllByRole("button", { name }))[0]);
   await screen.findByRole("main");
@@ -46,8 +82,12 @@ async function open(name: RegExp, post?: Parameters<typeof serve>[0], withProfil
 }
 
 const page = () => within(screen.getByRole("main"));
-const toggle = () => page().getByRole("button", { name: "Choose what to monitor" });
-const menuNames = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+const toggle = () =>
+  page().getByRole("button", { name: "Choose what to monitor" });
+const menuNames = () =>
+  within(screen.getByRole("menu"))
+    .getAllByRole("menuitem")
+    .map((i) => i.textContent);
 
 const options = [
   ["All episodes", "all", /all episodes/i],
@@ -67,7 +107,14 @@ test("a series offers an add button with a menu of six ways to monitor, closed u
   fireEvent.click(toggle());
 
   expect(toggle().getAttribute("aria-expanded")).toBe("true");
-  expect(menuNames()).toEqual(["All episodes", "Future episodes", "First season", "Latest season", "None", "Select seasons and episodes…"]);
+  expect(menuNames()).toEqual([
+    "All episodes",
+    "Future episodes",
+    "First season",
+    "Latest season",
+    "None",
+    "Select seasons and episodes…",
+  ]);
 });
 
 test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async () => {
@@ -75,46 +122,91 @@ test("the main button of a series adds it with every episode monitored, and the 
 
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(/added.*severance.*all episodes/i);
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "series", tmdbId: 2, monitor: "all" } }]);
-  expect(await page().findByRole("button", { name: "Search now" })).toBeTruthy();
-  expect(page().queryByRole("button", { name: "Choose what to monitor" })).toBeNull();
+  expect((await screen.findByRole("status")).textContent).toMatch(
+    /added.*severance.*all episodes/i,
+  );
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/titles",
+      body: { kind: "series", tmdbId: 2, monitor: "all" },
+    },
+  ]);
+  expect(
+    await page().findByRole("button", { name: "Search now" }),
+  ).toBeTruthy();
+  expect(
+    page().queryByRole("button", { name: "Choose what to monitor" }),
+  ).toBeNull();
 });
 
-test.each(options)("choosing %s adds the series with monitor %s and the toast says what is monitored", async (label, monitor, words) => {
-  const { writes } = await open(/^Severance \(2022\)/);
-  fireEvent.click(toggle());
+test.each(options)(
+  "choosing %s adds the series with monitor %s and the toast says what is monitored",
+  async (label, monitor, words) => {
+    const { writes } = await open(/^Severance \(2022\)/);
+    fireEvent.click(toggle());
 
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: label }));
+    fireEvent.click(
+      within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
+    );
 
-  const toast = await screen.findByRole("status");
-  expect(toast.textContent).toMatch(/added.*severance/i);
-  expect(toast.textContent).toMatch(words);
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "series", tmdbId: 2, monitor } }]);
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(await page().findByRole("button", { name: "Search now" })).toBeTruthy();
-});
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toMatch(/added.*severance/i);
+    expect(toast.textContent).toMatch(words);
+    expect(writes).toEqual([
+      {
+        method: "POST",
+        path: "/api/titles",
+        body: { kind: "series", tmdbId: 2, monitor },
+      },
+    ]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(
+      await page().findByRole("button", { name: "Search now" }),
+    ).toBeTruthy();
+  },
+);
 
 test("Select seasons and episodes adds the series with nothing monitored and stays on its page, ready to tick episodes", async () => {
   const { writes } = await open(/^Severance \(2022\)/);
   fireEvent.click(toggle());
 
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Select seasons and episodes…" }));
+  fireEvent.click(
+    within(screen.getByRole("menu")).getByRole("menuitem", {
+      name: "Select seasons and episodes…",
+    }),
+  );
 
-  expect((await screen.findByRole("status")).textContent).toMatch(/added.*severance.*nothing monitored/i);
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "series", tmdbId: 2, monitor: "none" } }]);
+  expect((await screen.findByRole("status")).textContent).toMatch(
+    /added.*severance.*nothing monitored/i,
+  );
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/titles",
+      body: { kind: "series", tmdbId: 2, monitor: "none" },
+    },
+  ]);
   expect(window.location.hash).toBe("#/title/series-2");
-  expect(screen.getByRole("heading", { name: "Severance", level: 1 })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Severance", level: 1 }),
+  ).toBeTruthy();
 });
 
 test("a movie keeps its single add button, which sends no monitor choice", async () => {
   const { writes } = await open(/^Dune \(2021\)/, () => json(added(dune), 201));
 
-  expect(page().queryByRole("button", { name: "Choose what to monitor" })).toBeNull();
+  expect(
+    page().queryByRole("button", { name: "Choose what to monitor" }),
+  ).toBeNull();
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(/added.*dune/i);
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } }]);
+  expect((await screen.findByRole("status")).textContent).toMatch(
+    /added.*dune/i,
+  );
+  expect(writes).toEqual([
+    { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
+  ]);
 });
 
 test("opening the menu puts focus on the first option; arrows, Home and End move and wrap", async () => {
@@ -143,7 +235,9 @@ test("ArrowDown on the closed toggle opens the menu", async () => {
   fireEvent.keyDown(toggle(), { key: "ArrowDown" });
 
   expect(screen.getByRole("menu")).toBeTruthy();
-  expect(document.activeElement).toBe(within(screen.getByRole("menu")).getAllByRole("menuitem")[0]);
+  expect(document.activeElement).toBe(
+    within(screen.getByRole("menu")).getAllByRole("menuitem")[0],
+  );
 });
 
 test("Esc closes only the menu, returns focus to its button and leaves the page open", async () => {
@@ -178,28 +272,47 @@ test("pressing the toggle again or clicking elsewhere closes the menu", async ()
   expect(screen.queryByRole("menu")).toBeNull();
 
   fireEvent.click(toggle());
-  fireEvent.pointerDown(page().getByRole("heading", { name: "Severance", level: 1 }));
+  fireEvent.pointerDown(
+    page().getByRole("heading", { name: "Severance", level: 1 }),
+  );
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
 test("a failed add shows the message, closes the menu and can be tried again", async () => {
   let up = false;
-  const { writes } = await open(/^Severance \(2022\)/, () => (up ? json(added(severance), 201) : json({ error: "TMDB did not answer" }, 502)));
+  const { writes } = await open(/^Severance \(2022\)/, () =>
+    up
+      ? json(added(severance), 201)
+      : json({ error: "TMDB did not answer" }, 502),
+  );
   fireEvent.click(toggle());
 
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Select seasons and episodes…" }));
+  fireEvent.click(
+    within(screen.getByRole("menu")).getByRole("menuitem", {
+      name: "Select seasons and episodes…",
+    }),
+  );
 
-  expect((await page().findByRole("alert")).textContent).toContain("TMDB did not answer");
+  expect((await page().findByRole("alert")).textContent).toContain(
+    "TMDB did not answer",
+  );
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByRole("menu")).toBeNull();
   expect(toggle().getAttribute("aria-disabled")).not.toBe("true");
 
   up = true;
   fireEvent.click(toggle());
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "First season" }));
+  fireEvent.click(
+    within(screen.getByRole("menu")).getByRole("menuitem", {
+      name: "First season",
+    }),
+  );
   await page().findByRole("button", { name: "Search now" });
   expect(page().queryByRole("alert")).toBeNull();
-  expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual(["none", "first_season"]);
+  expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
+    "none",
+    "first_season",
+  ]);
 });
 
 test("while an add is in flight the menu cannot start a second one", async () => {
@@ -210,7 +323,9 @@ test("while an add is in flight the menu cannot start a second one", async () =>
     return json(added(severance), 201);
   });
   fireEvent.click(toggle());
-  const first = within(screen.getByRole("menu")).getByRole("menuitem", { name: "Future episodes" });
+  const first = within(screen.getByRole("menu")).getByRole("menuitem", {
+    name: "Future episodes",
+  });
 
   fireEvent.click(first);
   fireEvent.click(first);
@@ -226,19 +341,31 @@ test("while an add is in flight the menu cannot start a second one", async () =>
 test.each([
   ["Future episodes", "future"],
   ["Select seasons and episodes…", "none"],
-])("Try again after a failed %s add retries with the same monitor choice", async (label, monitor) => {
-  let up = false;
-  const { writes } = await open(/^Severance \(2022\)/, () => (up ? json(added(severance), 201) : json({ error: "TMDB did not answer" }, 502)));
-  fireEvent.click(toggle());
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: label }));
-  await page().findByRole("alert");
+])(
+  "Try again after a failed %s add retries with the same monitor choice",
+  async (label, monitor) => {
+    let up = false;
+    const { writes } = await open(/^Severance \(2022\)/, () =>
+      up
+        ? json(added(severance), 201)
+        : json({ error: "TMDB did not answer" }, 502),
+    );
+    fireEvent.click(toggle());
+    fireEvent.click(
+      within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
+    );
+    await page().findByRole("alert");
 
-  up = true;
-  fireEvent.click(page().getByRole("button", { name: "Try again" }));
+    up = true;
+    fireEvent.click(page().getByRole("button", { name: "Try again" }));
 
-  await page().findByRole("button", { name: "Search now" });
-  expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([monitor, monitor]);
-});
+    await page().findByRole("button", { name: "Search now" });
+    expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
+      monitor,
+      monitor,
+    ]);
+  },
+);
 
 const picker = () => page().findByRole("combobox", { name: "Quality profile" });
 
@@ -246,7 +373,10 @@ test("a title not in the library offers a profile picker that starts on the defa
   await open(/^Severance \(2022\)/, undefined, true);
   const series = (await picker()) as HTMLSelectElement;
   expect(series.value).toBe("everything");
-  expect([...series.options].map((o) => o.value)).toEqual(["everything", "tv-safe"]);
+  expect([...series.options].map((o) => o.value)).toEqual([
+    "everything",
+    "tv-safe",
+  ]);
 
   cleanup();
   window.location.hash = "";
@@ -261,27 +391,58 @@ test("adding with the picker left alone sends no profile, so the title keeps fol
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
   await screen.findByRole("status");
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "series", tmdbId: 2, monitor: "all" } }]);
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/titles",
+      body: { kind: "series", tmdbId: 2, monitor: "all" },
+    },
+  ]);
 });
 
 test("a profile chosen before adding is sent with the add, for the main button and the monitor menu", async () => {
-  const { writes } = await open(/^Dune \(2021\)/, () => json(added(dune), 201), true);
+  const { writes } = await open(
+    /^Dune \(2021\)/,
+    () => json(added(dune), 201),
+    true,
+  );
   fireEvent.change(await picker(), { target: { value: "everything" } });
 
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
   await screen.findByRole("status");
-  expect(writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1, profile: "everything" } }]);
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/titles",
+      body: { kind: "movie", tmdbId: 1, profile: "everything" },
+    },
+  ]);
 
   cleanup();
   window.location.hash = "";
   const series = await open(/^Severance \(2022\)/, undefined, true);
   fireEvent.change(await picker(), { target: { value: "tv-safe" } });
   fireEvent.click(toggle());
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "First season" }));
+  fireEvent.click(
+    within(screen.getByRole("menu")).getByRole("menuitem", {
+      name: "First season",
+    }),
+  );
 
   await screen.findByRole("status");
-  expect(series.writes).toEqual([{ method: "POST", path: "/api/titles", body: { kind: "series", tmdbId: 2, monitor: "first_season", profile: "tv-safe" } }]);
+  expect(series.writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/titles",
+      body: {
+        kind: "series",
+        tmdbId: 2,
+        monitor: "first_season",
+        profile: "tv-safe",
+      },
+    },
+  ]);
 });
 
 test("when the profiles cannot be loaded the add still works and no picker shows", async () => {

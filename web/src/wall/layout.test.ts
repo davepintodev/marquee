@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { carveWall, GAP, layoutWall, nearestTile, snapTile, spreadTitles, tilesTouching, type Tile } from "./layout";
+import {
+  carveWall,
+  GAP,
+  layoutWall,
+  nearestTile,
+  snapTile,
+  spreadTitles,
+  tilesTouching,
+  type Tile,
+} from "./layout";
 
 const screens = [
   { name: "phone portrait", w: 390, h: 844 },
@@ -61,7 +70,9 @@ describe.each(screens)("wall layout at $name ($w×$h)", ({ w, h }) => {
   });
 
   test("mixes portrait and wide tiles", () => {
-    expect(new Set(tiles.map((t) => t.shape))).toEqual(new Set(["portrait", "wide"]));
+    expect(new Set(tiles.map((t) => t.shape))).toEqual(
+      new Set(["portrait", "wide"]),
+    );
   });
 
   test("the first tile sits in the top-left corner", () => {
@@ -89,7 +100,11 @@ describe.each(screens)("carved wall at $name ($w×$h)", ({ w, h }) => {
       for (let j = i + 1; j < rects.length; j++) {
         const a = rects[i];
         const b = rects[j];
-        const apart = a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1;
+        const apart =
+          a.x + a.w <= b.x + 1 ||
+          b.x + b.w <= a.x + 1 ||
+          a.y + a.h <= b.y + 1 ||
+          b.y + b.h <= a.y + 1;
         expect(apart).toBe(true);
       }
     }
@@ -112,7 +127,13 @@ describe.each(screens)("carved wall at $name ($w×$h)", ({ w, h }) => {
   test("the text slot takes a pair of neighbouring tiles when the row has one", () => {
     const whole = layoutWall(w, h);
     const { text } = carveWall(w, h);
-    const inside = whole.filter((t) => t.x >= text!.x - 1 && t.x + t.w <= text!.x + text!.w + 1 && t.y >= text!.y - 1 && t.y + t.h <= text!.y + text!.h + 1);
+    const inside = whole.filter(
+      (t) =>
+        t.x >= text!.x - 1 &&
+        t.x + t.w <= text!.x + text!.w + 1 &&
+        t.y >= text!.y - 1 &&
+        t.y + t.h <= text!.y + text!.h + 1,
+    );
     expect(inside.length).toBeLessThanOrEqual(2);
     expect(inside.length).toBeGreaterThanOrEqual(1);
   });
@@ -134,7 +155,11 @@ describe.each(screens)("title spread at $name ($w×$h)", ({ w, h }) => {
     tiles.forEach((a, i) => {
       tiles.forEach((b, j) => {
         if (j <= i || pick[i] !== pick[j]) return;
-        const apart = a.x + a.w + slack < b.x || b.x + b.w + slack < a.x || a.y + a.h + slack < b.y || b.y + b.h + slack < a.y;
+        const apart =
+          a.x + a.w + slack < b.x ||
+          b.x + b.w + slack < a.x ||
+          a.y + a.h + slack < b.y ||
+          b.y + b.h + slack < a.y;
         expect(apart).toBe(true);
       });
     });
@@ -151,13 +176,21 @@ test("no titles give every tile the first slot of the list instead of crashing",
   expect(spreadTitles(tiles, 0)).toEqual(tiles.map(() => 0));
 });
 
-
 describe.each(screens)("snapped gaps at $name ($w×$h)", ({ w, h }) => {
   test("every neighbour pair is exactly one gap apart, in whole pixels", () => {
     const { tiles, text, arrow } = carveWall(w, h);
     const boxes = [text!, arrow!, ...tiles].map(snapTile);
-    const visible = boxes.map((b) => ({ x0: b.left + b.padding, x1: b.left + b.width - b.padding, y0: b.top + b.padding, y1: b.top + b.height - b.padding }));
-    expect(boxes.every((b) => [b.left, b.top, b.width, b.height].every(Number.isInteger))).toBe(true);
+    const visible = boxes.map((b) => ({
+      x0: b.left + b.padding,
+      x1: b.left + b.width - b.padding,
+      y0: b.top + b.padding,
+      y1: b.top + b.height - b.padding,
+    }));
+    expect(
+      boxes.every((b) =>
+        [b.left, b.top, b.width, b.height].every(Number.isInteger),
+      ),
+    ).toBe(true);
     let pairs = 0;
     visible.forEach((a, i) => {
       visible.forEach((b, j) => {
@@ -207,8 +240,20 @@ describe("nearestTile", () => {
 
 describe("tilesTouching", () => {
   const slot: Tile = { x: 200, y: 100, w: 200, h: 300, shape: "wide" };
-  const at = (x: number, y: number): Tile => ({ x, y, w: 100, h: 100, shape: "portrait" });
-  const tiles = [at(100, 300), at(410, 300), at(250, 0), at(0, 300), at(500, 300)];
+  const at = (x: number, y: number): Tile => ({
+    x,
+    y,
+    w: 100,
+    h: 100,
+    shape: "portrait",
+  });
+  const tiles = [
+    at(100, 300),
+    at(410, 300),
+    at(250, 0),
+    at(0, 300),
+    at(500, 300),
+  ];
   test("the posters within a gap of the slot", () => {
     expect(tilesTouching(tiles, slot, 0, 2000, 2000)).toEqual([0, 1, 2]);
   });

@@ -690,9 +690,9 @@
   }
 
   .ts-rates,
-.ts-overview,
-.ts-actions,
-.ts-info > .notice {
+  .ts-overview,
+  .ts-actions,
+  .ts-info > .notice {
     grid-column: 1 / -1;
   }
 
@@ -704,8 +704,8 @@
   }
 
   .ts-actions > .btn-secondary,
-.ts-actions > .add-split,
-.ts-actions > .btn-primary {
+  .ts-actions > .add-split,
+  .ts-actions > .btn-primary {
     flex: 1 1 auto;
   }
 
@@ -723,7 +723,6 @@
   .ts-ep-panel {
     margin-inline: 0;
   }
-
 }
 
 .ts {
@@ -952,7 +951,11 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   color: hsl(var(--h) 40% 78%);
-  background: linear-gradient(160deg, hsl(var(--h) 34% 24%), hsl(calc(var(--h) + 40) 38% 13%));
+  background: linear-gradient(
+    160deg,
+    hsl(var(--h) 34% 24%),
+    hsl(calc(var(--h) + 40) 38% 13%)
+  );
 }
 
 .ts-cast b {
@@ -1059,14 +1062,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ts,
-.ts-ep-wrap,
-.ts-ep-wrap[data-closing="true"] {
+  .ts-ep-wrap,
+  .ts-ep-wrap[data-closing="true"] {
     animation: none;
   }
 
   .ts-att-tip,
-.ts-sim-art,
-.ts-ep-hint {
+  .ts-sim-art,
+  .ts-ep-hint {
     transition: none;
   }
 }
@@ -1193,8 +1196,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mk-disc,
-.mk-a,
-.mk-b {
+  .mk-a,
+  .mk-b {
     transition: none;
   }
 }
