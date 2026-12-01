@@ -719,6 +719,22 @@ test("Esc closes the page first and keeps the search", async () => {
   expect((bar() as HTMLInputElement).value).toBe("dune");
 });
 
+test("closing a title opened from the search results hands focus back to its result tile", async () => {
+  setup(pageApi());
+  await grid().findAllByRole("button", { name: /house/i });
+  type("dune");
+  const results = await screen.findByRole("list", { name: /results/i });
+  fireEvent.click(within(results).getByRole("button", { name: /dune/i }));
+  await screen.findByRole("heading", { name: "Dune", level: 1 });
+
+  fireEvent.keyDown(window, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("main")).toBeNull());
+  const tile = document.querySelector<HTMLElement>('.search-panel [data-tid="movie-1"]');
+  expect(tile).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(tile));
+});
+
 test("the toast goes away by itself", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {

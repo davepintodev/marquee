@@ -365,6 +365,23 @@ for (const s of screens.slice(0, 2)) {
   });
 }
 
+test("scrolling a search panel taller than its room moves only the panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await openApp(page);
+  await page.getByRole("searchbox").fill("dune");
+  const panel = page.locator(".search-panel");
+  await expect(panel.getByRole("list", { name: "Results" }).getByRole("listitem").first()).toBeVisible();
+  const fits = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(fits).toBeGreaterThan(0);
+
+  const box = (await panel.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.locator(".library-stage").evaluate((el) => el.scrollTop)).toBe(0);
+});
+
 test("a search that finds nothing says so", async ({ page }) => {
   await openApp(page);
   await page.getByRole("searchbox").fill("qqqzzz");

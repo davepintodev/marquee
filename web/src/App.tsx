@@ -189,7 +189,7 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     const left = pageOf.current;
     pageOf.current = onTitle;
     if (!left || onTitle || atFront) return;
-    gridScreen.current?.querySelector<HTMLElement>(`.stage:not([inert]) [data-tid="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
+    gridScreen.current?.querySelector<HTMLElement>(`:is(.stage, .search-panel):not([inert]) [data-tid="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
   }, [onTitle, atFront]);
 
   // The wall is the library first, so a title that joins it is fetched for once the wall is up.
