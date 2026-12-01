@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
+import { Legend } from "./Legend";
 import { useViewport } from "./useViewport";
 import { EmptyState } from "./State";
 import { Say, Sk } from "./Skeleton";
@@ -52,11 +53,13 @@ interface Props {
   onSelect?: (title: TitleSummary) => void;
   notice?: ReactNode;
   active?: boolean;
+  // True when marquee has a TorBox key, so a title can be Caching and the legend has a square for it.
+  torbox?: boolean;
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
-export function Library({ api, items, trending = NO_IDS, onSelect, notice, active = true }: Props) {
+export function Library({ api, items, trending = NO_IDS, onSelect, notice, active = true, torbox = false }: Props) {
   const [section, setSection] = useState<Section>("library");
   const [kinds, setKinds] = useState<Record<Browsable, Kind>>({ library: "all", trending: "all" });
   const strip = useRef<HTMLDivElement>(null);
@@ -109,14 +112,17 @@ export function Library({ api, items, trending = NO_IDS, onSelect, notice, activ
     <div className="library" aria-label="Library" aria-busy={items === null}>
       {loaded && (
         <>
-          <div ref={strip} className="chips" role="group" aria-label="Filter the library" style={bar ? ({ "--bar-x": `${bar.x}px`, "--bar-w": `${bar.w}px` } as CSSProperties) : undefined} data-bar={bar ? "" : undefined} data-slide={slide || undefined}>
-            {SECTIONS.map((c) => (
-              <button key={c.key} type="button" className="chip" aria-pressed={section === c.key} data-bar-on={section === c.key || undefined} onClick={() => setSection(c.key)}>
-                {c.label}
-                <span>{pools[c.key].length}</span>
-              </button>
-            ))}
-            <i className="chips-bar" aria-hidden="true" />
+          <div className="chips-row">
+            <div ref={strip} className="chips" role="group" aria-label="Filter the library" style={bar ? ({ "--bar-x": `${bar.x}px`, "--bar-w": `${bar.w}px` } as CSSProperties) : undefined} data-bar={bar ? "" : undefined} data-slide={slide || undefined}>
+              {SECTIONS.map((c) => (
+                <button key={c.key} type="button" className="chip" aria-pressed={section === c.key} data-bar-on={section === c.key || undefined} onClick={() => setSection(c.key)}>
+                  {c.label}
+                  <span>{pools[c.key].length}</span>
+                </button>
+              ))}
+              <i className="chips-bar" aria-hidden="true" />
+            </div>
+            <Legend torbox={torbox} />
           </div>
           {browsable && (
             <div className="kinds" role="group" aria-label="Movies and series">

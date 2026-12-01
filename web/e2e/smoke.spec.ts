@@ -274,6 +274,54 @@ for (const s of screens.slice(0, 2)) {
   });
 }
 
+for (const s of screens.slice(0, 2)) {
+  test(`the colour legend sits right-aligned on the tab row, explains each colour on hover, focus and tap, and fits on ${s.name}`, async ({ page, browser }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await openApp(page);
+
+    const legend = page.getByRole("group", { name: "What the bar colours mean" });
+    const squares = legend.getByRole("button");
+    await expect(squares).toHaveCount(4);
+    await expect(legend.getByRole("button", { name: "Caching" })).toHaveCount(0);
+    const tabs = page.getByRole("group", { name: "Filter the library" });
+    const health = await page.locator(".nav-link", { hasText: "Health" }).boundingBox();
+    const box = await legend.boundingBox();
+    const row = await tabs.boundingBox();
+    expect(Math.abs(box!.y + box!.height / 2 - (row!.y + row!.height / 2)), "on the tab row").toBeLessThanOrEqual(2);
+    expect(box!.x + box!.width, "right edge stays on screen").toBeLessThanOrEqual(s.width);
+    expect(Math.abs(box!.x + box!.width - (health!.x + health!.width)), "under Health").toBeLessThanOrEqual(16);
+    expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), "the tabs still fit without scrolling").toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+    const tip = page.locator("[role=tooltip]:not([hidden])");
+    await expect(tip).toHaveCount(0);
+    await squares.nth(1).focus();
+    await expect(tip).toContainText("Downloading or Searching");
+    const t = await tip.boundingBox();
+    expect(t!.x).toBeGreaterThanOrEqual(0);
+    expect(t!.x + t!.width).toBeLessThanOrEqual(s.width);
+    await page.screenshot({ path: join(shots, `legend-${s.name}.png`), clip: { x: 0, y: 70, width: s.width, height: 260 } });
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
+    await expect(page.getByRole("searchbox")).toBeVisible();
+
+    await squares.nth(3).hover();
+    await expect(tip).toContainText("Missing");
+    await page.mouse.move(5, 500);
+    await expect(tip).toHaveCount(0);
+
+    const touch = await browser.newContext({ viewport: { width: s.width, height: s.height }, hasTouch: true, colorScheme: "dark" });
+    const tp = await touch.newPage();
+    await openApp(tp);
+    await tp.getByRole("group", { name: "What the bar colours mean" }).getByRole("button").first().tap();
+    await expect(tp.locator("[role=tooltip]:not([hidden])")).toContainText("Wanted");
+    await tp.screenshot({ path: join(shots, `legend-tap-${s.name}.png`), clip: { x: 0, y: 70, width: s.width, height: 260 } });
+    await tp.touchscreen.tap(s.width / 2, s.height - 40);
+    await expect(tp.locator("[role=tooltip]:not([hidden])")).toHaveCount(0);
+    await touch.close();
+  });
+}
+
 const inLibrary = /Downloaded|missing|Wanted|Searching|Not found|Downloading|Stalled|Caching/i;
 
 for (const s of screens.slice(0, 2)) {

@@ -56,6 +56,8 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
   const onPage = route.name === "activity" || route.name === "health" || route.name === "title";
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
+  // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
+  const [torbox, setTorbox] = useState(false);
   const enter = useCallback((seed = "") => {
     setQuery(seed);
     pushTo({ name: "grid" }, "grid");
@@ -110,7 +112,11 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
     if (onPage || atFront) return;
     const ctl = new AbortController();
     api.health(ctl.signal).then(
-      (h) => !ctl.signal.aborted && setAttention(h.checks.some((c) => c.status === "error")),
+      (h) => {
+        if (ctl.signal.aborted) return;
+        setAttention(h.checks.some((c) => c.status === "error"));
+        setTorbox(h.checks.some((c) => c.id === "torbox"));
+      },
       () => !ctl.signal.aborted && setAttention(false),
     );
     return () => ctl.abort();
@@ -315,6 +321,7 @@ export function App({ api, keys = true, onForget }: { api: Api; keys?: boolean; 
               trending={trendingIds}
               onSelect={openTitle}
               active={!atFront && !onPage}
+              torbox={torbox}
               notice={
                 wall.status === "error" ? (
                   <ErrorState action={{ label: "Try again", onClick: retryWall }}>{wall.message}</ErrorState>

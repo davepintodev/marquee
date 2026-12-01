@@ -345,23 +345,23 @@ button {
   transition: width 0.6s linear;
 }
 
-.meter[data-state="downloading"] i,
-.meter[data-state="caching"] i,
+:is(.meter, .swatch)[data-state="downloading"] i,
+:is(.meter, .swatch)[data-state="caching"] i,
 .meter[data-state="searching"] i {
   background: var(--info);
 }
 
-.meter[data-state="caching"] i {
+:is(.meter, .swatch)[data-state="caching"] i {
   background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 4px, transparent 4px 8px);
 }
 
-.meter[data-state="stalled"] i,
+:is(.meter, .swatch)[data-state="stalled"] i,
 .meter[data-state="not_found"] i,
 .meter[data-state="partial_season"] i {
   background: var(--warn);
 }
 
-.meter[data-state="missing"] i {
+:is(.meter, .swatch)[data-state="missing"] i {
   background: var(--bad);
 }
 
@@ -1156,7 +1156,7 @@ a.btn-secondary {
 }
 
 [data-screen="front"] .top,
-[data-screen="front"] .chips,
+[data-screen="front"] .chips-row,
 [data-screen="front"] .kinds {
   opacity: 0;
   transition-delay: 0s;
