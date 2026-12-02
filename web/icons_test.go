@@ -178,3 +178,15 @@ func TestSmallestIconDotIsSeparatedFromTheRing(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeLinkPassesThePageColourToTheWordmark(t *testing.T) {
+	m := regexp.MustCompile(`(?s)\n\.mark \{(.*?)\}`).FindSubmatch(read(t, "src/styles.css"))
+	if m == nil {
+		t.Fatal("styles.css has no .mark rule")
+	}
+	for _, want := range []string{"color: inherit;", "text-decoration: none;"} {
+		if !strings.Contains(string(m[1]), want) {
+			t.Errorf(".mark rule lacks %q: the wordmark letters would take the browser's link colour", want)
+		}
+	}
+}

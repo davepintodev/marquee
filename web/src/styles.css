@@ -161,6 +161,8 @@ button {
 .mark {
   grid-area: mark;
   display: flex;
+  color: inherit;
+  text-decoration: none;
   justify-self: start;
 }
 
