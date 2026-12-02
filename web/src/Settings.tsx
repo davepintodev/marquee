@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SettingsRefused, type Api } from "./api/client";
 import type { Setting, SettingsSaved } from "./api/types";
-import { IconLock } from "./icons";
+import { IconLock, IconSearch } from "./icons";
 import { Page } from "./Page";
 import { guardLeaving } from "./route";
+import { DESCRIPTIONS, envName } from "./settingsInfo";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
@@ -36,6 +37,19 @@ const SOURCE_WORD = {
   file: "Config file",
   default: "Default",
 } as const;
+
+const groupRows = (g: Group, list: Setting[]) =>
+  list
+    .filter((s) => (g.api as readonly string[]).includes(s.group))
+    .sort(
+      (a, b) =>
+        g.api.indexOf(a.group as never) - g.api.indexOf(b.group as never),
+    );
+
+function matches(s: Setting, needle: string) {
+  const hay = [s.label, DESCRIPTIONS[s.key] ?? "", s.key, envName(s.key)];
+  return hay.some((h) => h.toLowerCase().includes(needle));
+}
 
 const original = (s: Setting) => (s.value == null ? "" : String(s.value));
 
@@ -106,6 +120,11 @@ export function Settings({ api, onClose, onToast }: Props) {
   const [groupErrors, setGroupErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [active, setActive] = useState<Group["id"]>("sources");
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
   const lock = useRef(false);
   const keep = useRef<HTMLButtonElement>(null);
   const profiles = useProfiles(api);
@@ -151,13 +170,32 @@ export function Settings({ api, onClose, onToast }: Props) {
   }, [onClose]);
   const requestClose = useCallback(() => {
     if (asking) keepEditing();
-    else if (dirty) ask();
+    else if (query !== "") {
+      setQuery("");
+      search.current?.focus();
+    } else if (dirty) ask();
     else leave();
-  }, [asking, dirty, ask, keepEditing, leave]);
+  }, [asking, query, dirty, ask, keepEditing, leave]);
   useEscape(true, requestClose);
   useEffect(() => {
     if (asking) keep.current?.focus();
   }, [asking]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (
+        t instanceof HTMLElement &&
+        (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+      )
+        return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     guardLeaving(() => {
@@ -173,6 +211,13 @@ export function Settings({ api, onClose, onToast }: Props) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const a = document.activeElement;
+    if (!a || a === document.body) pane.current?.focus();
+  });
 
   const edit = (key: string, e: Edit | undefined) =>
     setEdits((all) => {
@@ -227,6 +272,7 @@ export function Settings({ api, onClose, onToast }: Props) {
           if (sameEdit(all[k], e)) delete rest[k];
         return rest;
       });
+      refocus.current = true;
       const checks = summary(out.checks);
       onToast(`Saved ${g.title}.${checks.text && ` ${checks.text}`}`, {
         kind: checks.ok ? "ok" : "warn",
@@ -270,71 +316,147 @@ export function Settings({ api, onClose, onToast }: Props) {
     }
   }
 
+  const needle = query.trim().toLowerCase();
+  const searching = needle !== "";
+  const crumbId = useId();
+  const shown = GROUPS.filter((g) => searching || g.id === active)
+    .map((g) => {
+      const all = groupRows(g, list);
+      return {
+        group: g,
+        all,
+        rows: searching ? all.filter((s) => matches(s, needle)) : all,
+      };
+    })
+    .filter((x) => x.rows.length > 0);
+  const unsaved = (g: Group) =>
+    groupRows(g, list).some((s) => isDirty(s, edits[s.key]));
+  const current = GROUPS.find((g) => g.id === active) ?? GROUPS[0];
+
   return (
-    <Page heading="Settings" onClose={requestClose} className="page-board">
-      {asking && (
-        <div className="sg-ask" role="alertdialog" aria-labelledby="sg-ask-q">
-          <p id="sg-ask-q">Discard unsaved changes?</p>
-          <button
-            ref={keep}
-            type="button"
-            className="bd-act"
-            onClick={keepEditing}
-          >
-            Keep editing
-          </button>
-          <button type="button" className="bd-act sg-danger" onClick={leave}>
-            Discard
-          </button>
-        </div>
-      )}
-      <div className="sg-body" aria-busy={load.status === "loading"}>
-        {load.status === "loading" && (
-          <>
-            <Say>Loading settings</Say>
-            <div aria-hidden="true">
-              <Sk shape="line" width={160} />
-              <Sk shape="row" />
-              <Sk shape="row" />
-            </div>
-          </>
-        )}
-        {load.status === "error" && (
-          <ErrorState
-            fit="page"
-            action={{
-              label: "Try again",
-              onClick: () => {
-                setLoad({ status: "loading" });
-                setRound((n) => n + 1);
-              },
-            }}
-          >
-            {load.message}
-          </ErrorState>
-        )}
-        {load.status === "ok" &&
-          GROUPS.map((g) => (
-            <GroupBlock
+    <Page
+      heading="Settings"
+      onClose={requestClose}
+      className="page-board page-settings"
+      crumb={
+        <>
+          <span className="sg-sep" aria-hidden="true">
+            /
+          </span>
+          <h2 id={crumbId} className="sg-crumb">
+            {searching ? "Search results" : current.title}
+          </h2>
+        </>
+      }
+    >
+      <div className="sg-rail">
+        <label className="sg-search">
+          <IconSearch />
+          <input
+            ref={search}
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            aria-label="Search settings"
+            placeholder="Search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <nav className="sg-nav" aria-label="Settings sections">
+          {GROUPS.map((g) => (
+            <button
               key={g.id}
-              group={g}
-              rows={list
-                .filter((s) => (g.api as readonly string[]).includes(s.group))
-                .sort(
-                  (a, b) =>
-                    g.api.indexOf(a.group as never) -
-                    g.api.indexOf(b.group as never),
-                )}
-              edits={edits}
-              errors={errors}
-              error={groupErrors[g.id] ?? ""}
-              busy={busy}
-              profileNames={profiles?.profiles.map((p) => p.name) ?? []}
-              onEdit={edit}
-              onSave={save}
-              onRevert={revert}
-            />
+              type="button"
+              className="sg-tab"
+              aria-current={!searching && g.id === active ? "page" : undefined}
+              onClick={() => {
+                setActive(g.id);
+                setQuery("");
+              }}
+            >
+              {g.title}
+              {unsaved(g) && (
+                <>
+                  <i className="sg-dot" aria-hidden="true" />
+                  <span className="sg-sr">, unsaved changes</span>
+                </>
+              )}
+            </button>
           ))}
+        </nav>
+      </div>
+      <div ref={pane} className="sg-pane" tabIndex={-1}>
+        {asking && (
+          <div className="sg-ask" role="alertdialog" aria-labelledby="sg-ask-q">
+            <p id="sg-ask-q">Discard unsaved changes?</p>
+            <button
+              ref={keep}
+              type="button"
+              className="bd-act"
+              onClick={keepEditing}
+            >
+              Keep editing
+            </button>
+            <button type="button" className="bd-act sg-danger" onClick={leave}>
+              Discard
+            </button>
+          </div>
+        )}
+        <div className="sg-body" aria-busy={load.status === "loading"}>
+          {load.status === "loading" && (
+            <>
+              <Say>Loading settings</Say>
+              <div aria-hidden="true">
+                <Sk shape="line" width={160} />
+                <Sk shape="row" />
+                <Sk shape="row" />
+              </div>
+            </>
+          )}
+          {load.status === "error" && (
+            <ErrorState
+              fit="page"
+              action={{
+                label: "Try again",
+                onClick: () => {
+                  setLoad({ status: "loading" });
+                  setRound((n) => n + 1);
+                },
+              }}
+            >
+              {load.message}
+            </ErrorState>
+          )}
+          {load.status === "ok" && searching && shown.length === 0 && (
+            <p className="sg-empty" role="status">
+              No setting matches “{query.trim()}”.
+            </p>
+          )}
+          {load.status === "ok" &&
+            shown.map(({ group, all, rows }) => (
+              <GroupBlock
+                key={group.id}
+                group={group}
+                all={all}
+                rows={rows}
+                titled={searching}
+                labelledBy={crumbId}
+                edits={edits}
+                errors={errors}
+                error={groupErrors[group.id] ?? ""}
+                busy={busy}
+                profileNames={profiles?.profiles.map((p) => p.name) ?? []}
+                onEdit={edit}
+                onSave={save}
+                onRevert={revert}
+              />
+            ))}
+        </div>
       </div>
     </Page>
   );
@@ -342,7 +464,10 @@ export function Settings({ api, onClose, onToast }: Props) {
 
 function GroupBlock({
   group,
+  all,
   rows,
+  titled,
+  labelledBy,
   edits,
   errors,
   error,
@@ -353,7 +478,10 @@ function GroupBlock({
   onRevert,
 }: {
   group: Group;
+  all: Setting[];
   rows: Setting[];
+  titled: boolean;
+  labelledBy: string;
   edits: Record<string, Edit>;
   errors: Record<string, string>;
   error: string;
@@ -363,18 +491,19 @@ function GroupBlock({
   onSave: (g: Group, rows: Setting[]) => void;
   onRevert: (s: Setting) => void;
 }) {
-  const id = useId();
+  const ownId = useId();
   const readOnly = "readOnly" in group;
-  const changed = rows.some((s) => isDirty(s, edits[s.key]));
+  const changed = all.some((s) => isDirty(s, edits[s.key]));
   const saving = busy === group.id;
-  if (rows.length === 0) return null;
   return (
-    <section className="sg-group" aria-labelledby={id}>
-      <h2 id={id} className="bd-h">
-        {group.title}
-      </h2>
-      {readOnly && (
-        <p className="bd-note">
+    <section className="sg-group" aria-labelledby={titled ? ownId : labelledBy}>
+      {titled && (
+        <h3 id={ownId} className="sg-group-name">
+          {group.title}
+        </h3>
+      )}
+      {readOnly && !titled && (
+        <p className="sg-note">
           Set outside marquee, in the container’s volumes and environment.
         </p>
       )}
@@ -393,23 +522,25 @@ function GroupBlock({
           />
         ))}
       </ul>
-      {!readOnly && (
-        <div className="sg-foot">
+      {!readOnly && (changed || saving || error) && (
+        <div className="sg-foot" data-pinned={!titled}>
           <button
             type="button"
             className="sg-save"
             aria-label={`Save ${group.title}`}
             aria-disabled={!changed || busy !== null}
             onClick={() => {
-              if (changed && busy === null) onSave(group, rows);
+              if (changed && busy === null) onSave(group, all);
             }}
           >
             {saving ? "Saving" : "Save"}
           </button>
-          {error && (
+          {error ? (
             <p className="sg-err" role="alert">
               {error}
             </p>
+          ) : (
+            <p className="sg-hint">Unsaved changes</p>
           )}
         </div>
       )}
@@ -438,11 +569,14 @@ function Row({
 }) {
   const id = useId();
   const errId = `${id}-err`;
+  const descId = `${id}-desc`;
+  const info = DESCRIPTIONS[s.key];
   const editable = s.editable && !readOnly;
   const fieldProps = {
     id,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errId : undefined,
+    "aria-describedby":
+      [info && descId, error && errId].filter(Boolean).join(" ") || undefined,
   };
   const value = edit?.kind === "value" ? edit.value : original(s);
 
@@ -512,7 +646,7 @@ function Row({
       );
   } else if (s.type === "boolean") {
     control = (
-      <span className="sg-check">
+      <span className="sg-switch">
         <input
           {...fieldProps}
           type="checkbox"
@@ -521,7 +655,6 @@ function Row({
             onEdit({ kind: "value", value: String(e.target.checked) })
           }
         />
-        <span aria-hidden="true">{value === "true" ? "On" : "Off"}</span>
       </span>
     );
   } else if (s.type === "profile") {
@@ -562,36 +695,43 @@ function Row({
 
   return (
     <li className="sg-row" data-source={s.source}>
-      {hasControl ? (
-        <label className="sg-label" htmlFor={id}>
-          {s.label}
-        </label>
-      ) : (
-        <span className="sg-label">{s.label}</span>
-      )}
-      <div className="sg-ctl">{control}</div>
-      <div className="sg-meta">
-        {s.source === "env" ? (
-          <span className="sg-lock">
-            <IconLock />
-            Locked by {s.envVar}
-          </span>
+      <div className="sg-text">
+        {hasControl ? (
+          <label className="sg-label" htmlFor={id}>
+            {s.label}
+          </label>
         ) : (
-          <span className="sg-src">{SOURCE_WORD[s.source]}</span>
+          <span className="sg-label">{s.label}</span>
         )}
-        {readOnly && <span className="sg-ro">Read only</span>}
-        {editable && s.source === "saved" && (
-          <button
-            type="button"
-            className="bd-act"
-            aria-label={`Revert ${s.label}`}
-            aria-disabled={busy}
-            onClick={() => !busy && onRevert()}
-          >
-            Revert
-          </button>
+        {info && (
+          <p id={descId} className="sg-desc">
+            {info}
+          </p>
         )}
+        <div className="sg-meta">
+          {s.source === "env" ? (
+            <span className="sg-lock">
+              <IconLock />
+              Locked by {s.envVar}
+            </span>
+          ) : (
+            <span className="sg-src">{SOURCE_WORD[s.source]}</span>
+          )}
+          {readOnly && <span className="sg-ro">Read only</span>}
+          {editable && s.source === "saved" && (
+            <button
+              type="button"
+              className="sg-revert"
+              aria-label={`Revert ${s.label}`}
+              aria-disabled={busy}
+              onClick={() => !busy && onRevert()}
+            >
+              Revert
+            </button>
+          )}
+        </div>
       </div>
+      <div className="sg-ctl">{control}</div>
       {error && (
         <p id={errId} className="sg-err">
           {error}

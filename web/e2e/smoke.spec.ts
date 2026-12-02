@@ -1289,14 +1289,18 @@ for (const s of screens.slice(0, 2)) {
     await expect(
       page.getByRole("heading", { level: 1, name: "Settings" }),
     ).toBeVisible();
+    const rail = page.getByRole("navigation", { name: "Settings sections" });
     for (const name of [
       "Sources",
       "Library",
       "Integrations",
       "Downloads",
       "Profiles",
-    ])
-      await expect(page.getByRole("heading", { name })).toBeVisible();
+    ]) {
+      await rail.getByRole("button", { name }).click();
+      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    }
+    await rail.getByRole("button", { name: "Sources" }).click();
     await expect(page.getByText("Locked by MARQUEE_TMDB_KEY")).toBeVisible();
     await page.waitForTimeout(400);
 
@@ -1309,6 +1313,16 @@ for (const s of screens.slice(0, 2)) {
       path: join(shots, `settings-page-${s.name}.png`),
       fullPage: true,
     });
+
+    await page.getByRole("textbox", { name: "Search settings" }).fill("rescan");
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Downloads" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: join(shots, `settings-search-${s.name}.png`),
+    });
+    await page.getByRole("textbox", { name: "Search settings" }).fill("");
+    await rail.getByRole("button", { name: "Downloads" }).click();
 
     const rescan = page.getByRole("textbox", { name: "Rescan interval" });
     await rescan.fill(s.name === "phone" ? "10m" : "20m");

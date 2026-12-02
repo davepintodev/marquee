@@ -214,6 +214,8 @@ const row = (label: string) =>
   screen.getByText(label, { selector: ".sg-label" }).closest(".sg-row")!;
 const group = (name: string) =>
   screen.getByRole("region", { name }) as HTMLElement;
+const go = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
 
 test("a Settings link sits beside Activity and Health and opens a page with the five groups; close and Esc go back", async () => {
   setupApp(service().handler, "#/grid");
@@ -225,14 +227,25 @@ test("a Settings link sits beside Activity and Health and opens a page with the 
 
   fireEvent.click(link);
   await screen.findByRole("heading", { level: 1, name: "Settings" });
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  expect(
+    within(nav)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Sources", "Library", "Integrations", "Downloads", "Profiles"]);
   for (const name of [
     "Sources",
     "Library",
     "Integrations",
     "Downloads",
     "Profiles",
-  ])
-    expect(screen.getByRole("heading", { name })).toBeTruthy();
+  ]) {
+    go(name);
+    expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+    expect(
+      within(nav).getByRole("button", { name }).getAttribute("aria-current"),
+    ).toBe("page");
+  }
 
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await screen.findByRole("searchbox");
@@ -262,13 +275,16 @@ test("each setting shows its value, its source, a lock with the variable's name,
   expect(
     within(row("OMDb key") as HTMLElement).getByText("Not set"),
   ).toBeTruthy();
+  go("Downloads");
   expect(
     within(row("Rescan interval") as HTMLElement).getByText("Default"),
   ).toBeTruthy();
+  go("Integrations");
   expect(
     within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
   ).toBeTruthy();
 
+  go("Library");
   const movies = row("Movies path") as HTMLElement;
   expect(within(movies).getByText("/media/movies")).toBeTruthy();
   expect(within(movies).getByText(/read only/i)).toBeTruthy();
@@ -283,6 +299,7 @@ test("each setting shows its value, its source, a lock with the variable's name,
 
 test("saving a group sends only what changed, confirms with a toast, and shows the new value with source saved", async () => {
   const { svc } = await open();
+  go("Downloads");
 
   const rescan = screen.getByLabelText("Rescan interval") as HTMLInputElement;
   expect(rescan.value).toBe("30m");
@@ -303,6 +320,7 @@ test("saving a group sends only what changed, confirms with a toast, and shows t
 
 test("a number and a switch are sent as a number and a boolean, a profile as its name", async () => {
   const { svc } = await open();
+  go("Downloads");
 
   fireEvent.change(screen.getByLabelText("Torrents caching at once"), {
     target: { value: "4" },
@@ -315,6 +333,7 @@ test("a number and a switch are sent as a number and a boolean, a profile as its
     dry_run: false,
   });
 
+  go("Profiles");
   fireEvent.change(screen.getByLabelText("Default movie profile"), {
     target: { value: "kids" },
   });
@@ -329,6 +348,7 @@ test("the toast also says whether a saved URL's check passed, or what it rejecte
     { id: "jellyfin", name: "Jellyfin", status: "ok", message: "Reachable." },
   ];
   await open(svc);
+  go("Integrations");
 
   fireEvent.change(screen.getByLabelText("Jellyfin URL"), {
     target: { value: "http://jellyfin.example.test:9000" },
@@ -365,6 +385,7 @@ test("Revert on a saved value shows the file or default value and its source", a
     ),
   );
   await open(svc);
+  go("Integrations");
 
   const r = row("Jellyfin URL") as HTMLElement;
   expect(within(r).getByText("Saved")).toBeTruthy();
@@ -381,6 +402,7 @@ test("Revert on a saved value shows the file or default value and its source", a
   expect(
     (screen.getByLabelText("Jellyfin URL") as HTMLInputElement).value,
   ).toBe("http://jellyfin.example.test:8096");
+  go("Downloads");
   expect(
     within(row("Rescan interval") as HTMLElement).queryByRole("button", {
       name: /revert/i,
@@ -394,6 +416,7 @@ test("an invalid value shows its reason next to that setting and changes nothing
     { key: "rescan_interval", message: "Use a time such as 30m or 2h." },
   ];
   await open(svc);
+  go("Downloads");
 
   fireEvent.change(screen.getByLabelText("Rescan interval"), {
     target: { value: "soon" },
@@ -407,7 +430,7 @@ test("an invalid value shows its reason next to that setting and changes nothing
   expect(row("Rescan interval").contains(reason)).toBe(true);
   const field = screen.getByLabelText("Rescan interval") as HTMLInputElement;
   expect(field.getAttribute("aria-invalid")).toBe("true");
-  expect(field.getAttribute("aria-describedby")).toBe(reason.id);
+  expect(field.getAttribute("aria-describedby")).toContain(reason.id);
   expect(field.value).toBe("soon");
   expect(
     (screen.getByLabelText("Torrents caching at once") as HTMLInputElement)
@@ -420,6 +443,7 @@ test("an invalid value shows its reason next to that setting and changes nothing
 
 test("a secret starts empty, offers Replace and Clear, and its typed value is gone once saved", async () => {
   const { svc } = await open();
+  go("Integrations");
 
   const jf = row("Jellyfin key") as HTMLElement;
   expect(within(jf).queryByRole("textbox")).toBeNull();
@@ -459,6 +483,7 @@ test("Clear turns an optional secret off on save; the TMDB key and AIOStreams UR
   ).toBeTruthy();
   expect(within(aio).queryByRole("button", { name: /^Clear/ })).toBeNull();
 
+  go("Integrations");
   const jf = row("Jellyfin key") as HTMLElement;
   fireEvent.click(
     within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
@@ -480,6 +505,7 @@ test("an optional secret that is not set offers Set, and nothing to clear", asyn
 
 test("closing with unsaved edits asks first; Keep editing stays, Discard leaves", async () => {
   await open();
+  go("Downloads");
   fireEvent.change(screen.getByLabelText("Rescan interval"), {
     target: { value: "15m" },
   });
@@ -505,7 +531,7 @@ test("closing with unsaved edits asks first; Keep editing stays, Discard leaves"
     },
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fireEvent.click(
@@ -518,6 +544,7 @@ test("closing with unsaved edits asks first; Keep editing stays, Discard leaves"
 
 test("an edit put back to its saved value is not unsaved, so the page closes without asking", async () => {
   await open();
+  go("Downloads");
   const field = screen.getByLabelText("Rescan interval");
   fireEvent.change(field, { target: { value: "15m" } });
   fireEvent.change(field, { target: { value: "30m" } });
@@ -527,16 +554,20 @@ test("an edit put back to its saved value is not unsaved, so the page closes wit
 
 test("every editable control is a labelled form control and the groups are named regions", async () => {
   await open();
-  for (const name of [
-    "Rescan interval",
-    "Torrents caching at once",
-    "Jellyfin URL",
-    "Default movie profile",
-  ])
-    expect(screen.getByLabelText(name)).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: "Dry run" })).toBeTruthy();
-  for (const name of ["Sources", "Integrations", "Downloads", "Profiles"])
+  for (const [name, controls] of [
+    ["Integrations", ["Jellyfin URL"]],
+    ["Downloads", ["Rescan interval", "Torrents caching at once"]],
+    ["Profiles", ["Default movie profile"]],
+  ] as const) {
+    go(name);
     expect(group(name)).toBeTruthy();
+    for (const label of controls)
+      expect(screen.getByLabelText(label)).toBeTruthy();
+  }
+  go("Downloads");
+  expect(screen.getByRole("checkbox", { name: "Dry run" })).toBeTruthy();
+  go("Sources");
+  expect(group("Sources")).toBeTruthy();
 });
 
 test("a settings list that cannot be read says so and offers Try again", async () => {
@@ -555,6 +586,7 @@ test("a settings list that cannot be read says so and offers Try again", async (
 
 test("browser Back with unsaved edits asks first and stays on the page; Discard then leaves", async () => {
   await open();
+  go("Downloads");
   fireEvent.change(screen.getByLabelText("Rescan interval"), {
     target: { value: "15m" },
   });
@@ -565,7 +597,7 @@ test("browser Back with unsaved edits asks first and stays on the page; Discard 
   });
   await new Promise((r) => setTimeout(r, 50));
   expect(window.location.hash).toBe("#/settings");
-  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
   expect(
     (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
   ).toBe("15m");
@@ -586,6 +618,7 @@ test("browser Back with nothing unsaved just leaves", async () => {
 
 test("a reload or tab close with unsaved edits is guarded by the browser", async () => {
   await open();
+  go("Downloads");
   const clean = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(clean);
   expect(clean.defaultPrevented).toBe(false);
@@ -612,6 +645,7 @@ test("text typed while a save is on its way is kept, not replaced by the saved v
   }, "#/grid");
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
   await screen.findByRole("heading", { name: "Sources" });
+  go("Downloads");
 
   const field = screen.getByLabelText("Rescan interval") as HTMLInputElement;
   fireEvent.change(field, { target: { value: "15m" } });
@@ -630,6 +664,7 @@ test("text typed while a save is on its way is kept, not replaced by the saved v
 
 test("Keep editing puts focus back where it was, on the Close button or on the field", async () => {
   await open();
+  go("Downloads");
   const field = screen.getByLabelText("Rescan interval");
   fireEvent.change(field, { target: { value: "15m" } });
 
@@ -656,6 +691,7 @@ test("Keep editing puts focus back where it was, on the Close button or on the f
 
 test("a typed address with unsaved edits asks first and stays; Discard then leaves for where it pointed", async () => {
   await open();
+  go("Downloads");
   fireEvent.change(screen.getByLabelText("Rescan interval"), {
     target: { value: "15m" },
   });
@@ -666,7 +702,7 @@ test("a typed address with unsaved edits asks first and stays; Discard then leav
   });
   await new Promise((r) => setTimeout(r, 50));
   expect(window.location.hash).toBe("#/settings");
-  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
 
   fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
   await waitFor(() =>
@@ -676,6 +712,7 @@ test("a typed address with unsaved edits asks first and stays; Discard then leav
 
 test("a missed step does not freeze routing: after Keep editing, Back with edits asks again", async () => {
   await open();
+  go("Downloads");
   fireEvent.change(screen.getByLabelText("Rescan interval"), {
     target: { value: "15m" },
   });
@@ -686,4 +723,145 @@ test("a missed step does not freeze routing: after Keep editing, Back with edits
   window.history.back();
   await screen.findByRole("alertdialog");
   expect(window.location.hash).toBe("#/settings");
+});
+
+test("the rail shows one group at a time and the Save bar appears only for a group with edits", async () => {
+  await open();
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  expect(screen.queryByLabelText("Rescan interval")).toBeNull();
+
+  go("Downloads");
+  expect(screen.queryByRole("button", { name: "Save Downloads" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+  expect(screen.getByRole("button", { name: "Save Downloads" })).toBeTruthy();
+  expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole("navigation", { name: "Settings sections" }),
+    ).getByRole("button", {
+      name: "Downloads, unsaved changes",
+    }),
+  ).toBeTruthy();
+
+  go("Integrations");
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  go("Downloads");
+  expect(
+    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
+  ).toBe("15m");
+
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "30m" },
+  });
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+});
+
+test("search lists matching settings from every group by label, description and variable name; clearing it returns to the group", async () => {
+  await open();
+  const box = screen.getByRole("textbox", { name: "Search settings" });
+
+  fireEvent.change(box, { target: { value: "jellyfin" } });
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Search results" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { level: 3, name: "Integrations" }),
+  ).toBeTruthy();
+  expect(row("Jellyfin URL")).toBeTruthy();
+  expect(row("Jellyfin key")).toBeTruthy();
+  expect(screen.queryByLabelText("Rescan interval")).toBeNull();
+
+  fireEvent.change(box, { target: { value: "marquee_rescan" } });
+  expect(row("Rescan interval")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { level: 3, name: "Downloads" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Jellyfin URL")).toBeNull();
+
+  fireEvent.change(box, { target: { value: "timer" } });
+  expect(row("Rescan interval")).toBeTruthy();
+
+  fireEvent.change(box, { target: { value: "no such thing" } });
+  expect(screen.getByRole("status").textContent).toContain(
+    "No setting matches",
+  );
+
+  fireEvent.change(box, { target: { value: "" } });
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Sources" }),
+  ).toBeTruthy();
+});
+
+test("a search result saves its whole group, even edits made before the search narrowed the rows", async () => {
+  const { svc } = await open();
+  go("Downloads");
+  fireEvent.change(screen.getByLabelText("Torrents caching at once"), {
+    target: { value: "5" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Search settings" }), {
+    target: { value: "rescan" },
+  });
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
+  await screen.findByText(/Saved Downloads/);
+  expect(svc.state.patches).toEqual([
+    { torbox_max_active: 5, rescan_interval: "15m" },
+  ]);
+});
+
+test("/ focuses the search from the page but not while typing in a field; Esc clears the search, a second Esc closes", async () => {
+  await open();
+  const box = screen.getByRole("textbox", { name: "Search settings" });
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), {
+    key: "/",
+  });
+  expect(document.activeElement).toBe(box);
+
+  fireEvent.change(box, { target: { value: "rescan" } });
+  const field = screen.getByLabelText("Rescan interval");
+  field.focus();
+  fireEvent.keyDown(field, { key: "/" });
+  expect(document.activeElement).toBe(field);
+
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect((box as HTMLInputElement).value).toBe("");
+  expect(document.activeElement).toBe(box);
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Sources" }),
+  ).toBeTruthy();
+
+  fireEvent.keyDown(box, { key: "Escape" });
+  await screen.findByRole("searchbox");
+});
+
+test("a second Esc with unsaved edits still asks before closing", async () => {
+  await open();
+  go("Downloads");
+  fireEvent.change(screen.getByLabelText("Rescan interval"), {
+    target: { value: "15m" },
+  });
+  const box = screen.getByRole("textbox", { name: "Search settings" });
+  fireEvent.change(box, { target: { value: "rescan" } });
+
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+});
+
+test("every description names what its setting does", async () => {
+  await open();
+  for (const [name, label, text] of [
+    ["Sources", "TMDB key", /titles, posters/],
+    ["Downloads", "Dry run", /never download/],
+    ["Library", "Movies path", /finished movies/],
+  ] as const) {
+    go(name);
+    expect(row(label).textContent).toMatch(text);
+  }
 });
