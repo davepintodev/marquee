@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,7 +16,6 @@ import (
 	"github.com/davepintodev/marquee/internal/settings"
 )
 
-// signalHold tells the test the moment a title write has taken its hold on the profiles.
 type signalHold struct {
 	*settings.Manager
 	held chan struct{}
@@ -86,10 +86,6 @@ func newRaceRig(t *testing.T) *raceRig {
 	return rig
 }
 
-// writeBlocked runs a title write that names profile x while another insert
-// keeps the database's write connection, so the write stops inside the
-// catalog, after it took its hold on the profiles. It then deletes x, lets
-// the insert go, and returns what the write and the delete answered.
 func (r *raceRig) writeBlocked(t *testing.T, method, path, body string) (writeStatus, deleteStatus int) {
 	t.Helper()
 	r.gate.armed.Store(true)
@@ -102,31 +98,54 @@ func (r *raceRig) writeBlocked(t *testing.T, method, path, body string) (writeSt
 	case <-time.After(5 * time.Second):
 		t.Fatal("the blocking insert never started")
 	}
-	write, del := make(chan int, 1), make(chan int, 1)
-	go func() {
-		status, _ := send(t, r.srv, method, path, body)
-		write <- status
-	}()
+	write, del := make(chan outcome, 1), make(chan outcome, 1)
+	go func() { write <- r.try(method, path, body) }()
 	select {
 	case <-r.held:
+	case res := <-write:
+		t.Fatalf("the title write ended before it took its hold: %d, %v", res.status, res.err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("the title write never took its hold")
 	}
-	go func() {
-		status, _ := send(t, r.srv, "DELETE", "/api/profiles/x", "")
-		del <- status
-	}()
+	go func() { del <- r.try("DELETE", "/api/profiles/x", "") }()
 	time.Sleep(300 * time.Millisecond)
 	r.gate.open()
 	for range 2 {
+		var res outcome
 		select {
-		case writeStatus = <-write:
-		case deleteStatus = <-del:
+		case res = <-write:
+			writeStatus = res.status
+		case res = <-del:
+			deleteStatus = res.status
 		case <-time.After(10 * time.Second):
 			t.Fatal("a request never finished")
 		}
+		if res.err != nil {
+			t.Fatal(res.err)
+		}
 	}
 	return writeStatus, deleteStatus
+}
+
+type outcome struct {
+	status int
+	err    error
+}
+
+// try is send for goroutines other than the test's: t.Fatal there would not
+// end the test, so the transport error travels back with the status.
+func (r *raceRig) try(method, path, body string) outcome {
+	req, err := http.NewRequest(method, r.srv.URL+path, strings.NewReader(body))
+	if err != nil {
+		return outcome{err: err}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := r.srv.Client().Do(req)
+	if err != nil {
+		return outcome{err: err}
+	}
+	_ = resp.Body.Close()
+	return outcome{status: resp.StatusCode}
 }
 
 func (r *raceRig) profileListed(t *testing.T) bool {
