@@ -166,13 +166,18 @@ export function Settings({ api, onClose, onToast }: Props) {
   }, [dirty]);
 
   const then = useRef<(() => void) | null>(null);
+  const askingRef = useRef(false);
   const ask = useCallback((proceed?: () => void) => {
-    before.current = document.activeElement as HTMLElement | null;
+    if (!askingRef.current) {
+      before.current = document.activeElement as HTMLElement | null;
+      askingRef.current = true;
+    }
     then.current = proceed ?? null;
     setAsking(true);
   }, []);
   const keepEditing = useCallback(() => {
     then.current = null;
+    askingRef.current = false;
     setAsking(false);
     before.current?.focus();
   }, []);
@@ -184,6 +189,7 @@ export function Settings({ api, onClose, onToast }: Props) {
     const proceed = then.current;
     if (!proceed) return leave();
     then.current = null;
+    askingRef.current = false;
     setAsking(false);
     proceed();
     before.current?.focus();

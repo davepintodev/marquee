@@ -738,6 +738,29 @@ test("a missed step does not freeze routing: after Keep editing, Back with edits
   expect(window.location.hash).toBe("#/settings");
 });
 
+test("a second Back with the prompt open still returns focus to the edited field on Keep editing", async () => {
+  await open();
+  go("Downloads");
+  const field = screen.getByLabelText("Rescan interval");
+  fireEvent.change(field, { target: { value: "15m" } });
+  field.focus();
+
+  window.history.back();
+  const ask = await screen.findByRole("alertdialog");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      within(ask).getByRole("button", { name: "Keep editing" }),
+    ),
+  );
+  await new Promise((r) => setTimeout(r, 50));
+
+  window.history.back();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(window.history.state).toMatchObject({ marquee: "page" });
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+  expect(document.activeElement).toBe(field);
+});
+
 test("the rail shows one group at a time and the Save bar appears only for a group with edits", async () => {
   await open();
   expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
