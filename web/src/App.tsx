@@ -20,6 +20,7 @@ import { TitleScreen } from "./TitleScreen";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
 import { useViewport } from "./useViewport";
+import { Wordmark } from "./Wordmark";
 
 // Waiting this long after the last keystroke keeps one TMDB search per
 // pause instead of one per letter.
@@ -401,7 +402,7 @@ export function App({
           }
         >
           <a className="mark" href="#/" onClick={home}>
-            <img src="/wordmark.svg" alt="marquee" width="135" height="18" />
+            <Wordmark />
           </a>
           <div className="search">
             <svg className="search-icon" viewBox="0 0 24 24" aria-hidden="true">

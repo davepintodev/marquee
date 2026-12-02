@@ -693,9 +693,7 @@ test("the logo link shows the outlined wordmark and keeps its name", async () =>
   await wallUp();
 
   const link = screen.getByRole("link", { name: "marquee" });
-  const img = link.querySelector("img");
-  expect(img?.getAttribute("src")).toBe("/wordmark.svg");
-  expect(img?.getAttribute("alt")).toBe("marquee");
+  expect(link.querySelector("svg path")).not.toBeNull();
 });
 
 test("the logo is a link by its name on the grid, so Enter on it works", async () => {

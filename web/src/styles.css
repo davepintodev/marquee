@@ -164,10 +164,14 @@ button {
   justify-self: start;
 }
 
-.mark img {
+.mark svg {
   display: block;
   height: 18px;
   width: auto;
+}
+
+.mark-dot {
+  fill: var(--acc);
 }
 
 .nav {

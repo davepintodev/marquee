@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"image"
 	"image/png"
 	"os"
 	"regexp"
@@ -107,8 +108,6 @@ func TestManifestDescribesTheApp(t *testing.T) {
 	}
 }
 
-// Outlined means no <text> and no font reference, so the SVGs render the
-// same wherever they are opened.
 func TestLogoSVGsAreOutlined(t *testing.T) {
 	amber := regexp.MustCompile(`(?i)#ffb547`)
 	for _, name := range []string{"public/wordmark.svg", "public/icon.svg", "public/favicon.svg"} {
@@ -120,6 +119,62 @@ func TestLogoSVGsAreOutlined(t *testing.T) {
 		}
 		if !strings.Contains(s, "<path") || !amber.MatchString(s) {
 			t.Errorf("%s lacks outlined paths or the amber dot", name)
+		}
+	}
+}
+
+func icoImage(t *testing.T, side int) image.Image {
+	t.Helper()
+	b := read(t, "public/favicon.ico")
+	n := int(binary.LittleEndian.Uint16(b[4:6]))
+	for i := range n {
+		e := b[6+16*i : 6+16*(i+1)]
+		if int(e[0]) != side {
+			continue
+		}
+		size := binary.LittleEndian.Uint32(e[8:12])
+		off := binary.LittleEndian.Uint32(e[12:16])
+		img, err := png.Decode(bytes.NewReader(b[off : off+size]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	t.Fatalf("favicon.ico has no %dx%d image", side, side)
+	return nil
+}
+
+func TestSmallestIconDotIsSeparatedFromTheRing(t *testing.T) {
+	for _, side := range []int{16} {
+		img := icoImage(t, side)
+		light := func(x, y int) bool {
+			r, g, b, _ := img.At(x, y).RGBA()
+			return r>>8 >= 150 && g>>8 >= 150 && b>>8 >= 150
+		}
+		amber := func(x, y int) bool {
+			r, g, b, _ := img.At(x, y).RGBA()
+			return r>>8 >= 200 && g>>8 >= 140 && b>>8 < 120
+		}
+		dots := 0
+		for y := range side {
+			for x := range side {
+				if !amber(x, y) {
+					continue
+				}
+				dots++
+				// Like at the larger sizes, the Q's tail may touch the dot from below.
+				for dy := -1; dy <= 0; dy++ {
+					for dx := -1; dx <= 1; dx++ {
+						nx, ny := x+dx, y+dy
+						if nx >= 0 && ny >= 0 && nx < side && ny < side && light(nx, ny) {
+							t.Errorf("%dpx icon: amber pixel (%d,%d) touches the ring at (%d,%d)", side, x, y, nx, ny)
+						}
+					}
+				}
+			}
+		}
+		if dots == 0 {
+			t.Errorf("%dpx icon has no amber dot", side)
 		}
 	}
 }
