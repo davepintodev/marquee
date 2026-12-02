@@ -10,6 +10,9 @@ import type {
   LiveEvent,
   MonitorChoice,
   ProgressEvent,
+  Profile,
+  ProfileFailure,
+  ProfileFields,
   Profiles,
   Releases,
   Setting,
@@ -43,6 +46,16 @@ export class SettingsRefused extends ApiError {
   }
 }
 
+// A profile marquee refused: nothing was stored, and `failures` names each field and why.
+export class ProfileRefused extends ApiError {
+  readonly failures: ProfileFailure[];
+  constructor(message: string, failures: ProfileFailure[]) {
+    super(message, 400);
+    this.name = "ProfileRefused";
+    this.failures = failures;
+  }
+}
+
 export interface Api {
   wall(signal?: AbortSignal): Promise<Wall["items"]>;
   search(q: string, signal?: AbortSignal): Promise<TitleSummary[]>;
@@ -55,6 +68,20 @@ export interface Api {
     signal?: AbortSignal,
   ): Promise<Title>;
   profiles(signal?: AbortSignal): Promise<Profiles>;
+  // Both throw ProfileRefused on a 400; a name already taken answers 409.
+  createProfile(
+    name: string,
+    fields: ProfileFields,
+    signal?: AbortSignal,
+  ): Promise<Profile>;
+  // A profile from the config file or built in is saved as one that beats it.
+  saveProfile(
+    name: string,
+    fields: ProfileFields,
+    signal?: AbortSignal,
+  ): Promise<Profile>;
+  // Answers 409 for a profile a title uses, that is a default, or that is not saved.
+  deleteProfile(name: string, signal?: AbortSignal): Promise<void>;
   // Null puts the title back on the default of its kind.
   setProfile(
     id: string,
@@ -232,6 +259,26 @@ function parse<T>(e: Event): T | null {
   }
 }
 
+const isProfile = (d: Profile) =>
+  typeof d.name === "string" && Array.isArray(d.qualities);
+
+function refusals(res: { response: Response; error?: unknown }) {
+  return res.response.status === 400
+    ? ((res.error as { failures?: ProfileFailure[] })?.failures ?? [])
+    : [];
+}
+
+async function refusable<T>(run: (failures: ProfileFailure[]) => Promise<T>) {
+  const failures: ProfileFailure[] = [];
+  try {
+    return await run(failures);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 400)
+      throw new ProfileRefused(e.message, failures);
+    throw e;
+  }
+}
+
 const isTitle = (d: Title) => typeof d.id === "string";
 const isDownload = (d: Download) => typeof d.id === "string";
 const isChanged = (d: { downloads: Download[] }) => Array.isArray(d.downloads);
@@ -349,6 +396,39 @@ export function createApi({
           Array.isArray(d.profiles) &&
           typeof d.defaultMovieProfile === "string" &&
           typeof d.defaultSeriesProfile === "string",
+      );
+    },
+    createProfile(name, fields, signal) {
+      return refusable((failures) =>
+        call(async () => {
+          const res = await client.POST("/api/profiles", {
+            body: { name, ...fields },
+            signal,
+          });
+          failures.push(...refusals(res));
+          return res;
+        }, isProfile),
+      );
+    },
+    saveProfile(name, fields, signal) {
+      return refusable((failures) =>
+        call(async () => {
+          const res = await client.PUT("/api/profiles/{name}", {
+            params: { path: { name } },
+            body: fields,
+            signal,
+          });
+          failures.push(...refusals(res));
+          return res;
+        }, isProfile),
+      );
+    },
+    deleteProfile(name, signal) {
+      return callVoid(() =>
+        client.DELETE("/api/profiles/{name}", {
+          params: { path: { name } },
+          signal,
+        }),
       );
     },
     setProfile(id, profile, signal) {

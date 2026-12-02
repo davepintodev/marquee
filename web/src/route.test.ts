@@ -16,6 +16,17 @@ test("hashes name the wall, the grid, Activity, Health or a title; anything else
     name: "title",
     id: "movie-5",
   });
+  expect(parseRoute("#/settings/new-profile")).toEqual({
+    name: "settings",
+    profile: { kind: "new" },
+  });
+  expect(parseRoute("#/settings/profile/tv%20safe")).toEqual({
+    name: "settings",
+    profile: { kind: "edit", name: "tv safe" },
+  });
+  expect(parseRoute("#/settings/profile/%E0%A4%A")).toEqual({
+    name: "settings",
+  });
   expect(parseRoute("#/title/book-5")).toEqual({ name: "wall" });
   expect(parseRoute("#/title/movie-5/extra")).toEqual({ name: "wall" });
 });
@@ -27,6 +38,9 @@ test("a route's href parses back to the same route", () => {
     { name: "activity" },
     { name: "health" },
     { name: "settings" },
+    { name: "settings", profile: { kind: "new" } },
+    { name: "settings", profile: { kind: "edit", name: "new" } },
+    { name: "settings", profile: { kind: "edit", name: "a/b ?#" } },
     { name: "title", id: "movie-9" },
   ] as const) {
     expect(parseRoute(hrefOf(r))).toEqual(r);

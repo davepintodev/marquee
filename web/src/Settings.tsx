@@ -1,15 +1,31 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { SettingsRefused, type Api } from "./api/client";
 import type { Setting, SettingsSaved } from "./api/types";
 import { IconLock, IconSearch } from "./icons";
 import { Page } from "./Page";
-import { guardLeaving } from "./route";
+import {
+  guardLeaving,
+  hrefOf,
+  leaveProfile,
+  pushTo,
+  replaceWith,
+  type ProfileTarget,
+  type Route,
+} from "./route";
 import { DESCRIPTIONS, envName } from "./settingsInfo";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
-import { useProfiles } from "./useProfiles";
+import { ProfileList, ProfilePage } from "./ProfileEditor";
+import { useProfileList } from "./useProfiles";
 import "./settings.css";
 
 type Edit =
@@ -102,6 +118,7 @@ function summary(checks: SettingsSaved["checks"]) {
 
 interface Props {
   api: Api;
+  profile?: ProfileTarget;
   onClose: () => void;
   onToast: ToastRaise;
 }
@@ -111,7 +128,7 @@ type Load =
   | { status: "ok" }
   | { status: "error"; message: string };
 
-export function Settings({ api, onClose, onToast }: Props) {
+export function Settings({ api, profile, onClose, onToast }: Props) {
   const [list, setList] = useState<Setting[]>([]);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [round, setRound] = useState(0);
@@ -127,7 +144,26 @@ export function Settings({ api, onClose, onToast }: Props) {
   const refocus = useRef(false);
   const lock = useRef(false);
   const keep = useRef<HTMLButtonElement>(null);
-  const profiles = useProfiles(api);
+  const profiles = useProfileList(api);
+  const [profileDirty, setProfileDirty] = useState(false);
+  const profileDirtyRef = useRef(false);
+  useEffect(() => {
+    profileDirtyRef.current = profileDirty;
+  }, [profileDirty]);
+  // A step the owner already agreed to (Discard, a save, a delete) goes through the guard once without asking.
+  const passing = useRef(false);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const shownProfile = useRef(profile);
+  useEffect(() => {
+    passing.current = false;
+    const was = shownProfile.current;
+    shownProfile.current = profile;
+    if (was && !profile) setReturnTo(was.kind === "edit" ? was.name : "");
+    if (profile) setActive("profiles");
+  }, [profile]);
+  useEffect(() => {
+    if (returnTo !== null) setReturnTo(null);
+  }, [returnTo]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -147,7 +183,7 @@ export function Settings({ api, onClose, onToast }: Props) {
     return () => ctl.abort();
   }, [api, round]);
 
-  const dirty = list.some((s) => isDirty(s, edits[s.key]));
+  const dirty = profileDirty || list.some((s) => isDirty(s, edits[s.key]));
 
   const dirtyRef = useRef(false);
   const leaving = useRef(false);
@@ -156,15 +192,18 @@ export function Settings({ api, onClose, onToast }: Props) {
     dirtyRef.current = dirty;
   }, [dirty]);
 
+  const then = useRef<(() => void) | null>(null);
   const askingRef = useRef(false);
-  const ask = useCallback(() => {
+  const ask = useCallback((proceed?: () => void) => {
     if (!askingRef.current) {
       before.current = document.activeElement as HTMLElement | null;
       askingRef.current = true;
     }
+    then.current = proceed ?? null;
     setAsking(true);
   }, []);
   const keepEditing = useCallback(() => {
+    then.current = null;
     askingRef.current = false;
     setAsking(false);
     before.current?.focus();
@@ -173,14 +212,50 @@ export function Settings({ api, onClose, onToast }: Props) {
     leaving.current = true;
     onClose();
   }, [onClose]);
+  const discard = () => {
+    const proceed = then.current;
+    if (!proceed) return leave();
+    then.current = null;
+    askingRef.current = false;
+    setAsking(false);
+    proceed();
+    before.current?.focus();
+  };
+  const toList = useCallback(() => {
+    passing.current = true;
+    leaveProfile();
+  }, []);
+  const offProfile = useCallback(
+    (then: () => void) => {
+      if (profileDirtyRef.current) ask(then);
+      else then();
+    },
+    [ask],
+  );
   const requestClose = useCallback(() => {
     if (asking) keepEditing();
     else if (query !== "") {
       setQuery("");
       search.current?.focus();
-    } else if (dirty) ask();
+    } else if (profile) offProfile(toList);
+    else if (dirty) ask();
     else leave();
-  }, [asking, query, dirty, ask, keepEditing, leave]);
+  }, [
+    asking,
+    query,
+    profile,
+    dirty,
+    ask,
+    keepEditing,
+    leave,
+    offProfile,
+    toList,
+  ]);
+  const closeAll = useCallback(() => {
+    if (asking) keepEditing();
+    else if (dirty) ask();
+    else leave();
+  }, [asking, dirty, ask, keepEditing, leave]);
   useEscape(true, requestClose);
   useEffect(() => {
     if (asking) keep.current?.focus();
@@ -203,8 +278,21 @@ export function Settings({ api, onClose, onToast }: Props) {
   }, []);
 
   useEffect(() => {
-    guardLeaving(() => {
-      if (leaving.current || !dirtyRef.current) return false;
+    guardLeaving((next: Route) => {
+      if (passing.current) {
+        passing.current = false;
+        return false;
+      }
+      if (leaving.current) return false;
+      if (next.name === "settings") {
+        if (!profileDirtyRef.current) return false;
+        ask(() => {
+          passing.current = true;
+          replaceWith(next);
+        });
+        return true;
+      }
+      if (!dirtyRef.current) return false;
       ask();
       return true;
     });
@@ -278,6 +366,7 @@ export function Settings({ api, onClose, onToast }: Props) {
         return rest;
       });
       refocus.current = true;
+      if (g.id === "profiles") profiles.reload();
       const checks = summary(out.checks);
       onToast(`Saved ${g.title}.${checks.text && ` ${checks.text}`}`, {
         kind: checks.ok ? "ok" : "warn",
@@ -335,22 +424,51 @@ export function Settings({ api, onClose, onToast }: Props) {
     })
     .filter((x) => x.rows.length > 0);
   const unsaved = (g: Group) =>
+    (g.id === "profiles" && profileDirty) ||
     groupRows(g, list).some((s) => isDirty(s, edits[s.key]));
-  const current = GROUPS.find((g) => g.id === active) ?? GROUPS[0];
+  const current = profile
+    ? GROUPS[GROUPS.length - 1]
+    : (GROUPS.find((g) => g.id === active) ?? GROUPS[0]);
+  const onPage = profile !== undefined && !searching;
+  const openProfile = (t: ProfileTarget) =>
+    pushTo({ name: "settings", profile: t }, "profile");
 
   return (
     <Page
       heading="Settings"
-      onClose={requestClose}
+      onClose={profile ? closeAll : requestClose}
       className="page-board page-settings"
       crumb={
         <>
           <span className="sg-sep" aria-hidden="true">
             /
           </span>
-          <h2 id={crumbId} className="sg-crumb">
-            {searching ? "Search results" : current.title}
-          </h2>
+          {onPage ? (
+            <>
+              <a
+                className="sg-crumb sg-crumb-link"
+                href={hrefOf({ name: "settings" })}
+                onClick={(e) => {
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey)
+                    return;
+                  e.preventDefault();
+                  offProfile(toList);
+                }}
+              >
+                Profiles
+              </a>
+              <span className="sg-sep" aria-hidden="true">
+                /
+              </span>
+              <h2 id={crumbId} className="sg-crumb sg-crumb-here">
+                {profile.kind === "new" ? "New profile" : profile.name}
+              </h2>
+            </>
+          ) : (
+            <h2 id={crumbId} className="sg-crumb">
+              {searching ? "Search results" : current.title}
+            </h2>
+          )}
         </>
       }
     >
@@ -368,7 +486,15 @@ export function Settings({ api, onClose, onToast }: Props) {
             autoCapitalize="off"
             spellCheck={false}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (profile && v.trim() !== "")
+                offProfile(() => {
+                  toList();
+                  setQuery(v);
+                });
+              else setQuery(v);
+            }}
           />
           <kbd aria-hidden="true">/</kbd>
         </label>
@@ -378,10 +504,20 @@ export function Settings({ api, onClose, onToast }: Props) {
               key={g.id}
               type="button"
               className="sg-tab"
-              aria-current={!searching && g.id === active ? "page" : undefined}
+              aria-current={
+                !searching && !profile && g.id === active ? "page" : undefined
+              }
               onClick={() => {
-                setActive(g.id);
-                setQuery("");
+                const go = () => {
+                  setActive(g.id);
+                  setQuery("");
+                };
+                if (profile)
+                  offProfile(() => {
+                    toList();
+                    go();
+                  });
+                else go();
               }}
             >
               {g.title}
@@ -407,7 +543,11 @@ export function Settings({ api, onClose, onToast }: Props) {
             >
               Keep editing
             </button>
-            <button type="button" className="bd-act sg-danger" onClick={leave}>
+            <button
+              type="button"
+              className="bd-act sg-danger"
+              onClick={discard}
+            >
               Discard
             </button>
           </div>
@@ -442,7 +582,37 @@ export function Settings({ api, onClose, onToast }: Props) {
               No setting matches “{query.trim()}”.
             </p>
           )}
+          {load.status === "ok" && onPage && (
+            <ProfilePage
+              key={hrefOf({ name: "settings", profile })}
+              api={api}
+              list={profiles.list}
+              target={profile}
+              labelledBy={crumbId}
+              paused={asking}
+              onProfiles={(p) =>
+                profiles.setList({ status: "ok", profiles: p })
+              }
+              onReload={profiles.reload}
+              onToast={onToast}
+              onDirty={setProfileDirty}
+              onSaved={(name) => {
+                passing.current = true;
+                replaceWith({
+                  name: "settings",
+                  profile: { kind: "edit", name },
+                });
+              }}
+              onDeleted={() => {
+                setProfileDirty(false);
+                profileDirtyRef.current = false;
+                toList();
+              }}
+              onBack={toList}
+            />
+          )}
           {load.status === "ok" &&
+            !onPage &&
             shown.map(({ group, all, rows }) => (
               <GroupBlock
                 key={group.id}
@@ -455,11 +625,24 @@ export function Settings({ api, onClose, onToast }: Props) {
                 errors={errors}
                 error={groupErrors[group.id] ?? ""}
                 busy={busy}
-                profileNames={profiles?.profiles.map((p) => p.name) ?? []}
+                profileNames={
+                  profiles.list.status === "ok"
+                    ? profiles.list.profiles.profiles.map((p) => p.name)
+                    : []
+                }
                 onEdit={edit}
                 onSave={save}
                 onRevert={revert}
-              />
+              >
+                {group.id === "profiles" && !searching && (
+                  <ProfileList
+                    list={profiles.list}
+                    focus={returnTo}
+                    onOpen={openProfile}
+                    onReload={profiles.reload}
+                  />
+                )}
+              </GroupBlock>
             ))}
         </div>
       </div>
@@ -481,6 +664,7 @@ function GroupBlock({
   onEdit,
   onSave,
   onRevert,
+  children,
 }: {
   group: Group;
   all: Setting[];
@@ -495,6 +679,7 @@ function GroupBlock({
   onEdit: (key: string, e: Edit | undefined) => void;
   onSave: (g: Group, rows: Setting[]) => void;
   onRevert: (s: Setting) => void;
+  children?: ReactNode;
 }) {
   const ownId = useId();
   const readOnly = "readOnly" in group;
@@ -549,6 +734,7 @@ function GroupBlock({
           )}
         </div>
       )}
+      {children}
     </section>
   );
 }

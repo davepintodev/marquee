@@ -569,7 +569,12 @@ export function App({
         />
       )}
       {route.name === "settings" && (
-        <Settings api={api} onClose={closePage} onToast={notify} />
+        <Settings
+          api={api}
+          profile={route.profile}
+          onClose={closePage}
+          onToast={notify}
+        />
       )}
       {route.name === "activity" && (
         <Activity

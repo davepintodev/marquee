@@ -16,6 +16,11 @@ export type Rating = Schemas["Rating"];
 export type CastMember = Schemas["CastMember"];
 export type Release = Schemas["Release"];
 export type Profiles = Schemas["Profiles"];
+export type Profile = Schemas["Profile"];
+export type ProfileFields = Schemas["ProfileFields"];
+export type ProfileFailure = NonNullable<
+  Schemas["ProfileError"]["failures"]
+>[number];
 export type Releases = Schemas["Releases"];
 export type Download = Schemas["Download"];
 export type DownloadState = Schemas["DownloadState"];
