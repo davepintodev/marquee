@@ -3,10 +3,25 @@ package server
 
 import (
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
 )
+
+// The container may have no system mime table, so the types the icon set
+// needs are pinned instead of depending on one.
+func init() {
+	for ext, typ := range map[string]string{
+		".ico":         "image/vnd.microsoft.icon",
+		".svg":         "image/svg+xml",
+		".webmanifest": "application/manifest+json",
+	} {
+		if err := mime.AddExtensionType(ext, typ); err != nil {
+			panic(err)
+		}
+	}
+}
 
 // New serves api for every /api/ request and, for every other path, the
 // UI files in ui with index.html as the fallback for client-side routes.
