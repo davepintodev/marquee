@@ -1358,6 +1358,88 @@ for (const s of screens.slice(0, 2)) {
   });
 }
 
+for (const s of screens.slice(0, 2)) {
+  test(`the profile editor reorders, saves, adds, refuses and deletes, and fits on ${s.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await openApp(page);
+    await page.locator(".nav-link", { hasText: "Settings" }).click();
+    await page
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: "Profiles" })
+      .click();
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Quality profiles" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit default" }).click();
+    const editor = page.getByRole("group", { name: "Editing default" });
+    await expect(editor).toBeVisible();
+    const qualities = editor.getByRole("list", {
+      name: "Qualities, best first",
+    });
+    const first = await qualities
+      .getByRole("listitem")
+      .first()
+      .getAttribute("data-value");
+    await qualities.getByRole("button", { name: `Move ${first} down` }).click();
+    await expect(
+      qualities.getByRole("button", { name: `Move ${first} down` }),
+    ).toBeFocused();
+    await page.waitForTimeout(400);
+    const overflow = await page.evaluate(() => {
+      const layer = document.querySelector(".page-layer")!;
+      return layer.scrollWidth - layer.clientWidth;
+    });
+    expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: join(shots, `profile-editor-${s.name}.png`),
+      fullPage: true,
+    });
+
+    await editor.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText(/Saved profile default/)).toBeVisible();
+    await editor.getByRole("button", { name: "Close editor" }).click();
+
+    const name = `smoke-${s.name}`;
+    await page.getByRole("button", { name: "Add profile" }).click();
+    const fresh = page.getByRole("group", { name: "New profile" });
+    await fresh.getByLabel("Name").fill(name);
+    await fresh.getByLabel("Largest size (MB)").fill("-5");
+    await fresh.getByRole("button", { name: "Save profile" }).click();
+    await expect(
+      fresh.getByText("Enter a whole number of megabytes, or 0 for no limit"),
+    ).toBeVisible();
+    await fresh.getByLabel("Largest size (MB)").fill("5000");
+    await fresh.getByRole("button", { name: "Save profile" }).click();
+    await expect(fresh.getByText("Needs at least one quality")).toBeVisible();
+    await page.screenshot({
+      path: join(shots, `profile-editor-error-${s.name}.png`),
+      fullPage: true,
+    });
+
+    await fresh.getByLabel("Add a quality").selectOption("Bluray-1080p");
+    await fresh.getByRole("button", { name: "Add quality" }).click();
+    await fresh.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText(`Saved profile ${name}`)).toBeVisible();
+    await expect(page.locator(".pe-summary", { hasText: name })).toBeVisible();
+
+    const saved = page.getByRole("group", { name: `Editing ${name}` });
+    await saved.getByRole("button", { name: "Delete profile" }).click();
+    await page.screenshot({
+      path: join(shots, `profile-editor-delete-${s.name}.png`),
+      fullPage: true,
+    });
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+    await expect(page.getByText(`Deleted profile ${name}`)).toBeVisible();
+    await expect(page.locator(".pe-summary", { hasText: name })).toHaveCount(0);
+  });
+}
+
 async function openTitle(page: Page, query: string, name: RegExp) {
   await openApp(page);
   await page.getByRole("searchbox").pressSequentially(query, { delay: 60 });

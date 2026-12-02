@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { SettingsRefused, type Api } from "./api/client";
 import type { Setting, SettingsSaved } from "./api/types";
 import { IconLock, IconSearch } from "./icons";
@@ -9,7 +16,8 @@ import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
-import { useProfiles } from "./useProfiles";
+import { ProfileEditor } from "./ProfileEditor";
+import { useProfileList } from "./useProfiles";
 import "./settings.css";
 
 type Edit =
@@ -127,7 +135,8 @@ export function Settings({ api, onClose, onToast }: Props) {
   const refocus = useRef(false);
   const lock = useRef(false);
   const keep = useRef<HTMLButtonElement>(null);
-  const profiles = useProfiles(api);
+  const profiles = useProfileList(api);
+  const [profileDirty, setProfileDirty] = useState(false);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -147,7 +156,7 @@ export function Settings({ api, onClose, onToast }: Props) {
     return () => ctl.abort();
   }, [api, round]);
 
-  const dirty = list.some((s) => isDirty(s, edits[s.key]));
+  const dirty = profileDirty || list.some((s) => isDirty(s, edits[s.key]));
 
   const dirtyRef = useRef(false);
   const leaving = useRef(false);
@@ -273,6 +282,7 @@ export function Settings({ api, onClose, onToast }: Props) {
         return rest;
       });
       refocus.current = true;
+      if (g.id === "profiles") profiles.reload();
       const checks = summary(out.checks);
       onToast(`Saved ${g.title}.${checks.text && ` ${checks.text}`}`, {
         kind: checks.ok ? "ok" : "warn",
@@ -330,6 +340,7 @@ export function Settings({ api, onClose, onToast }: Props) {
     })
     .filter((x) => x.rows.length > 0);
   const unsaved = (g: Group) =>
+    (g.id === "profiles" && profileDirty) ||
     groupRows(g, list).some((s) => isDirty(s, edits[s.key]));
   const current = GROUPS.find((g) => g.id === active) ?? GROUPS[0];
 
@@ -450,11 +461,29 @@ export function Settings({ api, onClose, onToast }: Props) {
                 errors={errors}
                 error={groupErrors[group.id] ?? ""}
                 busy={busy}
-                profileNames={profiles?.profiles.map((p) => p.name) ?? []}
+                profileNames={
+                  profiles.list.status === "ok"
+                    ? profiles.list.profiles.profiles.map((p) => p.name)
+                    : []
+                }
                 onEdit={edit}
                 onSave={save}
                 onRevert={revert}
-              />
+              >
+                {group.id === "profiles" && !searching && (
+                  <ProfileEditor
+                    api={api}
+                    list={profiles.list}
+                    onProfiles={(p) =>
+                      profiles.setList({ status: "ok", profiles: p })
+                    }
+                    onReload={profiles.reload}
+                    onToast={onToast}
+                    onDirty={setProfileDirty}
+                    paused={asking}
+                  />
+                )}
+              </GroupBlock>
             ))}
         </div>
       </div>
@@ -476,6 +505,7 @@ function GroupBlock({
   onEdit,
   onSave,
   onRevert,
+  children,
 }: {
   group: Group;
   all: Setting[];
@@ -490,6 +520,7 @@ function GroupBlock({
   onEdit: (key: string, e: Edit | undefined) => void;
   onSave: (g: Group, rows: Setting[]) => void;
   onRevert: (s: Setting) => void;
+  children?: ReactNode;
 }) {
   const ownId = useId();
   const readOnly = "readOnly" in group;
@@ -544,6 +575,7 @@ function GroupBlock({
           )}
         </div>
       )}
+      {children}
     </section>
   );
 }

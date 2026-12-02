@@ -137,8 +137,21 @@ function fixture(): Setting[] {
   ];
 }
 
+const profile = (name: string) => ({
+  name,
+  qualities: ["WEBDL-1080p"],
+  reject: [],
+  prefer: [],
+  sizeLimits: { minMb: 0, maxMb: 0 },
+  audioLanguages: [],
+  subtitleLanguages: [],
+  source: "file",
+  isDefault: name === "default",
+  titles: 0,
+});
+
 const profiles = {
-  profiles: [{ name: "default" }, { name: "kids" }],
+  profiles: [profile("default"), profile("kids")],
   defaultMovieProfile: "default",
   defaultSeriesProfile: "default",
 };
