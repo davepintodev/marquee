@@ -7,6 +7,7 @@ test("hashes name the wall, the grid, Activity, Health or a title; anything else
   expect(parseRoute("#/grid")).toEqual({ name: "grid" });
   expect(parseRoute("#/activity")).toEqual({ name: "activity" });
   expect(parseRoute("#/health")).toEqual({ name: "health" });
+  expect(parseRoute("#/settings")).toEqual({ name: "settings" });
   expect(parseRoute("#/title/series-1408")).toEqual({
     name: "title",
     id: "series-1408",
@@ -25,6 +26,7 @@ test("a route's href parses back to the same route", () => {
     { name: "grid" },
     { name: "activity" },
     { name: "health" },
+    { name: "settings" },
     { name: "title", id: "movie-9" },
   ] as const) {
     expect(parseRoute(hrefOf(r))).toEqual(r);

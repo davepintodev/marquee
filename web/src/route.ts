@@ -6,12 +6,14 @@ export type Route =
   | { name: "grid" }
   | { name: "activity" }
   | { name: "health" }
+  | { name: "settings" }
   | { name: "title"; id: string };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
   if (hash === "#/activity") return { name: "activity" };
   if (hash === "#/health") return { name: "health" };
+  if (hash === "#/settings") return { name: "settings" };
   const m = /^#\/title\/((?:movie|series)-\d+)$/.exec(hash);
   if (m) return { name: "title", id: m[1] };
   return { name: "wall" };
@@ -25,11 +27,20 @@ export function hrefOf(r: Route) {
       return "#/activity";
     case "health":
       return "#/health";
+    case "settings":
+      return "#/settings";
     case "title":
       return `#/title/${r.id}`;
     case "wall":
       return "#/";
   }
+}
+
+let leaveGuard: (() => boolean) | null = null;
+
+// While set, a history step off the screen is undone when the guard answers true (it is holding the screen to ask first).
+export function guardLeaving(guard: (() => boolean) | null) {
+  leaveGuard = guard;
 }
 
 export function useRoute() {
@@ -39,6 +50,15 @@ export function useRoute() {
     const on = () => {
       const next = parseRoute(window.location.hash);
       const prev = shown.current;
+      if (next.name !== prev.name && leaveGuard?.()) {
+        // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
+        window.history.pushState(
+          { marquee: "page", from: "grid" },
+          "",
+          hrefOf(prev),
+        );
+        return;
+      }
       shown.current = next;
       morphRoute(prev, next, () => setRoute(next));
     };

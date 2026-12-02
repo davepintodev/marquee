@@ -27,6 +27,10 @@ export interface DownloadQueue {
 export type HistoryEntry = Schemas["HistoryEntry"];
 export type ProgressEvent = Schemas["ProgressEvent"];
 export type Health = Schemas["Health"];
+export type Setting = Schemas["Setting"];
+export type SettingFailure = Schemas["SettingFailure"];
+export type SettingsPatch = Schemas["SettingsPatch"];
+export type SettingsSaved = Schemas["SettingsSaved"];
 export type LibraryRescan = Schemas["LibraryRescan"];
 export type Episode = Schemas["Episode"];
 export type Season = Schemas["Season"];

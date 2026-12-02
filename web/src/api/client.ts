@@ -12,6 +12,10 @@ import type {
   ProgressEvent,
   Profiles,
   Releases,
+  Setting,
+  SettingFailure,
+  SettingsPatch,
+  SettingsSaved,
   Title,
   TitleAbout,
   TitleEvent,
@@ -26,6 +30,16 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
     this.status = status;
+  }
+}
+
+// A save marquee refused: nothing was stored, and `failures` names each setting and why.
+export class SettingsRefused extends ApiError {
+  readonly failures: SettingFailure[];
+  constructor(message: string, failures: SettingFailure[]) {
+    super(message, 400);
+    this.name = "SettingsRefused";
+    this.failures = failures;
   }
 }
 
@@ -133,6 +147,12 @@ export interface Api {
   // Returns the function that closes the stream. Without EventSource (a test, an old browser) nothing is delivered.
   events(on: (e: LiveEvent) => void): () => void;
   health(signal?: AbortSignal): Promise<Health>;
+  settings(signal?: AbortSignal): Promise<Setting[]>;
+  // The patch holds only what changed: a value saves it, "" clears an optional setting, null reverts it. Throws SettingsRefused on a 400.
+  saveSettings(
+    patch: SettingsPatch,
+    signal?: AbortSignal,
+  ): Promise<SettingsSaved>;
   imageUrl(path: string): string;
 }
 
@@ -614,6 +634,35 @@ export function createApi({
           isCount(d.libraryTotals?.movies) &&
           isCount(d.libraryTotals?.episodes),
       );
+    },
+    async settings(signal) {
+      const data = await call(
+        () => client.GET("/api/settings", { signal }),
+        (d) => Array.isArray(d.settings),
+      );
+      return data.settings;
+    },
+    async saveSettings(patch, signal) {
+      let failures: SettingFailure[] = [];
+      try {
+        return await call(
+          async () => {
+            const res = await client.PATCH("/api/settings", {
+              body: patch,
+              signal,
+            });
+            if (res.response.status === 400)
+              failures =
+                (res.error as { failures?: SettingFailure[] })?.failures ?? [];
+            return res;
+          },
+          (d) => Array.isArray(d.settings) && Array.isArray(d.checks),
+        );
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 400)
+          throw new SettingsRefused(e.message, failures);
+        throw e;
+      }
     },
     imageUrl: (path) => base + path,
   };

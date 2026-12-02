@@ -346,7 +346,7 @@ test("every control on the front and in the app is reachable by keyboard", async
 
   await openApp(page);
   const inApp = new Set<string>();
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Tab");
     inApp.add(
       await page.evaluate(
@@ -360,6 +360,7 @@ test("every control on the front and in the app is reachable by keyboard", async
   for (const want of [
     "Activity",
     "Health",
+    "Settings",
     "Library",
     "Trending",
     "Downloading",
@@ -482,8 +483,8 @@ for (const s of screens.slice(0, 2)) {
       0,
     );
     const tabs = page.getByRole("group", { name: "Filter the library" });
-    const health = await page
-      .locator(".nav-link", { hasText: "Health" })
+    const lastLink = await page
+      .locator(".nav-link", { hasText: "Settings" })
       .boundingBox();
     const box = await legend.boundingBox();
     const row = await tabs.boundingBox();
@@ -496,8 +497,8 @@ for (const s of screens.slice(0, 2)) {
       "right edge stays on screen",
     ).toBeLessThanOrEqual(s.width);
     expect(
-      Math.abs(box!.x + box!.width - (health!.x + health!.width)),
-      "under Health",
+      Math.abs(box!.x + box!.width - (lastLink!.x + lastLink!.width)),
+      "under the last link",
     ).toBeLessThanOrEqual(16);
     expect(
       await tabs.evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -1275,6 +1276,85 @@ for (const s of screens.slice(0, 2)) {
 
     await page.goto("/health");
     await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
+  });
+}
+
+for (const s of screens.slice(0, 2)) {
+  test(`the Settings page shows its five groups, locks, saves with a toast and has no sideways scroll on ${s.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await openApp(page);
+    await page.locator(".nav-link", { hasText: "Settings" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
+    const rail = page.getByRole("navigation", { name: "Settings sections" });
+    for (const name of [
+      "Sources",
+      "Library",
+      "Integrations",
+      "Downloads",
+      "Profiles",
+    ]) {
+      await rail.getByRole("button", { name }).click();
+      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    }
+    await rail.getByRole("button", { name: "Sources" }).click();
+    await expect(page.getByText("Locked by MARQUEE_TMDB_KEY")).toBeVisible();
+    await page.waitForTimeout(400);
+
+    const overflow = await page.evaluate(() => {
+      const layer = document.querySelector(".page-layer")!;
+      return layer.scrollWidth - layer.clientWidth;
+    });
+    expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: join(shots, `settings-page-${s.name}.png`),
+      fullPage: true,
+    });
+
+    await page.getByRole("textbox", { name: "Search settings" }).fill("rescan");
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Downloads" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: join(shots, `settings-search-${s.name}.png`),
+    });
+    await page.getByRole("textbox", { name: "Search settings" }).fill("");
+    await rail.getByRole("button", { name: "Downloads" }).click();
+
+    const rescan = page.getByRole("textbox", { name: "Rescan interval" });
+    await rescan.fill(s.name === "phone" ? "10m" : "20m");
+    await page.getByRole("button", { name: "Save Downloads" }).click();
+    await expect(page.getByText(/Saved Downloads/)).toBeVisible();
+    await expect(
+      page.locator(".sg-row", { hasText: "Rescan interval" }),
+    ).toContainText("Saved");
+    await page.screenshot({
+      path: join(shots, `settings-saved-${s.name}.png`),
+    });
+
+    await rescan.fill("soon");
+    await page.getByRole("button", { name: "Save Downloads" }).click();
+    await expect(
+      page
+        .locator(".sg-row", { hasText: "Rescan interval" })
+        .locator(".sg-err"),
+    ).toBeVisible();
+    await page.screenshot({
+      path: join(shots, `settings-error-${s.name}.png`),
+    });
+
+    await page.getByRole("button", { name: "Revert Rescan interval" }).click();
+    await expect(
+      page.locator(".sg-row", { hasText: "Rescan interval" }),
+    ).toContainText("Config file");
+    await rescan.fill("5m");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("searchbox")).toBeVisible();
   });
 }
 

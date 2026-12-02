@@ -1,0 +1,742 @@
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { SettingsRefused, type Api } from "./api/client";
+import type { Setting, SettingsSaved } from "./api/types";
+import { IconLock, IconSearch } from "./icons";
+import { Page } from "./Page";
+import { guardLeaving } from "./route";
+import { DESCRIPTIONS, envName } from "./settingsInfo";
+import { Say, Sk } from "./Skeleton";
+import { ErrorState } from "./State";
+import type { ToastRaise } from "./Toast";
+import { useEscape } from "./useEscape";
+import { useProfiles } from "./useProfiles";
+import "./settings.css";
+
+type Edit =
+  | { kind: "value"; value: string }
+  | { kind: "replace"; value: string }
+  | { kind: "clear" };
+
+const GROUPS = [
+  { id: "sources", title: "Sources", api: ["sources"] },
+  { id: "library", title: "Library", api: ["paths", "server"], readOnly: true },
+  {
+    id: "integrations",
+    title: "Integrations",
+    api: ["media_server", "subtitles"],
+  },
+  { id: "downloads", title: "Downloads", api: ["torbox", "schedule"] },
+  { id: "profiles", title: "Profiles", api: ["profiles"] },
+] as const;
+
+type Group = (typeof GROUPS)[number];
+
+const SOURCE_WORD = {
+  env: "Environment",
+  saved: "Saved",
+  file: "Config file",
+  default: "Default",
+} as const;
+
+const groupRows = (g: Group, list: Setting[]) =>
+  list
+    .filter((s) => (g.api as readonly string[]).includes(s.group))
+    .sort(
+      (a, b) =>
+        g.api.indexOf(a.group as never) - g.api.indexOf(b.group as never),
+    );
+
+function matches(s: Setting, needle: string) {
+  const hay = [s.label, DESCRIPTIONS[s.key] ?? "", s.key, envName(s.key)];
+  return hay.some((h) => h.toLowerCase().includes(needle));
+}
+
+const original = (s: Setting) => (s.value == null ? "" : String(s.value));
+
+function sameEdit(a: Edit | undefined, b: Edit | undefined) {
+  if (!a || !b) return a === b;
+  return (
+    a.kind === b.kind &&
+    (a.kind === "clear" || a.value === (b as typeof a).value)
+  );
+}
+
+function isDirty(s: Setting, e: Edit | undefined) {
+  if (!e) return false;
+  if (e.kind === "clear") return true;
+  if (e.kind === "replace") return e.value.trim() !== "";
+  return e.value !== original(s);
+}
+
+// A number that is not one is sent as typed, so marquee refuses it in words; JSON would turn NaN into null, which reverts.
+function toPatch(s: Setting, e: Edit): string | number | boolean {
+  if (e.kind === "clear") return "";
+  const text = e.value.trim();
+  if (e.kind === "replace") return text;
+  if (s.type === "boolean") return text === "true";
+  if (s.type === "integer" && text !== "" && Number.isFinite(Number(text)))
+    return Number(text);
+  return text;
+}
+
+function shownValue(s: Setting) {
+  if (s.secret) return s.set ? "Set" : "Not set";
+  if (s.value == null || s.value === "") return "Not set";
+  if (s.type === "boolean") return s.value === true ? "On" : "Off";
+  return String(s.value);
+}
+
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function summary(checks: SettingsSaved["checks"]) {
+  const words = checks.map((c) =>
+    c.status === "ok"
+      ? `${c.name} check passed.`
+      : `${c.name} check failed: ${c.message}`,
+  );
+  return {
+    text: words.join(" "),
+    ok: checks.every((c) => c.status === "ok"),
+  };
+}
+
+interface Props {
+  api: Api;
+  onClose: () => void;
+  onToast: ToastRaise;
+}
+
+type Load =
+  | { status: "loading" }
+  | { status: "ok" }
+  | { status: "error"; message: string };
+
+export function Settings({ api, onClose, onToast }: Props) {
+  const [list, setList] = useState<Setting[]>([]);
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [round, setRound] = useState(0);
+  const [edits, setEdits] = useState<Record<string, Edit>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [groupErrors, setGroupErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [active, setActive] = useState<Group["id"]>("sources");
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  const lock = useRef(false);
+  const keep = useRef<HTMLButtonElement>(null);
+  const profiles = useProfiles(api);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    api.settings(ctl.signal).then(
+      (s) => {
+        if (ctl.signal.aborted) return;
+        setList(s);
+        setLoad({ status: "ok" });
+      },
+      (e) =>
+        !ctl.signal.aborted &&
+        setLoad({
+          status: "error",
+          message: e instanceof Error ? e.message : "Something went wrong.",
+        }),
+    );
+    return () => ctl.abort();
+  }, [api, round]);
+
+  const dirty = list.some((s) => isDirty(s, edits[s.key]));
+
+  const dirtyRef = useRef(false);
+  const leaving = useRef(false);
+  const before = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  const ask = useCallback(() => {
+    before.current = document.activeElement as HTMLElement | null;
+    setAsking(true);
+  }, []);
+  const keepEditing = useCallback(() => {
+    setAsking(false);
+    before.current?.focus();
+  }, []);
+  const leave = useCallback(() => {
+    leaving.current = true;
+    onClose();
+  }, [onClose]);
+  const requestClose = useCallback(() => {
+    if (asking) keepEditing();
+    else if (query !== "") {
+      setQuery("");
+      search.current?.focus();
+    } else if (dirty) ask();
+    else leave();
+  }, [asking, query, dirty, ask, keepEditing, leave]);
+  useEscape(true, requestClose);
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+  }, [asking]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (
+        t instanceof HTMLElement &&
+        (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+      )
+        return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    guardLeaving(() => {
+      if (leaving.current || !dirtyRef.current) return false;
+      ask();
+      return true;
+    });
+    return () => guardLeaving(null);
+  }, [ask]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const a = document.activeElement;
+    if (!a || a === document.body) pane.current?.focus();
+  });
+
+  const edit = (key: string, e: Edit | undefined) =>
+    setEdits((all) => {
+      const rest = { ...all };
+      if (e) rest[key] = e;
+      else delete rest[key];
+      return rest;
+    });
+  const forget = (keys: string[]) => {
+    setEdits((all) => {
+      const rest = { ...all };
+      keys.forEach((k) => delete rest[k]);
+      return rest;
+    });
+    setErrors((all) => {
+      const rest = { ...all };
+      keys.forEach((k) => delete rest[k]);
+      return rest;
+    });
+  };
+
+  const fail = (e: unknown) =>
+    onToast(e instanceof Error ? e.message : "Something went wrong.", {
+      kind: "error",
+    });
+
+  async function save(g: Group, rows: Setting[]) {
+    if (lock.current) return;
+    const changed = rows.filter((s) => isDirty(s, edits[s.key]));
+    if (changed.length === 0) return;
+    lock.current = true;
+    setBusy(g.id);
+    setGroupErrors((all) => ({ ...all, [g.id]: "" }));
+    setErrors((all) => {
+      const rest = { ...all };
+      rows.forEach((s) => delete rest[s.key]);
+      return rest;
+    });
+    try {
+      const out = await api.saveSettings(
+        Object.fromEntries(
+          changed.map((s) => [s.key, toPatch(s, edits[s.key])]),
+        ),
+      );
+      setList(out.settings);
+      const sent = Object.fromEntries(
+        changed.map((s) => [s.key, edits[s.key]]),
+      );
+      setEdits((all) => {
+        const rest = { ...all };
+        for (const [k, e] of Object.entries(sent))
+          if (sameEdit(all[k], e)) delete rest[k];
+        return rest;
+      });
+      refocus.current = true;
+      const checks = summary(out.checks);
+      onToast(`Saved ${g.title}.${checks.text && ` ${checks.text}`}`, {
+        kind: checks.ok ? "ok" : "warn",
+      });
+    } catch (e) {
+      if (e instanceof SettingsRefused) {
+        const keys = new Set(rows.map((s) => s.key));
+        const mine = e.failures.filter((f) => keys.has(f.key));
+        setErrors((all) => ({
+          ...all,
+          ...Object.fromEntries(mine.map((f) => [f.key, sentence(f.message)])),
+        }));
+        if (mine.length === 0 || mine.length < e.failures.length)
+          setGroupErrors((all) => ({ ...all, [g.id]: sentence(e.message) }));
+      } else fail(e);
+    } finally {
+      lock.current = false;
+      setBusy(null);
+    }
+  }
+
+  async function revert(s: Setting) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(s.key);
+    try {
+      const out = await api.saveSettings({ [s.key]: null });
+      setList(out.settings);
+      forget([s.key]);
+      const now = out.settings.find((x) => x.key === s.key);
+      const checks = summary(out.checks);
+      onToast(
+        `Reverted ${s.label} to the ${now ? SOURCE_WORD[now.source].toLowerCase() : "default"}.${checks.text && ` ${checks.text}`}`,
+        { kind: checks.ok ? "ok" : "warn" },
+      );
+    } catch (e) {
+      fail(e);
+    } finally {
+      lock.current = false;
+      setBusy(null);
+    }
+  }
+
+  const needle = query.trim().toLowerCase();
+  const searching = needle !== "";
+  const crumbId = useId();
+  const shown = GROUPS.filter((g) => searching || g.id === active)
+    .map((g) => {
+      const all = groupRows(g, list);
+      return {
+        group: g,
+        all,
+        rows: searching ? all.filter((s) => matches(s, needle)) : all,
+      };
+    })
+    .filter((x) => x.rows.length > 0);
+  const unsaved = (g: Group) =>
+    groupRows(g, list).some((s) => isDirty(s, edits[s.key]));
+  const current = GROUPS.find((g) => g.id === active) ?? GROUPS[0];
+
+  return (
+    <Page
+      heading="Settings"
+      onClose={requestClose}
+      className="page-board page-settings"
+      crumb={
+        <>
+          <span className="sg-sep" aria-hidden="true">
+            /
+          </span>
+          <h2 id={crumbId} className="sg-crumb">
+            {searching ? "Search results" : current.title}
+          </h2>
+        </>
+      }
+    >
+      <div className="sg-rail">
+        <label className="sg-search">
+          <IconSearch />
+          <input
+            ref={search}
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            aria-label="Search settings"
+            placeholder="Search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <nav className="sg-nav" aria-label="Settings sections">
+          {GROUPS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className="sg-tab"
+              aria-current={!searching && g.id === active ? "page" : undefined}
+              onClick={() => {
+                setActive(g.id);
+                setQuery("");
+              }}
+            >
+              {g.title}
+              {unsaved(g) && (
+                <>
+                  <i className="sg-dot" aria-hidden="true" />
+                  <span className="sg-sr">, unsaved changes</span>
+                </>
+              )}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div ref={pane} className="sg-pane" tabIndex={-1}>
+        {asking && (
+          <div className="sg-ask" role="alertdialog" aria-labelledby="sg-ask-q">
+            <p id="sg-ask-q">Discard unsaved changes?</p>
+            <button
+              ref={keep}
+              type="button"
+              className="bd-act"
+              onClick={keepEditing}
+            >
+              Keep editing
+            </button>
+            <button type="button" className="bd-act sg-danger" onClick={leave}>
+              Discard
+            </button>
+          </div>
+        )}
+        <div className="sg-body" aria-busy={load.status === "loading"}>
+          {load.status === "loading" && (
+            <>
+              <Say>Loading settings</Say>
+              <div aria-hidden="true">
+                <Sk shape="line" width={160} />
+                <Sk shape="row" />
+                <Sk shape="row" />
+              </div>
+            </>
+          )}
+          {load.status === "error" && (
+            <ErrorState
+              fit="page"
+              action={{
+                label: "Try again",
+                onClick: () => {
+                  setLoad({ status: "loading" });
+                  setRound((n) => n + 1);
+                },
+              }}
+            >
+              {load.message}
+            </ErrorState>
+          )}
+          {load.status === "ok" && searching && shown.length === 0 && (
+            <p className="sg-empty" role="status">
+              No setting matches “{query.trim()}”.
+            </p>
+          )}
+          {load.status === "ok" &&
+            shown.map(({ group, all, rows }) => (
+              <GroupBlock
+                key={group.id}
+                group={group}
+                all={all}
+                rows={rows}
+                titled={searching}
+                labelledBy={crumbId}
+                edits={edits}
+                errors={errors}
+                error={groupErrors[group.id] ?? ""}
+                busy={busy}
+                profileNames={profiles?.profiles.map((p) => p.name) ?? []}
+                onEdit={edit}
+                onSave={save}
+                onRevert={revert}
+              />
+            ))}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function GroupBlock({
+  group,
+  all,
+  rows,
+  titled,
+  labelledBy,
+  edits,
+  errors,
+  error,
+  busy,
+  profileNames,
+  onEdit,
+  onSave,
+  onRevert,
+}: {
+  group: Group;
+  all: Setting[];
+  rows: Setting[];
+  titled: boolean;
+  labelledBy: string;
+  edits: Record<string, Edit>;
+  errors: Record<string, string>;
+  error: string;
+  busy: string | null;
+  profileNames: string[];
+  onEdit: (key: string, e: Edit | undefined) => void;
+  onSave: (g: Group, rows: Setting[]) => void;
+  onRevert: (s: Setting) => void;
+}) {
+  const ownId = useId();
+  const readOnly = "readOnly" in group;
+  const changed = all.some((s) => isDirty(s, edits[s.key]));
+  const saving = busy === group.id;
+  return (
+    <section className="sg-group" aria-labelledby={titled ? ownId : labelledBy}>
+      {titled && (
+        <h3 id={ownId} className="sg-group-name">
+          {group.title}
+        </h3>
+      )}
+      {readOnly && !titled && (
+        <p className="sg-note">
+          Set outside marquee, in the container’s volumes and environment.
+        </p>
+      )}
+      <ul className="sg-rows">
+        {rows.map((s) => (
+          <Row
+            key={s.key}
+            setting={s}
+            readOnly={readOnly}
+            edit={edits[s.key]}
+            error={errors[s.key]}
+            busy={busy !== null}
+            profileNames={profileNames}
+            onEdit={(e) => onEdit(s.key, e)}
+            onRevert={() => onRevert(s)}
+          />
+        ))}
+      </ul>
+      {!readOnly && (changed || saving || error) && (
+        <div className="sg-foot" data-pinned={!titled}>
+          <button
+            type="button"
+            className="sg-save"
+            aria-label={`Save ${group.title}`}
+            aria-disabled={!changed || busy !== null}
+            onClick={() => {
+              if (changed && busy === null) onSave(group, all);
+            }}
+          >
+            {saving ? "Saving" : "Save"}
+          </button>
+          {error ? (
+            <p className="sg-err" role="alert">
+              {error}
+            </p>
+          ) : (
+            <p className="sg-hint">Unsaved changes</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Row({
+  setting: s,
+  readOnly,
+  edit,
+  error,
+  busy,
+  profileNames,
+  onEdit,
+  onRevert,
+}: {
+  setting: Setting;
+  readOnly: boolean;
+  edit: Edit | undefined;
+  error: string | undefined;
+  busy: boolean;
+  profileNames: string[];
+  onEdit: (e: Edit | undefined) => void;
+  onRevert: () => void;
+}) {
+  const id = useId();
+  const errId = `${id}-err`;
+  const descId = `${id}-desc`;
+  const info = DESCRIPTIONS[s.key];
+  const editable = s.editable && !readOnly;
+  const fieldProps = {
+    id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby":
+      [info && descId, error && errId].filter(Boolean).join(" ") || undefined,
+  };
+  const value = edit?.kind === "value" ? edit.value : original(s);
+
+  let control;
+  if (!editable) {
+    control = <span className="sg-val">{shownValue(s)}</span>;
+  } else if (s.secret) {
+    if (edit?.kind === "replace")
+      control = (
+        <span className="sg-inline">
+          <input
+            {...fieldProps}
+            className="sg-input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+            value={edit.value}
+            onChange={(e) => onEdit({ kind: "replace", value: e.target.value })}
+          />
+          <button
+            type="button"
+            className="bd-act"
+            onClick={() => onEdit(undefined)}
+          >
+            Cancel
+          </button>
+        </span>
+      );
+    else if (edit?.kind === "clear")
+      control = (
+        <span className="sg-inline">
+          <span className="sg-val">Will be cleared on save</span>
+          <button
+            type="button"
+            className="bd-act"
+            aria-label={`Undo clearing ${s.label}`}
+            onClick={() => onEdit(undefined)}
+          >
+            Undo
+          </button>
+        </span>
+      );
+    else
+      control = (
+        <span className="sg-inline">
+          <span className="sg-val">{shownValue(s)}</span>
+          <button
+            type="button"
+            className="bd-act"
+            aria-label={`${s.set ? "Replace" : "Set"} ${s.label}`}
+            onClick={() => onEdit({ kind: "replace", value: "" })}
+          >
+            {s.set ? "Replace" : "Set"}
+          </button>
+          {s.clearable && s.set && (
+            <button
+              type="button"
+              className="bd-act"
+              aria-label={`Clear ${s.label}`}
+              onClick={() => onEdit({ kind: "clear" })}
+            >
+              Clear
+            </button>
+          )}
+        </span>
+      );
+  } else if (s.type === "boolean") {
+    control = (
+      <span className="sg-switch">
+        <input
+          {...fieldProps}
+          type="checkbox"
+          checked={value === "true"}
+          onChange={(e) =>
+            onEdit({ kind: "value", value: String(e.target.checked) })
+          }
+        />
+      </span>
+    );
+  } else if (s.type === "profile") {
+    const names = profileNames.includes(value)
+      ? profileNames
+      : [value, ...profileNames];
+    control = (
+      <select
+        {...fieldProps}
+        className="sg-input"
+        value={value}
+        onChange={(e) => onEdit({ kind: "value", value: e.target.value })}
+      >
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    );
+  } else {
+    control = (
+      <input
+        {...fieldProps}
+        className="sg-input"
+        type="text"
+        inputMode={s.type === "integer" ? "numeric" : undefined}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onEdit({ kind: "value", value: e.target.value })}
+      />
+    );
+  }
+
+  const hasControl = editable && (!s.secret || edit?.kind === "replace");
+
+  return (
+    <li className="sg-row" data-source={s.source}>
+      <div className="sg-text">
+        {hasControl ? (
+          <label className="sg-label" htmlFor={id}>
+            {s.label}
+          </label>
+        ) : (
+          <span className="sg-label">{s.label}</span>
+        )}
+        {info && (
+          <p id={descId} className="sg-desc">
+            {info}
+          </p>
+        )}
+        <div className="sg-meta">
+          {s.source === "env" ? (
+            <span className="sg-lock">
+              <IconLock />
+              Locked by {s.envVar}
+            </span>
+          ) : (
+            <span className="sg-src">{SOURCE_WORD[s.source]}</span>
+          )}
+          {readOnly && <span className="sg-ro">Read only</span>}
+          {editable && s.source === "saved" && (
+            <button
+              type="button"
+              className="sg-revert"
+              aria-label={`Revert ${s.label}`}
+              aria-disabled={busy}
+              onClick={() => !busy && onRevert()}
+            >
+              Revert
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="sg-ctl">{control}</div>
+      {error && (
+        <p id={errId} className="sg-err">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}

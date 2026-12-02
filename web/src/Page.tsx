@@ -6,9 +6,17 @@ interface Props {
   children: ReactNode;
   wide?: boolean;
   className?: string;
+  crumb?: ReactNode;
 }
 
-export function Page({ heading, onClose, children, wide, className }: Props) {
+export function Page({
+  heading,
+  onClose,
+  children,
+  wide,
+  className,
+  crumb,
+}: Props) {
   const id = useId();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), []);
@@ -31,9 +39,18 @@ export function Page({ heading, onClose, children, wide, className }: Props) {
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <h1 id={id} className="page-title">
-          {heading}
-        </h1>
+        {crumb ? (
+          <div className="page-head">
+            <h1 id={id} className="page-title">
+              {heading}
+            </h1>
+            {crumb}
+          </div>
+        ) : (
+          <h1 id={id} className="page-title">
+            {heading}
+          </h1>
+        )}
         {children}
       </main>
     </div>
