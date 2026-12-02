@@ -160,12 +160,14 @@ button {
 
 .mark {
   grid-area: mark;
-  font-size: var(--text-lg);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: inherit;
-  text-decoration: none;
+  display: flex;
   justify-self: start;
+}
+
+.mark img {
+  display: block;
+  height: 18px;
+  width: auto;
 }
 
 .nav {

@@ -401,7 +401,7 @@ export function App({
           }
         >
           <a className="mark" href="#/" onClick={home}>
-            marquee
+            <img src="/wordmark.svg" alt="marquee" width="135" height="18" />
           </a>
           <div className="search">
             <svg className="search-icon" viewBox="0 0 24 24" aria-hidden="true">
