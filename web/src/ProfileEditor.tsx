@@ -134,6 +134,7 @@ export function ProfileEditor({
   const title = useRef<HTMLHeadingElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const raised = useRef<() => HTMLElement | null | undefined>(undefined);
   const lock = useRef(false);
   const settle = useRef<"title" | "invalid" | null>(null);
 
@@ -184,12 +185,30 @@ export function ProfileEditor({
 
   const request = (target: Target | null, from?: HTMLElement | null) => {
     if (dirty) {
-      setAsking({ kind: "discard", then: target });
+      ask({ kind: "discard", then: target });
       return;
     }
     if (from !== undefined) opener.current = from;
     show(target);
     if (target === null) restoreFocus();
+  };
+
+  const ask = (a: NonNullable<Asking>) => {
+    const was = document.activeElement as HTMLElement | null;
+    raised.current = () => {
+      if (a.kind === "delete")
+        return panel.current?.querySelector<HTMLElement>(
+          '[aria-label="Delete profile"]',
+        );
+      return was?.isConnected && was !== document.body ? was : title.current;
+    };
+    setAsking(a);
+  };
+
+  const keepEditing = () => {
+    setAsking(null);
+    const back = raised.current;
+    requestAnimationFrame(() => (back?.() ?? title.current)?.focus());
   };
 
   const restoreFocus = () =>
@@ -204,8 +223,8 @@ export function ProfileEditor({
   };
 
   useEscape(editing && !paused, () => {
-    if (asking) setAsking(null);
-    else if (dirty) setAsking({ kind: "discard", then: null });
+    if (asking) keepEditing();
+    else if (dirty) ask({ kind: "discard", then: null });
     else request(null);
   });
 
@@ -433,7 +452,7 @@ export function ProfileEditor({
                   question="Discard unsaved changes?"
                   keep="Keep editing"
                   confirm="Discard"
-                  onKeep={() => setAsking(null)}
+                  onKeep={keepEditing}
                   onConfirm={() => discard(asking.then)}
                 />
               )}
@@ -602,8 +621,8 @@ export function ProfileEditor({
                   all={profiles}
                   asking={asking?.kind === "delete"}
                   busy={busy === "delete"}
-                  onAsk={() => setAsking({ kind: "delete" })}
-                  onKeep={() => setAsking(null)}
+                  onAsk={() => ask({ kind: "delete" })}
+                  onKeep={keepEditing}
                   onConfirm={() => void remove(current)}
                 />
               )}

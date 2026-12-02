@@ -335,12 +335,19 @@ test("Delete is disabled with the reason for a profile in use or set as a defaul
 test("an unused saved profile is deleted after confirming", async () => {
   const svc = await open();
   const ed = await edit("spare");
-  fireEvent.click(within(ed).getByRole("button", { name: "Delete profile" }));
+  const del = within(ed).getByRole("button", { name: "Delete profile" });
+  del.focus();
+  fireEvent.click(del);
   const ask = await screen.findByRole("alertdialog");
   expect(ask.textContent).toContain("Delete spare?");
   expect(svc.state.writes).toEqual([]);
   fireEvent.click(within(ask).getByRole("button", { name: "Keep it" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      within(ed).getByRole("button", { name: "Delete profile" }),
+    ),
+  );
 
   fireEvent.click(within(ed).getByRole("button", { name: "Delete profile" }));
   fireEvent.click(
@@ -404,11 +411,14 @@ test("closing the editor with unsaved edits asks whether to discard them", async
   fireEvent.change(within(ed).getByLabelText("Largest size (MB)"), {
     target: { value: "1" },
   });
-  fireEvent.click(within(ed).getByRole("button", { name: "Close editor" }));
+  const close = within(ed).getByRole("button", { name: "Close editor" });
+  close.focus();
+  fireEvent.click(close);
   const ask = await screen.findByRole("alertdialog");
   expect(ask.textContent).toContain("Discard unsaved changes?");
   fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(close));
   expect(
     (within(ed).getByLabelText("Largest size (MB)") as HTMLInputElement).value,
   ).toBe("1");
@@ -471,4 +481,73 @@ test("every control of the editor is a labelled button or field", async () => {
     ).not.toBe("");
   const first = within(ed).getByRole("button", { name: "Move WEBDL-1080p up" });
   expect(first.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("Esc on the discard prompt keeps editing and puts focus back where it was", async () => {
+  await open();
+  const ed = await edit("spare");
+  const field = within(ed).getByLabelText("Smallest size (MB)");
+  fireEvent.change(field, { target: { value: "7" } });
+  (field as HTMLInputElement).focus();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await screen.findByRole("alertdialog");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(field));
+});
+
+test("switching section with unsaved profile edits asks first, and keeps them on Keep editing", async () => {
+  await open();
+  const ed = await edit("spare");
+  fireEvent.change(within(ed).getByLabelText("Smallest size (MB)"), {
+    target: { value: "7" },
+  });
+  const tab = screen.getByRole("button", { name: /^Downloads/ });
+  tab.focus();
+  fireEvent.click(tab);
+  const ask = await screen.findByRole("alertdialog");
+  expect(ask.textContent).toContain("Discard unsaved changes?");
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Profiles" }),
+  ).toBeTruthy();
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+  expect(
+    (
+      within(
+        screen.getByRole("group", { name: "Editing spare" }),
+      ).getByLabelText("Smallest size (MB)") as HTMLInputElement
+    ).value,
+  ).toBe("7");
+  await waitFor(() => expect(document.activeElement).toBe(tab));
+
+  fireEvent.click(tab);
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Discard",
+    }),
+  );
+  await screen.findByRole("heading", { level: 2, name: "Downloads" });
+  expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /unsaved changes/ })).toBeNull();
+});
+
+test("searching with unsaved profile edits asks first", async () => {
+  await open();
+  const ed = await edit("spare");
+  fireEvent.change(within(ed).getByLabelText("Smallest size (MB)"), {
+    target: { value: "7" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Search settings" }), {
+    target: { value: "r" },
+  });
+  const ask = await screen.findByRole("alertdialog");
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: "Search settings",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("");
+  expect(screen.getByRole("group", { name: "Editing spare" })).toBeTruthy();
 });

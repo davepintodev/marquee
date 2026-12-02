@@ -1379,10 +1379,14 @@ for (const s of screens.slice(0, 2)) {
     const qualities = editor.getByRole("list", {
       name: "Qualities, best first",
     });
-    const first = await qualities
-      .getByRole("listitem")
-      .first()
-      .getAttribute("data-value");
+    const rows = qualities.getByRole("listitem");
+    const before = await rows.evaluateAll((li) =>
+      li.slice(0, 3).map((x) => x.getAttribute("data-value")),
+    );
+    await rows.nth(0).dragTo(rows.nth(2));
+    await expect(rows.nth(2)).toHaveAttribute("data-value", before[0]!);
+    await expect(rows.nth(0)).toHaveAttribute("data-value", before[1]!);
+    const first = await rows.first().getAttribute("data-value");
     await qualities.getByRole("button", { name: `Move ${first} down` }).click();
     await expect(
       qualities.getByRole("button", { name: `Move ${first} down` }),

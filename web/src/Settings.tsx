@@ -165,11 +165,14 @@ export function Settings({ api, onClose, onToast }: Props) {
     dirtyRef.current = dirty;
   }, [dirty]);
 
-  const ask = useCallback(() => {
+  const then = useRef<(() => void) | null>(null);
+  const ask = useCallback((proceed?: () => void) => {
     before.current = document.activeElement as HTMLElement | null;
+    then.current = proceed ?? null;
     setAsking(true);
   }, []);
   const keepEditing = useCallback(() => {
+    then.current = null;
     setAsking(false);
     before.current?.focus();
   }, []);
@@ -177,6 +180,14 @@ export function Settings({ api, onClose, onToast }: Props) {
     leaving.current = true;
     onClose();
   }, [onClose]);
+  const discard = () => {
+    const proceed = then.current;
+    if (!proceed) return leave();
+    then.current = null;
+    setAsking(false);
+    proceed();
+    before.current?.focus();
+  };
   const requestClose = useCallback(() => {
     if (asking) keepEditing();
     else if (query !== "") {
@@ -374,7 +385,11 @@ export function Settings({ api, onClose, onToast }: Props) {
             autoCapitalize="off"
             spellCheck={false}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (profileDirty && v.trim() !== "") ask(() => setQuery(v));
+              else setQuery(v);
+            }}
           />
           <kbd aria-hidden="true">/</kbd>
         </label>
@@ -386,8 +401,12 @@ export function Settings({ api, onClose, onToast }: Props) {
               className="sg-tab"
               aria-current={!searching && g.id === active ? "page" : undefined}
               onClick={() => {
-                setActive(g.id);
-                setQuery("");
+                const go = () => {
+                  setActive(g.id);
+                  setQuery("");
+                };
+                if (profileDirty && g.id !== active) ask(go);
+                else go();
               }}
             >
               {g.title}
@@ -413,7 +432,11 @@ export function Settings({ api, onClose, onToast }: Props) {
             >
               Keep editing
             </button>
-            <button type="button" className="bd-act sg-danger" onClick={leave}>
+            <button
+              type="button"
+              className="bd-act sg-danger"
+              onClick={discard}
+            >
               Discard
             </button>
           </div>
