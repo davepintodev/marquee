@@ -46,20 +46,18 @@ export function guardLeaving(guard: (() => boolean) | null) {
 export function useRoute() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const shown = useRef(route);
+  const shownState = useRef<unknown>(window.history.state);
   useEffect(() => {
     const on = () => {
       const next = parseRoute(window.location.hash);
       const prev = shown.current;
       if (next.name !== prev.name && leaveGuard?.()) {
         // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
-        window.history.pushState(
-          { marquee: "page", from: "grid" },
-          "",
-          hrefOf(prev),
-        );
+        window.history.pushState(shownState.current, "", hrefOf(prev));
         return;
       }
       shown.current = next;
+      shownState.current = window.history.state;
       morphRoute(prev, next, () => setRoute(next));
     };
     window.addEventListener("hashchange", on);

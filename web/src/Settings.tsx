@@ -156,11 +156,16 @@ export function Settings({ api, onClose, onToast }: Props) {
     dirtyRef.current = dirty;
   }, [dirty]);
 
+  const askingRef = useRef(false);
   const ask = useCallback(() => {
-    before.current = document.activeElement as HTMLElement | null;
+    if (!askingRef.current) {
+      before.current = document.activeElement as HTMLElement | null;
+      askingRef.current = true;
+    }
     setAsking(true);
   }, []);
   const keepEditing = useCallback(() => {
+    askingRef.current = false;
     setAsking(false);
     before.current?.focus();
   }, []);
