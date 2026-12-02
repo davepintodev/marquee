@@ -11,6 +11,7 @@ One small Go service with one React screen: it searches AIOStreams for releases,
 - Tests drive the real service in-process over HTTP with fakes for the outside world; no real network in tests. `internal/tmdbfake` is the TMDB fake (counts requests; can fail, rate-limit or hang), `app.Options` injects its URLs, the clock and the rate-limit sleeper, and `internal/apitest` checks real responses against the contract. Pure ports (naming, parsers) get table tests.
 - Comments only for a non-obvious why. No hostnames, domains, IPs, usernames or home paths anywhere; use placeholders.
 - Commits: `<type>(<scope>): <summary>`, imperative, lowercase, with the why in the body.
+- A page that guards unsaved edits must cover every way out of it: Esc, Close, browser Back, a typed hash and reload.
 
 ## API contract and fake
 
