@@ -746,7 +746,7 @@ func TestAFileOfTwoEpisodesIsSharedAndAWrongFileResetsBoth(t *testing.T) {
 
 func TestWithTorBoxHealthListsItAndUncachedReleasesComeLastAndCacheBeforeDownloading(t *testing.T) {
 	_, router := loadSpec(t)
-	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, Step: 50, TorBox: true})
+	f := fake.New(fake.Options{Tick: time.Hour, Step: 50, TorBox: true})
 	srv := httptest.NewServer(f)
 	t.Cleanup(func() { f.Close(); srv.Close() })
 
@@ -771,22 +771,25 @@ func TestWithTorBoxHealthListsItAndUncachedReleasesComeLastAndCacheBeforeDownloa
 	}
 
 	exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-3/grab", "", 202)
-	badge := exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)["badge"].(map[string]any)
-	if badge["state"] != "caching" && badge["state"] != "downloading" {
-		t.Errorf("badge = %v", badge)
-	}
-	deadline := time.Now().Add(3 * time.Second)
-	seen := map[string]bool{}
-	for time.Now().Before(deadline) && !seen["downloading"] {
+	stateOf := func() string {
 		for _, d := range exchange(t, srv, router, "GET", "/api/downloads", "", 200)["downloads"].([]any) {
 			if d.(map[string]any)["releaseName"] == "Blade.Runner.2049.2017.720p.HDTV" {
-				seen[d.(map[string]any)["state"].(string)] = true
+				return d.(map[string]any)["state"].(string)
 			}
 		}
-		time.Sleep(2 * time.Millisecond)
+		return ""
 	}
-	if !seen["downloading"] {
-		t.Errorf("the download never moved on from caching: %v", seen)
+	badge := exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)["badge"].(map[string]any)
+	if badge["state"] != "caching" || stateOf() != "caching" {
+		t.Errorf("an uncached grab starts out caching: badge %v, download %q", badge, stateOf())
+	}
+	f.Advance()
+	if got := stateOf(); got != "caching" {
+		t.Errorf("halfway through caching the download is %q", got)
+	}
+	f.Advance()
+	if got := stateOf(); got != "downloading" {
+		t.Errorf("the download never moved on from caching: %q", got)
 	}
 }
 
