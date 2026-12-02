@@ -1373,24 +1373,51 @@ for (const s of screens.slice(0, 2)) {
       page.getByRole("heading", { level: 3, name: "Quality profiles" }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit default" }).click();
-    const editor = page.getByRole("group", { name: "Editing default" });
+    await page.getByRole("link", { name: "default", exact: true }).click();
+    const editor = page.getByRole("region", { name: "default" });
     await expect(editor).toBeVisible();
+    await expect(page).toHaveURL(/#\/settings\/profile\/default$/);
+    await page.screenshot({
+      path: join(shots, `profile-page-${s.name}.png`),
+    });
     const qualities = editor.getByRole("list", {
-      name: "Qualities, best first",
+      name: "Accepted qualities, best first",
     });
     const rows = qualities.getByRole("listitem");
     const before = await rows.evaluateAll((li) =>
       li.slice(0, 3).map((x) => x.getAttribute("data-value")),
     );
-    await rows.nth(0).dragTo(rows.nth(2));
+    await rows
+      .nth(0)
+      .getByRole("button", { name: /^Move / })
+      .dragTo(rows.nth(2));
     await expect(rows.nth(2)).toHaveAttribute("data-value", before[0]!);
     await expect(rows.nth(0)).toHaveAttribute("data-value", before[1]!);
-    const first = await rows.first().getAttribute("data-value");
-    await qualities.getByRole("button", { name: `Move ${first} down` }).click();
+    const handle = rows.nth(0).getByRole("button", { name: /^Move / });
+    await handle.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(1)).toHaveAttribute("data-value", before[1]!);
     await expect(
-      qualities.getByRole("button", { name: `Move ${first} down` }),
+      rows.nth(1).getByRole("button", { name: /^Move / }),
     ).toBeFocused();
+    await editor.getByRole("switch", { name: `Accept ${before[2]}` }).click();
+    await expect(
+      editor
+        .getByRole("list", { name: "Qualities that are off" })
+        .locator(`[data-value="${before[2]}"]`),
+    ).toBeVisible();
+
+    const reject = editor.getByRole("combobox", { name: "Add a reject tag" });
+    const tag = s.name === "phone" ? "hevc" : "av1";
+    await reject.fill(tag.slice(0, 2));
+    await expect(page.getByRole("option", { name: tag })).toBeVisible();
+    await reject.fill(tag);
+    await reject.press("Enter");
+    await expect(
+      editor.getByRole("list", { name: "Reject tags" }),
+    ).toContainText(tag);
+    await editor.getByLabel("Largest size (MB)").fill("8000");
+    await expect(page.locator(".pe-bar")).toBeInViewport();
     await page.waitForTimeout(400);
     const overflow = await page.evaluate(() => {
       const layer = document.querySelector(".page-layer")!;
@@ -1401,19 +1428,27 @@ for (const s of screens.slice(0, 2)) {
       path: join(shots, `profile-editor-${s.name}.png`),
       fullPage: true,
     });
+    await page.screenshot({
+      path: join(shots, `profile-editor-bar-${s.name}.png`),
+    });
 
+    await page.getByRole("link", { name: "Profiles", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: "Keep editing" }).click();
     await editor.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText(/Saved profile default/)).toBeVisible();
-    await editor.getByRole("button", { name: "Close editor" }).click();
+    await page.getByRole("link", { name: "Profiles", exact: true }).click();
 
     const name = `smoke-${s.name}`;
-    await page.getByRole("button", { name: "Add profile" }).click();
-    const fresh = page.getByRole("group", { name: "New profile" });
+    await page.getByRole("button", { name: "New profile" }).click();
+    const fresh = page.getByRole("region", { name: "New profile" });
     await fresh.getByLabel("Name").fill(name);
     await fresh.getByLabel("Largest size (MB)").fill("-5");
     await fresh.getByRole("button", { name: "Save profile" }).click();
     await expect(
-      fresh.getByText("Enter a whole number of megabytes, or 0 for no limit"),
+      fresh.getByText(
+        "Largest: Enter a whole number of megabytes, or leave it empty",
+      ),
     ).toBeVisible();
     await fresh.getByLabel("Largest size (MB)").fill("5000");
     await fresh.getByRole("button", { name: "Save profile" }).click();
@@ -1423,24 +1458,25 @@ for (const s of screens.slice(0, 2)) {
       fullPage: true,
     });
 
-    await fresh.getByLabel("Add a quality").selectOption("Bluray-1080p");
-    await fresh.getByRole("button", { name: "Add quality" }).click();
+    await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
     await fresh.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText(`Saved profile ${name}`)).toBeVisible();
-    await expect(page.locator(".pe-summary", { hasText: name })).toBeVisible();
+    const saved = page.getByRole("region", { name });
+    await expect(saved).toBeVisible();
 
-    const saved = page.getByRole("group", { name: `Editing ${name}` });
     await saved.getByRole("button", { name: "Delete profile" }).click();
     await page.screenshot({
       path: join(shots, `profile-editor-delete-${s.name}.png`),
-      fullPage: true,
     });
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: "Delete" })
       .click();
     await expect(page.getByText(`Deleted profile ${name}`)).toBeVisible();
-    await expect(page.locator(".pe-summary", { hasText: name })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Quality profiles" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
   });
 }
 

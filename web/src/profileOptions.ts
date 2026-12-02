@@ -46,3 +46,46 @@ export const TAGS = [
   "hevc",
   "avc",
 ];
+
+const LANGUAGE_CODES = [
+  "en",
+  "es",
+  "es-419",
+  "fr",
+  "de",
+  "it",
+  "pt",
+  "pt-BR",
+  "nl",
+  "sv",
+  "da",
+  "no",
+  "fi",
+  "pl",
+  "ru",
+  "uk",
+  "tr",
+  "el",
+  "he",
+  "ar",
+  "hi",
+  "ja",
+  "ko",
+  "zh",
+  "th",
+  "vi",
+  "id",
+];
+
+function languageName(code: string) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+  } catch {
+    return undefined;
+  }
+}
+
+export const LANGUAGES = LANGUAGE_CODES.map((value) => ({
+  value,
+  hint: languageName(value),
+}));

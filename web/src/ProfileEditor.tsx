@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, ProfileRefused, type Api } from "./api/client";
 import type { Profile, ProfileFields, Profiles } from "./api/types";
-import { ListField } from "./ListField";
-import { QUALITIES, TAGS } from "./profileOptions";
+import { ChipField } from "./ChipField";
+import { LANGUAGES, TAGS } from "./profileOptions";
+import { QualityList } from "./QualityList";
+import { hrefOf, type ProfileTarget } from "./route";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
-import type { ProfileList } from "./useProfiles";
+import type { ProfileList as List } from "./useProfiles";
 import "./profile-editor.css";
 
 interface Draft {
@@ -54,7 +56,7 @@ function whole(text: string) {
   return /^\d+$/.test(t) ? Number(t) : null;
 }
 
-const SIZE_WORDS = "Enter a whole number of megabytes, or 0 for no limit";
+const SIZE_WORDS = "Enter a whole number of megabytes, or leave it empty";
 
 const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -96,140 +98,225 @@ function deleteReason(p: Profile, all: Profiles) {
   return parts.join(" ");
 }
 
-type Target = { kind: "new" } | { kind: "edit"; name: string };
+const TAG_OPTIONS = TAGS.map((value) => ({ value }));
 
-type Asking =
-  { kind: "discard"; then: Target | null } | { kind: "delete" } | null;
+const KEYS = [
+  "name",
+  "qualities",
+  "reject",
+  "prefer",
+  "sizeLimits",
+  "sizeLimits.minMb",
+  "sizeLimits.maxMb",
+  "audioLanguages",
+  "subtitleLanguages",
+];
 
-interface Props {
+function Loading({ list, onReload }: { list: List; onReload: () => void }) {
+  if (list.status === "loading")
+    return (
+      <div aria-busy="true">
+        <Say>Loading profiles</Say>
+        <div aria-hidden="true">
+          <Sk shape="row" />
+          <Sk shape="row" />
+        </div>
+      </div>
+    );
+  if (list.status === "error")
+    return (
+      <ErrorState fit="page" action={{ label: "Try again", onClick: onReload }}>
+        {list.message}
+      </ErrorState>
+    );
+  return null;
+}
+
+export function ProfileList({
+  list,
+  focus,
+  onOpen,
+  onReload,
+}: {
+  list: List;
+  focus: string | null;
+  onOpen: (target: ProfileTarget) => void;
+  onReload: () => void;
+}) {
+  const headId = useId();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focus === null || list.status !== "ok") return;
+    const want =
+      focus === ""
+        ? box.current?.querySelector<HTMLElement>(".pe-new")
+        : [
+            ...(box.current?.querySelectorAll<HTMLElement>("[data-profile]") ??
+              []),
+          ].find((el) => el.dataset.profile === focus);
+    want?.focus();
+  }, [focus, list.status]);
+  const profiles = list.status === "ok" ? list.profiles : null;
+  return (
+    <section ref={box} className="pe" aria-labelledby={headId}>
+      <div className="pe-list-head">
+        <h3 id={headId} className="sg-group-name">
+          Quality profiles
+        </h3>
+        {profiles && (
+          <button
+            type="button"
+            className="btn-small pe-new"
+            onClick={() => onOpen({ kind: "new" })}
+          >
+            New profile
+          </button>
+        )}
+      </div>
+      <p className="sg-note">
+        A profile says which releases marquee accepts and how it ranks them.
+        Changing one affects later searches only.
+      </p>
+      <Loading list={list} onReload={onReload} />
+      {profiles && (
+        <ul className="sg-rows">
+          {profiles.profiles.map((p) => {
+            const kind = defaultOf(profiles, p.name);
+            const target = { kind: "edit", name: p.name } as const;
+            const rowId = `${headId}-${p.name}`;
+            return (
+              <li key={p.name} className="pe-row">
+                <a
+                  className="pe-row-link"
+                  aria-labelledby={`${rowId}-n`}
+                  aria-describedby={`${rowId}-m`}
+                  href={hrefOf({ name: "settings", profile: target })}
+                  data-profile={p.name}
+                  onClick={(e) => {
+                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey)
+                      return;
+                    e.preventDefault();
+                    onOpen(target);
+                  }}
+                >
+                  <span id={`${rowId}-n`} className="pe-row-name">
+                    {p.name}
+                  </span>
+                  <span id={`${rowId}-m`} className="pe-row-meta">
+                    <span>{usedBy(p)}</span>
+                    {kind && <span>Default for {kind}</span>}
+                    <span className="sg-src">{SOURCE_WORD[p.source]}</span>
+                  </span>
+                  <svg
+                    className="pe-row-go"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+interface PageProps {
   api: Api;
-  list: ProfileList;
+  list: List;
+  target: ProfileTarget;
+  labelledBy: string;
+  paused: boolean;
   onProfiles: (p: Profiles) => void;
   onReload: () => void;
   onToast: ToastRaise;
   onDirty: (dirty: boolean) => void;
-  paused: boolean;
+  onSaved: (name: string) => void;
+  onDeleted: () => void;
+  onBack: () => void;
 }
 
-export function ProfileEditor({
+export function ProfilePage({
   api,
   list,
+  target,
+  labelledBy,
+  paused,
   onProfiles,
   onReload,
   onToast,
   onDirty,
-  paused,
-}: Props) {
-  const headId = useId();
-  const [open, setOpen] = useState<Target | null>(null);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [base, setBase] = useState<Draft>(EMPTY);
+  onSaved,
+  onDeleted,
+  onBack,
+}: PageProps) {
+  const id = useId();
+  const profiles = list.status === "ok" ? list.profiles : null;
+  const current =
+    target.kind === "edit"
+      ? (profiles?.profiles.find((p) => p.name === target.name) ?? null)
+      : null;
+  const [base, setBase] = useState<Draft | null>(() =>
+    target.kind === "new" ? EMPTY : current && toDraft(current),
+  );
+  const [draft, setDraft] = useState<Draft | null>(base);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState<"save" | "delete" | null>(null);
-  const [asking, setAsking] = useState<Asking>(null);
+  const [confirming, setConfirming] = useState(false);
   const [said, setSaid] = useState("");
-  const opener = useRef<HTMLElement | null>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const raised = useRef<() => HTMLElement | null | undefined>(undefined);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
-  const settle = useRef<"title" | "invalid" | null>(null);
+  const settle = useRef<"open" | "invalid" | null>("open");
 
-  const profiles = list.status === "ok" ? list.profiles : null;
-  const current =
-    open?.kind === "edit"
-      ? (profiles?.profiles.find((p) => p.name === open.name) ?? null)
-      : null;
-  const editing = open !== null && (open.kind === "new" || current !== null);
-  const dirty = editing && !sameDraft(draft, base);
+  if (base === null && current) {
+    const d = toDraft(current);
+    setBase(d);
+    setDraft(d);
+  }
 
+  const dirty = draft !== null && base !== null && !sameDraft(draft, base);
   useEffect(() => {
     onDirty(dirty);
   }, [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
   useEffect(() => {
-    if (!settle.current) return;
+    if (!settle.current || draft === null) return;
     const what = settle.current;
     settle.current = null;
-    if (what === "invalid") {
-      panel.current
+    if (what === "invalid")
+      root.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
-    } else if (open?.kind === "new") nameField.current?.focus();
-    else title.current?.focus();
+    else if (target.kind === "new") nameField.current?.focus();
+    else root.current?.focus({ preventScroll: true });
   });
 
-  const show = (target: Target | null) => {
-    setOpen(target);
-    setAsking(null);
-    setErrors({});
-    setFormError("");
-    setSaid("");
-    if (target === null) return;
-    const p =
-      target.kind === "edit"
-        ? profiles?.profiles.find((x) => x.name === target.name)
-        : undefined;
-    const d = p ? toDraft(p) : EMPTY;
-    setDraft(d);
-    setBase(d);
-    settle.current = "title";
-    requestAnimationFrame(() =>
-      panel.current?.scrollIntoView?.({ block: "nearest" }),
+  const keepIt = () => {
+    setConfirming(false);
+    requestAnimationFrame(() => deleteButton.current?.focus());
+  };
+  useEscape(confirming && !paused, keepIt);
+
+  if (list.status !== "ok") return <Loading list={list} onReload={onReload} />;
+  if (draft === null || base === null)
+    return (
+      <ErrorState
+        fit="page"
+        action={{ label: "Back to profiles", onClick: onBack }}
+      >
+        {`There is no profile named “${target.kind === "edit" ? target.name : ""}”.`}
+      </ErrorState>
     );
-  };
-
-  const request = (target: Target | null, from?: HTMLElement | null) => {
-    if (dirty) {
-      ask({ kind: "discard", then: target });
-      return;
-    }
-    if (from !== undefined) opener.current = from;
-    show(target);
-    if (target === null) restoreFocus();
-  };
-
-  const ask = (a: NonNullable<Asking>) => {
-    const was = document.activeElement as HTMLElement | null;
-    raised.current = () => {
-      if (a.kind === "delete")
-        return panel.current?.querySelector<HTMLElement>(
-          '[aria-label="Delete profile"]',
-        );
-      return was?.isConnected && was !== document.body ? was : title.current;
-    };
-    setAsking(a);
-  };
-
-  const keepEditing = () => {
-    setAsking(null);
-    const back = raised.current;
-    requestAnimationFrame(() => (back?.() ?? title.current)?.focus());
-  };
-
-  const restoreFocus = () =>
-    requestAnimationFrame(() => {
-      const o = opener.current;
-      (o?.isConnected ? o : addButton.current)?.focus();
-    });
-
-  const discard = (then: Target | null) => {
-    show(then);
-    if (then === null) restoreFocus();
-  };
-
-  useEscape(editing && !paused, () => {
-    if (asking) keepEditing();
-    else if (dirty) ask({ kind: "discard", then: null });
-    else request(null);
-  });
 
   const set = (over: Partial<Draft>, keys: string[] = []) => {
-    setDraft((d) => ({ ...d, ...over }));
+    setDraft((d) => (d ? { ...d, ...over } : d));
     if (keys.length > 0)
       setErrors((all) => {
         const rest = { ...all };
@@ -238,8 +325,16 @@ export function ProfileEditor({
       });
   };
 
+  const discard = () => {
+    setDraft(base);
+    setErrors({});
+    setFormError("");
+    setSaid("Changes discarded.");
+    root.current?.focus({ preventScroll: true });
+  };
+
   async function save() {
-    if (lock.current || !open) return;
+    if (lock.current || !draft) return;
     const min = whole(draft.minMb);
     const max = whole(draft.maxMb);
     const local: Record<string, string> = {};
@@ -258,7 +353,7 @@ export function ProfileEditor({
       audioLanguages: draft.audio,
       subtitleLanguages: draft.subs,
     };
-    const creating = open.kind === "new";
+    const creating = target.kind === "new";
     lock.current = true;
     setBusy("save");
     setErrors({});
@@ -266,7 +361,7 @@ export function ProfileEditor({
     try {
       const saved = creating
         ? await api.createProfile(draft.name.trim(), fields)
-        : await api.saveProfile((open as { name: string }).name, fields);
+        : await api.saveProfile(target.name, fields);
       const all = profiles?.profiles ?? [];
       onProfiles({
         defaultMovieProfile: profiles?.defaultMovieProfile ?? "",
@@ -278,12 +373,12 @@ export function ProfileEditor({
       const d = toDraft(saved);
       setDraft(d);
       setBase(d);
-      setOpen({ kind: "edit", name: saved.name });
-      settle.current = "title";
       onToast(
         `Saved profile ${saved.name}.${saved.titles > 0 ? " It applies to future searches only." : ""}`,
         { kind: "ok" },
       );
+      if (creating) onSaved(saved.name);
+      else root.current?.focus({ preventScroll: true });
     } catch (e) {
       if (e instanceof ProfileRefused) {
         const next: Record<string, string> = {};
@@ -315,17 +410,15 @@ export function ProfileEditor({
     setBusy("delete");
     try {
       await api.deleteProfile(p.name);
-      setAsking(null);
-      setOpen(null);
-      restoreFocus();
       onToast(`Deleted profile ${p.name}.`, { kind: "ok" });
       try {
         onProfiles(await api.profiles());
       } catch {
         onReload();
       }
+      onDeleted();
     } catch (e) {
-      setAsking(null);
+      setConfirming(false);
       onToast(e instanceof Error ? e.message : "Something went wrong.", {
         kind: "error",
       });
@@ -336,392 +429,245 @@ export function ProfileEditor({
     }
   }
 
+  const reason = current ? deleteReason(current, profiles!) : "";
+  const kind = current ? defaultOf(profiles!, current.name) : "";
+  const reasonId = `${id}-why`;
+  const showBar = dirty || busy === "save" || formError !== "";
+
   return (
-    <section className="pe" aria-labelledby={headId}>
-      <h3 id={headId} className="sg-group-name">
-        Quality profiles
-      </h3>
-      <p className="sg-note">
-        A profile says which releases marquee accepts and how it ranks them.
-        Changing one affects later searches only.
+    <section
+      ref={root}
+      className="pe-page"
+      tabIndex={-1}
+      aria-labelledby={labelledBy}
+      data-bar={showBar || undefined}
+    >
+      {current && (
+        <header className="pe-head">
+          <p className="pe-head-meta">
+            <span>{usedBy(current)}</span>
+            {kind && <span>Default for {kind}</span>}
+            <span className="sg-src">{SOURCE_WORD[current.source]}</span>
+          </p>
+          {confirming ? (
+            <div
+              className="pe-confirm"
+              role="alertdialog"
+              aria-labelledby={`${id}-q`}
+            >
+              <p id={`${id}-q`}>Delete {current.name}?</p>
+              <button
+                type="button"
+                className="btn-small"
+                autoFocus
+                onClick={keepIt}
+              >
+                Keep it
+              </button>
+              <button
+                type="button"
+                className="btn-small pe-danger"
+                aria-disabled={busy !== null}
+                onClick={() => busy === null && void remove(current)}
+              >
+                {busy === "delete" ? "Deleting" : "Delete"}
+              </button>
+            </div>
+          ) : (
+            <button
+              ref={deleteButton}
+              type="button"
+              className="btn-small pe-danger"
+              aria-label="Delete profile"
+              aria-disabled={reason !== "" || busy !== null}
+              aria-describedby={reason ? reasonId : undefined}
+              onClick={() => {
+                if (reason === "" && busy === null) setConfirming(true);
+              }}
+            >
+              Delete
+            </button>
+          )}
+          {reason && !confirming && (
+            <p id={reasonId} className="pe-head-why">
+              {reason}
+            </p>
+          )}
+        </header>
+      )}
+      {target.kind === "new" && (
+        <div className="pe-sec">
+          <label className="pe-sec-title" htmlFor={`${id}-name`}>
+            Name
+          </label>
+          <input
+            ref={nameField}
+            id={`${id}-name`}
+            className="sg-input pe-name"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={64}
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? `${id}-name-err` : undefined}
+            value={draft.name}
+            onChange={(e) => set({ name: e.target.value }, ["name"])}
+          />
+          {errors.name && (
+            <p id={`${id}-name-err`} className="sg-err">
+              {errors.name}
+            </p>
+          )}
+        </div>
+      )}
+      <QualityList
+        accepted={draft.qualities}
+        onChange={(qualities) => set({ qualities }, ["qualities"])}
+        announce={setSaid}
+        error={errors.qualities}
+      />
+      <ChipField
+        legend="Reject tags"
+        inputLabel="Add a reject tag"
+        hint="A release with one of these is never downloaded automatically."
+        items={draft.reject}
+        options={TAG_OPTIONS}
+        error={errors.reject}
+        announce={setSaid}
+        onChange={(reject) => set({ reject }, ["reject"])}
+      />
+      <ChipField
+        legend="Prefer tags, most wanted first"
+        inputLabel="Add a prefer tag"
+        hint="Within one quality, a release with these ranks higher. Drag a number, or focus it and press ← or →, to reorder."
+        items={draft.prefer}
+        options={TAG_OPTIONS}
+        ordered
+        error={errors.prefer}
+        announce={setSaid}
+        onChange={(prefer) => set({ prefer }, ["prefer"])}
+      />
+      <ChipField
+        legend="Audio languages"
+        inputLabel="Add an audio language"
+        hint="A release’s audio must include one of these, such as en or es-419. Empty means English."
+        items={draft.audio}
+        options={LANGUAGES}
+        free
+        error={errors.audioLanguages}
+        announce={setSaid}
+        onChange={(audio) => set({ audio }, ["audioLanguages"])}
+      />
+      <ChipField
+        legend="Subtitle languages, best first"
+        inputLabel="Add a subtitle language"
+        hint="Only a preference: a release with one of these beats an otherwise equal one."
+        items={draft.subs}
+        options={LANGUAGES}
+        free
+        ordered
+        error={errors.subtitleLanguages}
+        announce={setSaid}
+        onChange={(subs) => set({ subs }, ["subtitleLanguages"])}
+      />
+      <fieldset className="pe-sec">
+        <legend className="pe-sec-title">Size per release</legend>
+        <p id={`${id}-size-hint`} className="pe-sec-hint">
+          In megabytes. Leave a side empty for no limit.
+        </p>
+        <div className="pe-sizes">
+          {(
+            [
+              ["minMb", "Smallest size (MB)", "sizeLimits.minMb", "Min"],
+              ["maxMb", "Largest size (MB)", "sizeLimits.maxMb", "Max"],
+            ] as const
+          ).map(([field, label, key, short], i) => (
+            <span key={field} className="pe-size">
+              {i === 1 && (
+                <span className="pe-size-dash" aria-hidden="true">
+                  –
+                </span>
+              )}
+              <input
+                id={`${id}-${field}`}
+                className="sg-input pe-size-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label={label}
+                placeholder={short}
+                aria-invalid={errors[key] ? true : undefined}
+                aria-describedby={[
+                  `${id}-size-hint`,
+                  errors[key] && `${id}-${field}-err`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                value={draft[field]}
+                onChange={(e) =>
+                  set({ [field]: e.target.value }, [key, "sizeLimits"])
+                }
+              />
+            </span>
+          ))}
+          <span className="pe-size-unit" aria-hidden="true">
+            MB
+          </span>
+        </div>
+        {(
+          [
+            ["minMb", "sizeLimits.minMb", "Smallest"],
+            ["maxMb", "sizeLimits.maxMb", "Largest"],
+          ] as const
+        ).map(
+          ([field, key, word]) =>
+            errors[key] && (
+              <p key={key} id={`${id}-${field}-err`} className="sg-err">
+                {word}: {errors[key]}
+              </p>
+            ),
+        )}
+        {errors.sizeLimits && <p className="sg-err">{errors.sizeLimits}</p>}
+      </fieldset>
+      <p className="sg-sr" role="status">
+        {said}
       </p>
-      {list.status === "loading" && (
-        <div aria-busy="true">
-          <Say>Loading profiles</Say>
-          <div aria-hidden="true">
-            <Sk shape="row" />
-            <Sk shape="row" />
+      {showBar && (
+        <div className="pe-bar">
+          {current && current.titles > 0 && (
+            <p className="pe-bar-note">Applies to future searches only</p>
+          )}
+          {formError ? (
+            <p className="sg-err pe-bar-state" role="alert">
+              {formError}
+            </p>
+          ) : (
+            <p className="pe-bar-state">Unsaved changes</p>
+          )}
+          <div className="pe-bar-acts">
+            <button
+              type="button"
+              className="btn-small"
+              aria-disabled={!dirty || busy !== null}
+              onClick={() => dirty && busy === null && discard()}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="sg-save"
+              aria-label="Save profile"
+              aria-disabled={!dirty || busy !== null}
+              onClick={() => {
+                if (dirty && busy === null) void save();
+              }}
+            >
+              {busy === "save" ? "Saving" : "Save"}
+            </button>
           </div>
         </div>
       )}
-      {list.status === "error" && (
-        <ErrorState
-          fit="page"
-          action={{ label: "Try again", onClick: onReload }}
-        >
-          {list.message}
-        </ErrorState>
-      )}
-      {profiles && (
-        <>
-          <ul className="sg-rows">
-            {profiles.profiles.map((p) => {
-              const kind = defaultOf(profiles, p.name);
-              const isOpen = open?.kind === "edit" && open.name === p.name;
-              return (
-                <li key={p.name} className="sg-row pe-summary">
-                  <div className="sg-text">
-                    <span className="sg-label">{p.name}</span>
-                    <div className="sg-meta">
-                      <span className="sg-src">{SOURCE_WORD[p.source]}</span>
-                      <span>{usedBy(p)}</span>
-                      {kind && <span>Default for {kind}</span>}
-                    </div>
-                  </div>
-                  <div className="sg-ctl">
-                    <button
-                      type="button"
-                      className="bd-act"
-                      aria-label={`Edit ${p.name}`}
-                      aria-expanded={isOpen}
-                      onClick={(e) =>
-                        isOpen
-                          ? request(null)
-                          : request(
-                              { kind: "edit", name: p.name },
-                              e.currentTarget,
-                            )
-                      }
-                    >
-                      Edit
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="pe-addbar">
-            <button
-              ref={addButton}
-              type="button"
-              className="bd-act"
-              aria-expanded={open?.kind === "new"}
-              onClick={(e) =>
-                open?.kind === "new"
-                  ? request(null)
-                  : request({ kind: "new" }, e.currentTarget)
-              }
-            >
-              Add profile
-            </button>
-          </div>
-          {editing && open && (
-            <div
-              ref={panel}
-              className="pe-panel"
-              role="group"
-              aria-label={
-                open.kind === "new" ? "New profile" : `Editing ${open.name}`
-              }
-            >
-              <div className="pe-head">
-                <div className="sg-text">
-                  <h4 ref={title} tabIndex={-1} className="pe-title">
-                    {open.kind === "new" ? "New profile" : open.name}
-                  </h4>
-                  {current && (
-                    <div className="sg-meta">
-                      <span className="sg-src">
-                        {SOURCE_WORD[current.source]}
-                      </span>
-                      <span>{usedBy(current)}</span>
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="bd-act"
-                  aria-label="Close editor"
-                  onClick={() => request(null)}
-                >
-                  Close
-                </button>
-              </div>
-              {asking?.kind === "discard" && (
-                <Ask
-                  question="Discard unsaved changes?"
-                  keep="Keep editing"
-                  confirm="Discard"
-                  onKeep={keepEditing}
-                  onConfirm={() => discard(asking.then)}
-                />
-              )}
-              {current && current.titles > 0 && (
-                <p className="pe-note">
-                  Used by {plural(current.titles, "title", "titles")}. A saved
-                  change applies to future searches only: nothing is searched
-                  again and no file is replaced.
-                </p>
-              )}
-              {open.kind === "new" && (
-                <div className="pe-field">
-                  <label className="sg-label" htmlFor={`${headId}-name`}>
-                    Name
-                  </label>
-                  <input
-                    ref={nameField}
-                    id={`${headId}-name`}
-                    className="sg-input"
-                    type="text"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={64}
-                    aria-invalid={errors.name ? true : undefined}
-                    aria-describedby={
-                      errors.name ? `${headId}-name-err` : undefined
-                    }
-                    value={draft.name}
-                    onChange={(e) => set({ name: e.target.value }, ["name"])}
-                  />
-                  {errors.name && (
-                    <p id={`${headId}-name-err`} className="sg-err">
-                      {errors.name}
-                    </p>
-                  )}
-                </div>
-              )}
-              <ListField
-                legend="Qualities, best first"
-                addLabel="Add a quality"
-                addButton="Add quality"
-                items={draft.qualities}
-                ordered
-                options={QUALITIES}
-                hint="Releases of any other quality are skipped. Drag, or use the arrows, to put the best first."
-                error={errors.qualities}
-                announce={setSaid}
-                onChange={(qualities) => set({ qualities }, ["qualities"])}
-              />
-              <ListField
-                legend="Reject tags"
-                addLabel="Add a reject tag"
-                addButton="Add reject tag"
-                items={draft.reject}
-                options={TAGS}
-                hint="A release with one of these is never downloaded automatically."
-                error={errors.reject}
-                announce={setSaid}
-                onChange={(reject) => set({ reject }, ["reject"])}
-              />
-              <ListField
-                legend="Prefer tags, most wanted first"
-                addLabel="Add a prefer tag"
-                addButton="Add prefer tag"
-                items={draft.prefer}
-                ordered
-                options={TAGS}
-                hint="Within one quality, a release with these ranks higher."
-                error={errors.prefer}
-                announce={setSaid}
-                onChange={(prefer) => set({ prefer }, ["prefer"])}
-              />
-              <ListField
-                legend="Audio languages"
-                addLabel="Add an audio language"
-                addButton="Add audio language"
-                items={draft.audio}
-                hint="A release’s audio must include one of these, such as en or es-419. Empty means English."
-                error={errors.audioLanguages}
-                announce={setSaid}
-                onChange={(audio) => set({ audio }, ["audioLanguages"])}
-              />
-              <ListField
-                legend="Subtitle languages, best first"
-                addLabel="Add a subtitle language"
-                addButton="Add subtitle language"
-                items={draft.subs}
-                ordered
-                hint="Only a preference: a release with one of these beats an otherwise equal one."
-                error={errors.subtitleLanguages}
-                announce={setSaid}
-                onChange={(subs) => set({ subs }, ["subtitleLanguages"])}
-              />
-              <fieldset className="pe-field">
-                <legend className="sg-label">Size limits</legend>
-                <p className="sg-desc">
-                  Per release, in megabytes. Empty means no limit.
-                </p>
-                <div className="pe-sizes">
-                  {(
-                    [
-                      ["minMb", "Smallest size (MB)", "sizeLimits.minMb"],
-                      ["maxMb", "Largest size (MB)", "sizeLimits.maxMb"],
-                    ] as const
-                  ).map(([field, label, key]) => (
-                    <div key={field} className="pe-size">
-                      <label className="sg-desc" htmlFor={`${headId}-${field}`}>
-                        {label}
-                      </label>
-                      <input
-                        id={`${headId}-${field}`}
-                        className="sg-input"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        aria-invalid={errors[key] ? true : undefined}
-                        aria-describedby={
-                          errors[key] ? `${headId}-${field}-err` : undefined
-                        }
-                        value={draft[field]}
-                        onChange={(e) =>
-                          set({ [field]: e.target.value }, [key, "sizeLimits"])
-                        }
-                      />
-                      {errors[key] && (
-                        <p id={`${headId}-${field}-err`} className="sg-err">
-                          {errors[key]}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {errors.sizeLimits && (
-                  <p className="sg-err">{errors.sizeLimits}</p>
-                )}
-              </fieldset>
-              <p className="sg-sr" role="status">
-                {said}
-              </p>
-              {(dirty || busy === "save" || formError) && (
-                <div className="sg-foot">
-                  <button
-                    type="button"
-                    className="sg-save"
-                    aria-label="Save profile"
-                    aria-disabled={!dirty || busy !== null}
-                    onClick={() => {
-                      if (dirty && busy === null) void save();
-                    }}
-                  >
-                    {busy === "save" ? "Saving" : "Save"}
-                  </button>
-                  {formError ? (
-                    <p className="sg-err" role="alert">
-                      {formError}
-                    </p>
-                  ) : (
-                    <p className="sg-hint">Unsaved changes</p>
-                  )}
-                </div>
-              )}
-              {current && (
-                <DeleteRow
-                  profile={current}
-                  all={profiles}
-                  asking={asking?.kind === "delete"}
-                  busy={busy === "delete"}
-                  onAsk={() => ask({ kind: "delete" })}
-                  onKeep={keepEditing}
-                  onConfirm={() => void remove(current)}
-                />
-              )}
-            </div>
-          )}
-        </>
-      )}
     </section>
-  );
-}
-
-const KEYS = [
-  "name",
-  "qualities",
-  "reject",
-  "prefer",
-  "sizeLimits",
-  "sizeLimits.minMb",
-  "sizeLimits.maxMb",
-  "audioLanguages",
-  "subtitleLanguages",
-];
-
-function Ask({
-  question,
-  keep,
-  confirm,
-  onKeep,
-  onConfirm,
-}: {
-  question: string;
-  keep: string;
-  confirm: string;
-  onKeep: () => void;
-  onConfirm: () => void;
-}) {
-  const id = useId();
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
-  return (
-    <div className="sg-ask pe-ask" role="alertdialog" aria-labelledby={id}>
-      <p id={id}>{question}</p>
-      <button ref={first} type="button" className="bd-act" onClick={onKeep}>
-        {keep}
-      </button>
-      <button type="button" className="bd-act sg-danger" onClick={onConfirm}>
-        {confirm}
-      </button>
-    </div>
-  );
-}
-
-function DeleteRow({
-  profile,
-  all,
-  asking,
-  busy,
-  onAsk,
-  onKeep,
-  onConfirm,
-}: {
-  profile: Profile;
-  all: Profiles;
-  asking: boolean;
-  busy: boolean;
-  onAsk: () => void;
-  onKeep: () => void;
-  onConfirm: () => void;
-}) {
-  const reasonId = useId();
-  const reason = deleteReason(profile, all);
-  const blocked = reason !== "";
-  if (asking)
-    return (
-      <Ask
-        question={`Delete ${profile.name}?`}
-        keep="Keep it"
-        confirm="Delete"
-        onKeep={onKeep}
-        onConfirm={onConfirm}
-      />
-    );
-  return (
-    <div className="pe-delete">
-      <button
-        type="button"
-        className="bd-act sg-danger"
-        aria-label="Delete profile"
-        aria-disabled={blocked || busy}
-        aria-describedby={blocked ? reasonId : undefined}
-        onClick={() => !blocked && !busy && onAsk()}
-      >
-        Delete
-      </button>
-      {blocked && (
-        <p id={reasonId} className="sg-hint">
-          {reason}
-        </p>
-      )}
-    </div>
   );
 }

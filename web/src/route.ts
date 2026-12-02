@@ -6,14 +6,29 @@ export type Route =
   | { name: "grid" }
   | { name: "activity" }
   | { name: "health" }
-  | { name: "settings" }
+  | { name: "settings"; profile?: ProfileTarget }
   | { name: "title"; id: string };
+
+export type ProfileTarget = { kind: "new" } | { kind: "edit"; name: string };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
   if (hash === "#/activity") return { name: "activity" };
   if (hash === "#/health") return { name: "health" };
   if (hash === "#/settings") return { name: "settings" };
+  if (hash === "#/settings/new-profile")
+    return { name: "settings", profile: { kind: "new" } };
+  const p = /^#\/settings\/profile\/([^/]+)$/.exec(hash);
+  if (p) {
+    try {
+      return {
+        name: "settings",
+        profile: { kind: "edit", name: decodeURIComponent(p[1]) },
+      };
+    } catch {
+      return { name: "settings" };
+    }
+  }
   const m = /^#\/title\/((?:movie|series)-\d+)$/.exec(hash);
   if (m) return { name: "title", id: m[1] };
   return { name: "wall" };
@@ -28,7 +43,10 @@ export function hrefOf(r: Route) {
     case "health":
       return "#/health";
     case "settings":
-      return "#/settings";
+      if (!r.profile) return "#/settings";
+      return r.profile.kind === "new"
+        ? "#/settings/new-profile"
+        : `#/settings/profile/${encodeURIComponent(r.profile.name)}`;
     case "title":
       return `#/title/${r.id}`;
     case "wall":
@@ -36,10 +54,10 @@ export function hrefOf(r: Route) {
   }
 }
 
-let leaveGuard: (() => boolean) | null = null;
+let leaveGuard: ((next: Route) => boolean) | null = null;
 
-// While set, a history step off the screen is undone when the guard answers true (it is holding the screen to ask first).
-export function guardLeaving(guard: (() => boolean) | null) {
+// While set, a history step to another address is undone when the guard answers true (it is holding the screen to ask first).
+export function guardLeaving(guard: ((next: Route) => boolean) | null) {
   leaveGuard = guard;
 }
 
@@ -51,7 +69,7 @@ export function useRoute() {
     const on = () => {
       const next = parseRoute(window.location.hash);
       const prev = shown.current;
-      if (next.name !== prev.name && leaveGuard?.()) {
+      if (hrefOf(next) !== hrefOf(prev) && leaveGuard?.(next)) {
         // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
         window.history.pushState(shownState.current, "", hrefOf(prev));
         return;
@@ -76,7 +94,7 @@ function goTo(r: Route) {
 
 // Screens the app opened itself carry a marker in the history entry, so leaving them is the
 // browser's own back and the back button and Esc agree on where they lead.
-export function pushTo(r: Route, marker: "grid" | "page") {
+export function pushTo(r: Route, marker: "grid" | "page" | "profile") {
   window.history.pushState(
     { marquee: marker, from: parseRoute(window.location.hash).name },
     "",
@@ -116,4 +134,18 @@ export function leaveTo(r: Route, marker: "grid" | "page") {
   if ((window.history.state as { marquee?: string } | null)?.marquee === marker)
     window.history.back();
   else goTo(r);
+}
+
+// A profile page opened from the list steps back to it, so Back and the breadcrumb agree; one reached by its address replaces itself with the list.
+export function leaveProfile() {
+  if (
+    (window.history.state as { marquee?: string } | null)?.marquee === "profile"
+  )
+    window.history.back();
+  else replaceWith({ name: "settings" });
+}
+
+export function replaceWith(r: Route) {
+  window.history.replaceState(window.history.state, "", hrefOf(r));
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
