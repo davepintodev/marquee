@@ -1156,3 +1156,50 @@ func TestTheFakeSavesEditsAndDeletesProfilesAndKeepsTheOnesInUse(t *testing.T) {
 		t.Error("deleted but listed")
 	}
 }
+
+func TestExploreServesSixShelvesWithoutLibraryTitlesAndAddingOneLeavesThem(t *testing.T) {
+	srv := startFake(t)
+	type shelves struct {
+		Shelves []struct {
+			ID, Label, Reason string
+			Items             []struct {
+				ID        string
+				InLibrary bool
+			}
+		}
+	}
+	read := func() (ids []string, holds map[string]bool) {
+		var v shelves
+		getJSON(t, srv, "/api/explore", &v)
+		holds = map[string]bool{}
+		for _, s := range v.Shelves {
+			ids = append(ids, s.ID)
+			if s.Label == "" || s.Reason == "" || len(s.Items) == 0 {
+				t.Errorf("shelf %s needs a label, a reason and titles: %+v", s.ID, s)
+			}
+			for _, it := range s.Items {
+				if it.InLibrary {
+					t.Errorf("%s holds a library title: %s", s.ID, it.ID)
+				}
+				holds[it.ID] = true
+			}
+		}
+		return ids, holds
+	}
+	ids, holds := read()
+	if got := strings.Join(ids, ","); got != "trending,because,streaming,new_seasons,acclaimed,hidden_gems" {
+		t.Fatalf("shelves: %s", got)
+	}
+	if !holds["movie-872585"] {
+		t.Fatal("the fixtures should offer Oppenheimer")
+	}
+
+	resp, err := srv.Client().Post(srv.URL+"/api/titles", "application/json", strings.NewReader(`{"kind":"movie","tmdbId":872585}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if _, holds = read(); holds["movie-872585"] {
+		t.Error("a title added to the library is still offered")
+	}
+}

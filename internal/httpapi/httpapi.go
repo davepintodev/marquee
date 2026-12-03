@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"sync/atomic"
@@ -25,6 +26,8 @@ import (
 type TMDB interface {
 	Search(ctx context.Context, q string) ([]metadata.Summary, error)
 	Trending(ctx context.Context) ([]metadata.Summary, error)
+	Recommendations(ctx context.Context, kind string, id int) ([]metadata.Summary, error)
+	Discover(ctx context.Context, kind string, q url.Values) ([]metadata.Summary, error)
 	Summary(ctx context.Context, kind string, id int) (metadata.Summary, error)
 	Details(ctx context.Context, kind string, id int) (metadata.Details, error)
 	About(ctx context.Context, kind string, id int) (metadata.About, error)
@@ -111,6 +114,7 @@ type api struct {
 	adds   keylock.Locks
 	abouts keylock.Locks
 	names  keylock.Locks
+	lists  keylock.Locks
 	hub    *hub
 }
 
@@ -168,6 +172,7 @@ func New(d Deps) *API {
 	mux.HandleFunc("POST /api/titles/{id}/downloads/cancel", a.cancelTitleDownloads)
 	mux.HandleFunc("GET /api/history", a.listHistory)
 	mux.HandleFunc("GET /api/wall", a.wall)
+	mux.HandleFunc("GET /api/explore", a.explore)
 	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/profiles", a.listProfiles)
 	mux.HandleFunc("POST /api/profiles", a.createProfile)

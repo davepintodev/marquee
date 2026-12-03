@@ -1506,5 +1506,101 @@
     ]
    }
   ]
+ },
+ {
+  "tmdbId": 872585,
+  "kind": "movie",
+  "title": "Oppenheimer",
+  "year": 2023,
+  "inLibrary": false,
+  "overview": "The physicist who led the Manhattan Project faces what he built."
+ },
+ {
+  "tmdbId": 1064213,
+  "kind": "movie",
+  "title": "Anora",
+  "year": 2024,
+  "inLibrary": false,
+  "overview": "A Brooklyn dancer's whirlwind marriage to an oligarch's son unravels."
+ },
+ {
+  "tmdbId": 545611,
+  "kind": "movie",
+  "title": "Everything Everywhere All at Once",
+  "year": 2022,
+  "inLibrary": false,
+  "overview": "A laundromat owner is pulled across the multiverse."
+ },
+ {
+  "tmdbId": 496243,
+  "kind": "movie",
+  "title": "Parasite",
+  "year": 2019,
+  "inLibrary": false,
+  "overview": "A poor family schemes its way into a rich household."
+ },
+ {
+  "tmdbId": 244786,
+  "kind": "movie",
+  "title": "Whiplash",
+  "year": 2014,
+  "inLibrary": false,
+  "overview": "A young drummer and his ruthless conservatory teacher."
+ },
+ {
+  "tmdbId": 1233413,
+  "kind": "movie",
+  "title": "Sinners",
+  "year": 2025,
+  "inLibrary": false,
+  "overview": "Twin brothers return home to the Mississippi Delta and meet something old."
+ },
+ {
+  "tmdbId": 1396,
+  "kind": "series",
+  "title": "Breaking Bad",
+  "year": 2008,
+  "inLibrary": false,
+  "overview": "A chemistry teacher turns to making meth."
+ },
+ {
+  "tmdbId": 136315,
+  "kind": "series",
+  "title": "The Bear",
+  "year": 2022,
+  "inLibrary": false,
+  "overview": "A chef takes over his family's sandwich shop."
+ },
+ {
+  "tmdbId": 126308,
+  "kind": "series",
+  "title": "Shōgun",
+  "year": 2024,
+  "inLibrary": false,
+  "overview": "An English pilot is stranded in feudal Japan."
+ },
+ {
+  "tmdbId": 95480,
+  "kind": "series",
+  "title": "Slow Horses",
+  "year": 2022,
+  "inLibrary": false,
+  "overview": "Disgraced spies work out of a London dead end."
+ },
+ {
+  "tmdbId": 249042,
+  "kind": "series",
+  "title": "Adolescence",
+  "year": 2025,
+  "inLibrary": false,
+  "overview": "A family is shattered when a boy is accused of murder."
+ },
+ {
+  "tmdbId": 60622,
+  "kind": "series",
+  "title": "Fargo",
+  "year": 2014,
+  "inLibrary": false,
+  "overview": "Crime anthology of ordinary people and terrible choices."
  }
 ]

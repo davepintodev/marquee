@@ -313,6 +313,12 @@ CREATE TABLE profiles (
   name TEXT PRIMARY KEY,
   body TEXT NOT NULL
 );
+`, `
+CREATE TABLE explore_cache (
+  key        TEXT PRIMARY KEY,
+  fetched_ms INTEGER NOT NULL,
+  body       TEXT NOT NULL
+) WITHOUT ROWID;
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {

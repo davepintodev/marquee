@@ -128,15 +128,18 @@ type Fake struct {
 	http.Handler
 	opts Options
 
-	mu        sync.Mutex
-	titles    []*entry
-	downloads []*download
-	pausedAll bool
-	ended     map[string]bool
-	history   []*historyEntry
-	lastSeq   int
-	releases  map[string][]release
-	aboutBy   map[string]aboutEntry
+	mu             sync.Mutex
+	titles         []*entry
+	downloads      []*download
+	pausedAll      bool
+	ended          map[string]bool
+	history        []*historyEntry
+	lastSeq        int
+	releases       map[string][]release
+	aboutBy        map[string]aboutEntry
+	exploreShelves struct {
+		Shelves []exploreShelf `json:"shelves"`
+	}
 	health    json.RawMessage
 	settings  *settings.Manager
 	subtitles map[string]map[string]subtitle
@@ -181,6 +184,7 @@ func New(opts Options) *Fake {
 	load("history.json", &f.history)
 	load("releases.json", &f.releases)
 	load("about.json", &f.aboutBy)
+	load("explore.json", &f.exploreShelves)
 	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")
 	f.settings = newSettings(f.profileTitles)

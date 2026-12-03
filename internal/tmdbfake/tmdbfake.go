@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,6 +61,9 @@ type Title struct {
 	Votes                  int
 	// Similar lists the ids of titles of the same kind.
 	Similar []int
+	// Recommended lists the ids of titles of the same kind that
+	// /recommendations answers for this one.
+	Recommended []int
 	// OriginalName is the title in its original language; empty is Name.
 	OriginalName string
 	// AltTitles are the alternative titles TMDB lists, repeats and all.
@@ -76,6 +80,12 @@ type Step struct {
 	StallBody  bool
 }
 
+type discoverList struct {
+	kind   string
+	query  url.Values
+	titles []int
+}
+
 type rule struct {
 	prefix  string
 	steps   []Step
@@ -88,6 +98,7 @@ type Fake struct {
 	mu         sync.Mutex
 	titles     []Title
 	trending   []int
+	discovers  []discoverList
 	rules      []*rule
 	hits       map[string]int
 	imageDelay time.Duration
@@ -139,6 +150,20 @@ func (f *Fake) SetTrending(ids ...int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.trending = ids
+}
+
+// SetDiscover lists the TMDB ids, in order, that /discover/{movie,tv} answers
+// for kind ("movie" or "series") when the request carries every parameter of
+// query (an encoded fragment such as "with_release_type=4"). The first list
+// whose parameters all match answers; no match is an empty page.
+func (f *Fake) SetDiscover(kind, query string, ids ...int) {
+	q, err := url.ParseQuery(query)
+	if err != nil {
+		panic(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.discovers = append(f.discovers, discoverList{kind: kind, query: q, titles: ids})
 }
 
 // Script answers the next requests whose path starts with prefix with steps,
@@ -270,6 +295,34 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, 200, map[string]any{"results": out})
+	case len(parts) == 2 && parts[0] == "discover" && (parts[1] == "movie" || parts[1] == "tv"):
+		kind := map[string]string{"movie": "movie", "tv": "series"}[parts[1]]
+		var out []map[string]any
+		for _, d := range f.discovers {
+			if d.kind != kind || !d.matches(r.URL.Query()) {
+				continue
+			}
+			for _, id := range d.titles {
+				if t, ok := f.find(parts[1], strconv.Itoa(id)); ok {
+					out = append(out, f.summary(t, false))
+				}
+			}
+			break
+		}
+		writeJSON(w, 200, map[string]any{"page": 1, "results": nonNil(out)})
+	case len(parts) == 3 && (parts[0] == "movie" || parts[0] == "tv") && parts[2] == "recommendations":
+		t, ok := f.find(parts[0], parts[1])
+		if !ok {
+			writeJSON(w, 404, map[string]any{"status_message": "not found"})
+			return
+		}
+		var out []map[string]any
+		for _, id := range t.Recommended {
+			if o, ok := f.find(parts[0], strconv.Itoa(id)); ok {
+				out = append(out, f.summary(o, false))
+			}
+		}
+		writeJSON(w, 200, map[string]any{"page": 1, "results": nonNil(out)})
 	case len(parts) == 2 && (parts[0] == "movie" || parts[0] == "tv"):
 		t, ok := f.find(parts[0], parts[1])
 		if !ok {
@@ -339,6 +392,22 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, 404, map[string]any{"status_message": "no such route"})
 	}
+}
+
+func (d discoverList) matches(q url.Values) bool {
+	for k, want := range d.query {
+		if !slices.Equal(q[k], want) {
+			return false
+		}
+	}
+	return true
+}
+
+func nonNil(l []map[string]any) []map[string]any {
+	if l == nil {
+		return []map[string]any{}
+	}
+	return l
 }
 
 func (f *Fake) find(path, id string) (Title, bool) {

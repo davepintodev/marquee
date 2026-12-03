@@ -21,6 +21,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shelves of titles to browse, each with the reason it is there.
+         * @description Up to six shelves, always in this order: `trending` (TMDB's trending this week), `because` (TMDB's recommendations for up to four titles recently added to the library; absent while the library is empty), `streaming` (movies with a digital release in the last 60 days), `new_seasons` (series with an episode out in the last 30 days that began long ago), `acclaimed` (top rated, with many votes) and `hidden_gems` (high score, few votes). Titles in the library are left out, and so are shelves left with no title.
+         *
+         *     TMDB's answers are kept in marquee's database for 6 to 24 hours, so a page load asks TMDB for nothing while they are fresh. A shelf TMDB cannot answer is served from an older copy when there is one and left out when there is not; a page load never fails for one shelf. No indexer is asked.
+         */
+        get: operations["getExplore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -958,6 +980,19 @@ export interface components {
         Wall: {
             items: components["schemas"]["WallItem"][];
         };
+        Explore: {
+            shelves: components["schemas"]["ExploreShelf"][];
+        };
+        ExploreShelf: {
+            /** @enum {string} */
+            id: "trending" | "because" | "streaming" | "new_seasons" | "acclaimed" | "hidden_gems";
+            /** @description The shelf's name, for example "Trending this week". */
+            label: string;
+            /** @description One line saying why these titles are here, for example "Because you have Severance and Andor". */
+            reason: string;
+            /** @description Never empty; none is in the library, so `inLibrary` is false. */
+            items: components["schemas"]["TitleSummary"][];
+        };
         SearchResults: {
             results: components["schemas"]["TitleSummary"][];
         };
@@ -1407,6 +1442,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getExplore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shelves that could be filled, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
         };
     };
     searchTitles: {

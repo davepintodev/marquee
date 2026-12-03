@@ -973,5 +973,418 @@
    "series-226745",
    "series-95396"
   ]
+ },
+ "movie-872585": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.1,
+    "scale": 10,
+    "votes": 8100
+   }
+  ],
+  "genres": [
+   "Drama",
+   "History"
+  ],
+  "runtimeMinutes": 181,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2001,
+    "name": "Cillian Murphy",
+    "character": "J. Robert Oppenheimer"
+   },
+   {
+    "personId": 2002,
+    "name": "Emily Blunt",
+    "character": "Kitty Oppenheimer"
+   }
+  ],
+  "similar": [
+   "movie-1064213",
+   "movie-496243",
+   "movie-244786"
+  ]
+ },
+ "movie-1064213": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 7.1,
+    "scale": 10,
+    "votes": 3100
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "runtimeMinutes": 139,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2003,
+    "name": "Mikey Madison",
+    "character": "Ani"
+   },
+   {
+    "personId": 2004,
+    "name": "Mark Eydelshteyn",
+    "character": "Vanya"
+   }
+  ],
+  "similar": [
+   "movie-496243",
+   "movie-545611",
+   "movie-872585"
+  ]
+ },
+ "movie-545611": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 7.8,
+    "scale": 10,
+    "votes": 24000
+   }
+  ],
+  "genres": [
+   "Action",
+   "Adventure",
+   "Science Fiction"
+  ],
+  "runtimeMinutes": 139,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2005,
+    "name": "Michelle Yeoh",
+    "character": "Evelyn Wang"
+   },
+   {
+    "personId": 2006,
+    "name": "Ke Huy Quan",
+    "character": "Waymond Wang"
+   }
+  ],
+  "similar": [
+   "movie-496243",
+   "movie-1233413",
+   "movie-244786"
+  ]
+ },
+ "movie-496243": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.5,
+    "scale": 10,
+    "votes": 18000
+   }
+  ],
+  "genres": [
+   "Comedy",
+   "Thriller",
+   "Drama"
+  ],
+  "runtimeMinutes": 133,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2007,
+    "name": "Song Kang-ho",
+    "character": "Kim Ki-taek"
+   },
+   {
+    "personId": 2008,
+    "name": "Cho Yeo-jeong",
+    "character": "Park Yeon-kyo"
+   }
+  ],
+  "similar": [
+   "movie-545611",
+   "movie-1064213",
+   "movie-244786"
+  ]
+ },
+ "movie-244786": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.4,
+    "scale": 10,
+    "votes": 15000
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Music"
+  ],
+  "runtimeMinutes": 107,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2009,
+    "name": "Miles Teller",
+    "character": "Andrew Neiman"
+   },
+   {
+    "personId": 2010,
+    "name": "J.K. Simmons",
+    "character": "Terence Fletcher"
+   }
+  ],
+  "similar": [
+   "movie-872585",
+   "movie-496243",
+   "movie-1064213"
+  ]
+ },
+ "movie-1233413": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 7.5,
+    "scale": 10,
+    "votes": 4200
+   }
+  ],
+  "genres": [
+   "Horror",
+   "Thriller"
+  ],
+  "runtimeMinutes": 138,
+  "status": "Released",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2011,
+    "name": "Michael B. Jordan",
+    "character": "Smoke and Stack"
+   },
+   {
+    "personId": 2012,
+    "name": "Hailee Steinfeld",
+    "character": "Mary"
+   }
+  ],
+  "similar": [
+   "movie-545611",
+   "movie-872585",
+   "movie-496243"
+  ]
+ },
+ "series-1396": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.9,
+    "scale": 10,
+    "votes": 14000
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "runtimeMinutes": 47,
+  "status": "Ended",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2013,
+    "name": "Bryan Cranston",
+    "character": "Walter White"
+   },
+   {
+    "personId": 2014,
+    "name": "Aaron Paul",
+    "character": "Jesse Pinkman"
+   }
+  ],
+  "similar": [
+   "series-60622",
+   "series-62560",
+   "series-95480"
+  ]
+ },
+ "series-136315": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.3,
+    "scale": 10,
+    "votes": 1900
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "runtimeMinutes": 34,
+  "status": "Returning Series",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2015,
+    "name": "Jeremy Allen White",
+    "character": "Carmy Berzatto"
+   },
+   {
+    "personId": 2016,
+    "name": "Ayo Edebiri",
+    "character": "Sydney Adamu"
+   }
+  ],
+  "similar": [
+   "series-126308",
+   "series-95480",
+   "series-1396"
+  ]
+ },
+ "series-126308": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.5,
+    "scale": 10,
+    "votes": 1500
+   }
+  ],
+  "genres": [
+   "Drama",
+   "War & Politics"
+  ],
+  "runtimeMinutes": 58,
+  "status": "Returning Series",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2017,
+    "name": "Hiroyuki Sanada",
+    "character": "Yoshii Toranaga"
+   },
+   {
+    "personId": 2018,
+    "name": "Cosmo Jarvis",
+    "character": "John Blackthorne"
+   }
+  ],
+  "similar": [
+   "series-83867",
+   "series-95396",
+   "series-136315"
+  ]
+ },
+ "series-95480": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.0,
+    "scale": 10,
+    "votes": 1100
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Crime",
+   "Mystery"
+  ],
+  "runtimeMinutes": 46,
+  "status": "Returning Series",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2019,
+    "name": "Gary Oldman",
+    "character": "Jackson Lamb"
+   },
+   {
+    "personId": 2020,
+    "name": "Jack Lowden",
+    "character": "River Cartwright"
+   }
+  ],
+  "similar": [
+   "series-62560",
+   "series-1396",
+   "series-60622"
+  ]
+ },
+ "series-249042": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.1,
+    "scale": 10,
+    "votes": 1300
+   }
+  ],
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "runtimeMinutes": 55,
+  "status": "Ended",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2021,
+    "name": "Stephen Graham",
+    "character": "Eddie Miller"
+   },
+   {
+    "personId": 2022,
+    "name": "Owen Cooper",
+    "character": "Jamie Miller"
+   }
+  ],
+  "similar": [
+   "series-1396",
+   "series-60622",
+   "series-95480"
+  ]
+ },
+ "series-60622": {
+  "ratings": [
+   {
+    "source": "tmdb",
+    "score": 8.3,
+    "scale": 10,
+    "votes": 3600
+   }
+  ],
+  "genres": [
+   "Crime",
+   "Drama",
+   "Comedy"
+  ],
+  "runtimeMinutes": 53,
+  "status": "Returning Series",
+  "language": "English",
+  "cast": [
+   {
+    "personId": 2023,
+    "name": "Billy Bob Thornton",
+    "character": "Lorne Malvo"
+   },
+   {
+    "personId": 2024,
+    "name": "Allison Tolman",
+    "character": "Molly Solverson"
+   }
+  ],
+  "similar": [
+   "series-1396",
+   "series-95480",
+   "series-249042"
+  ]
  }
 }

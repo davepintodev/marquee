@@ -1,0 +1,78 @@
+{
+ "shelves": [
+  {
+   "id": "trending",
+   "label": "Trending this week",
+   "reason": "What people are watching this week",
+   "items": [
+    "series-95396",
+    "movie-1233413",
+    "series-136315",
+    "movie-872585",
+    "series-83867",
+    "series-126308",
+    "movie-438631"
+   ]
+  },
+  {
+   "id": "because",
+   "label": "More like your library",
+   "reason": "Because you have Project Hail Mary, Dune: Part Two and Arrival",
+   "items": [
+    "movie-438631",
+    "movie-872585",
+    "movie-1233413",
+    "movie-1064213",
+    "movie-545611"
+   ]
+  },
+  {
+   "id": "streaming",
+   "label": "Out to stream now",
+   "reason": "Movies that reached digital release in the last 60 days",
+   "items": [
+    "movie-1233413",
+    "movie-1064213",
+    "movie-545611",
+    "movie-496243"
+   ]
+  },
+  {
+   "id": "new_seasons",
+   "label": "New seasons out",
+   "reason": "Series with an episode out in the last month",
+   "items": [
+    "series-136315",
+    "series-95480",
+    "series-83867",
+    "series-95396",
+    "series-126308"
+   ]
+  },
+  {
+   "id": "acclaimed",
+   "label": "Acclaimed you don't have",
+   "reason": "Top rated by a great many voters",
+   "items": [
+    "movie-496243",
+    "movie-244786",
+    "series-1396",
+    "series-60622",
+    "movie-545611",
+    "movie-872585"
+   ]
+  },
+  {
+   "id": "hidden_gems",
+   "label": "Hidden gems",
+   "reason": "Well scored, but few people have rated them",
+   "items": [
+    "series-95480",
+    "series-249042",
+    "movie-244786",
+    "series-62560",
+    "movie-545611"
+   ]
+  }
+ ]
+}

@@ -111,6 +111,18 @@ func TestFixtureTmdbIdsAreTheRealTMDBEntries(t *testing.T) {
 		{"series", 83867, "Andor"},
 		{"series", 62560, "Mr. Robot"},
 		{"series", 1668, "Friends"},
+		{"movie", 872585, "Oppenheimer"},
+		{"movie", 1064213, "Anora"},
+		{"movie", 545611, "Everything Everywhere All at Once"},
+		{"movie", 496243, "Parasite"},
+		{"movie", 244786, "Whiplash"},
+		{"movie", 1233413, "Sinners"},
+		{"series", 1396, "Breaking Bad"},
+		{"series", 136315, "The Bear"},
+		{"series", 126308, "Shōgun"},
+		{"series", 95480, "Slow Horses"},
+		{"series", 249042, "Adolescence"},
+		{"series", 60622, "Fargo"},
 	}
 	got := map[string]fake.Title{}
 	for _, ti := range fake.Titles() {

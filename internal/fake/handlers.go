@@ -80,6 +80,7 @@ func (f *Fake) routes() http.Handler {
 		})
 	}
 	h("GET /api/wall", f.wall)
+	h("GET /api/explore", f.explore)
 	h("GET /api/search", f.search)
 	h("GET /api/profiles", f.listProfiles)
 	h("POST /api/profiles", f.createProfile)
