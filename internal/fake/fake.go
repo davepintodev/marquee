@@ -72,6 +72,7 @@ type entry struct {
 
 	monitored   bool
 	profile     string
+	added       int
 	nextSearch  time.Time
 	searchUntil time.Time
 }
@@ -128,19 +129,23 @@ type Fake struct {
 	http.Handler
 	opts Options
 
-	mu        sync.Mutex
-	titles    []*entry
-	downloads []*download
-	pausedAll bool
-	ended     map[string]bool
-	history   []*historyEntry
-	lastSeq   int
-	releases  map[string][]release
-	aboutBy   map[string]aboutEntry
+	mu             sync.Mutex
+	titles         []*entry
+	downloads      []*download
+	pausedAll      bool
+	ended          map[string]bool
+	history        []*historyEntry
+	lastSeq        int
+	releases       map[string][]release
+	aboutBy        map[string]aboutEntry
+	exploreShelves struct {
+		Shelves []exploreShelf `json:"shelves"`
+	}
 	health    json.RawMessage
 	settings  *settings.Manager
 	subtitles map[string]map[string]subtitle
 	nextID    int
+	addSeq    int
 	subs      map[chan event]struct{}
 
 	stop     chan struct{}
@@ -181,13 +186,17 @@ func New(opts Options) *Fake {
 	load("history.json", &f.history)
 	load("releases.json", &f.releases)
 	load("about.json", &f.aboutBy)
+	load("explore.json", &f.exploreShelves)
 	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")
 	f.settings = newSettings(f.profileTitles)
 	if opts.TorBox {
 		f.health = withTorBoxCheck(f.health)
 	}
-	for _, t := range f.titles {
+	for i, t := range f.titles {
+		if t.InLibrary {
+			f.addSeq, t.added = i+1, i+1
+		}
 		t.monitored = t.InLibrary && !t.Unmonitored
 		t.nextSearch = time.Now().Add(parseIn(t.NextSearchIn))
 		for _, s := range t.Seasons {
