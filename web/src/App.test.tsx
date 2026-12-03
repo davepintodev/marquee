@@ -113,8 +113,6 @@ afterEach(() => {
 
 const libraryGrid = () =>
   within(grid().getByRole("list", { name: "Library titles" }));
-const trendingGrid = () =>
-  within(grid().getByRole("list", { name: "Trending titles" }));
 const strip = () =>
   within(grid().getByRole("group", { name: /filter the library/i }));
 const chip = (name: RegExp) => strip().getByRole("button", { name });
@@ -167,7 +165,7 @@ const pressedKinds = () =>
     .filter((b) => b.getAttribute("aria-pressed") === "true")
     .map((b) => b.textContent);
 
-test("the strip is exactly Library, Trending, Downloading and Missing with their counts, and no Movies or Series chip", async () => {
+test("the strip is exactly Library, Explore, Downloading and Missing, with counts on all but Explore, and no Trending, Movies or Series chip", async () => {
   setup(() => json(withSeverance));
   await grid().findByRole("list", { name: "Library titles" });
 
@@ -175,11 +173,12 @@ test("the strip is exactly Library, Trending, Downloading and Missing with their
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library2", "Trending2", "Downloading0", "Missing1"]);
+  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
   expect(pressed()).toEqual(["Library2"]);
+  expect(grid().queryByRole("button", { name: /trending/i })).toBeNull();
 });
 
-test("Library and Trending carry an All, Movies, Series choice; Downloading and Missing carry none", async () => {
+test("Library carries an All, Movies, Series choice; Downloading and Missing carry none", async () => {
   setup(() => json(withSeverance));
   await grid().findByRole("list", { name: "Library titles" });
 
@@ -189,12 +188,6 @@ test("Library and Trending carry an All, Movies, Series choice; Downloading and 
       .map((b) => b.textContent),
   ).toEqual(["All2", "Movies1", "Series1"]);
   expect(pressedKinds()).toEqual(["All2"]);
-  fireEvent.click(chip(/^trending/i));
-  expect(
-    kinds()
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["All2", "Movies1", "Series1"]);
   fireEvent.click(chip(/^downloading/i));
   expect(
     grid().queryByRole("group", { name: /movies and series/i }),
@@ -239,41 +232,16 @@ test("Downloading and Missing filter the library with their own empty lines, and
   expect(labels(libraryGrid())).toHaveLength(2);
 });
 
-test("Trending is its own section: only trending titles, no library title, and Library brings the library back", async () => {
-  setup(() => json(withSeverance));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(chip(/^trending/i));
-
-  expect(grid().queryByRole("list", { name: "Library titles" })).toBeNull();
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)", "Severance (2022)"]);
-  expect(pressed()).toEqual(["Trending2"]);
-  fireEvent.click(chip(/^library/i));
-  expect(grid().queryByRole("list", { name: "Trending titles" })).toBeNull();
-  expect(labels(libraryGrid())).toEqual([
-    "House (2004), Season 4 · 3 missing",
-    "Project Hail Mary (2026), Downloaded",
-  ]);
-});
-
-test("each section remembers its own Movies, Series or All choice while you move between sections", async () => {
+test("the Movies, Series or All choice of the library is kept while you look at Downloading or Missing", async () => {
   setup(() => json(withSeverance));
   await grid().findByRole("list", { name: "Library titles" });
 
   fireEvent.click(kind(/^series/i));
   expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-  fireEvent.click(chip(/^trending/i));
-  expect(pressedKinds()).toEqual(["All2"]);
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)", "Severance (2022)"]);
-  fireEvent.click(kind(/^movies/i));
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)"]);
   fireEvent.click(chip(/^missing/i));
   fireEvent.click(chip(/^library/i));
   expect(pressedKinds()).toEqual(["Series1"]);
   expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-  fireEvent.click(chip(/^trending/i));
-  expect(pressedKinds()).toEqual(["Movies1"]);
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)"]);
 });
 
 test("the chip counts stay the section totals whichever kind is chosen", async () => {
@@ -286,28 +254,7 @@ test("the chip counts stay the section totals whichever kind is chosen", async (
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library2", "Trending2", "Downloading0", "Missing1"]);
-});
-
-test("an empty library says so in its own section while Trending still holds its titles", async () => {
-  setup(() => json({ items: [{ source: "trending", title: dune }] }));
-
-  await grid().findByText("Nothing here yet.");
-  expect(grid().queryByRole("list", { name: "Library titles" })).toBeNull();
-  fireEvent.click(chip(/^trending/i));
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)"]);
-});
-
-test("a wall with no trending titles says so in the Trending section, per kind", async () => {
-  setup(() => json({ items: [{ source: "library", title: hail }] }));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(chip(/^trending/i));
-
-  expect(grid().getByText("No trending titles right now.")).toBeTruthy();
-  expect(chip(/^trending/i).textContent).toBe("Trending0");
-  fireEvent.click(kind(/^series/i));
-  expect(grid().getByText("No trending series right now.")).toBeTruthy();
+  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
 });
 
 test("typing opens the results in a floating panel over the dimmed library, with year, kind and state", async () => {
@@ -717,10 +664,15 @@ const addAnswering =
   (url, init) =>
     isAdd(url, init) ? answer() : notFound();
 
+// A title outside the library is reached the way the owner reaches it: by searching for it.
 const openTile = async (name: RegExp) => {
   await grid().findByRole("list", { name: "Library titles" });
-  if (!grid().queryByRole("button", { name }))
-    fireEvent.click(chip(/^trending/i));
+  if (!grid().queryByRole("button", { name })) {
+    type("dune");
+    const results = await screen.findByRole("list", { name: /results/i });
+    fireEvent.click(within(results).getByRole("button", { name }));
+    return;
+  }
   fireEvent.click((await grid().findAllByRole("button", { name }))[0]);
 };
 const page = () => within(screen.getByRole("main"));
@@ -748,25 +700,7 @@ test("clicking a wall tile opens the title's page with poster, year, kind and su
   expect(writes).toEqual([]);
 });
 
-test("a trending title opened from the Trending section offers Add & monitor and no Remove", async () => {
-  setup(pageApi());
-
-  fireEvent.click(await grid().findByRole("button", { name: /^trending/i }));
-  fireEvent.click(
-    trendingGrid().getByRole("button", { name: /^Dune \(2021\)/ }),
-  );
-
-  expect(
-    await screen.findByRole("heading", { name: "Dune", level: 1 }),
-  ).toBeTruthy();
-  expect(page().getByRole("button", { name: "Add & monitor" })).toBeTruthy();
-  expect(page().queryByRole("button", { name: "Remove…" })).toBeNull();
-  expect(
-    page().queryByRole("group", { name: "Remove from marquee" }),
-  ).toBeNull();
-});
-
-test("a library title removed in this session never turns up in Trending", async () => {
+test("a library title removed in this session leaves the library grid and the strip counts", async () => {
   const gone = (url: URL, init: Request) => {
     if (init.method === "DELETE" && url.pathname === "/api/titles/series-2")
       return new Response(null, { status: 204 });
@@ -790,32 +724,8 @@ test("a library title removed in this session never turns up in Trending", async
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library0", "Trending1", "Downloading0", "Missing0"]);
-  fireEvent.click(chip(/^trending/i));
-  expect(labels(trendingGrid())).toEqual(["Dune (2021)"]);
+  ).toEqual(["Library0", "Explore", "Downloading0", "Missing0"]);
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
-});
-
-test("a trending title that is added leaves Trending and joins the library", async () => {
-  setup(pageApi(addAnswering(() => json(duneAdded, 201))));
-  fireEvent.click(await grid().findByRole("button", { name: /^trending/i }));
-  fireEvent.click(
-    trendingGrid().getByRole("button", { name: /^Dune \(2021\)/ }),
-  );
-  fireEvent.click(
-    await within(await screen.findByRole("main")).findByRole("button", {
-      name: "Add & monitor",
-    }),
-  );
-  await screen.findByRole("group", { name: "Remove from marquee" });
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-
-  expect(grid().getByText("No trending titles right now.")).toBeTruthy();
-  fireEvent.click(chip(/^library/i));
-  expect(labels(libraryGrid())).toEqual(
-    expect.arrayContaining([expect.stringMatching(/^Dune \(2021\)/)]),
-  );
 });
 
 test("clicking a search result opens the title's page and adds nothing", async () => {

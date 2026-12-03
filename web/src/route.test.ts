@@ -46,3 +46,9 @@ test("a route's href parses back to the same route", () => {
     expect(parseRoute(hrefOf(r))).toEqual(r);
   }
 });
+
+test("#/explore is the Explore page and its href parses back", () => {
+  expect(parseRoute("#/explore")).toEqual({ name: "explore" });
+  expect(hrefOf({ name: "explore" })).toBe("#/explore");
+  expect(parseRoute("#/explore/x")).toEqual({ name: "wall" });
+});

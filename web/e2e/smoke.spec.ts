@@ -362,7 +362,7 @@ test("every control on the front and in the app is reachable by keyboard", async
     "Health",
     "Settings",
     "Library",
-    "Trending",
+    "Explore",
     "Downloading",
     "Missing",
     "All",
@@ -407,7 +407,7 @@ for (const s of screens.slice(0, 2)) {
       .getByRole("button");
     await expect(chips).toHaveText([
       /^Library\d+$/,
-      /^Trending\d+$/,
+      /^Explore$/,
       /^Downloading\d+$/,
       /^Missing\d+$/,
     ]);
@@ -559,80 +559,80 @@ const inLibrary =
   /Downloaded|missing|Wanted|Searching|Not found|Downloading|Stalled|Caching/i;
 
 for (const s of screens.slice(0, 2)) {
-  test(`Library and Trending are separate sections that each keep their own Movies and Series choice on ${s.name}`, async ({
+  test(`Explore is one sideways row per shelf, each under its reason, and fits the page on ${s.name}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await openApp(page);
+    await expect(
+      page
+        .getByRole("group", { name: "Filter the library" })
+        .getByRole("button", {
+          name: /^Trending/,
+        }),
+    ).toHaveCount(0);
+
     const strip = page.getByRole("group", { name: "Filter the library" });
-    const library = page.getByRole("list", { name: "Library titles" });
-    const trending = page.getByRole("list", { name: "Trending titles" });
-    for (const label of await library
+    await strip.getByRole("button", { name: "Explore" }).click();
+    await expect(page).toHaveURL(/#\/explore$/);
+    await expect(
+      strip.getByRole("button", { name: "Explore" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("group", { name: "Movies and series" }),
+    ).toHaveCount(0);
+    await expect(page.locator(".nav-link")).toHaveText([
+      "Activity",
+      "Health",
+      "Settings",
+    ]);
+    const rows = page.locator(".shelf-row");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeGreaterThan(1);
+    await expect(page.locator(".shelf-reason").first()).toBeVisible();
+    for (const label of await rows
+      .first()
       .locator(".cell")
       .evaluateAll((els) =>
         els.map((el) => el.getAttribute("aria-label") ?? ""),
       ))
-      expect(label).toMatch(inLibrary);
-    await expect(trending).toHaveCount(0);
-
-    const kinds = page.getByRole("group", { name: "Movies and series" });
-    await kinds.getByRole("button", { name: /^Series/ }).click();
-    await strip.getByRole("button", { name: /^Trending/ }).click();
-
-    await expect(library).toHaveCount(0);
-    await expect(
-      strip.getByRole("button", { name: /^Trending/ }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(kinds.getByRole("button", { name: /^All/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await kinds.getByRole("button", { name: /^Movies/ }).click();
-    const names = await trending
-      .locator(".cell")
-      .evaluateAll((els) =>
-        els.map((el) => el.getAttribute("aria-label") ?? ""),
-      );
-    expect(names.length).toBeGreaterThan(0);
-    for (const label of names) expect(label).not.toMatch(inLibrary);
-    for (const label of names) expect(label).toMatch(/\(\d{4}\)/);
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: join(shots, `trending-${s.name}.png`) });
+      expect(label).not.toMatch(inLibrary);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - innerWidth,
       ),
+      "no page-level sideways scroll",
     ).toBeLessThanOrEqual(0);
+    if (s.name === "phone")
+      expect(
+        await rows.first().evaluate((el) => el.scrollWidth - el.clientWidth),
+        "the first row runs past the screen",
+      ).toBeGreaterThan(0);
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: join(shots, `explore-${s.name}.png`) });
 
-    await strip.getByRole("button", { name: /^Library/ }).click();
-    await expect(library).toBeVisible();
-    await expect(trending).toHaveCount(0);
+    const last = rows.first().locator(".cell").last();
+    await last.scrollIntoViewIfNeeded();
+    const scrolled = await rows.first().evaluate((el) => el.scrollLeft);
+    const name = await last.getAttribute("aria-label");
+    await last.click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
-      kinds.getByRole("button", { name: /^Series/ }),
-    ).toHaveAttribute("aria-pressed", "true");
+      page.getByRole("button", { name: "Add & monitor" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove…" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/#\/explore$/);
+    await expect(page.getByRole("main")).toHaveCount(0);
+    await expect(
+      rows.first().getByRole("button", { name: name! }),
+    ).toBeFocused();
+    expect(
+      Math.abs((await rows.first().evaluate((el) => el.scrollLeft)) - scrolled),
+      "the row is where it was",
+    ).toBeLessThanOrEqual(2);
   });
 }
-
-test("a trending title opens its page with Add & monitor and no Remove", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await openApp(page);
-  await page.getByRole("button", { name: /^Trending/ }).click();
-  await page
-    .getByRole("list", { name: "Trending titles" })
-    .locator(".cell")
-    .first()
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add & monitor" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove…" })).toHaveCount(0);
-});
 
 for (const s of screens.slice(0, 2)) {
   test(`typing in the app opens results in a floating panel over the library on ${s.name}; Esc and an outside click close it`, async ({

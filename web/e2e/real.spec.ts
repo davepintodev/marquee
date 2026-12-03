@@ -6,12 +6,6 @@ test("a title added from its page downloads, imports and reads Downloaded in the
   page,
 }) => {
   await page.goto("/#/grid");
-  await page.getByRole("button", { name: /^Trending/ }).click();
-  await expect(
-    page.getByRole("button", { name: /^Arrival/ }).first(),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /^Library/ }).click();
-
   await page.getByRole("searchbox").fill("dune");
   await page
     .getByRole("list", { name: "Results" })
@@ -46,10 +40,10 @@ test("a release picked by hand on the title page is queued and shows in Activity
   page,
 }) => {
   await page.goto("/#/grid");
-  await page.getByRole("button", { name: /^Trending/ }).click();
+  await page.getByRole("searchbox").fill("arrival");
   await page
-    .getByRole("button", { name: /^Arrival/ })
-    .first()
+    .getByRole("list", { name: "Results" })
+    .getByRole("button", { name: /Arrival/ })
     .click();
   const title = page.getByRole("main");
   await title.getByRole("button", { name: "Search releases" }).click();

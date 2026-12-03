@@ -4,6 +4,7 @@ import { morphRoute } from "./morph";
 export type Route =
   | { name: "wall" }
   | { name: "grid" }
+  | { name: "explore" }
   | { name: "activity" }
   | { name: "health" }
   | { name: "settings"; profile?: ProfileTarget }
@@ -13,6 +14,7 @@ export type ProfileTarget = { kind: "new" } | { kind: "edit"; name: string };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
+  if (hash === "#/explore") return { name: "explore" };
   if (hash === "#/activity") return { name: "activity" };
   if (hash === "#/health") return { name: "health" };
   if (hash === "#/settings") return { name: "settings" };
@@ -38,6 +40,8 @@ export function hrefOf(r: Route) {
   switch (r.name) {
     case "grid":
       return "#/grid";
+    case "explore":
+      return "#/explore";
     case "activity":
       return "#/activity";
     case "health":
@@ -110,7 +114,7 @@ export function goHome() {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-// Where Back on a title screen goes: "library" is always the grid; "origin" is whichever screen opened the title.
+// Where Back on a title screen goes: "library" is the grid, except that Explore, a screen of its own, gets its poster back; "origin" is whichever screen opened the title.
 export const BACK_FROM_TITLE: "library" | "origin" = "library";
 
 export function leaveTitle() {
@@ -119,7 +123,11 @@ export function leaveTitle() {
     from?: string;
   } | null;
   if (state?.marquee !== "page") return goTo({ name: "grid" });
-  if (BACK_FROM_TITLE === "origin" || state.from === "grid")
+  if (
+    BACK_FROM_TITLE === "origin" ||
+    state.from === "grid" ||
+    state.from === "explore"
+  )
     return window.history.back();
   // Opened from the wall: the grid takes the title's place above the wall's entry, so the browser's back still reaches the wall.
   window.history.replaceState(

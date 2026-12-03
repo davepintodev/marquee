@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type { Badge, LiveEvent, Title, TitleSummary, Wall } from "./api/types";
 import { Activity } from "./Activity";
+import { Explore } from "./Explore";
 import { Front } from "./Front";
 import { Health } from "./Health";
 import { Library } from "./Library";
@@ -78,6 +79,15 @@ export function App({
   const route = useRoute();
   const { width, height } = useViewport();
   const atFront = route.name === "wall";
+  // The screen under the title and pages that open over it: they leave it as it was, and the front keeps it for the way back.
+  const [base, setBase] = useState<"grid" | "explore">(
+    route.name === "explore" ? "explore" : "grid",
+  );
+  if (
+    (route.name === "grid" || route.name === "explore") &&
+    route.name !== base
+  )
+    setBase(route.name);
   const onPage =
     route.name === "activity" ||
     route.name === "health" ||
@@ -113,6 +123,11 @@ export function App({
       e.preventDefault();
       pushTo({ name }, "page");
     };
+  const openExplore = useCallback(() => {
+    if (parseRoute(window.location.hash).name !== "explore")
+      pushTo({ name: "explore" }, "grid");
+  }, []);
+  const leaveExplore = useCallback(() => leaveTo({ name: "grid" }, "grid"), []);
 
   const home = (e: React.MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
@@ -322,18 +337,16 @@ export function App({
           : null,
     [wall, current],
   );
-  // What the last wall fetch called trending; a library title removed since is not on this list, so it does not land in Trending until a fetch says it is trending.
-  const trendingIds = useMemo(
-    () =>
-      new Set(
-        wall.status === "ok"
-          ? wall.data
-              .filter((i) => i.source === "trending")
-              .map((i) => i.title.id)
-          : [],
-      ),
-    [wall],
-  );
+  const ownedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const t of wallTitles ?? []) if (t.inLibrary) ids.add(t.id);
+    for (const t of Object.values(changed)) {
+      const now = current(t);
+      if (now.inLibrary) ids.add(now.id);
+    }
+    for (const [id, badge] of Object.entries(live)) if (badge) ids.add(id);
+    return ids;
+  }, [wallTitles, changed, live, current]);
   const results: Load<TitleSummary[]> =
     answer.query !== q
       ? { status: "loading" }
@@ -474,10 +487,15 @@ export function App({
             <Library
               api={api}
               items={wallTitles}
-              trending={trendingIds}
               onSelect={openTitle}
               active={!atFront && !onPage}
               torbox={torbox}
+              exploring={base === "explore"}
+              onExplore={openExplore}
+              onLeaveExplore={leaveExplore}
+              explore={
+                <Explore api={api} owned={ownedIds} onSelect={openTitle} />
+              }
               notice={
                 wall.status === "error" ? (
                   <ErrorState

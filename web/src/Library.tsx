@@ -17,8 +17,8 @@ import { Say, Sk } from "./Skeleton";
 import "./skeleton.css";
 
 type Kind = "all" | "movies" | "series";
-type Section = "library" | "trending" | "downloading" | "missing";
-type Browsable = "library" | "trending";
+type Pool = "library" | "downloading" | "missing";
+type Section = Pool | "explore";
 
 const ON = new Set([
   "downloading",
@@ -44,21 +44,16 @@ const KINDS: {
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: "library", label: "Library" },
-  { key: "trending", label: "Trending" },
+  { key: "explore", label: "Explore" },
   { key: "downloading", label: "Downloading" },
   { key: "missing", label: "Missing" },
 ];
 
-const NONE: Record<Section, Record<Kind, string>> = {
+const NONE: Record<Pool, Record<Kind, string>> = {
   library: {
     all: "Nothing here yet.",
     movies: "No movies yet.",
     series: "No series yet.",
-  },
-  trending: {
-    all: "No trending titles right now.",
-    movies: "No trending movies right now.",
-    series: "No trending series right now.",
   },
   downloading: {
     all: "Nothing is downloading right now.",
@@ -80,30 +75,32 @@ export function colsOf(width: number) {
 interface Props {
   api: Api;
   items: TitleSummary[] | null;
-  // Ids the last wall fetch listed as trending; a title that was in the library then is never one of them.
-  trending?: ReadonlySet<string>;
   onSelect?: (title: TitleSummary) => void;
   notice?: ReactNode;
   active?: boolean;
   torbox?: boolean;
+  // Explore is a place of its own with an address, so the strip shows it from outside and hands over the content.
+  exploring?: boolean;
+  explore?: ReactNode;
+  onExplore?: () => void;
+  onLeaveExplore?: () => void;
 }
-
-const NO_IDS: ReadonlySet<string> = new Set();
 
 export function Library({
   api,
   items,
-  trending = NO_IDS,
   onSelect,
   notice,
   active = true,
   torbox = false,
+  exploring = false,
+  explore,
+  onExplore,
+  onLeaveExplore,
 }: Props) {
-  const [section, setSection] = useState<Section>("library");
-  const [kinds, setKinds] = useState<Record<Browsable, Kind>>({
-    library: "all",
-    trending: "all",
-  });
+  const [pooled, setPooled] = useState<Pool>("library");
+  const section: Section = exploring ? "explore" : pooled;
+  const [chosen, setChosen] = useState<Kind>("all");
   const strip = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
   const [slide, setSlide] = useState(false);
@@ -113,21 +110,16 @@ export function Library({
     () => (items ?? []).filter((t) => t.inLibrary),
     [items],
   );
-  const trends = useMemo(
-    () => (items ?? []).filter((t) => !t.inLibrary && trending.has(t.id)),
-    [items, trending],
-  );
   const downloading = useMemo(() => owned.filter(isOn), [owned]);
   const missing = useMemo(() => owned.filter(isMissing), [owned]);
-  const pools: Record<Section, TitleSummary[]> = {
+  const pools: Record<Pool, TitleSummary[]> = {
     library: owned,
-    trending: trends,
     downloading,
     missing,
   };
-  const pool = pools[section];
-  const browsable = section === "library" || section === "trending";
-  const kind = browsable ? kinds[section] : "all";
+  const pool = pools[pooled];
+  const browsable = section === "library";
+  const kind = browsable ? chosen : "all";
   const kindCounts = useMemo(
     () =>
       Object.fromEntries(
@@ -139,14 +131,14 @@ export function Library({
     () => pool.filter(KINDS.find((k) => k.key === kind)!.test),
     [pool, kind],
   );
-  const none = NONE[section][kind];
-  const loaded = items !== null && items.length > 0;
+  const none = NONE[pooled][kind];
+  const loaded = items !== null && (items.length > 0 || exploring);
 
   useLayoutEffect(() => {
     const row = strip.current;
     const on = row?.querySelector<HTMLElement>(".chip[data-bar-on]");
     if (row && on) setBar({ x: on.offsetLeft, w: on.offsetWidth });
-  }, [section, loaded, owned, trends]);
+  }, [section, loaded, owned]);
 
   // The first placement is not an animation.
   useEffect(() => {
@@ -201,10 +193,14 @@ export function Library({
                   className="chip"
                   aria-pressed={section === c.key}
                   data-bar-on={section === c.key || undefined}
-                  onClick={() => setSection(c.key)}
+                  onClick={() => {
+                    if (c.key === "explore") return onExplore?.();
+                    setPooled(c.key);
+                    if (exploring) onLeaveExplore?.();
+                  }}
                 >
                   {c.label}
-                  <span>{pools[c.key].length}</span>
+                  {c.key !== "explore" && <span>{pools[c.key].length}</span>}
                 </button>
               ))}
               <i className="chips-bar" aria-hidden="true" />
@@ -218,9 +214,7 @@ export function Library({
                   key={k.key}
                   type="button"
                   aria-pressed={kind === k.key}
-                  onClick={() =>
-                    setKinds((prev) => ({ ...prev, [section]: k.key }))
-                  }
+                  onClick={() => setChosen(k.key)}
                 >
                   {k.label}
                   <span>{kindCounts[k.key]}</span>
@@ -230,15 +224,24 @@ export function Library({
           )}
         </>
       )}
-      {loaded ? (
+      {exploring ? (
+        <>
+          {!loaded && (
+            <div className="sk-chips" aria-hidden="true">
+              {[44, 60, 84, 56].map((w, i) => (
+                <Sk key={i} shape="line" width={w} />
+              ))}
+            </div>
+          )}
+          {explore}
+        </>
+      ) : loaded ? (
         shown.length === 0 ? (
           <EmptyState fit="area">{none}</EmptyState>
         ) : (
           <ul
             className="tiles"
-            aria-label={
-              section === "trending" ? "Trending titles" : "Library titles"
-            }
+            aria-label="Library titles"
             style={{ ["--cols" as string]: cols }}
           >
             {shown.map((t, i) => (
