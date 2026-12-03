@@ -22,7 +22,6 @@ type Load =
 
 interface Props {
   api: Api;
-  // Titles that are in the library now, including ones added since the shelves were fetched.
   owned: ReadonlySet<string>;
   onSelect: (title: TitleSummary) => void;
 }

@@ -338,7 +338,6 @@ export function App({
           : null,
     [wall, current],
   );
-  // Titles in the library now, from the wall and from what the owner or the event stream changed since; Explore leaves them off its shelves.
   const ownedIds = useMemo(() => {
     const ids = new Set<string>();
     for (const t of wallTitles ?? []) if (t.inLibrary) ids.add(t.id);

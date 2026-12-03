@@ -1,4 +1,3 @@
-/* explore: shelves, one sideways row each */
 .explore {
   --shelf-w: clamp(112px, 14vw, 172px);
   display: grid;
