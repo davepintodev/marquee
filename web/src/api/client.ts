@@ -4,6 +4,7 @@ import type {
   Download,
   DownloadQueue,
   DownloadsEvent,
+  ExploreShelf,
   Health,
   HistoryEntry,
   LibraryRescan,
@@ -58,6 +59,7 @@ export class ProfileRefused extends ApiError {
 
 export interface Api {
   wall(signal?: AbortSignal): Promise<Wall["items"]>;
+  explore(signal?: AbortSignal): Promise<ExploreShelf[]>;
   search(q: string, signal?: AbortSignal): Promise<TitleSummary[]>;
   // Adding a title that is already in the library changes nothing and still answers with it.
   // A missing profile means the default of the title's kind.
@@ -371,6 +373,13 @@ export function createApi({
         (d) => Array.isArray(d.items),
       );
       return data.items;
+    },
+    async explore(signal) {
+      const data = await call(
+        () => client.GET("/api/explore", { signal }),
+        (d) => Array.isArray(d.shelves),
+      );
+      return data.shelves;
     },
     async search(q, signal) {
       const data = await call(

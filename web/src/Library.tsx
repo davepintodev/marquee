@@ -17,8 +17,7 @@ import { Say, Sk } from "./Skeleton";
 import "./skeleton.css";
 
 type Kind = "all" | "movies" | "series";
-type Section = "library" | "trending" | "downloading" | "missing";
-type Browsable = "library" | "trending";
+type Section = "library" | "downloading" | "missing";
 
 const ON = new Set([
   "downloading",
@@ -44,7 +43,6 @@ const KINDS: {
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: "library", label: "Library" },
-  { key: "trending", label: "Trending" },
   { key: "downloading", label: "Downloading" },
   { key: "missing", label: "Missing" },
 ];
@@ -54,11 +52,6 @@ const NONE: Record<Section, Record<Kind, string>> = {
     all: "Nothing here yet.",
     movies: "No movies yet.",
     series: "No series yet.",
-  },
-  trending: {
-    all: "No trending titles right now.",
-    movies: "No trending movies right now.",
-    series: "No trending series right now.",
   },
   downloading: {
     all: "Nothing is downloading right now.",
@@ -80,30 +73,22 @@ export function colsOf(width: number) {
 interface Props {
   api: Api;
   items: TitleSummary[] | null;
-  // Ids the last wall fetch listed as trending; a title that was in the library then is never one of them.
-  trending?: ReadonlySet<string>;
   onSelect?: (title: TitleSummary) => void;
   notice?: ReactNode;
   active?: boolean;
   torbox?: boolean;
 }
 
-const NO_IDS: ReadonlySet<string> = new Set();
-
 export function Library({
   api,
   items,
-  trending = NO_IDS,
   onSelect,
   notice,
   active = true,
   torbox = false,
 }: Props) {
   const [section, setSection] = useState<Section>("library");
-  const [kinds, setKinds] = useState<Record<Browsable, Kind>>({
-    library: "all",
-    trending: "all",
-  });
+  const [chosen, setChosen] = useState<Kind>("all");
   const strip = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
   const [slide, setSlide] = useState(false);
@@ -113,21 +98,16 @@ export function Library({
     () => (items ?? []).filter((t) => t.inLibrary),
     [items],
   );
-  const trends = useMemo(
-    () => (items ?? []).filter((t) => !t.inLibrary && trending.has(t.id)),
-    [items, trending],
-  );
   const downloading = useMemo(() => owned.filter(isOn), [owned]);
   const missing = useMemo(() => owned.filter(isMissing), [owned]);
   const pools: Record<Section, TitleSummary[]> = {
     library: owned,
-    trending: trends,
     downloading,
     missing,
   };
   const pool = pools[section];
-  const browsable = section === "library" || section === "trending";
-  const kind = browsable ? kinds[section] : "all";
+  const browsable = section === "library";
+  const kind = browsable ? chosen : "all";
   const kindCounts = useMemo(
     () =>
       Object.fromEntries(
@@ -146,7 +126,7 @@ export function Library({
     const row = strip.current;
     const on = row?.querySelector<HTMLElement>(".chip[data-bar-on]");
     if (row && on) setBar({ x: on.offsetLeft, w: on.offsetWidth });
-  }, [section, loaded, owned, trends]);
+  }, [section, loaded, owned]);
 
   // The first placement is not an animation.
   useEffect(() => {
@@ -218,9 +198,7 @@ export function Library({
                   key={k.key}
                   type="button"
                   aria-pressed={kind === k.key}
-                  onClick={() =>
-                    setKinds((prev) => ({ ...prev, [section]: k.key }))
-                  }
+                  onClick={() => setChosen(k.key)}
                 >
                   {k.label}
                   <span>{kindCounts[k.key]}</span>
@@ -236,9 +214,7 @@ export function Library({
         ) : (
           <ul
             className="tiles"
-            aria-label={
-              section === "trending" ? "Trending titles" : "Library titles"
-            }
+            aria-label="Library titles"
             style={{ ["--cols" as string]: cols }}
           >
             {shown.map((t, i) => (

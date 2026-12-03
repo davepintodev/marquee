@@ -263,3 +263,32 @@ export function ReleasesSkeleton({ say }: { say: string }) {
     </div>
   );
 }
+
+export function ExploreSkeleton() {
+  return (
+    <>
+      <Say>Loading Explore</Say>
+      <div className="explore-sk" aria-hidden="true">
+        {range(3).map((s) => (
+          <section key={s} className="shelf">
+            <header className="shelf-head">
+              <div className="shelf-text">
+                <Sk shape="h2" width={170 - s * 20} />
+                <Sk
+                  shape="line"
+                  width={240 - s * 30}
+                  style={{ marginTop: 6 }}
+                />
+              </div>
+            </header>
+            <ul className="shelf-row">
+              {range(8).map((i) => (
+                <li key={i} className="sk sk-poster" />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}

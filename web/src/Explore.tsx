@@ -1,0 +1,206 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import type { Api } from "./api/client";
+import type { ExploreShelf, TitleSummary } from "./api/types";
+import { Cell } from "./Cell";
+import { calm } from "./motion";
+import { EmptyState, ErrorState } from "./State";
+import { ExploreSkeleton } from "./Skeleton";
+import "./explore.css";
+
+type Load =
+  | { status: "loading" }
+  | { status: "ok"; shelves: ExploreShelf[] }
+  | { status: "error"; message: string };
+
+interface Props {
+  api: Api;
+  // Titles that are in the library now, including ones added since the shelves were fetched.
+  owned: ReadonlySet<string>;
+  onSelect: (title: TitleSummary) => void;
+}
+
+// A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
+const PAGE = 0.9;
+
+export function Explore({ api, owned, onSelect }: Props) {
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    api.explore(ctl.signal).then(
+      (shelves) => !ctl.signal.aborted && setLoad({ status: "ok", shelves }),
+      (e) =>
+        !ctl.signal.aborted &&
+        !(e instanceof DOMException && e.name === "AbortError") &&
+        setLoad({
+          status: "error",
+          message: e instanceof Error ? e.message : "Something went wrong.",
+        }),
+    );
+    return () => ctl.abort();
+  }, [api, round]);
+
+  const shelves = useMemo(
+    () =>
+      load.status === "ok"
+        ? load.shelves
+            .map((s) => ({
+              ...s,
+              items: s.items.filter((t) => !t.inLibrary && !owned.has(t.id)),
+            }))
+            .filter((s) => s.items.length > 0)
+        : [],
+    [load, owned],
+  );
+
+  return (
+    <div
+      className="explore"
+      aria-label="Explore"
+      aria-busy={load.status === "loading"}
+    >
+      {load.status === "loading" && <ExploreSkeleton />}
+      {load.status === "error" && (
+        <ErrorState
+          fit="area"
+          action={{
+            label: "Try again",
+            onClick: () => {
+              setLoad({ status: "loading" });
+              setRound((n) => n + 1);
+            },
+          }}
+        >
+          {load.message}
+        </ErrorState>
+      )}
+      {load.status === "ok" && shelves.length === 0 && (
+        <EmptyState fit="area">Nothing to explore right now.</EmptyState>
+      )}
+      {shelves.map((s) => (
+        <Shelf key={s.id} api={api} shelf={s} onSelect={onSelect} />
+      ))}
+    </div>
+  );
+}
+
+function Shelf({
+  api,
+  shelf,
+  onSelect,
+}: {
+  api: Api;
+  shelf: ExploreShelf;
+  onSelect: (title: TitleSummary) => void;
+}) {
+  const row = useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: true });
+
+  const measure = useCallback(() => {
+    const r = row.current;
+    if (!r) return;
+    const start = r.scrollLeft <= 1;
+    const end = r.scrollLeft + r.clientWidth >= r.scrollWidth - 1;
+    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
+  }, []);
+
+  useLayoutEffect(measure, [measure, shelf.items.length]);
+  useEffect(() => {
+    const r = row.current;
+    if (!r || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(r);
+    return () => ro.disconnect();
+  }, [measure]);
+
+  const step = (dir: 1 | -1) =>
+    row.current?.scrollBy({
+      left: dir * row.current.clientWidth * PAGE,
+      behavior: calm() ? "auto" : "smooth",
+    });
+
+  const walk = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const to =
+      e.key === "ArrowRight"
+        ? 1
+        : e.key === "ArrowLeft"
+          ? -1
+          : e.key === "Home"
+            ? "first"
+            : e.key === "End"
+              ? "last"
+              : null;
+    if (to === null) return;
+    const cells = [...e.currentTarget.querySelectorAll<HTMLElement>(".cell")];
+    const at = cells.findIndex((c) => c === document.activeElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const next =
+      to === "first"
+        ? 0
+        : to === "last"
+          ? cells.length - 1
+          : Math.min(cells.length - 1, Math.max(0, at + to));
+    cells[next].focus();
+  };
+
+  return (
+    <section className="shelf" aria-labelledby={`shelf-${shelf.id}`}>
+      <header className="shelf-head">
+        <div className="shelf-text">
+          <h2 id={`shelf-${shelf.id}`} className="shelf-title">
+            {shelf.label}
+          </h2>
+          <p className="shelf-reason">{shelf.reason}</p>
+        </div>
+        <div className="shelf-steps">
+          <button
+            type="button"
+            className="shelf-step"
+            aria-label={`Scroll ${shelf.label} left`}
+            disabled={edge.start}
+            onClick={() => step(-1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="shelf-step"
+            aria-label={`Scroll ${shelf.label} right`}
+            disabled={edge.end}
+            onClick={() => step(1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <ul
+        ref={row}
+        className="shelf-row"
+        aria-label={shelf.label}
+        onScroll={measure}
+        onKeyDown={walk}
+      >
+        {shelf.items.map((t) => (
+          <li key={t.id}>
+            <Cell api={api} title={t} onSelect={onSelect} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
