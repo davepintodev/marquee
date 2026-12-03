@@ -50,6 +50,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' INT TERM HUP
 echo "preview scratch folder: $box" >&2
+echo "preview process group: $(ps -o pgid= $$ | tr -d ' ')" >&2
 
 mkdir -p "$box/home" "$box/data" "$box/lib/movies" "$box/lib/tv" "$box/lib/tmp"
 "$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
@@ -65,17 +66,22 @@ if [ -z "$(fake MARQUEE_JELLYFIN_KEY)" ]; then
 	exit 1
 fi
 
-# Random real titles through the public API, once the service answers.
 (
 	for _ in $(seq 100); do
 		curl -sf -o /dev/null "http://127.0.0.1:$port/api/health" && break
 		sleep 0.3
 	done
 	pool="movie:680 movie:27205 movie:603 movie:155 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
+	added=0
 	for t in $(printf '%s\n' $pool | shuf -n 10); do
-		curl -s -o /dev/null -X POST -H 'Content-Type: application/json' \
-			-d "{\"kind\":\"${t%%:*}\",\"tmdbId\":${t#*:}}" "http://127.0.0.1:$port/api/titles"
+		if curl -sf -o /dev/null -X POST -H 'Content-Type: application/json' \
+			-d "{\"kind\":\"${t%%:*}\",\"tmdbId\":${t#*:}}" "http://127.0.0.1:$port/api/titles"; then
+			added=$((added + 1))
+		else
+			echo "preview: adding ${t%%:*} ${t#*:} failed (is the TMDB key valid?)" >&2
+		fi
 	done
+	echo "preview: seeded $added titles" >&2
 ) &
 pids+=($!)
 
