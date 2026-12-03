@@ -1,7 +1,7 @@
 GO_PKGS := ./cmd/... ./internal/... ./web
 WEB := web
 
-.PHONY: gate smoke smokeserve fake-art api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
+.PHONY: gate smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
 gate: vet format-check lint test web-api-check web-typecheck web-lint web-test build
 
@@ -79,3 +79,10 @@ smoke: build smokeserve
 fake-art:
 	@test -n "$(ART_DIR)" || { echo "usage: make fake-art ART_DIR=<art-dir>"; exit 2; }
 	go run ./cmd/fakeart "$(ART_DIR)"
+
+# Not part of the gate: a look preview that looks and works like production
+# and touches nothing real (real TMDB, random real titles, dry run). Needs
+# MARQUEE_TMDB_KEY or the key file named in AGENTS.md.
+preview:
+	@test -n "$(PORT)" || { echo "usage: make preview PORT=<port>"; exit 2; }
+	@exec scripts/preview.sh "$(PORT)"

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# A look preview that looks and works like production and touches nothing real:
+# the real binary with real TMDB (posters, backdrops, overviews, Explore), a
+# fresh database seeded with random real titles, an empty scratch library, fake
+# AIOStreams and Jellyfin from cmd/smokeserve, no TorBox or subfit, dry run on.
+#
+#   scripts/preview.sh <port>          (make preview PORT=<port>)
+#
+# Everything it writes lives in one scratch folder that is removed when the
+# process group ends; stop it with `kill -- -<process group id>`.
+#
+# PREVIEW_BIN_DIR (default bin) and PREVIEW_NO_BUILD=1 let the test run the
+# orchestration against stand-in binaries.
+set -euo pipefail
+
+port=${1:-}
+case $port in
+'' | *[!0-9]*)
+	echo "usage: make preview PORT=<port>" >&2
+	exit 2
+	;;
+esac
+
+key=${MARQUEE_TMDB_KEY:-}
+keyfile=${XDG_CONFIG_HOME:-$HOME/.config}/marquee-preview/tmdb-key
+if [ -z "$key" ] && [ -r "$keyfile" ]; then
+	key=$(tr -d '\n' <"$keyfile")
+fi
+if [ -z "$key" ]; then
+	echo "MARQUEE_TMDB_KEY is not set: export it, or put your TMDB key in \${XDG_CONFIG_HOME:-\$HOME/.config}/marquee-preview/tmdb-key" >&2
+	exit 1
+fi
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+bin=${PREVIEW_BIN_DIR:-$root/bin}
+if [ -z "${PREVIEW_NO_BUILD:-}" ]; then
+	make -s -C "$root" build smokeserve >&2
+fi
+
+box=$(mktemp -d "${TMPDIR:-/tmp}/marquee-preview-XXXXXX")
+pids=()
+cleanup() {
+	trap '' EXIT INT TERM HUP
+	if [ ${#pids[@]} -gt 0 ]; then
+		kill "${pids[@]}" 2>/dev/null || true
+		wait "${pids[@]}" 2>/dev/null || true
+	fi
+	rm -rf "$box"
+}
+trap cleanup EXIT
+trap 'exit 143' INT TERM HUP
+echo "preview scratch folder: $box" >&2
+
+mkdir -p "$box/home" "$box/data" "$box/lib/movies" "$box/lib/tv" "$box/lib/tmp"
+"$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
+pids+=($!)
+for _ in $(seq 50); do
+	grep -q MARQUEE_JELLYFIN_KEY "$box/fakes.env" 2>/dev/null && break
+	sleep 0.2
+done
+fake() { sed -n "s/^$1=//p" "$box/fakes.env"; }
+if [ -z "$(fake MARQUEE_JELLYFIN_KEY)" ]; then
+	echo "the fakes did not start; see their log:" >&2
+	tail -n 5 "$box/fakes.log" >&2
+	exit 1
+fi
+
+# Random real titles through the public API, once the service answers.
+(
+	for _ in $(seq 100); do
+		curl -sf -o /dev/null "http://127.0.0.1:$port/api/health" && break
+		sleep 0.3
+	done
+	pool="movie:680 movie:27205 movie:603 movie:155 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
+	for t in $(printf '%s\n' $pool | shuf -n 10); do
+		curl -s -o /dev/null -X POST -H 'Content-Type: application/json' \
+			-d "{\"kind\":\"${t%%:*}\",\"tmdbId\":${t#*:}}" "http://127.0.0.1:$port/api/titles"
+	done
+) &
+pids+=($!)
+
+# A clean environment: nothing of the caller's reaches the service, and a
+# home folder inside the scratch folder keeps any stray write in it.
+env -i HOME="$box/home" PATH="$PATH" \
+	MARQUEE_DRY_RUN=true MARQUEE_TMDB_KEY="$key" \
+	MARQUEE_AIOSTREAMS_MANIFEST_URL="$(fake MARQUEE_AIOSTREAMS_MANIFEST_URL)" \
+	MARQUEE_JELLYFIN_URL="$(fake MARQUEE_JELLYFIN_URL)" MARQUEE_JELLYFIN_KEY="$(fake MARQUEE_JELLYFIN_KEY)" \
+	MARQUEE_DATA_DIR="$box/data" MARQUEE_MOVIES_PATH="$box/lib/movies" MARQUEE_SERIES_PATH="$box/lib/tv" \
+	MARQUEE_TEMP_PATH="$box/lib/tmp" MARQUEE_LISTEN=":$port" "$bin/marquee" &
+pids+=($!)
+wait "${pids[-1]}"
