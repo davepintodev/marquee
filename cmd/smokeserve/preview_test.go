@@ -42,23 +42,48 @@ func TestPreviewWithoutAKeyStopsAndNamesTheSettingAndTheFile(t *testing.T) {
 }
 
 func TestPreviewSaysWhenATitleCouldNotBeAdded(t *testing.T) {
-	bins := t.TempDir()
-	standIn(t, bins, "smokeserve", "printf 'MARQUEE_JELLYFIN_KEY=jf\\n'\nexec sleep 300\n")
-	standIn(t, bins, "marquee", "exec sleep 300\n")
-	_, port := fakeService(t, http.StatusUnauthorized)
-	cmd := exec.Command("bash", script, port)
-	var stderr lockedBuffer
-	cmd.Stderr = &stderr
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "TMPDIR=" + t.TempDir(),
-		"MARQUEE_TMDB_KEY=bad-key", "PREVIEW_NO_BUILD=1", "PREVIEW_BIN_DIR=" + bins}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }()
+	bins := stubBins(t, "exec sleep 300\n")
+	port := freePort(t)
+	_, stderr := startPreview(t, port, "TMPDIR="+t.TempDir(), "MARQUEE_TMDB_KEY=bad-key", "PREVIEW_BIN_DIR="+bins)
+	waitFor(t, "the preview to start", func() bool { return strings.Contains(stderr.String(), "preview process group") })
+	fakeService(t, http.StatusUnauthorized, port)
 	waitFor(t, "the seeding to report", func() bool { return strings.Contains(stderr.String(), "seeded 0 titles") })
 	if !strings.Contains(stderr.String(), "failed") {
 		t.Errorf("no warning for the failed adds:\n%s", stderr.String())
+	}
+}
+
+func TestPreviewRefusesAPortThatAlreadyAnswers(t *testing.T) {
+	posts, port := fakeService(t, http.StatusCreated, "")
+	tmp := t.TempDir()
+	cmd, stderr := startPreview(t, port, "TMPDIR="+tmp, "MARQUEE_TMDB_KEY=test-key", "PREVIEW_BIN_DIR="+stubBins(t, "exec sleep 300\n"))
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("preview started on a port in use")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the preview kept running on a port in use")
+	}
+	if want := "port " + port + " is in use"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+	}
+	if got := posts(); len(got) != 0 {
+		t.Errorf("titles reached the service on the port: %v", got)
+	}
+	if left, _ := filepath.Glob(filepath.Join(tmp, "marquee-preview-*")); len(left) != 0 {
+		t.Errorf("scratch folder left behind: %v", left)
+	}
+}
+
+func TestPreviewSaysWhenTheServiceNeverAnswers(t *testing.T) {
+	_, stderr := startPreview(t, freePort(t), "TMPDIR="+t.TempDir(), "MARQUEE_TMDB_KEY=test-key",
+		"PREVIEW_BIN_DIR="+stubBins(t, "exec sleep 300\n"), "PREVIEW_HEALTH_TRIES=3", "PREVIEW_HEALTH_INTERVAL=0.05")
+	waitFor(t, "the report", func() bool { return strings.Contains(stderr.String(), "did not answer") })
+	if strings.Contains(stderr.String(), "seeded") || strings.Contains(stderr.String(), "TMDB key") {
+		t.Errorf("unexpected seeding report:\n%s", stderr.String())
 	}
 }
 
@@ -72,16 +97,10 @@ exec sleep 300
 `)
 	standIn(t, bins, "marquee", "env > "+envDump+"\nexec sleep 300\n")
 
-	posts, port := fakeService(t, http.StatusCreated)
-	cmd := exec.Command("bash", script, port)
-	var stderr lockedBuffer
-	cmd.Stderr = &stderr
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "TMPDIR=" + tmp,
-		"MARQUEE_TMDB_KEY=test-key", "PREVIEW_NO_BUILD=1", "PREVIEW_BIN_DIR=" + bins, "MARQUEE_TORBOX_API_KEY=leak"}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	port := freePort(t)
+	cmd, stderr := startPreview(t, port, "TMPDIR="+tmp, "MARQUEE_TMDB_KEY=test-key", "PREVIEW_BIN_DIR="+bins, "MARQUEE_TORBOX_API_KEY=leak")
+	waitFor(t, "the preview to start", func() bool { return strings.Contains(stderr.String(), "preview process group") })
+	posts, _ := fakeService(t, http.StatusCreated, port)
 	waited := make(chan error, 1)
 	go func() { waited <- cmd.Wait() }()
 	defer func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }()
@@ -158,7 +177,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-func fakeService(t *testing.T, status int) (posts func() []string, port string) {
+func fakeService(t *testing.T, status int, on string) (posts func() []string, port string) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []string
@@ -176,7 +195,7 @@ func fakeService(t *testing.T, status int) (posts func() []string, port string) 
 			http.NotFound(w, r)
 		}
 	}))
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	l, err := net.Listen("tcp", "127.0.0.1:"+on)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,6 +204,39 @@ func fakeService(t *testing.T, status int) (posts func() []string, port string) 
 	t.Cleanup(srv.Close)
 	_, port, _ = net.SplitHostPort(l.Addr().String())
 	return func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), got...) }, port
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	_, port, _ := net.SplitHostPort(l.Addr().String())
+	return port
+}
+
+func startPreview(t *testing.T, port string, env ...string) (*exec.Cmd, *lockedBuffer) {
+	t.Helper()
+	cmd := exec.Command("bash", script, port)
+	var stderr lockedBuffer
+	cmd.Stderr = &stderr
+	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "PREVIEW_NO_BUILD=1"}, env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+	return cmd, &stderr
+}
+
+func stubBins(t *testing.T, marquee string) string {
+	t.Helper()
+	bins := t.TempDir()
+	standIn(t, bins, "smokeserve", "printf 'MARQUEE_JELLYFIN_KEY=jf\\n'\nexec sleep 300\n")
+	standIn(t, bins, "marquee", marquee)
+	return bins
 }
 
 type lockedBuffer struct {

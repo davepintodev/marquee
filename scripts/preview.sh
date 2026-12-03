@@ -9,8 +9,9 @@
 # Everything it writes lives in one scratch folder that is removed when the
 # process group ends; stop it with `kill -- -<process group id>`.
 #
-# PREVIEW_BIN_DIR (default bin) and PREVIEW_NO_BUILD=1 let the test run the
-# orchestration against stand-in binaries.
+# PREVIEW_BIN_DIR (default bin), PREVIEW_NO_BUILD=1, PREVIEW_HEALTH_TRIES and
+# PREVIEW_HEALTH_INTERVAL let the test run the orchestration against stand-in
+# binaries without waiting 30 s for a service that never answers.
 set -euo pipefail
 
 port=${1:-}
@@ -28,6 +29,13 @@ if [ -z "$key" ] && [ -r "$keyfile" ]; then
 fi
 if [ -z "$key" ]; then
 	echo "MARQUEE_TMDB_KEY is not set: export it, or put your TMDB key in \${XDG_CONFIG_HOME:-\$HOME/.config}/marquee-preview/tmdb-key" >&2
+	exit 1
+fi
+
+# Seeding posts to whatever answers on the port, so a taken port (the live
+# service, say) must stop the preview before anything starts.
+if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+	echo "port $port is in use: pick a free port" >&2
 	exit 1
 fi
 
@@ -68,9 +76,9 @@ fi
 
 (
 	up=
-	for _ in $(seq 100); do
+	for _ in $(seq "${PREVIEW_HEALTH_TRIES:-100}"); do
 		curl -sf -o /dev/null "http://127.0.0.1:$port/api/health" && up=1 && break
-		sleep 0.3
+		sleep "${PREVIEW_HEALTH_INTERVAL:-0.3}"
 	done
 	if [ -z "$up" ]; then
 		echo "preview: the service did not answer on :$port, no titles added" >&2
