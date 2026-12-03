@@ -123,12 +123,11 @@ export function App({
       e.preventDefault();
       pushTo({ name }, "page");
     };
-  const openScreen = (name: "grid" | "explore") => (e: React.MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-      return;
-    e.preventDefault();
-    if (route.name !== name) pushTo({ name }, "grid");
-  };
+  const openExplore = useCallback(() => {
+    if (parseRoute(window.location.hash).name !== "explore")
+      pushTo({ name: "explore" }, "grid");
+  }, []);
+  const leaveExplore = useCallback(() => leaveTo({ name: "grid" }, "grid"), []);
 
   const home = (e: React.MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
@@ -452,22 +451,6 @@ export function App({
           <nav className="nav" aria-label="Pages">
             <a
               className="nav-link"
-              href="#/grid"
-              onClick={openScreen("grid")}
-              aria-current={base === "grid" && !atFront ? "page" : undefined}
-            >
-              Library
-            </a>
-            <a
-              className="nav-link"
-              href="#/explore"
-              onClick={openScreen("explore")}
-              aria-current={base === "explore" && !atFront ? "page" : undefined}
-            >
-              Explore
-            </a>
-            <a
-              className="nav-link"
               href="#/activity"
               onClick={openPage("activity")}
             >
@@ -499,7 +482,6 @@ export function App({
           className="stage library-stage"
           aria-hidden={searching}
           inert={searching || onPage}
-          hidden={base === "explore"}
         >
           <div className="stage-in">
             <Library
@@ -508,6 +490,12 @@ export function App({
               onSelect={openTitle}
               active={!atFront && !onPage}
               torbox={torbox}
+              exploring={base === "explore"}
+              onExplore={openExplore}
+              onLeaveExplore={leaveExplore}
+              explore={
+                <Explore api={api} owned={ownedIds} onSelect={openTitle} />
+              }
               notice={
                 wall.status === "error" ? (
                   <ErrorState
@@ -524,18 +512,6 @@ export function App({
             />
           </div>
         </div>
-
-        {base === "explore" && (
-          <div
-            className="stage explore-stage"
-            aria-hidden={searching}
-            inert={searching || onPage}
-          >
-            <div className="stage-in">
-              <Explore api={api} owned={ownedIds} onSelect={openTitle} />
-            </div>
-          </div>
-        )}
 
         {searching && (
           <>

@@ -346,7 +346,7 @@ test("every control on the front and in the app is reachable by keyboard", async
 
   await openApp(page);
   const inApp = new Set<string>();
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Tab");
     inApp.add(
       await page.evaluate(
@@ -407,6 +407,7 @@ for (const s of screens.slice(0, 2)) {
       .getByRole("button");
     await expect(chips).toHaveText([
       /^Library\d+$/,
+      /^Explore$/,
       /^Downloading\d+$/,
       /^Missing\d+$/,
     ]);
@@ -571,8 +572,20 @@ for (const s of screens.slice(0, 2)) {
         }),
     ).toHaveCount(0);
 
-    await page.getByRole("link", { name: "Explore" }).click();
+    const strip = page.getByRole("group", { name: "Filter the library" });
+    await strip.getByRole("button", { name: "Explore" }).click();
     await expect(page).toHaveURL(/#\/explore$/);
+    await expect(
+      strip.getByRole("button", { name: "Explore" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("group", { name: "Movies and series" }),
+    ).toHaveCount(0);
+    await expect(page.locator(".nav-link")).toHaveText([
+      "Activity",
+      "Health",
+      "Settings",
+    ]);
     const rows = page.locator(".shelf-row");
     await expect(rows.first()).toBeVisible();
     expect(await rows.count()).toBeGreaterThan(1);

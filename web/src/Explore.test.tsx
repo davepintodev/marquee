@@ -89,19 +89,74 @@ function serve(over?: (url: URL, init: Request) => Response | undefined) {
 
 const row = (name: string) => screen.findByRole("list", { name });
 
-test("the navigation lists Explore right after the library, and a typed #/explore opens it", async () => {
+const house: TitleSummary = {
+  ...summary(9, "series", "House"),
+  inLibrary: true,
+  monitored: true,
+  badge: { state: "downloaded", label: "Downloaded" },
+};
+const withHouse = (url: URL) =>
+  url.pathname === "/api/wall"
+    ? json({ items: [{ source: "library", title: house }] })
+    : undefined;
+
+const strip = () =>
+  within(screen.getByRole("group", { name: /filter the library/i }));
+
+test("Explore is the second chip of the library strip, with no count, and the header has no Explore link", async () => {
+  setupApp(serve(withHouse), "#/grid");
+
+  await screen.findByRole("group", { name: /filter the library/i });
+  expect(
+    strip()
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Library1", "Explore", "Downloading0", "Missing0"]);
+  const nav = within(screen.getByRole("navigation", { name: "Pages" }));
+  expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual([
+    "Activity",
+    "Health",
+    "Settings",
+  ]);
+});
+
+test("the Explore chip opens the shelves, hides the All, Movies, Series choice, and Library brings both back", async () => {
+  setupApp(serve(withHouse), "#/grid");
+  await screen.findByRole("group", { name: /filter the library/i });
+  expect(
+    screen.getByRole("group", { name: /movies and series/i }),
+  ).toBeTruthy();
+
+  fireEvent.click(strip().getByRole("button", { name: "Explore" }));
+
+  await row("Trending this week");
+  expect(window.location.hash).toBe("#/explore");
+  expect(
+    strip()
+      .getByRole("button", { name: "Explore" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    screen.queryByRole("group", { name: /movies and series/i }),
+  ).toBeNull();
+
+  fireEvent.click(strip().getByRole("button", { name: /^library/i }));
+  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
+  expect(
+    screen.getByRole("group", { name: /movies and series/i }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Trending this week" })).toBeNull();
+});
+
+test("a typed #/explore opens Explore with its chip pressed, even before the library has a title", async () => {
   setupApp(serve(), "#/explore");
 
   await row("Trending this week");
-  const nav = within(screen.getByRole("navigation", { name: "Pages" }));
-  const links = nav.getAllByRole("link").map((a) => a.textContent);
-  expect(links.slice(0, 2)).toEqual(["Library", "Explore"]);
-  expect(nav.getByRole("link", { name: "Explore" }).getAttribute("href")).toBe(
-    "#/explore",
-  );
   expect(
-    nav.getByRole("link", { name: "Explore" }).getAttribute("aria-current"),
-  ).toBe("page");
+    strip()
+      .getByRole("button", { name: "Explore" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
 });
 
 test("each shelf is a row under its label and its reason line", async () => {

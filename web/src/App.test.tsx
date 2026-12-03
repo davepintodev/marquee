@@ -165,7 +165,7 @@ const pressedKinds = () =>
     .filter((b) => b.getAttribute("aria-pressed") === "true")
     .map((b) => b.textContent);
 
-test("the strip is exactly Library, Downloading and Missing with their counts, and no Trending, Movies or Series chip", async () => {
+test("the strip is exactly Library, Explore, Downloading and Missing, with counts on all but Explore, and no Trending, Movies or Series chip", async () => {
   setup(() => json(withSeverance));
   await grid().findByRole("list", { name: "Library titles" });
 
@@ -173,7 +173,7 @@ test("the strip is exactly Library, Downloading and Missing with their counts, a
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library2", "Downloading0", "Missing1"]);
+  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
   expect(pressed()).toEqual(["Library2"]);
   expect(grid().queryByRole("button", { name: /trending/i })).toBeNull();
 });
@@ -254,7 +254,7 @@ test("the chip counts stay the section totals whichever kind is chosen", async (
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library2", "Downloading0", "Missing1"]);
+  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
 });
 
 test("typing opens the results in a floating panel over the dimmed library, with year, kind and state", async () => {
@@ -724,7 +724,7 @@ test("a library title removed in this session leaves the library grid and the st
     strip()
       .getAllByRole("button")
       .map((c) => c.textContent),
-  ).toEqual(["Library0", "Downloading0", "Missing0"]);
+  ).toEqual(["Library0", "Explore", "Downloading0", "Missing0"]);
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
 });
 
