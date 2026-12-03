@@ -35,8 +35,9 @@ func exploreTMDB(t *testing.T) *tmdbfake.Fake {
 	series(304, "Top Series")
 	series(305, "Gem Series")
 	f.SetTrending(7, 438631, 301)
-	f.SetDiscover("movie", "with_release_type=4", 203, 438631)
-	f.SetDiscover("series", "air_date.lte=2026-11-18", 303)
+	day := func(back int) string { return today.AddDate(0, 0, -back).Format(time.DateOnly) }
+	f.SetDiscover("movie", "with_release_type=4&region=US&release_date.gte="+day(60)+"&release_date.lte="+day(0), 203, 438631)
+	f.SetDiscover("series", "air_date.gte="+day(30)+"&air_date.lte="+day(0)+"&first_air_date.lte="+day(90), 303)
 	f.SetDiscover("movie", "vote_count.gte=10000", 204)
 	f.SetDiscover("series", "vote_count.gte=2000", 304)
 	f.SetDiscover("movie", "vote_count.lte=2000", 205)

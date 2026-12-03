@@ -1,8 +1,13 @@
 package fake
 
-import "net/http"
+import (
+	"net/http"
+	"slices"
+	"strings"
+)
 
-// exploreShelf is a shelf of the fixtures, naming its titles by id.
+const becauseSeeds = 4
+
 type exploreShelf struct {
 	ID     string   `json:"id"`
 	Label  string   `json:"label"`
@@ -17,11 +22,36 @@ type exploreShelfOut struct {
 	Items  []summary `json:"items"`
 }
 
-// explore serves the fixture shelves minus whatever is in the library, so
-// adding a title makes it leave its shelves; a shelf left empty is dropped.
+// An empty library has no because shelf, as in the real service.
+func (f *Fake) becauseReason() string {
+	var lib []*entry
+	for _, t := range f.titles {
+		if t.InLibrary {
+			lib = append(lib, t)
+		}
+	}
+	slices.SortStableFunc(lib, func(a, b *entry) int { return b.added - a.added })
+	var names []string
+	for _, t := range lib[:min(becauseSeeds, len(lib))] {
+		names = append(names, t.Title)
+	}
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return "Because you have " + names[0]
+	}
+	return "Because you have " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}
+
 func (f *Fake) explore(w http.ResponseWriter, _ *http.Request) {
 	shelves := []exploreShelfOut{}
 	for _, sh := range f.exploreShelves.Shelves {
+		if sh.ID == "because" {
+			if sh.Reason = f.becauseReason(); sh.Reason == "" {
+				continue
+			}
+		}
 		out := exploreShelfOut{ID: sh.ID, Label: sh.Label, Reason: sh.Reason, Items: []summary{}}
 		for _, id := range sh.Items {
 			if t := f.find(id); t != nil && !t.InLibrary {

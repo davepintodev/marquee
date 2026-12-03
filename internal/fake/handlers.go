@@ -420,6 +420,8 @@ func (f *Fake) addToLibrary(t *entry, profile, monitor string) {
 	if t.Kind == "movie" {
 		monitor = "all"
 	}
+	f.addSeq++
+	t.added = f.addSeq
 	t.InLibrary, t.monitored, t.profile = true, monitor != "none", profile
 	t.nextSearch = time.Now().Add(defaultNextSearch)
 	if t.Kind == "movie" {

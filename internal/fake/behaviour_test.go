@@ -1203,3 +1203,55 @@ func TestExploreServesSixShelvesWithoutLibraryTitlesAndAddingOneLeavesThem(t *te
 		t.Error("a title added to the library is still offered")
 	}
 }
+
+func TestExploreBecauseShelfNamesTheNewestLibraryTitlesAndLeavesWithThem(t *testing.T) {
+	srv := startFake(t)
+	because := func() (reason string, present bool) {
+		var v struct {
+			Shelves []struct{ ID, Reason string }
+		}
+		getJSON(t, srv, "/api/explore", &v)
+		for _, s := range v.Shelves {
+			if s.ID == "because" {
+				return s.Reason, true
+			}
+		}
+		return "", false
+	}
+	var lib struct{ Titles []struct{ ID, Title string } }
+	getJSON(t, srv, "/api/titles", &lib)
+
+	reason, ok := because()
+	if !ok {
+		t.Fatal("a library with titles gets the because shelf")
+	}
+	newest := lib.Titles[len(lib.Titles)-4:]
+	want := "Because you have " + newest[3].Title + ", " + newest[2].Title + ", " + newest[1].Title + " and " + newest[0].Title
+	if reason != want {
+		t.Errorf("reason = %q, want the 4 newest library titles, newest first: %q", reason, want)
+	}
+
+	add := func(kind string, id int) {
+		resp, err := srv.Client().Post(srv.URL+"/api/titles", "application/json", strings.NewReader(fmt.Sprintf(`{"kind":%q,"tmdbId":%d}`, kind, id)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+	add("movie", 872585)
+	if reason, _ = because(); !strings.HasPrefix(reason, "Because you have Oppenheimer, ") {
+		t.Errorf("a title just added is the first seed: %q", reason)
+	}
+
+	for _, ti := range append(lib.Titles, struct{ ID, Title string }{"movie-872585", "Oppenheimer"}) {
+		req, _ := http.NewRequest(http.MethodDelete, srv.URL+"/api/titles/"+ti.ID, nil)
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+	if reason, ok = because(); ok {
+		t.Errorf("an empty library has no because shelf: %q", reason)
+	}
+}

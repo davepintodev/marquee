@@ -72,6 +72,7 @@ type entry struct {
 
 	monitored   bool
 	profile     string
+	added       int
 	nextSearch  time.Time
 	searchUntil time.Time
 }
@@ -144,6 +145,7 @@ type Fake struct {
 	settings  *settings.Manager
 	subtitles map[string]map[string]subtitle
 	nextID    int
+	addSeq    int
 	subs      map[chan event]struct{}
 
 	stop     chan struct{}
@@ -191,7 +193,10 @@ func New(opts Options) *Fake {
 	if opts.TorBox {
 		f.health = withTorBoxCheck(f.health)
 	}
-	for _, t := range f.titles {
+	for i, t := range f.titles {
+		if t.InLibrary {
+			f.addSeq, t.added = i+1, i+1
+		}
 		t.monitored = t.InLibrary && !t.Unmonitored
 		t.nextSearch = time.Now().Add(parseIn(t.NextSearchIn))
 		for _, s := range t.Seasons {

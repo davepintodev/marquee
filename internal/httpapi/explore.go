@@ -36,7 +36,6 @@ const (
 	rankedFresh   = 24 * time.Hour
 )
 
-// listSpec is one TMDB list a shelf is built from, and where to keep it.
 type listSpec struct {
 	key   string
 	fresh time.Duration
@@ -127,7 +126,6 @@ func (a *api) shelfSpecs(library []catalog.Title) []shelfSpec {
 	return specs
 }
 
-// joinNames is "A", "A and B" or "A, B and C".
 func joinNames(names []string) string {
 	if len(names) < 2 {
 		return strings.Join(names, "")
@@ -193,8 +191,6 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"shelves": shelves})
 }
 
-// interleave takes titles from each list in turn, skipping repeats and
-// titles in the library, until a shelf is full.
 func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Summary {
 	var out []metadata.Summary
 	seen := map[string]bool{}
@@ -220,9 +216,7 @@ func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Sum
 	return out
 }
 
-// cachedList serves a list from the database while it is fresh, asks TMDB
-// when it is not, and falls back to an older copy when TMDB cannot answer.
-// Two page loads that both need the same list ask TMDB once.
+// The per-list lock makes two page loads that need the same list ask TMDB once.
 func (a *api) cachedList(r *http.Request, l listSpec) ([]metadata.Summary, error) {
 	defer a.lists.Lock(l.key)()
 	ctx := r.Context()
