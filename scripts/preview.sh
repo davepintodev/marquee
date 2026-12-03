@@ -67,10 +67,15 @@ if [ -z "$(fake MARQUEE_JELLYFIN_KEY)" ]; then
 fi
 
 (
+	up=
 	for _ in $(seq 100); do
-		curl -sf -o /dev/null "http://127.0.0.1:$port/api/health" && break
+		curl -sf -o /dev/null "http://127.0.0.1:$port/api/health" && up=1 && break
 		sleep 0.3
 	done
+	if [ -z "$up" ]; then
+		echo "preview: the service did not answer on :$port, no titles added" >&2
+		exit 0
+	fi
 	pool="movie:680 movie:27205 movie:603 movie:155 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
 	added=0
 	for t in $(printf '%s\n' $pool | shuf -n 10); do

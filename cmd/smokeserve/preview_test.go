@@ -158,8 +158,6 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-// fakeService answers what the seeder asks of the service on a free port,
-// with status to every title added, and records their bodies.
 func fakeService(t *testing.T, status int) (posts func() []string, port string) {
 	t.Helper()
 	var mu sync.Mutex
