@@ -1430,10 +1430,37 @@ components:
           type: array
           description: Billing order, at most 20.
           items: { $ref: "#/components/schemas/CastMember" }
+        availability:
+          $ref: "#/components/schemas/Availability"
+        trailerKey:
+          type: string
+          description: >-
+            The YouTube video id of the title's trailer, an official one when
+            TMDB lists any. Absent when TMDB lists no trailer. The page loads
+            nothing from YouTube until the owner asks to play it.
         similar:
           type: array
           description: At most 6 titles, each as it would show on the wall.
           items: { $ref: "#/components/schemas/TitleSummary" }
+    Availability:
+      type: object
+      required: [state]
+      description: >-
+        Where a movie can be had, from TMDB's release dates alone (no
+        AIOStreams call). Absent for a series, and for a movie TMDB has no
+        digital date for that left the cinemas more than a year ago.
+      properties:
+        state:
+          type: string
+          enum: [streaming, cinemas, unreleased]
+          description: >-
+            `streaming`: a digital release (the earliest of any country) has
+            happened. `cinemas`: released, no digital release yet. `unreleased`:
+            no release date yet, or one in the future.
+        since:
+          type: string
+          format: date
+          description: The digital release date. Only with `streaming`.
     WallItem:
       type: object
       required: [source, title]

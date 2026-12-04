@@ -41,6 +41,16 @@ export const IconBack = () => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
+export const IconForward = () => (
+  <svg {...base}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+export const IconPlay = () => (
+  <svg {...base} fill="currentColor" strokeWidth={1.6}>
+    <path d="M8 5.5v13l11-6.5z" />
+  </svg>
+);
 export const IconCheck = () => (
   <svg {...base} strokeWidth={2.4}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />

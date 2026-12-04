@@ -51,7 +51,20 @@ type aboutFacts struct {
 	Status         string       `json:"status,omitempty"`
 	Language       string       `json:"language,omitempty"`
 	Cast           []castJSON   `json:"cast"`
+	TrailerKey     string       `json:"trailerKey,omitempty"`
 }
+
+type availabilityJSON struct {
+	State string `json:"state"`
+	Since string `json:"since,omitempty"`
+}
+
+// cinemaWindow is how long after its release a movie with no digital date is still taken to be in the cinemas;
+// TMDB lacks digital dates for most old films, which are not "in cinemas only".
+const cinemaWindow = 365 * 24 * time.Hour
+
+// aboutRev is bumped when aboutDoc gains something an older kept copy lacks, so that copy is fetched again.
+const aboutRev = 2
 
 // aboutDoc is what is kept between requests. Similar titles stay TMDB's
 // summaries: whether one is in the library is read when it is served.
@@ -60,12 +73,34 @@ type aboutDoc struct {
 	Similar []metadata.Summary `json:"similar"`
 	// ScoresPending marks a copy kept without OMDb's scores because OMDb refused; it is fetched again sooner.
 	ScoresPending bool `json:"scoresPending,omitempty"`
+	Rev           int  `json:"rev,omitempty"`
+	// ReleaseDate and DigitalDate are a movie's; its availability is worked out from them when served, not kept.
+	ReleaseDate string `json:"releaseDate,omitempty"`
+	DigitalDate string `json:"digitalDate,omitempty"`
+	Movie       bool   `json:"movie,omitempty"`
 }
 
 type aboutJSON struct {
 	aboutFacts
-	NotInterested bool          `json:"notInterested"`
-	Similar       []summaryJSON `json:"similar"`
+	Availability  *availabilityJSON `json:"availability,omitempty"`
+	NotInterested bool              `json:"notInterested"`
+	Similar       []summaryJSON     `json:"similar"`
+}
+
+func availabilityAt(d aboutDoc, now time.Time) *availabilityJSON {
+	if !d.Movie {
+		return nil
+	}
+	today := now.UTC().Format(time.DateOnly)
+	switch {
+	case d.DigitalDate != "" && d.DigitalDate <= today:
+		return &availabilityJSON{State: "streaming", Since: d.DigitalDate}
+	case d.ReleaseDate == "" || d.ReleaseDate > today:
+		return &availabilityJSON{State: "unreleased"}
+	case d.ReleaseDate >= now.UTC().Add(-cinemaWindow).Format(time.DateOnly) || d.DigitalDate != "":
+		return &availabilityJSON{State: "cinemas"}
+	}
+	return nil
 }
 
 func oneDecimal(x float64) float64 { return math.Round(x*10) / 10 }
@@ -93,7 +128,7 @@ func (a *api) about(w http.ResponseWriter, r *http.Request) {
 	if kept.ScoresPending {
 		fresh = scoresRetry
 	}
-	if found && a.Now().Sub(at) < fresh {
+	if found && kept.Rev >= aboutRev && a.Now().Sub(at) < fresh {
 		a.writeAbout(w, r, id, kept)
 		return
 	}
@@ -152,9 +187,9 @@ func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc
 	doc = aboutDoc{
 		aboutFacts: aboutFacts{
 			Ratings: []ratingJSON{}, Genres: m.Genres, RuntimeMinutes: m.RuntimeMinutes, Status: m.Status, Language: m.Language,
-			Cast: []castJSON{},
+			Cast: []castJSON{}, TrailerKey: m.TrailerKey,
 		},
-		Similar: m.Similar,
+		Similar: m.Similar, Rev: aboutRev, Movie: kind == "movie", ReleaseDate: m.ReleaseDate, DigitalDate: m.DigitalDate,
 	}
 	if doc.Similar == nil {
 		doc.Similar = []metadata.Summary{}
@@ -219,7 +254,7 @@ func (a *api) writeAbout(w http.ResponseWriter, r *http.Request, id string, doc 
 		return
 	}
 	_, owned := library[id]
-	out := aboutJSON{aboutFacts: doc.aboutFacts, NotInterested: hidden[id] && !owned, Similar: make([]summaryJSON, 0, len(doc.Similar))}
+	out := aboutJSON{aboutFacts: doc.aboutFacts, Availability: availabilityAt(doc, a.Now()), NotInterested: hidden[id] && !owned, Similar: make([]summaryJSON, 0, len(doc.Similar))}
 	for _, m := range doc.Similar {
 		out.Similar = append(out.Similar, fromTMDB(m, library))
 	}

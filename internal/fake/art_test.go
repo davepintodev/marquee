@@ -236,3 +236,27 @@ func TestAboutOfEveryFixtureTitleHasAScoreAndKnownSimilarTitles(t *testing.T) {
 		}
 	}
 }
+
+func TestAboutOfTheFixturesCoversEveryAvailabilityAndATitleWithoutATrailer(t *testing.T) {
+	srv := startFake(t)
+	states := map[string]bool{}
+	noTrailer, trailer := false, false
+	for _, ti := range fake.Titles() {
+		var about struct {
+			Availability *struct{ State, Since string }
+			TrailerKey   string
+		}
+		getJSON(t, srv, "/api/titles/"+ti.ID+"/about", &about)
+		if a := about.Availability; a != nil {
+			states[a.State] = true
+			if (a.State == "streaming") != (a.Since != "") {
+				t.Errorf("%s: only a streaming title has a date: %+v", ti.ID, a)
+			}
+		}
+		noTrailer = noTrailer || about.TrailerKey == ""
+		trailer = trailer || about.TrailerKey != ""
+	}
+	if !states["streaming"] || !states["cinemas"] || !states["unreleased"] || !noTrailer || !trailer {
+		t.Errorf("the fixtures need each state, a trailer and a title without one: %v trailer=%v none=%v", states, trailer, noTrailer)
+	}
+}

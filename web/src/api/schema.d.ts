@@ -997,8 +997,24 @@ export interface components {
             language?: string;
             /** @description Billing order, at most 20. */
             cast: components["schemas"]["CastMember"][];
+            availability?: components["schemas"]["Availability"];
+            /** @description The YouTube video id of the title's trailer, an official one when TMDB lists any. Absent when TMDB lists no trailer. The page loads nothing from YouTube until the owner asks to play it. */
+            trailerKey?: string;
             /** @description At most 6 titles, each as it would show on the wall. */
             similar: components["schemas"]["TitleSummary"][];
+        };
+        /** @description Where a movie can be had, from TMDB's release dates alone (no AIOStreams call). Absent for a series, and for a movie TMDB has no digital date for that left the cinemas more than a year ago. */
+        Availability: {
+            /**
+             * @description `streaming`: a digital release (the earliest of any country) has happened. `cinemas`: released, no digital release yet. `unreleased`: no release date yet, or one in the future.
+             * @enum {string}
+             */
+            state: "streaming" | "cinemas" | "unreleased";
+            /**
+             * Format: date
+             * @description The digital release date. Only with `streaming`.
+             */
+            since?: string;
         };
         WallItem: {
             /** @enum {string} */

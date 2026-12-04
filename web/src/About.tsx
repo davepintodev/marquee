@@ -138,7 +138,7 @@ export function AboutSections({
 }: {
   api: Api;
   about: AboutLoad;
-  onOpen?: (t: TitleSummary) => void;
+  onOpen?: (t: TitleSummary, list: TitleSummary[]) => void;
 }) {
   const [all, setAll] = useState(false);
   if (about.status !== "ok") return null;
@@ -185,7 +185,7 @@ export function AboutSections({
               <li key={s.id}>
                 <button
                   type="button"
-                  onClick={() => onOpen?.(s)}
+                  onClick={() => onOpen?.(s, a.similar)}
                   aria-label={s.year > 0 ? `${s.title}, ${s.year}` : s.title}
                 >
                   <span className="ts-sim-art">

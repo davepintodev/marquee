@@ -27,7 +27,13 @@ import {
 } from "./episodes";
 import { metaOf } from "./year";
 import { HistoryList } from "./HistoryList";
-import { IconBookmark, IconButton, IconChevron, IconSearch } from "./icons";
+import {
+  IconBookmark,
+  IconButton,
+  IconChevron,
+  IconPlay,
+  IconSearch,
+} from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
 import { MonitorMark } from "./MonitorMark";
@@ -35,7 +41,10 @@ import { ProgressLine, Wait } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
+import { TrailerEmbed, TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
+import { useStepping } from "./useStepping";
+import type { Neighbours } from "./sequence";
 import {
   SubBadge,
   SubtitleNote,
@@ -63,7 +72,11 @@ interface Props {
   onRemoved: (title: Title, deletedFiles: boolean) => void;
   onToast: ToastRaise;
   onHidden: (id: string, hidden: boolean) => void;
-  onOpenTitle?: (title: TitleSummary) => void;
+  onOpenTitle?: (title: TitleSummary, list: TitleSummary[]) => void;
+  neighbours?: Neighbours;
+  onStep?: (title: TitleSummary) => void;
+  // False while a screen over the app owns the keyboard.
+  keys?: boolean;
 }
 
 const dateOf = (iso: string) =>
@@ -100,6 +113,9 @@ export function TitleScreen({
   onToast,
   onHidden,
   onOpenTitle,
+  neighbours = {},
+  onStep,
+  keys = true,
 }: Props) {
   const { load, setLoad, busy, error, run, remove, reload } = useTitleScreen({
     api,
@@ -127,6 +143,8 @@ export function TitleScreen({
   const [seasonOpen, setSeasonOpen] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  const [modal, setModal] = useState(false);
+  const trailerButton = useRef<HTMLButtonElement>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -185,6 +203,9 @@ export function TitleScreen({
     );
   });
 
+  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !modal);
+  const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
+
   const t = load.status === "ok" ? load.title : null;
   const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(
@@ -209,8 +230,15 @@ export function TitleScreen({
         aria-label={
           load.status === "error" ? "Can't open this title" : "Loading"
         }
+        {...swipe}
       >
-        <BackBar solid={!seed} back={back} onClose={onClose} />
+        <BackBar
+          solid={!seed}
+          back={back}
+          onClose={onClose}
+          neighbours={neighbours}
+          onStep={onStep}
+        />
         {seed && (
           // What the list already knew, so the clicked poster has somewhere to land while the full title loads.
           <div className="ts-hero">
@@ -312,8 +340,16 @@ export function TitleScreen({
       ref={root}
       role="main"
       aria-labelledby="ts-h1"
+      {...swipe}
     >
-      <BackBar title={t.title} solid={scrolled} back={back} onClose={onClose} />
+      <BackBar
+        title={t.title}
+        solid={scrolled}
+        back={back}
+        onClose={onClose}
+        neighbours={neighbours}
+        onStep={onStep}
+      />
 
       <div className="ts-hero">
         <div className="ts-backdrop" aria-hidden="true">
@@ -409,6 +445,19 @@ export function TitleScreen({
                   onAdded={(added) => setLoad({ status: "ok", title: added })}
                 />
               )}
+              {inLib && trailerKey && (
+                <button
+                  ref={trailerButton}
+                  type="button"
+                  className="btn-secondary with-icon"
+                  aria-haspopup="dialog"
+                  aria-expanded={modal}
+                  onClick={() => setModal(true)}
+                >
+                  <IconPlay />
+                  Trailer
+                </button>
+              )}
               {notInterested.offered && !notInterested.hidden && (
                 <button
                   type="button"
@@ -436,6 +485,16 @@ export function TitleScreen({
         </div>
       </div>
       <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
+
+      {modal && inLib && trailerKey && (
+        <TrailerModal
+          title={t.title}
+          videoKey={trailerKey}
+          page={root}
+          opener={trailerButton}
+          onClose={() => setModal(false)}
+        />
+      )}
 
       <div className="ts-body">
         {isSeries && inLib && chosen && (
@@ -560,7 +619,42 @@ export function TitleScreen({
           </section>
         )}
 
-        {isSeries && !inLib && (
+        {!inLib && (isSeries ? trailerKey : true) && (
+          <section
+            className="ts-sec ts-decide"
+            aria-label={isSeries ? "Trailer" : "Trailer and releases"}
+          >
+            {trailerKey && (
+              <TrailerEmbed
+                api={api}
+                title={t.title}
+                year={t.year}
+                backdropPath={t.backdropPath}
+                videoKey={trailerKey}
+              />
+            )}
+            {isSeries ? (
+              <p className="ts-lone">
+                Seasons and episodes show up once the series is added.
+              </p>
+            ) : (
+              <ReleaseList
+                key={lists.key}
+                api={api}
+                titleId={t.id}
+                titleName={t.title}
+                what={t.title}
+                hasFile={false}
+                manual={!lists.pick}
+                compact
+                onChanged={onChanged}
+                onToast={onToast}
+              />
+            )}
+          </section>
+        )}
+
+        {isSeries && !inLib && !trailerKey && (
           <section className="ts-sec">
             <p className="ts-lone">
               Seasons and episodes show up once the series is added.
@@ -568,7 +662,7 @@ export function TitleScreen({
           </section>
         )}
 
-        {!isSeries && (
+        {!isSeries && inLib && (
           <section className="ts-sec" aria-labelledby="ts-rel">
             <div className="ts-sec-head">
               <h2 id="ts-rel">Releases</h2>

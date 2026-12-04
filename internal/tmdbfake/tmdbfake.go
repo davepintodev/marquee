@@ -38,6 +38,12 @@ type Person struct {
 	Profile   string
 }
 
+// Video is one entry of a title's /videos list.
+type Video struct {
+	Key, Site, Type string
+	Official        bool
+}
+
 type Title struct {
 	Kind     string // "movie" or "series"
 	ID       int
@@ -68,6 +74,9 @@ type Title struct {
 	OriginalName string
 	// AltTitles are the alternative titles TMDB lists, repeats and all.
 	AltTitles []string
+	// Digital lists the dates (YYYY-MM-DD) of the digital releases (type 4) a movie has, one per country, and Theatrical those of type 3.
+	Digital, Theatrical []string
+	Videos              []Video
 }
 
 // Step scripts one answer: a status, an optional Retry-After, a hang that
@@ -359,6 +368,16 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 			}
 			s["similar"] = map[string]any{"results": similar}
 		}
+		if slices.Contains(extras, "release_dates") && t.Kind == "movie" {
+			s["release_dates"] = map[string]any{"results": releaseDates(t)}
+		}
+		if slices.Contains(extras, "videos") {
+			videos := []map[string]any{}
+			for _, v := range t.Videos {
+				videos = append(videos, map[string]any{"key": v.Key, "site": v.Site, "type": v.Type, "official": v.Official})
+			}
+			s["videos"] = map[string]any{"results": videos}
+		}
 		if slices.Contains(extras, "alternative_titles") {
 			alts := []map[string]any{}
 			for _, a := range t.AltTitles {
@@ -461,6 +480,22 @@ func (f *Fake) describe(m map[string]any, t Title) {
 	}
 	m["episode_run_time"] = []int{}
 	m["last_episode_to_air"] = map[string]any{"runtime": nilIfZero(t.Runtime)}
+}
+
+// releaseDates lists each date under its own country, as TMDB does, with the time of day it appends.
+func releaseDates(t Title) []map[string]any {
+	var out []map[string]any
+	add := func(kind int, dates []string) {
+		for i, d := range dates {
+			out = append(out, map[string]any{
+				"iso_3166_1":    fmt.Sprintf("C%d", kind*100+i),
+				"release_dates": []map[string]any{{"type": kind, "release_date": d + "T00:00:00.000Z"}},
+			})
+		}
+	}
+	add(3, t.Theatrical)
+	add(4, t.Digital)
+	return nonNil(out)
 }
 
 func nilIfZero(n int) any {
