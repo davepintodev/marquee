@@ -25,7 +25,7 @@ function scrollsSideways(from: EventTarget, root: Element) {
 export function useStepping(
   { prev, next }: Neighbours,
   onStep: (title: TitleSummary) => void,
-  keys: boolean,
+  active: boolean,
 ) {
   const latest = useRef({ prev, next, onStep });
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useStepping(
   });
 
   useEffect(() => {
-    if (!keys) return;
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -53,12 +53,13 @@ export function useStepping(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keys]);
+  }, [active]);
 
   const from = useRef<{ x: number; y: number } | null>(null);
   return {
     onTouchStart(e: TouchEvent) {
       const t = e.touches[0];
+      if (!active) return void (from.current = null);
       const own = e.target instanceof Element && e.target.closest(OWN_ARROWS);
       from.current =
         e.touches.length === 1 &&

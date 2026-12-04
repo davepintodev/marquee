@@ -1046,43 +1046,120 @@ test("with no availability from the service the page has no such line", async ()
   expect(line()).toBeNull();
 });
 
-test("the trailer is not loaded until Trailer is clicked, then plays in place from youtube-nocookie.com", async () => {
+const unadded = (t: Title): Title => ({
+  ...t,
+  inLibrary: false,
+  monitored: undefined,
+  badge: undefined,
+  history: [],
+});
+const trailerButton = () => screen.queryByRole("button", { name: "Trailer" });
+const frame = () => document.querySelector("iframe");
+
+test("a title in the library opens its trailer in a modal from the Trailer button, loaded only on the click", async () => {
   const { calls } = await open(
     dune(),
     undefined,
     aboutOf({ trailerKey: "abc123XYZ_-" }),
   );
   const button = await screen.findByRole("button", { name: "Trailer" });
-  expect(document.querySelector("iframe")).toBeNull();
+  expect(frame()).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
   expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
 
   fireEvent.click(button);
 
-  const frame = document.querySelector("iframe")!;
-  const src = new URL(frame.getAttribute("src")!);
+  const dialog = screen.getByRole("dialog", { name: "Trailer: Dune" });
+  const src = new URL(
+    within(dialog).getByTitle("Trailer: Dune").getAttribute("src")!,
+  );
   expect(src.origin).toBe("https://www.youtube-nocookie.com");
   expect(src.pathname).toBe("/embed/abc123XYZ_-");
   expect(src.searchParams.get("autoplay")).toBe("1");
-  expect(frame.getAttribute("title")).toBe("Trailer: Dune");
   expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(document.querySelector(".ts-hero iframe")).toBeNull();
   expect(window.location.hash).toBe("#/title/movie-1");
 });
 
-test("Esc closes the trailer first and the page only on the next Esc; Trailer again closes it too", async () => {
+test("the trailer modal closes with Esc without leaving the page, with its close button and with a click on the backdrop, and focus goes back to Trailer", async () => {
   await open(dune(), undefined, aboutOf({ trailerKey: "abc123" }));
   const button = await screen.findByRole("button", { name: "Trailer" });
-  fireEvent.click(button);
-  expect(document.querySelector("iframe")).toBeTruthy();
 
+  fireEvent.click(button);
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-  expect(document.querySelector("iframe")).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(window.location.hash).toBe("#/title/movie-1");
+  expect(document.activeElement).toBe(button);
 
   fireEvent.click(button);
-  expect(document.querySelector("iframe")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close trailer" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
   fireEvent.click(button);
-  expect(document.querySelector("iframe")).toBeNull();
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByTitle("Trailer: Dune"));
+  expect(screen.queryByRole("dialog")).toBeTruthy();
+  fireEvent.click(dialog);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.hash).toBe("#/title/movie-1");
+});
+
+test("a series in the library has the same Trailer button and modal", async () => {
+  await open(house(), undefined, aboutOf({ trailerKey: "abc123" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
+  expect(screen.getByRole("dialog", { name: "Trailer: House" })).toBeTruthy();
+});
+
+test("a movie not in the library has no Trailer button; its trailer waits in the body to be played in place", async () => {
+  const { calls } = await open(
+    unadded(dune()),
+    undefined,
+    aboutOf({ trailerKey: "abc123XYZ_-" }),
+  );
+  const play = await screen.findByRole("button", {
+    name: "Play trailer: Dune",
+  });
+  expect(trailerButton()).toBeNull();
+  expect(play.closest(".ts-body")).toBeTruthy();
+  expect(play.closest(".ts-hero")).toBeNull();
+  expect(frame()).toBeNull();
+  expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
+  expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
+
+  fireEvent.click(play);
+
+  const src = new URL(frame()!.getAttribute("src")!);
+  expect(src.origin).toBe("https://www.youtube-nocookie.com");
+  expect(src.pathname).toBe("/embed/abc123XYZ_-");
+  expect(frame()!.closest(".ts-body")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a series not in the library plays its trailer in the body, above the line about episodes", async () => {
+  await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
+  const play = await screen.findByRole("button", {
+    name: "Play trailer: House",
+  });
+  const lone = screen.getByText(
+    "Seasons and episodes show up once the series is added.",
+  );
+
+  expect(trailerButton()).toBeNull();
+  expect(
+    play.compareDocumentPosition(lone) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(play);
+  expect(frame()!.getAttribute("src")).toContain(
+    "youtube-nocookie.com/embed/abc123",
+  );
+});
+
+test("a title not in the library without a trailer has neither the button nor the player", async () => {
+  await open(unadded(dune()), undefined, aboutOf());
+  await screen.findByRole("list", { name: "Scores" });
+  expect(trailerButton()).toBeNull();
+  expect(screen.queryByRole("button", { name: /play trailer/i })).toBeNull();
 });
 
 test("a title without a trailer has no Trailer button", async () => {

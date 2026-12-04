@@ -47,6 +47,7 @@ import { ProgressLine, Wait } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
+import { TrailerEmbed, TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
 import { useStepping } from "./useStepping";
 import type { Neighbours } from "./sequence";
@@ -135,7 +136,8 @@ export function TitleScreen({
   const [seasonOpen, setSeasonOpen] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
-  const [trailer, setTrailer] = useState(false);
+  const [modal, setModal] = useState(false);
+  const trailerButton = useRef<HTMLButtonElement>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -194,9 +196,7 @@ export function TitleScreen({
     );
   });
 
-  // Esc closes the trailer before it leaves the page.
-  useEscape(trailer, () => setTrailer(false));
-  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys);
+  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !modal);
   const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
 
   const t = load.status === "ok" ? load.title : null;
@@ -439,35 +439,35 @@ export function TitleScreen({
                   onAdded={(added) => setLoad({ status: "ok", title: added })}
                 />
               )}
-              {trailerKey && (
+              {inLib && trailerKey && (
                 <button
+                  ref={trailerButton}
                   type="button"
                   className="btn-secondary with-icon"
-                  aria-expanded={trailer}
-                  aria-controls="ts-trailer"
-                  onClick={() => setTrailer(!trailer)}
+                  aria-haspopup="dialog"
+                  aria-expanded={modal}
+                  onClick={() => setModal(true)}
                 >
                   <IconPlay />
                   Trailer
                 </button>
               )}
             </div>
-            {trailer && trailerKey && (
-              <div id="ts-trailer" className="ts-trailer">
-                <iframe
-                  title={`Trailer: ${t.title}`}
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&rel=0`}
-                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  allowFullScreen
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
-              </div>
-            )}
             <FactList about={about} />
           </div>
         </div>
       </div>
       <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
+
+      {modal && inLib && trailerKey && (
+        <TrailerModal
+          title={t.title}
+          videoKey={trailerKey}
+          page={root}
+          opener={trailerButton}
+          onClose={() => setModal(false)}
+        />
+      )}
 
       <div className="ts-body">
         {isSeries && inLib && chosen && (
@@ -590,6 +590,16 @@ export function TitleScreen({
               This series has no episodes listed yet.
             </Notice>
           </section>
+        )}
+
+        {!inLib && trailerKey && (
+          <TrailerEmbed
+            api={api}
+            title={t.title}
+            year={t.year}
+            backdropPath={t.backdropPath}
+            videoKey={trailerKey}
+          />
         )}
 
         {isSeries && !inLib && (

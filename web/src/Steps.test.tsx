@@ -76,6 +76,7 @@ function serve(): Handler {
     if (about)
       return json(
         aboutOf({
+          trailerKey: "abc123",
           similar: about[1] === "movie-1" ? [trending[0], stray] : [],
         }),
       );
@@ -327,4 +328,27 @@ test("a modifier with the arrow key is left to the browser", async () => {
   fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
   fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
   expect(window.location.hash).toBe("#/title/movie-1");
+});
+
+test("while the trailer modal is open the arrow keys and swipes do not step, and Esc closes it without leaving the page", async () => {
+  setupApp(serve(), "#/grid");
+  fireEvent.click(await tile("Blade Runner Series (2020)"));
+  await heading("Blade Runner Series");
+  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+
+  press("ArrowRight");
+  press("ArrowLeft");
+  const page = screen.getByRole("main");
+  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 200 }] });
+  fireEvent.touchEnd(page, {
+    changedTouches: [{ clientX: 100, clientY: 200 }],
+  });
+  expect(window.location.hash).toBe("#/title/series-2");
+
+  press("Escape", document.activeElement ?? document.body);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.hash).toBe("#/title/series-2");
+  press("ArrowRight");
+  await heading("Cube");
 });
