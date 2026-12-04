@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { Api } from "./api/client";
-import { Art } from "./Art";
-import { IconPlay } from "./icons";
 import { useEscape } from "./useEscape";
 
 const embedUrl = (key: string) =>
@@ -17,42 +14,6 @@ function Player({ title, videoKey }: { title: string; videoKey: string }) {
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
     />
-  );
-}
-
-// Nothing is requested from YouTube until the poster is clicked.
-export function TrailerEmbed({
-  api,
-  title,
-  year,
-  backdropPath,
-  videoKey,
-}: {
-  api: Api;
-  title: string;
-  year: number;
-  backdropPath: string;
-  videoKey: string;
-}) {
-  const [playing, setPlaying] = useState(false);
-  return (
-    <div className="ts-embed">
-      {playing ? (
-        <Player title={title} videoKey={videoKey} />
-      ) : (
-        <button
-          type="button"
-          className="ts-embed-play"
-          aria-label={`Play trailer: ${title}`}
-          onClick={() => setPlaying(true)}
-        >
-          <Art src={api.imageUrl(backdropPath)} title="" year={year} />
-          <span className="ts-embed-icon" aria-hidden="true">
-            <IconPlay />
-          </span>
-        </button>
-      )}
-    </div>
   );
 }
 

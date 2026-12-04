@@ -539,7 +539,7 @@ test("'Pick another release' on a wrong movie file deletes it without a search a
   );
 
   expect(
-    await screen.findByRole("list", { name: "Releases for Dune" }),
+    await screen.findByRole("article", { name: "marquee’s pick" }),
   ).toBeTruthy();
   expect(writes).toEqual([
     {
@@ -599,7 +599,7 @@ test("an episode that is not downloaded has no Wrong file", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: /^S04E02 Big Baby, Not found/ }),
   );
-  await screen.findByRole("list", { name: /Releases for/ });
+  await screen.findByRole("article", { name: "marquee’s pick" });
   expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
 });
 
@@ -649,7 +649,7 @@ test("'Pick another release' on an episode keeps its releases open for choosing"
     house(),
     wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
   );
-  await screen.findByRole("list", { name: /Releases for/ });
+  await screen.findByRole("article", { name: "marquee’s pick" });
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
@@ -673,7 +673,7 @@ test("'Pick another release' on an episode keeps its releases open for choosing"
     ),
   );
   expect(
-    await screen.findByRole("list", { name: /Releases for/ }),
+    await screen.findByRole("article", { name: "marquee’s pick" }),
   ).toBeTruthy();
 });
 
@@ -686,6 +686,9 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Search releases" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^All \d+ releases$/ }),
   );
   await screen.findByRole("list", { name: "Releases for Dune" });
 
@@ -714,6 +717,9 @@ test("a dropped release that can be overridden says Replace anyway when the movi
   await open(downloadedMovie(), releasesAnswer);
   fireEvent.click(
     await screen.findByRole("button", { name: "Search releases" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^All \d+ releases$/ }),
   );
   await screen.findByRole("list", { name: "Releases for Dune" });
   fireEvent.click(

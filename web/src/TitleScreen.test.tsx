@@ -520,7 +520,7 @@ test("an open episode survives the title being refreshed from under it", async (
 
 test("a movie has releases and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
-  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
 });
@@ -1070,69 +1070,99 @@ test("a series in the library has the same Trailer button and modal", async () =
   expect(screen.getByRole("dialog", { name: "Trailer: House" })).toBeTruthy();
 });
 
-test("a movie not in the library has no Trailer button; its trailer waits in the body to be played in place", async () => {
-  const { calls } = await open(
-    unadded(dune()),
-    undefined,
-    aboutOf({ trailerKey: "abc123XYZ_-" }),
-  );
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: Dune",
-  });
-  expect(trailerButton()).toBeNull();
-  expect(play.closest(".ts-body")).toBeTruthy();
-  expect(play.closest(".ts-hero")).toBeNull();
-  expect(frame()).toBeNull();
-  expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
-  expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
+test("a title not in the library has the same Trailer under its poster, loaded only on the click, in the modal", async () => {
+  for (const t of [dune(), house()]) {
+    const { calls } = await open(
+      unadded(t),
+      undefined,
+      aboutOf({ trailerKey: "abc123XYZ_-" }),
+    );
+    const button = await screen.findByRole("button", { name: "Trailer" });
+    expect(button.closest("figure")).toBeTruthy();
+    expect(frame()).toBeNull();
+    expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
+    expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
 
-  fireEvent.click(play);
+    fireEvent.click(button);
 
-  const src = new URL(frame()!.getAttribute("src")!);
-  expect(src.origin).toBe("https://www.youtube-nocookie.com");
-  expect(src.pathname).toBe("/embed/abc123XYZ_-");
-  expect(frame()!.closest(".ts-body")).toBeTruthy();
-  expect(screen.queryByRole("dialog")).toBeNull();
+    const dialog = screen.getByRole("dialog", { name: `Trailer: ${t.title}` });
+    const src = new URL(
+      within(dialog).getByTitle(`Trailer: ${t.title}`).getAttribute("src")!,
+    );
+    expect(src.origin).toBe("https://www.youtube-nocookie.com");
+    expect(src.pathname).toBe("/embed/abc123XYZ_-");
+    cleanup();
+  }
 });
 
-test("a movie not in the library is one compact block: the trailer, then one Search releases button, with no Releases heading or empty-state art", async () => {
-  await open(
-    unadded(dune()),
-    undefined,
-    aboutOf({ trailerKey: "abc123XYZ_-" }),
+test("a movie not in the library offers Search releases beside Add & monitor, and the search shows marquee's pick first with the rest a click away", async () => {
+  setupApp(
+    titleApi(
+      unadded(dune()),
+      (url) =>
+        url.pathname.endsWith("/releases")
+          ? json({
+              candidates: [
+                {
+                  id: "rel-1",
+                  name: "Dune.2021.2160p.WEB-DL",
+                  quality: "WEBDL-2160p",
+                  sizeBytes: 12e9,
+                  source: "Torrentio",
+                  cached: true,
+                },
+                {
+                  id: "rel-2",
+                  name: "Dune.2021.1080p.BluRay",
+                  quality: "Bluray-1080p",
+                  sizeBytes: 9e9,
+                  source: "Torrentio",
+                  cached: true,
+                },
+              ],
+              dropped: [],
+            })
+          : undefined,
+      aboutOf(),
+    ),
+    "#/title/movie-1",
   );
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: Dune",
-  });
+  const add = await screen.findByRole("button", { name: "Add & monitor" });
   const search = screen.getByRole("button", { name: "Search releases" });
-  const block = play.closest(".ts-decide")!;
-
-  expect(block.contains(search)).toBe(true);
   expect(
-    play.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    add.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
-  expect(block.querySelector("svg.empty-art, .state, .empty")).toBeNull();
-  expect(block.querySelectorAll("section, h2")).toHaveLength(0);
+  expect(search.getAttribute("aria-expanded")).toBe("false");
+
+  fireEvent.click(search);
+
+  const pick = await screen.findByRole("article", { name: "marquee’s pick" });
+  expect(search.getAttribute("aria-expanded")).toBe("true");
+  expect(within(pick).getByText("2160p")).toBeTruthy();
+  expect(
+    within(pick).getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Dune.2021.1080p.BluRay")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "All 2 releases" }));
+  expect(
+    within(
+      screen.getByRole("list", { name: "Releases for Dune" }),
+    ).getAllByRole("listitem"),
+  ).toHaveLength(2);
 });
 
-test("a series not in the library plays its trailer in the body, above the line about episodes", async () => {
+test("a series not in the library says its episodes come once it is added, under Add & monitor", async () => {
   await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: House",
-  });
+  const add = await screen.findByRole("button", { name: "Add & monitor" });
   const lone = screen.getByText(
     "Seasons and episodes show up once the series is added.",
   );
-
-  expect(trailerButton()).toBeNull();
   expect(
-    play.compareDocumentPosition(lone) & Node.DOCUMENT_POSITION_FOLLOWING,
+    add.compareDocumentPosition(lone) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  fireEvent.click(play);
-  expect(frame()!.getAttribute("src")).toContain(
-    "youtube-nocookie.com/embed/abc123",
-  );
+  expect(screen.queryByRole("button", { name: "Search releases" })).toBeNull();
 });
 
 test("a title not in the library without a trailer has neither the button nor the player", async () => {

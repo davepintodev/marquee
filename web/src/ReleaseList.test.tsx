@@ -51,7 +51,17 @@ async function openMovie(
   return world;
 }
 
-const table = () => screen.findByRole("list", { name: "Releases for Dune" });
+// The title page shows marquee's pick alone first; the ranked list is one click away.
+async function showAll() {
+  const all = await screen.findByRole("button", {
+    name: /^All (\d+ )?releases$/,
+  });
+  if (all.getAttribute("aria-expanded") !== "true") fireEvent.click(all);
+}
+const table = async () => {
+  await showAll();
+  return screen.findByRole("list", { name: "Releases for Dune" });
+};
 const namesOf = (list: HTMLElement) =>
   within(list)
     .getAllByRole("listitem")
@@ -166,6 +176,7 @@ test("a single resolution offers no filter", async () => {
 
 test("the rest of the list sits under a chevron 'Show more' fold, which opens and closes it", async () => {
   await openMovie();
+  await showAll();
   const more = await screen.findByRole("button", {
     name: "Show 2 more releases",
   });
@@ -549,7 +560,7 @@ test("a refused grab shows the API's reason, keeps the list and can be tried aga
   expect((await screen.findByRole("alert")).textContent).toContain(
     "cannot be grabbed",
   );
-  expect(screen.getByRole("list", { name: "Releases for Dune" })).toBeTruthy();
+  expect(screen.getByRole("article", { name: "marquee’s pick" })).toBeTruthy();
   expect(screen.queryByRole("status")).toBeNull();
   refuse = false;
   fireEvent.click(
@@ -626,7 +637,9 @@ test("a series lists the releases of the episode that was opened, asks for that 
   fireEvent.click(row);
 
   expect(row.getAttribute("aria-expanded")).toBe("true");
-  expect(await screen.findByText("in marquee’s order")).toBeTruthy();
+  expect(
+    await screen.findByRole("article", { name: "marquee’s pick" }),
+  ).toBeTruthy();
   expect(
     calls.filter((u) => u.pathname.endsWith("/releases")).map((u) => u.search),
   ).toEqual(["?episode=s04e02"]);
@@ -698,13 +711,13 @@ test("closing an episode collapses it in place and a second click opens it again
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);
-  await screen.findByRole("list", { name: /^Releases for/ });
+  await screen.findByRole("article", { name: "marquee’s pick" });
   fireEvent.click(row);
   await waitFor(() => expect(row.getAttribute("aria-expanded")).toBe("false"));
-  expect(screen.queryByRole("list", { name: /^Releases for/ })).toBeNull();
+  expect(screen.queryByRole("article", { name: "marquee’s pick" })).toBeNull();
   fireEvent.click(row);
   expect(
-    await screen.findByRole("list", { name: /^Releases for/ }),
+    await screen.findByRole("article", { name: "marquee’s pick" }),
   ).toBeTruthy();
 });
 

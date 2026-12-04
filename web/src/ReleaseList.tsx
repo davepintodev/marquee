@@ -44,6 +44,8 @@ interface Props {
   manual?: boolean;
   // Before the search, one light button instead of the empty-state block.
   compact?: boolean;
+  // marquee's first choice alone, with the rest of the list a click away.
+  pickFirst?: boolean;
   onChanged: (title: TitleSummary) => void;
   onToast: (text: string) => void;
 }
@@ -57,6 +59,7 @@ export function ReleaseList({
   hasFile,
   manual,
   compact,
+  pickFirst,
   onChanged,
   onToast,
 }: Props) {
@@ -78,7 +81,11 @@ export function ReleaseList({
   const setError = (e: string | null) =>
     setPick((p) => ({ key, res: p.key === key ? p.res : "all", error: e }));
   const [busy, setBusy] = useState<string | null>(null);
-  const [folds, setFolds] = useState({ more: false, dropped: false });
+  const [folds, setFolds] = useState({
+    more: false,
+    dropped: false,
+    all: false,
+  });
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(false);
 
@@ -106,6 +113,7 @@ export function ReleaseList({
   }, [api, titleId, episodeId, askKey, go]);
 
   const candidates = load.status === "ok" ? load.data.candidates : NONE;
+  const best = pickFirst ? candidates[0] : undefined;
   const seen = new Map<string, number>();
   for (const r of candidates)
     seen.set(split(r.quality).res, (seen.get(split(r.quality).res) ?? 0) + 1);
@@ -216,6 +224,34 @@ export function ReleaseList({
     );
   };
 
+  const pickCard = (r: Release) => {
+    const { res: q, src } = split(r.quality);
+    return (
+      <article className="pk" aria-label="marquee’s pick">
+        <p className="pk-kicker">marquee’s pick</p>
+        <p className="pk-q">
+          <b>{q}</b>
+          {src && <span>{src}</span>}
+        </p>
+        <p className="pk-file">{r.name}</p>
+        <p className="pk-meta">
+          <span>{bytesOf(r.sizeBytes)}</span>
+          <span className="rt-c" data-cached={r.cached}>
+            <i aria-hidden="true" />
+            {r.cached ? "Cached" : "Uncached"}
+          </span>
+          <span>{r.source}</span>
+          {r.tags?.map((t) => (
+            <span key={t} className="rl-tag">
+              {tagWord(t)}
+            </span>
+          ))}
+        </p>
+        <div className="pk-act">{act(r, "plain", 0)}</div>
+      </article>
+    );
+  };
+
   const head = (
     <div className="rt-head" role="presentation">
       <button
@@ -298,8 +334,8 @@ export function ReleaseList({
   const folded = inOrder && shown.length > FIRST + 1;
   const lead = folded && !folds.more ? shown.slice(0, FIRST) : shown;
   const later = folded ? shown.length - FIRST : 0;
-  return (
-    <div className="rl rl-t">
+  const rest = (
+    <>
       {candidates.length > 0 && (inOrder || resolutions.length > 1) && (
         <div className="rl-head">
           <p className="rl-count">{inOrder ? "in marquee’s order" : ""}</p>
@@ -403,6 +439,33 @@ export function ReleaseList({
             </>
           )}
         </div>
+      )}
+    </>
+  );
+  if (!best) return <div className="rl rl-t">{rest}</div>;
+  const others = candidates.length - 1 + dropped.length;
+  return (
+    <div className="rl rl-t rl-lead">
+      {folds.all ? (
+        rest
+      ) : (
+        <>
+          {error && <Notice tone="error">{error}</Notice>}
+          {pickCard(best)}
+        </>
+      )}
+      {others > 0 && (
+        <button
+          type="button"
+          className="fold-btn rl-fold pk-all"
+          aria-expanded={folds.all}
+          onClick={() => setFolds((f) => ({ ...f, all: !f.all }))}
+        >
+          {candidates.length > 1
+            ? `All ${candidates.length} releases`
+            : "All releases"}
+          <IconChevron open={folds.all} />
+        </button>
       )}
     </div>
   );
