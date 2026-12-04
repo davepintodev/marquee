@@ -54,7 +54,7 @@ func (f *Fake) explore(w http.ResponseWriter, _ *http.Request) {
 		}
 		out := exploreShelfOut{ID: sh.ID, Label: sh.Label, Reason: sh.Reason, Items: []summary{}}
 		for _, id := range sh.Items {
-			if t := f.find(id); t != nil && !t.InLibrary {
+			if t := f.find(id); t != nil && !t.InLibrary && !t.hidden {
 				out.Items = append(out.Items, f.summary(t))
 			}
 		}
@@ -63,4 +63,28 @@ func (f *Fake) explore(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 	write(w, http.StatusOK, map[string]any{"shelves": shelves})
+}
+
+func (f *Fake) markNotInterested(w http.ResponseWriter, r *http.Request) {
+	t := f.find(r.PathValue("id"))
+	if t == nil {
+		fail(w, http.StatusNotFound, "no such title")
+		return
+	}
+	if t.InLibrary {
+		fail(w, http.StatusConflict, "this title is in the library; remove it first")
+		return
+	}
+	t.hidden = true
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (f *Fake) unmarkNotInterested(w http.ResponseWriter, r *http.Request) {
+	t := f.find(r.PathValue("id"))
+	if t == nil {
+		fail(w, http.StatusNotFound, "no such title")
+		return
+	}
+	t.hidden = false
+	w.WriteHeader(http.StatusNoContent)
 }

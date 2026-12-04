@@ -376,6 +376,9 @@ func (s *Store) Add(ctx context.Context, n NewTitle) (Title, bool, error) {
 			}
 		}
 	}
+	if err := forgetNotInterested(ctx, tx, id); err != nil {
+		return Title{}, false, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Title{}, false, err
 	}

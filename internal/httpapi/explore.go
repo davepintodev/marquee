@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -139,9 +140,13 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	have := make(map[string]bool, len(library))
+	excluded, err := a.Catalog.HiddenTitles(r.Context())
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
 	for _, t := range library {
-		have[t.ID] = true
+		excluded[t.ID] = true
 	}
 	specs := a.shelfSpecs(library)
 
@@ -178,7 +183,7 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 			answered[j] = true
 			lists = append(lists, an.items)
 		}
-		items := interleave(lists, have)
+		items := interleave(lists, excluded)
 		if len(items) == 0 {
 			continue
 		}
@@ -191,7 +196,7 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"shelves": shelves})
 }
 
-func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Summary {
+func interleave(lists [][]metadata.Summary, excluded map[string]bool) []metadata.Summary {
 	var out []metadata.Summary
 	seen := map[string]bool{}
 	for n := 0; len(out) < shelfSize; n++ {
@@ -203,7 +208,7 @@ func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Sum
 			more = true
 			m := l[n]
 			id := catalog.TitleID(m.Kind, m.TMDBID)
-			if have[id] || seen[id] || m.Title == "" || m.PosterPath == "" || len(out) == shelfSize {
+			if excluded[id] || seen[id] || m.Title == "" || m.PosterPath == "" || len(out) == shelfSize {
 				continue
 			}
 			seen[id] = true
@@ -249,4 +254,33 @@ func (a *api) cachedList(r *http.Request, l listSpec) ([]metadata.Summary, error
 	}
 	a.rememberImages(r, items)
 	return items, nil
+}
+
+func (a *api) markNotInterested(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, _, ok := parseTitleID(id); !ok {
+		fail(w, http.StatusNotFound, "no such title")
+		return
+	}
+	switch err := a.Catalog.HideTitle(r.Context(), id); {
+	case errors.Is(err, catalog.ErrInLibrary):
+		fail(w, http.StatusConflict, "this title is in the library; remove it first")
+	case err != nil:
+		a.internal(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (a *api) unmarkNotInterested(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, _, ok := parseTitleID(id); !ok {
+		fail(w, http.StatusNotFound, "no such title")
+		return
+	}
+	if err := a.Catalog.UnhideTitle(r.Context(), id); err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

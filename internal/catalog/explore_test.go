@@ -3,6 +3,7 @@ package catalog_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -85,7 +86,7 @@ func TestTheExploreCacheMigrationLeavesEarlierRowsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`DROP TABLE explore_cache; PRAGMA user_version = 22`); err != nil {
+	if _, err := db.Exec(`DROP TABLE not_interested; DROP TABLE explore_cache; PRAGMA user_version = 22`); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -105,5 +106,60 @@ func TestTheExploreCacheMigrationLeavesEarlierRowsAlone(t *testing.T) {
 	}
 	if err := s.RememberList(ctx, "trending", []byte(`[]`)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTheNotInterestedMigrationLeavesEarlierRowsAloneAndTheMarksSurviveAReopen(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s, err := catalog.Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := addMovie(t, s, 1)
+	if err := s.RememberList(ctx, "trending", []byte(`[]`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(dir, catalog.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DROP TABLE not_interested; PRAGMA user_version = 23`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err = catalog.Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, title); err != nil {
+		t.Errorf("the title written before the migration: %v", err)
+	}
+	if _, _, found, _ := s.CachedList(ctx, "trending"); !found {
+		t.Error("the list kept before the migration is gone")
+	}
+	if err := s.HideTitle(ctx, "movie-9"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.HideTitle(ctx, title); !errors.Is(err, catalog.ErrInLibrary) {
+		t.Errorf("a library title: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = catalog.Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	hidden, err := s.HiddenTitles(ctx)
+	if err != nil || len(hidden) != 1 || !hidden["movie-9"] {
+		t.Errorf("hidden after reopening: %v %v", hidden, err)
 	}
 }

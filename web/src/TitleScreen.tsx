@@ -44,7 +44,9 @@ import {
   type SubtitleMap,
 } from "./Subtitles";
 import { useProfiles } from "./useProfiles";
+import { useNotInterested } from "./useNotInterested";
 import { useTitleScreen } from "./useTitleScreen";
+import type { ToastRaise } from "./Toast";
 import { WrongFile } from "./WrongFile";
 import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
 import "./icons.css";
@@ -59,7 +61,8 @@ interface Props {
   onClose: () => void;
   onChanged: (title: TitleSummary) => void;
   onRemoved: (title: Title, deletedFiles: boolean) => void;
-  onToast: (text: string) => void;
+  onToast: ToastRaise;
+  onHidden: (id: string, hidden: boolean) => void;
   onOpenTitle?: (title: TitleSummary) => void;
 }
 
@@ -95,6 +98,7 @@ export function TitleScreen({
   onChanged,
   onRemoved,
   onToast,
+  onHidden,
   onOpenTitle,
 }: Props) {
   const { load, setLoad, busy, error, run, remove, reload } = useTitleScreen({
@@ -106,6 +110,15 @@ export function TitleScreen({
     onToast,
   });
   const about = useAbout(api, id);
+  const notInterested = useNotInterested({
+    api,
+    id,
+    title: load.status === "ok" ? load.title : null,
+    about: about.status === "ok" ? about.about : null,
+    onClose,
+    onToast,
+    onHidden,
+  });
   const profiles = useProfiles(api);
   const [enter] = useState(
     () => !document.documentElement.hasAttribute("data-morph"),
@@ -396,7 +409,28 @@ export function TitleScreen({
                   onAdded={(added) => setLoad({ status: "ok", title: added })}
                 />
               )}
+              {notInterested.offered && !notInterested.hidden && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  aria-disabled={notInterested.busy}
+                  onClick={notInterested.mark}
+                >
+                  Not interested
+                </button>
+              )}
             </div>
+            {notInterested.hidden && (
+              <Notice
+                tone="quiet"
+                action={{ label: "Undo", onClick: notInterested.undo }}
+              >
+                You are not interested in this title, so Explore leaves it out.
+              </Notice>
+            )}
+            {notInterested.error && (
+              <Notice tone="error">{notInterested.error}</Notice>
+            )}
             <FactList about={about} />
           </div>
         </div>

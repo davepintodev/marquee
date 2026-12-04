@@ -250,6 +250,7 @@ export const queued = (over: Partial<Download> = {}): Download => ({
 });
 
 export const aboutOf = (over: Partial<TitleAbout> = {}): TitleAbout => ({
+  notInterested: false,
   ratings: [
     { source: "tmdb", score: 8.2, scale: 10, votes: 2900 },
     { source: "imdb", score: 8.4, scale: 10, votes: 310000 },

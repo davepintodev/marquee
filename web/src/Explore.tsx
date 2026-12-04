@@ -23,13 +23,16 @@ type Load =
 interface Props {
   api: Api;
   owned: ReadonlySet<string>;
+  // Titles marked not interested since this page loaded, and how many marks were undone since: an undo asks again, as the title may not be in the answer held.
+  hidden: ReadonlySet<string>;
+  undone: number;
   onSelect: (title: TitleSummary) => void;
 }
 
 // A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
 const PAGE = 0.9;
 
-export function Explore({ api, owned, onSelect }: Props) {
+export function Explore({ api, owned, hidden, undone, onSelect }: Props) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [round, setRound] = useState(0);
 
@@ -46,7 +49,7 @@ export function Explore({ api, owned, onSelect }: Props) {
         }),
     );
     return () => ctl.abort();
-  }, [api, round]);
+  }, [api, round, undone]);
 
   const shelves = useMemo(
     () =>
@@ -54,11 +57,13 @@ export function Explore({ api, owned, onSelect }: Props) {
         ? load.shelves
             .map((s) => ({
               ...s,
-              items: s.items.filter((t) => !t.inLibrary && !owned.has(t.id)),
+              items: s.items.filter(
+                (t) => !t.inLibrary && !owned.has(t.id) && !hidden.has(t.id),
+              ),
             }))
             .filter((s) => s.items.length > 0)
         : [],
-    [load, owned],
+    [load, owned, hidden],
   );
 
   return (

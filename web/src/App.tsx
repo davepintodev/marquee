@@ -354,10 +354,36 @@ export function App({
         ? { status: "ok", data: answer.load.data.map(current) }
         : answer.load;
 
+  const [offExplore, setOffExplore] = useState<{
+    ids: ReadonlySet<string>;
+    undone: number;
+  }>({ ids: new Set(), undone: 0 });
+  const setNotInterested = useCallback((id: string, hidden: boolean) => {
+    setOffExplore((prev) => {
+      const ids = new Set(prev.ids);
+      if (hidden) ids.add(id);
+      else ids.delete(id);
+      return { ids, undone: prev.undone + (hidden ? 0 : 1) };
+    });
+  }, []);
+  const forgetMark = useCallback(
+    (id: string) =>
+      setOffExplore((prev) => {
+        if (!prev.ids.has(id)) return prev;
+        const ids = new Set(prev.ids);
+        ids.delete(id);
+        return { ids, undone: prev.undone + 1 };
+      }),
+    [],
+  );
   // What the owner just saw from the service is newer than any event before it.
   const keep = useCallback(
     (t: TitleSummary) => {
-      if (t.inLibrary) joinWall(t.id);
+      if (t.inLibrary) {
+        joinWall(t.id);
+        // The service forgets the mark of a title that joins the library.
+        forgetMark(t.id);
+      }
       setChanged((c) => ({ ...c, [t.id]: t }));
       setLive((l) => {
         const rest = { ...l };
@@ -365,7 +391,7 @@ export function App({
         return rest;
       });
     },
-    [joinWall],
+    [joinWall, forgetMark],
   );
   const notify = useCallback<ToastRaise>(
     (text, more) =>
@@ -494,7 +520,13 @@ export function App({
               onExplore={openExplore}
               onLeaveExplore={leaveExplore}
               explore={
-                <Explore api={api} owned={ownedIds} onSelect={openTitle} />
+                <Explore
+                  api={api}
+                  owned={ownedIds}
+                  hidden={offExplore.ids}
+                  undone={offExplore.undone}
+                  onSelect={openTitle}
+                />
               }
               notice={
                 wall.status === "error" ? (
@@ -575,6 +607,7 @@ export function App({
             );
           }}
           onToast={notify}
+          onHidden={setNotInterested}
           onOpenTitle={openTitle}
         />
       )}

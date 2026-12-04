@@ -29,7 +29,7 @@ func openClock(t *testing.T, at time.Time) (*catalog.Store, *clock) {
 // dropTitleNames turns a current database back into one before the
 // original language and alternative titles were kept, and so before the
 // saved settings and the Explore cache.
-const dropTitleNames = `DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
+const dropTitleNames = `DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
 
 // dropProfile turns a current database back into one before the profile
 // migration, which replaced the preferred_quality column.

@@ -75,6 +75,7 @@ type entry struct {
 	added       int
 	nextSearch  time.Time
 	searchUntil time.Time
+	hidden      bool
 }
 
 func (e *entry) id() string { return fmt.Sprintf("%s-%d", e.Kind, e.TmdbID) }
