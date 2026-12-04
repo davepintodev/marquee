@@ -155,8 +155,8 @@
   }
 }
 
-/* The clicked poster carries over into the title's own poster and back (see morph.ts); the rest of the screen cross-fades. */
-.ts-poster {
+/* The clicked poster opens out into the stage's picture and folds back into its tile (see morph.ts); the rest cross-fades. */
+.ts-backdrop {
   view-transition-name: poster;
 }
 

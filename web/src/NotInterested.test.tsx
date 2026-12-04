@@ -191,7 +191,7 @@ test("a title marked earlier says so on its page when opened by its address, and
 test("a title in the library has no Not interested action", async () => {
   setupApp(serve(), "#/title/series-9");
   await screen.findByRole("heading", { name: "House", level: 1 });
-  await screen.findByRole("button", { name: "Search now" });
+  await screen.findByRole("button", { name: "Episodes" });
   expect(screen.queryByRole("button", { name: "Not interested" })).toBeNull();
 });
 
@@ -254,6 +254,7 @@ test("a marked title that is added and then removed is on the shelves again", as
 
   window.location.hash = "#/title/series-2";
   fireEvent.click(await screen.findByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   const group = await screen.findByRole("group", {
     name: "Remove from marquee",
   });

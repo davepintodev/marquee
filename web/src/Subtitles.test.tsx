@@ -37,6 +37,9 @@ const open = async (title: Title, files: SubtitleFile[] | Response) => {
     `#/title/${title.id}`,
   );
   await screen.findByRole("heading", { name: title.title, level: 1 });
+  fireEvent.click(
+    screen.getByRole("button", { name: /^(Episodes|Releases)$/ }),
+  );
   return world;
 };
 const episodeList = () =>

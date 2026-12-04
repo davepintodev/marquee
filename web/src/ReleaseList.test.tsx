@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Releases, Title } from "./api/types";
 import { aboutOf, dune, house, queued, release, rels } from "./fixtures";
-import { json, setupApp, titleApi } from "./testkit";
+import { enterBooth, json, setupApp, titleApi } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -45,6 +45,7 @@ async function openMovie(
     `#/title/${movie.id}`,
   );
   await screen.findByRole("heading", { name: movie.title, level: 1 });
+  enterBooth();
   fireEvent.click(
     await screen.findByRole("button", { name: "Search releases" }),
   );
@@ -63,6 +64,7 @@ test("a movie waits for a click before asking AIOStreams, and the click asks onc
     "#/title/movie-1",
   );
   await screen.findByRole("heading", { name: "Dune", level: 1 });
+  enterBooth();
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
   fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
@@ -621,6 +623,7 @@ test("a series lists the releases of the episode that was opened, asks for that 
     "#/title/series-2",
   );
   await screen.findByRole("heading", { name: "House", level: 1 });
+  enterBooth();
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);
@@ -673,6 +676,7 @@ test("leaving an episode closes its list, and a late answer for it never lands i
     "#/title/series-2",
   );
   await screen.findByRole("heading", { name: "House", level: 1 });
+  enterBooth();
   fireEvent.click(screen.getByRole("button", { name: /S04E02 Big Baby/ }));
   await waitFor(() => expect(lateE02).toBeDefined());
 
@@ -695,6 +699,7 @@ test("leaving an episode closes its list, and a late answer for it never lands i
 test("closing an episode collapses it in place and a second click opens it again", async () => {
   setupApp(titleApi(house(), serve(rels), aboutOf()), "#/title/series-2");
   await screen.findByRole("heading", { name: "House", level: 1 });
+  enterBooth();
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);

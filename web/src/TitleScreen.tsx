@@ -31,6 +31,7 @@ import {
   IconBookmark,
   IconButton,
   IconChevron,
+  IconForward,
   IconPlay,
   IconSearch,
 } from "./icons";
@@ -41,7 +42,7 @@ import { ProgressLine, Wait } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
-import { TrailerEmbed, TrailerModal } from "./Trailer";
+import { TrailerPlayer } from "./Trailer";
 import { useEscape } from "./useEscape";
 import { useStepping } from "./useStepping";
 import type { Neighbours } from "./sequence";
@@ -139,12 +140,12 @@ export function TitleScreen({
   const [enter] = useState(
     () => !document.documentElement.hasAttribute("data-morph"),
   );
+  const [mode, setMode] = useState<"stage" | "booth">("stage");
+  const [playing, setPlaying] = useState(false);
   const [season, setSeason] = useState<number | null>(null);
   const [seasonOpen, setSeasonOpen] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
-  const [modal, setModal] = useState(false);
-  const trailerButton = useRef<HTMLButtonElement>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -152,6 +153,10 @@ export function TitleScreen({
   const root = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const play = useRef<HTMLButtonElement>(null);
+  const shut = useRef<HTMLButtonElement>(null);
+  const door = useRef<HTMLButtonElement>(null);
+  const boothTitle = useRef<HTMLHeadingElement>(null);
   const fold = useRef<number>(0);
 
   useEffect(() => {
@@ -173,7 +178,7 @@ export function TitleScreen({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [load.status]);
+  }, [load.status, mode]);
 
   const openRow = useCallback((episode: string) => {
     window.clearTimeout(fold.current);
@@ -191,7 +196,39 @@ export function TitleScreen({
     }, FOLD_MS);
   }, []);
 
-  // While a release list is open, or folding, Esc belongs to it; only after that does App's Esc leave the page.
+  const toBooth = (pick: boolean) => {
+    setPlaying(false);
+    if (pick) setLists((l) => ({ key: l.key + 1, pick: true }));
+    setMode("booth");
+    root.current?.scrollTo?.({ top: 0 });
+    requestAnimationFrame(() =>
+      boothTitle.current?.focus({ preventScroll: true }),
+    );
+  };
+
+  const toStage = () => {
+    window.clearTimeout(fold.current);
+    setOpen(null);
+    setClosing(false);
+    setMode("stage");
+    root.current?.scrollTo?.({ top: 0 });
+    requestAnimationFrame(() =>
+      (door.current ?? back.current)?.focus({ preventScroll: true }),
+    );
+  };
+
+  const stopTrailer = () => {
+    setPlaying(false);
+    requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
+  };
+
+  useEffect(() => {
+    if (playing) shut.current?.focus({ preventScroll: true });
+  }, [playing]);
+
+  // Esc peels one layer at a time: the trailer, then an open episode (registered later, so on top), then the booth; only then does App's Esc leave the page.
+  useEscape(playing, stopTrailer);
+  useEscape(mode === "booth", toStage);
   useEscape(open !== null, () => {
     if (closing || !open) return;
     const row = open;
@@ -203,7 +240,7 @@ export function TitleScreen({
     );
   });
 
-  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !modal);
+  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !playing);
   const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
 
   const t = load.status === "ok" ? load.title : null;
@@ -224,6 +261,7 @@ export function TitleScreen({
     return (
       <div
         className="ts"
+        data-mode="stage"
         data-enter={enter || undefined}
         ref={root}
         role="main"
@@ -241,23 +279,10 @@ export function TitleScreen({
         />
         {seed && (
           // What the list already knew, so the clicked poster has somewhere to land while the full title loads.
-          <div className="ts-hero">
-            <div className="ts-backdrop" aria-hidden="true">
-              <Art
-                src={api.imageUrl(seed.backdropPath)}
-                title=""
-                year={seed.year}
-              />
-            </div>
-            <div className="ts-hero-in">
-              <span className="ts-poster">
-                <Art
-                  src={api.imageUrl(seed.posterPath)}
-                  title={seed.title}
-                  year={seed.year}
-                />
-              </span>
-              <div className="ts-info">
+          <>
+            <StageArt api={api} title={seed} />
+            <div className="ts-stage">
+              <div className="ts-card">
                 <h1 id="ts-h1">{seed.title}</h1>
                 <p className="ts-facts">{metaOf(seed)}</p>
                 {/* Empty blocks of the loaded screen's height, so its text does not jump up when the rest arrives. */}
@@ -266,10 +291,9 @@ export function TitleScreen({
                   <p className="ts-overview">{seed.overview}</p>
                 )}
                 <div className="ts-actions ts-ghost sk" aria-hidden="true" />
-                <div className="ts-factlist ts-ghost sk" aria-hidden="true" />
               </div>
             </div>
-          </div>
+          </>
         )}
         <div className="ts-body">
           {load.status !== "error" ? (
@@ -316,6 +340,13 @@ export function TitleScreen({
   const searchNow = () =>
     run("search", () => api.searchNow(t.id), `Searching for “${t.title}” now.`);
   const searching = waitOf(t) === "searching";
+  // A series is only worked on once it is added; a movie can be grabbed before.
+  const hasBooth = inLib || !isSeries;
+  const doorLabel = isSeries
+    ? "Episodes"
+    : inLib
+      ? "Releases"
+      : "Search releases";
 
   const wrongFile = async (episode: Episode | undefined, reSearch: boolean) => {
     const what = episode
@@ -333,9 +364,35 @@ export function TitleScreen({
     else openRow(episode.id);
   };
 
+  const monitorButton = (
+    <IconButton
+      label={
+        monitored
+          ? "Monitored. Stop monitoring this title"
+          : "Not monitored. Start monitoring this title"
+      }
+      pressed={monitored}
+      aria-disabled={busy === "monitor"}
+      onClick={() => run("monitor", () => api.setMonitored(t.id, !monitored))}
+    >
+      <IconBookmark on={monitored} />
+    </IconButton>
+  );
+
+  const facts = (
+    <p className="ts-facts">
+      {factsOf(t)}
+      {inLib && !monitored && <span className="tag">Not monitored</span>}
+      {inLib && <Wait title={t} />}
+      {movieSub && <SubBadge file={movieSub} />}
+    </p>
+  );
+
   return (
     <div
       className="ts"
+      data-mode={mode}
+      data-playing={playing || undefined}
       data-enter={enter || undefined}
       ref={root}
       role="main"
@@ -346,373 +403,398 @@ export function TitleScreen({
         title={t.title}
         solid={scrolled}
         back={back}
-        onClose={onClose}
+        backLabel={mode === "booth" ? `Back to “${t.title}”` : undefined}
+        onClose={mode === "booth" ? toStage : onClose}
         neighbours={neighbours}
         onStep={onStep}
       />
 
-      <div className="ts-hero">
-        <div className="ts-backdrop" aria-hidden="true">
-          <Art src={api.imageUrl(t.backdropPath)} title="" year={t.year} />
-        </div>
-        <div className="ts-hero-in">
-          <span className="ts-poster">
-            <Art
-              src={api.imageUrl(t.posterPath)}
-              title={t.title}
-              year={t.year}
-            />
-          </span>
-          <div className="ts-info">
-            <h1 id="ts-h1">{t.title}</h1>
-            <p className="ts-facts">
-              {factsOf(t)}
-              {inLib && !monitored && (
-                <span className="tag">Not monitored</span>
-              )}
-              {inLib && <Wait title={t} />}
-              {movieSub && <SubBadge file={movieSub} />}
-            </p>
-            {movieSub && <SubtitleNote file={movieSub} />}
-            <Ratings about={about} />
-            {t.overview && <p className="ts-overview">{t.overview}</p>}
-            {error && <Notice tone="error">{error}</Notice>}
-            <div className="ts-actions">
-              {inLib ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn-primary with-icon"
-                    aria-disabled={busy === "search" || searching}
-                    aria-busy={busy === "search"}
-                    onClick={() =>
-                      busy !== "search" && !searching && searchNow()
-                    }
-                  >
-                    {busy === "search" ? <Sk shape="dot" /> : <IconSearch />}
-                    Search now
-                  </button>
-                  <IconButton
-                    label={
-                      monitored
-                        ? "Monitored. Stop monitoring this title"
-                        : "Not monitored. Start monitoring this title"
-                    }
-                    pressed={monitored}
-                    aria-disabled={busy === "monitor"}
-                    onClick={() =>
-                      run("monitor", () => api.setMonitored(t.id, !monitored))
-                    }
-                  >
-                    <IconBookmark on={monitored} />
-                  </IconButton>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    aria-disabled={busy === "rescan"}
-                    aria-busy={busy === "rescan"}
-                    onClick={() =>
-                      run(
-                        "rescan",
-                        () => api.rescanTitle(t.id),
-                        (after) => titleRescanSummary(t, after),
-                      )
-                    }
-                  >
-                    {busy === "rescan" ? <Sk shape="dot" /> : "Rescan"}
-                  </button>
-                  {profiles && (
-                    <ProfilePicker
+      <StageArt api={api} title={t} />
+      <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
+
+      {mode === "stage" ? (
+        <>
+          <section className="ts-stage" aria-label="Title">
+            {trailerKey && !playing && (
+              <button
+                ref={play}
+                type="button"
+                className="ts-play"
+                aria-label={`Play trailer: ${t.title}`}
+                onClick={() => setPlaying(true)}
+              >
+                <span className="ts-play-ring" aria-hidden="true">
+                  <IconPlay />
+                </span>
+                <span className="ts-play-word" aria-hidden="true">
+                  Trailer
+                </span>
+              </button>
+            )}
+            {playing && trailerKey && (
+              <div className="ts-screen">
+                <div className="ts-screen-frame">
+                  <TrailerPlayer title={t.title} videoKey={trailerKey} />
+                </div>
+                <button
+                  ref={shut}
+                  type="button"
+                  className="ib ts-screen-close"
+                  aria-label="Close trailer"
+                  title="Close trailer"
+                  onClick={stopTrailer}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 7l10 10M17 7L7 17" />
+                  </svg>
+                </button>
+              </div>
+            )}
+            <div className="ts-card" inert={playing || undefined}>
+              <h1 id="ts-h1">{t.title}</h1>
+              {facts}
+              <Ratings about={about} />
+              {t.overview && <p className="ts-overview">{t.overview}</p>}
+              {error && <Notice tone="error">{error}</Notice>}
+              <div className="ts-actions">
+                {inLib ? (
+                  <>
+                    <button
+                      ref={door}
+                      type="button"
+                      className="btn-primary ts-door"
+                      onClick={() => toBooth(false)}
+                    >
+                      {doorLabel}
+                      <IconForward />
+                    </button>
+                    {monitorButton}
+                  </>
+                ) : (
+                  <>
+                    <AddBar
+                      api={api}
                       profiles={profiles}
-                      value={t.profile ?? defaultProfile(profiles, t.kind)}
-                      onChange={(name) =>
-                        run(
-                          "profile",
-                          () => api.setProfile(t.id, name),
-                          `“${t.title}” now uses the ${name} profile.`,
-                        )
+                      title={t}
+                      onChanged={onChanged}
+                      onToast={onToast}
+                      onAdded={(added) =>
+                        setLoad({ status: "ok", title: added })
                       }
                     />
-                  )}
-                </>
-              ) : (
-                <AddBar
-                  api={api}
-                  profiles={profiles}
-                  title={t}
-                  onChanged={onChanged}
-                  onToast={onToast}
-                  onAdded={(added) => setLoad({ status: "ok", title: added })}
-                />
+                    {hasBooth && (
+                      <button
+                        ref={door}
+                        type="button"
+                        className="btn-secondary ts-door"
+                        onClick={() => toBooth(true)}
+                      >
+                        {doorLabel}
+                        <IconForward />
+                      </button>
+                    )}
+                  </>
+                )}
+                {notInterested.offered && !notInterested.hidden && (
+                  <button
+                    type="button"
+                    className="ul-link ts-pass"
+                    aria-disabled={notInterested.busy}
+                    onClick={notInterested.mark}
+                  >
+                    Not interested
+                  </button>
+                )}
+              </div>
+              {isSeries && !inLib && (
+                <p className="ts-lone">
+                  Seasons and episodes show up once the series is added.
+                </p>
               )}
-              {inLib && trailerKey && (
-                <button
-                  ref={trailerButton}
-                  type="button"
-                  className="btn-secondary with-icon"
-                  aria-haspopup="dialog"
-                  aria-expanded={modal}
-                  onClick={() => setModal(true)}
+              {notInterested.hidden && (
+                <Notice
+                  tone="quiet"
+                  action={{ label: "Undo", onClick: notInterested.undo }}
                 >
-                  <IconPlay />
-                  Trailer
-                </button>
+                  You are not interested in this title, so Explore leaves it
+                  out.
+                </Notice>
               )}
-              {notInterested.offered && !notInterested.hidden && (
+              {notInterested.error && (
+                <Notice tone="error">{notInterested.error}</Notice>
+              )}
+            </div>
+          </section>
+          <div className="ts-body ts-credits" inert={playing || undefined}>
+            <FactList about={about} />
+            <AboutSections api={api} about={about} onOpen={onOpenTitle} />
+          </div>
+        </>
+      ) : (
+        <>
+          <section className="ts-booth" aria-labelledby="ts-h1">
+            <header className="ts-booth-head">
+              <span className="ts-booth-poster" aria-hidden="true">
+                <Art
+                  src={api.imageUrl(t.posterPath)}
+                  title={t.title}
+                  year={t.year}
+                />
+              </span>
+              <div className="ts-booth-name">
+                <h1 id="ts-h1" ref={boothTitle} tabIndex={-1}>
+                  {t.title}
+                </h1>
+                {facts}
+              </div>
+            </header>
+            {movieSub && <SubtitleNote file={movieSub} />}
+            {error && <Notice tone="error">{error}</Notice>}
+            {inLib && (
+              <div className="ts-tools">
+                <button
+                  type="button"
+                  className="btn-primary with-icon"
+                  aria-disabled={busy === "search" || searching}
+                  aria-busy={busy === "search"}
+                  onClick={() => busy !== "search" && !searching && searchNow()}
+                >
+                  {busy === "search" ? <Sk shape="dot" /> : <IconSearch />}
+                  Search now
+                </button>
+                {monitorButton}
                 <button
                   type="button"
                   className="btn-secondary"
-                  aria-disabled={notInterested.busy}
-                  onClick={notInterested.mark}
+                  aria-disabled={busy === "rescan"}
+                  aria-busy={busy === "rescan"}
+                  onClick={() =>
+                    run(
+                      "rescan",
+                      () => api.rescanTitle(t.id),
+                      (after) => titleRescanSummary(t, after),
+                    )
+                  }
                 >
-                  Not interested
+                  {busy === "rescan" ? <Sk shape="dot" /> : "Rescan"}
                 </button>
-              )}
-            </div>
-            {notInterested.hidden && (
-              <Notice
-                tone="quiet"
-                action={{ label: "Undo", onClick: notInterested.undo }}
-              >
-                You are not interested in this title, so Explore leaves it out.
-              </Notice>
+                {profiles && (
+                  <ProfilePicker
+                    profiles={profiles}
+                    value={t.profile ?? defaultProfile(profiles, t.kind)}
+                    onChange={(name) =>
+                      run(
+                        "profile",
+                        () => api.setProfile(t.id, name),
+                        `“${t.title}” now uses the ${name} profile.`,
+                      )
+                    }
+                  />
+                )}
+                {movieHasFile && (
+                  <WrongFile
+                    what={`“${t.title}”`}
+                    shared={[]}
+                    busy={busy === "wrong-movie"}
+                    onChoose={(reSearch) => wrongFile(undefined, reSearch)}
+                  />
+                )}
+              </div>
             )}
-            {notInterested.error && (
-              <Notice tone="error">{notInterested.error}</Notice>
-            )}
-            <FactList about={about} />
-          </div>
-        </div>
-      </div>
-      <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
 
-      {modal && inLib && trailerKey && (
-        <TrailerModal
-          title={t.title}
-          videoKey={trailerKey}
-          page={root}
-          opener={trailerButton}
-          onClose={() => setModal(false)}
-        />
-      )}
-
-      <div className="ts-body">
-        {isSeries && inLib && chosen && (
-          <section className="ts-sec" aria-labelledby="ts-eps">
-            <div className="ts-sec-head">
-              <h2 id="ts-eps">Episodes</h2>
-            </div>
-
-            <SeasonStrip
-              seasons={ordered}
-              chosen={chosen.number}
-              onChoose={(n) => {
-                setSeason(n);
-                setSeasonOpen(true);
-                setOpen(null);
-                setClosing(false);
-              }}
-            />
-
-            <SeasonBar
-              season={chosen}
-              expanded={seasonOpen}
-              onToggle={() => {
-                setSeasonOpen(!seasonOpen);
-                setOpen(null);
-                setClosing(false);
-              }}
-              busy={busy === `season-${chosen.number}`}
-              onlyMissing={onlyMissing}
-              setOnlyMissing={setOnlyMissing}
-              onMonitor={(on) =>
-                run(
-                  `season-${chosen.number}`,
-                  () => api.setSeasonMonitored(t.id, chosen.number, on),
-                  `${seasonName(chosen.number)} ${on ? "monitored" : "not monitored"}.`,
-                )
-              }
-            />
-
-            <div id="ts-season-list" hidden={!seasonOpen}>
-              <ul
-                className="ts-eps"
-                aria-label={`${seasonName(chosen.number)} episodes`}
-              >
-                {chosen.episodes
-                  .filter(
-                    (e) =>
-                      !onlyMissing ||
-                      (e.state !== "downloaded" && e.state !== "unaired"),
-                  )
-                  .map((e) => {
-                    const expanded = open === e.id;
-                    return (
-                      <EpisodeRow
-                        key={e.id}
-                        episode={e}
-                        season={chosen}
-                        expanded={expanded}
-                        closing={expanded && closing}
-                        subtitles={subs}
-                        autoBusy={busy === `now-${e.id}`}
-                        monitorBusy={busy === e.id}
-                        exception={exceptionOf(chosen, e.monitored)}
-                        onToggle={() =>
-                          expanded && !closing ? closeRow() : openRow(e.id)
-                        }
-                        onAuto={() =>
-                          run(
-                            `now-${e.id}`,
-                            () => api.searchEpisodeNow(t.id, e.id),
-                            `Searching for ${e.name} now.`,
-                          )
-                        }
-                        onMonitor={() =>
-                          run(e.id, () =>
-                            api.setEpisodeMonitored(t.id, e.id, !e.monitored),
-                          )
-                        }
-                        wrong={
-                          e.state === "downloaded" && (
-                            <WrongFile
-                              what={`${codeOf(chosen.number, e.number)} ${e.name}`}
-                              shared={sharedWith(e, chosen)}
-                              busy={busy === `wrong-${e.id}`}
-                              onChoose={(reSearch) => wrongFile(e, reSearch)}
-                            />
-                          )
-                        }
-                      >
-                        <ReleaseList
-                          key={lists.key}
-                          api={api}
-                          titleId={t.id}
-                          titleName={t.title}
-                          episodeId={e.id}
-                          what={`${seasonName(chosen.number)} · ${e.name}`}
-                          hasFile={e.state === "downloaded"}
-                          onChanged={onChanged}
-                          onToast={onToast}
-                        />
-                      </EpisodeRow>
-                    );
-                  })}
-                {onlyMissing &&
-                  chosen.episodes.every(
-                    (e) => e.state === "downloaded" || e.state === "unaired",
-                  ) && (
-                    <li className="ts-none">
-                      Nothing is missing from this season.
-                    </li>
-                  )}
-              </ul>
-            </div>
-          </section>
-        )}
-
-        {isSeries && inLib && !chosen && (
-          <section className="ts-sec">
-            <Notice tone="quiet">
-              This series has no episodes listed yet.
-            </Notice>
-          </section>
-        )}
-
-        {!inLib && (isSeries ? trailerKey : true) && (
-          <section
-            className="ts-sec ts-decide"
-            aria-label={isSeries ? "Trailer" : "Trailer and releases"}
-          >
-            {trailerKey && (
-              <TrailerEmbed
-                api={api}
-                title={t.title}
-                year={t.year}
-                backdropPath={t.backdropPath}
-                videoKey={trailerKey}
-              />
-            )}
-            {isSeries ? (
-              <p className="ts-lone">
-                Seasons and episodes show up once the series is added.
-              </p>
-            ) : (
-              <ReleaseList
-                key={lists.key}
-                api={api}
-                titleId={t.id}
-                titleName={t.title}
-                what={t.title}
-                hasFile={false}
-                manual={!lists.pick}
-                compact
-                onChanged={onChanged}
-                onToast={onToast}
-              />
-            )}
-          </section>
-        )}
-
-        {isSeries && !inLib && !trailerKey && (
-          <section className="ts-sec">
-            <p className="ts-lone">
-              Seasons and episodes show up once the series is added.
-            </p>
-          </section>
-        )}
-
-        {!isSeries && inLib && (
-          <section className="ts-sec" aria-labelledby="ts-rel">
-            <div className="ts-sec-head">
-              <h2 id="ts-rel">Releases</h2>
-              {movieHasFile && (
-                <WrongFile
-                  what={`“${t.title}”`}
-                  shared={[]}
-                  busy={busy === "wrong-movie"}
-                  onChoose={(reSearch) => wrongFile(undefined, reSearch)}
+            {isSeries && chosen && (
+              <section className="ts-sec" aria-labelledby="ts-eps">
+                <h2 id="ts-eps" className="ts-quiet-head">
+                  Episodes
+                </h2>
+                <SeasonStrip
+                  seasons={ordered}
+                  chosen={chosen.number}
+                  onChoose={(n) => {
+                    setSeason(n);
+                    setSeasonOpen(true);
+                    setOpen(null);
+                    setClosing(false);
+                  }}
                 />
-              )}
-            </div>
-            <ReleaseList
-              key={lists.key}
-              api={api}
-              titleId={t.id}
-              titleName={t.title}
-              what={t.title}
-              hasFile={movieHasFile}
-              manual={!lists.pick}
-              onChanged={onChanged}
-              onToast={onToast}
-            />
-          </section>
-        )}
 
-        <AboutSections api={api} about={about} onOpen={onOpenTitle} />
+                <SeasonBar
+                  season={chosen}
+                  expanded={seasonOpen}
+                  onToggle={() => {
+                    setSeasonOpen(!seasonOpen);
+                    setOpen(null);
+                    setClosing(false);
+                  }}
+                  busy={busy === `season-${chosen.number}`}
+                  onlyMissing={onlyMissing}
+                  setOnlyMissing={setOnlyMissing}
+                  onMonitor={(on) =>
+                    run(
+                      `season-${chosen.number}`,
+                      () => api.setSeasonMonitored(t.id, chosen.number, on),
+                      `${seasonName(chosen.number)} ${on ? "monitored" : "not monitored"}.`,
+                    )
+                  }
+                />
 
-        {inLib && (
-          <section className="ts-sec">
-            <Collapse label="History" aside={<ProgressLine title={t} />}>
-              <HistoryList
-                entries={t.history ?? []}
-                retrying={busy}
-                onRetry={retry}
-                empty="Nothing has happened yet."
-              />
-            </Collapse>
-          </section>
-        )}
+                <div id="ts-season-list" hidden={!seasonOpen}>
+                  <ul
+                    className="ts-eps"
+                    aria-label={`${seasonName(chosen.number)} episodes`}
+                  >
+                    {chosen.episodes
+                      .filter(
+                        (e) =>
+                          !onlyMissing ||
+                          (e.state !== "downloaded" && e.state !== "unaired"),
+                      )
+                      .map((e) => {
+                        const expanded = open === e.id;
+                        return (
+                          <EpisodeRow
+                            key={e.id}
+                            episode={e}
+                            season={chosen}
+                            expanded={expanded}
+                            closing={expanded && closing}
+                            subtitles={subs}
+                            autoBusy={busy === `now-${e.id}`}
+                            monitorBusy={busy === e.id}
+                            exception={exceptionOf(chosen, e.monitored)}
+                            onToggle={() =>
+                              expanded && !closing ? closeRow() : openRow(e.id)
+                            }
+                            onAuto={() =>
+                              run(
+                                `now-${e.id}`,
+                                () => api.searchEpisodeNow(t.id, e.id),
+                                `Searching for ${e.name} now.`,
+                              )
+                            }
+                            onMonitor={() =>
+                              run(e.id, () =>
+                                api.setEpisodeMonitored(
+                                  t.id,
+                                  e.id,
+                                  !e.monitored,
+                                ),
+                              )
+                            }
+                            wrong={
+                              e.state === "downloaded" && (
+                                <WrongFile
+                                  what={`${codeOf(chosen.number, e.number)} ${e.name}`}
+                                  shared={sharedWith(e, chosen)}
+                                  busy={busy === `wrong-${e.id}`}
+                                  onChoose={(reSearch) =>
+                                    wrongFile(e, reSearch)
+                                  }
+                                />
+                              )
+                            }
+                          >
+                            <ReleaseList
+                              key={lists.key}
+                              api={api}
+                              titleId={t.id}
+                              titleName={t.title}
+                              episodeId={e.id}
+                              what={`${seasonName(chosen.number)} · ${e.name}`}
+                              hasFile={e.state === "downloaded"}
+                              onChanged={onChanged}
+                              onToast={onToast}
+                            />
+                          </EpisodeRow>
+                        );
+                      })}
+                    {onlyMissing &&
+                      chosen.episodes.every(
+                        (e) =>
+                          e.state === "downloaded" || e.state === "unaired",
+                      ) && (
+                        <li className="ts-none">
+                          Nothing is missing from this season.
+                        </li>
+                      )}
+                  </ul>
+                </div>
+              </section>
+            )}
 
-        {inLib && (
-          <section className="ts-sec ts-remove">
-            <RemoveBlock
-              title={t}
-              busy={busy === "remove"}
-              onRemove={(deleteFiles) => remove(t, deleteFiles)}
-            />
+            {isSeries && !chosen && (
+              <section className="ts-sec">
+                <Notice tone="quiet">
+                  This series has no episodes listed yet.
+                </Notice>
+              </section>
+            )}
+
+            {!isSeries && (
+              <section className="ts-sec" aria-labelledby="ts-rel">
+                <h2 id="ts-rel" className="ts-quiet-head">
+                  Releases
+                </h2>
+                <ReleaseList
+                  key={lists.key}
+                  api={api}
+                  titleId={t.id}
+                  titleName={t.title}
+                  what={t.title}
+                  hasFile={movieHasFile}
+                  manual={!lists.pick}
+                  onChanged={onChanged}
+                  onToast={onToast}
+                />
+              </section>
+            )}
+
+            {inLib && (
+              <section className="ts-sec">
+                <Collapse label="History" aside={<ProgressLine title={t} />}>
+                  <HistoryList
+                    entries={t.history ?? []}
+                    retrying={busy}
+                    onRetry={retry}
+                    empty="Nothing has happened yet."
+                  />
+                </Collapse>
+              </section>
+            )}
+
+            {inLib && (
+              <section className="ts-sec ts-remove">
+                <RemoveBlock
+                  title={t}
+                  busy={busy === "remove"}
+                  onRemove={(deleteFiles) => remove(t, deleteFiles)}
+                />
+              </section>
+            )}
           </section>
-        )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// One picture under both moods: the stage shows it sharp, the booth dims and blurs it into ambient light.
+// TMDB's w1280 backdrop is never stretched past its width; a blurred copy of it fills the sides.
+function StageArt({
+  api,
+  title,
+}: {
+  api: Api;
+  title: Pick<TitleSummary, "backdropPath" | "year">;
+}) {
+  const src = api.imageUrl(title.backdropPath);
+  return (
+    <div className="ts-art" aria-hidden="true">
+      <div className="ts-ambient">
+        <Art src={src} title="" year={title.year} />
+      </div>
+      <div className="ts-backdrop">
+        <Art src={src} title="" year={title.year} />
       </div>
     </div>
   );

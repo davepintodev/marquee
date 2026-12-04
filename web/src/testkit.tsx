@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
 import { createApi } from "./api/client";
@@ -91,4 +91,11 @@ export function titleApi(
       return about ? json(about) : json({ error: "nope" }, 404);
     return json({ error: "nope" }, 404);
   };
+}
+
+// A title in the library opens on its stage; its files, episodes and history are one step in.
+export function enterBooth() {
+  fireEvent.click(
+    screen.getByRole("button", { name: /^(Episodes|Releases)$/ }),
+  );
 }

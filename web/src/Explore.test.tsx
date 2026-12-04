@@ -242,7 +242,7 @@ test("a title added from its page is on no shelf when the owner is back", async 
   await screen.findByRole("heading", { name: "Severance", level: 1 });
 
   fireEvent.click(await screen.findByRole("button", { name: "Add & monitor" }));
-  await screen.findByRole("button", { name: "Search now" });
+  await screen.findByRole("button", { name: /^(Episodes|Releases)$/ });
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   await waitFor(() => expect(window.location.hash).toBe("#/explore"));
 

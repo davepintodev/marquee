@@ -8,7 +8,14 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { FakeEventSource, json, setupApp, BASE, type Handler } from "./testkit";
+import {
+  FakeEventSource,
+  json,
+  setupApp,
+  BASE,
+  enterBooth,
+  type Handler,
+} from "./testkit";
 import type { TitleSummary } from "./api/types";
 import { mostColourful, type Tint } from "./tint";
 
@@ -530,6 +537,7 @@ test("progress for the opened title does not fetch it again, and the progress ju
     )!,
   );
   await screen.findByRole("heading", { name: "Project Hail Mary", level: 1 });
+  enterBooth();
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
   const loads = () =>
     calls.filter((u) => u.pathname === "/api/titles/movie-3").length;

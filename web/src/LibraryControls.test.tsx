@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Health, LibraryRescan, Title } from "./api/types";
 import { aboutOf, dune, house, queued, rels } from "./fixtures";
-import { json, setupApp, titleApi, type Handler } from "./testkit";
+import { json, setupApp, titleApi, type Handler, enterBooth } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -78,6 +78,7 @@ const open = async (title: Title, extra?: Parameters<typeof titleApi>[1]) => {
     `#/title/${title.id}`,
   );
   await screen.findByRole("heading", { name: title.title, level: 1 });
+  if (title.inLibrary) enterBooth();
   return world;
 };
 
@@ -201,6 +202,7 @@ test("a title removed with its files kept comes back on the wall when the rescan
     )[0],
   );
   await screen.findByRole("heading", { name: "Dune", level: 1 });
+  enterBooth();
   fireEvent.click(
     within(
       screen.getByRole("group", { name: "Remove from marquee" }),

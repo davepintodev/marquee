@@ -133,7 +133,7 @@ test("the main button of a series adds it with every episode monitored, and the 
     },
   ]);
   expect(
-    await page().findByRole("button", { name: "Search now" }),
+    await page().findByRole("button", { name: /^(Episodes|Releases)$/ }),
   ).toBeTruthy();
   expect(
     page().queryByRole("button", { name: "Choose what to monitor" }),
@@ -162,7 +162,7 @@ test.each(options)(
     ]);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
-      await page().findByRole("button", { name: "Search now" }),
+      await page().findByRole("button", { name: /^(Episodes|Releases)$/ }),
     ).toBeTruthy();
   },
 );
@@ -307,7 +307,7 @@ test("a failed add shows the message, closes the menu and can be tried again", a
       name: "First season",
     }),
   );
-  await page().findByRole("button", { name: "Search now" });
+  await page().findByRole("button", { name: /^(Episodes|Releases)$/ });
   expect(page().queryByRole("alert")).toBeNull();
   expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
     "none",
@@ -334,7 +334,7 @@ test("while an add is in flight the menu cannot start a second one", async () =>
   expect(screen.queryByRole("menu")).toBeNull();
   release();
 
-  await page().findByRole("button", { name: "Search now" });
+  await page().findByRole("button", { name: /^(Episodes|Releases)$/ });
   expect(writes).toHaveLength(1);
 });
 
@@ -359,7 +359,7 @@ test.each([
     up = true;
     fireEvent.click(page().getByRole("button", { name: "Try again" }));
 
-    await page().findByRole("button", { name: "Search now" });
+    await page().findByRole("button", { name: /^(Episodes|Releases)$/ });
     expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
       monitor,
       monitor,
