@@ -6,6 +6,15 @@
   "year": 2026,
   "inLibrary": true,
   "state": "downloaded",
+  "file": {
+   "name": "Project Hail Mary (2026) [Bluray-2160p].mkv",
+   "sizeBytes": 31675432960,
+   "release": "Project.Hail.Mary.2026.2160p.UHD.BluRay.REMUX.HDR10.TrueHD.Atmos.7.1-FGT",
+   "quality": "BluRay REMUX",
+   "resolution": "2160p",
+   "tags": ["truehd", "hdr10", "hevc"],
+   "importedAt": "2026-11-28T21:14:00Z"
+  },
   "overview": "A lone astronaut wakes with no memory and a mission to save Earth."
  },
  {
@@ -15,6 +24,10 @@
   "year": 1965,
   "inLibrary": true,
   "state": "downloaded",
+  "file": {
+   "name": "A Charlie Brown Christmas (1965) [Bluray-1080p].mkv",
+   "sizeBytes": 2899102924
+  },
   "overview": "Charlie Brown finds the true meaning of the holiday."
  },
  {

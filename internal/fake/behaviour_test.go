@@ -1311,3 +1311,20 @@ func TestFakeNotInterestedHidesAndRestoresATitleAndRefusesALibraryOne(t *testing
 		t.Errorf("an unknown title: %d", got)
 	}
 }
+
+func TestAMovieOnDiskShowsItsFileUntilItIsMarkedWrong(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFakeTick(t, time.Hour)
+	file, _ := exchange(t, srv, router, "GET", "/api/titles/movie-687163", "", 200)["file"].(map[string]any)
+	if file["release"] == nil || file["importedAt"] == nil {
+		t.Fatalf("an imported movie shows what its release was: %v", file)
+	}
+	adopted, _ := exchange(t, srv, router, "GET", "/api/titles/movie-13187", "", 200)["file"].(map[string]any)
+	if len(adopted) != 2 {
+		t.Errorf("an adopted file has only its name and size: %v", adopted)
+	}
+	exchange(t, srv, router, "POST", "/api/titles/movie-687163/wrong-file", `{"reSearch":false}`, 200)
+	if f, ok := exchange(t, srv, router, "GET", "/api/titles/movie-687163", "", 200)["file"]; ok {
+		t.Errorf("a movie without its file has none: %v", f)
+	}
+}

@@ -137,7 +137,18 @@ func (a *api) writeTitle(w http.ResponseWriter, r *http.Request, status int, t c
 		return
 	}
 	_, chosen := a.profileFor(t)
-	writeJSON(w, status, titleOf(t, chosen, history))
+	out := titleOf(t, chosen, history)
+	if t.Kind == "movie" {
+		f, ok, err := a.Catalog.MovieFileOf(r.Context(), t.ID)
+		if err != nil {
+			a.internal(w, r, err)
+			return
+		}
+		if ok {
+			out.File = movieFileOf(f)
+		}
+	}
+	writeJSON(w, status, out)
 }
 
 func (a *api) addTitle(w http.ResponseWriter, r *http.Request) {

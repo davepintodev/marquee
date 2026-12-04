@@ -43,7 +43,8 @@ const WORD = {
   pending: "Pending",
 } as const;
 
-export const subtitleWord = (f: SubtitleFile) => WORD[f.state].toLowerCase();
+export const subtitleLabel = (f: SubtitleFile) => WORD[f.state];
+export const subtitleWord = (f: SubtitleFile) => subtitleLabel(f).toLowerCase();
 
 // A hover shows subfit's reason; the reason is also in words where a tap or a screen reader can reach it (see SubtitleNote).
 export function SubBadge({ file }: { file: SubtitleFile }) {
