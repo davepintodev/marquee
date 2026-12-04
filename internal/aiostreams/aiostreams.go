@@ -24,6 +24,28 @@ type ParsedFile struct {
 	// Subtitles are the subtitle languages AIOStreams read for the release,
 	// named like Languages.
 	Subtitles []string `json:"subtitles"`
+	// AudioTracks and SubtitleTracks come from AIOStreams' media-info probe
+	// (2.36+), so many results have neither.
+	AudioTracks    []MediaTrack `json:"audioTracks"`
+	SubtitleTracks []MediaTrack `json:"subtitleTracks"`
+}
+
+// MediaTrack is one audio or subtitle track of a file. Lang is named like
+// ParsedFile.Languages, and is empty when the probe could not read it.
+type MediaTrack struct {
+	Index           int      `json:"index"`
+	Lang            string   `json:"lang"`
+	Codec           string   `json:"codec"`
+	Title           string   `json:"title"`
+	Tags            []string `json:"tags"`
+	Channels        string   `json:"channels"`
+	Default         bool     `json:"default"`
+	Forced          bool     `json:"forced"`
+	Commentary      bool     `json:"commentary"`
+	Dub             bool     `json:"dub"`
+	Original        bool     `json:"original"`
+	HearingImpaired bool     `json:"hearingImpaired"`
+	VisualImpaired  bool     `json:"visualImpaired"`
 }
 
 // Stream is one result of a search: one playable file. Its URL is a

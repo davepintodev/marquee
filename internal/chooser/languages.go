@@ -30,6 +30,9 @@ var languageWords = map[string]string{
 	"norwegian": "no", "danish": "da", "finnish": "fi", "czech": "cs", "hungarian": "hu",
 	"ukrainian": "uk", "greek": "el", "hebrew": "he", "thai": "th", "vietnamese": "vi",
 	"indonesian": "id", "tamil": "ta", "telugu": "te", "romanian": "ro", "bulgarian": "bg",
+	"bengali": "bn", "punjabi": "pa", "marathi": "mr", "gujarati": "gu", "kannada": "kn", "malayalam": "ml",
+	"persian": "fa", "lithuanian": "lt", "latvian": "lv", "estonian": "et", "slovak": "sk", "serbian": "sr",
+	"croatian": "hr", "slovenian": "sl", "malay": "ms",
 }
 
 var languageNames = map[string]string{
@@ -38,7 +41,9 @@ var languageNames = map[string]string{
 	"hi": "Hindi", "nl": "Dutch", "pl": "Polish", "tr": "Turkish", "ar": "Arabic", "sv": "Swedish",
 	"no": "Norwegian", "da": "Danish", "fi": "Finnish", "cs": "Czech", "hu": "Hungarian", "uk": "Ukrainian",
 	"el": "Greek", "he": "Hebrew", "th": "Thai", "vi": "Vietnamese", "id": "Indonesian", "ta": "Tamil",
-	"te": "Telugu", "ro": "Romanian", "bg": "Bulgarian",
+	"te": "Telugu", "ro": "Romanian", "bg": "Bulgarian", "bn": "Bengali", "pa": "Punjabi", "mr": "Marathi",
+	"gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam", "fa": "Persian", "lt": "Lithuanian", "lv": "Latvian",
+	"et": "Estonian", "sk": "Slovak", "sr": "Serbian", "hr": "Croatian", "sl": "Slovenian", "ms": "Malay",
 }
 
 func languageName(code string) string {
@@ -168,12 +173,62 @@ func sameLanguage(a, b string) bool {
 	return config.LanguageMatches(strings.SplitN(a, "-", 2)[0], b)
 }
 
-// audioLanguages are the audio languages a release is known to carry and
+// trackLanguages are the languages of the tracks that count, whether the
+// probe read them all, and the languages only tracks that do not count
+// carry. Only a probe that read every counting track is the whole truth
+// about the file: one counting track without a language could be any
+// language, so the release is left to its name and the title's original
+// language, without the languages the probe showed do not count.
+func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool, notCounting []string) {
+	allRead := true
+	var others []string
+	for _, t := range tracks {
+		c, ok := parsedLanguage(t.Lang)
+		switch {
+		case !ok:
+			allRead = allRead && !counts(t)
+		case counts(t):
+			read = true
+			if !slices.Contains(langs, c) {
+				langs = append(langs, c)
+			}
+		default:
+			read = true
+			others = append(others, c)
+		}
+	}
+	for _, c := range others {
+		if !slices.Contains(langs, c) && !slices.Contains(notCounting, c) {
+			notCounting = append(notCounting, c)
+		}
+	}
+	if !allRead {
+		return nil, false, notCounting
+	}
+	return langs, read, notCounting
+}
+
+func without(langs, drop []string) []string {
+	return slices.DeleteFunc(langs, func(c string) bool {
+		return slices.ContainsFunc(drop, func(d string) bool { return sameLanguage(d, c) })
+	})
+}
+
+// audioLanguages are the audio languages a release is known to carry,
 // whether it also says it has several (Multi, Dual Audio) without naming
-// them. AIOStreams' parse can list a language the name only gives as a
-// subtitle (SUBS.SPA), so a parsed language the name puts next to Subs is
-// not audio.
-func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
+// them, and whether they come from probed tracks. A commentary track is not
+// the film's audio. Without tracks, AIOStreams' parse can list a language
+// the name only gives as a subtitle (SUBS.SPA), so a parsed language the
+// name puts next to Subs is not audio.
+func audioLanguages(s aiostreams.Stream) (langs []string, multi, probed bool) {
+	var notCounting []string
+	if p := s.ParsedFile; p != nil {
+		var tracks []string
+		var read bool
+		if tracks, read, notCounting = trackLanguages(p.AudioTracks, func(t aiostreams.MediaTrack) bool { return !t.Commentary }); read {
+			return tracks, false, true
+		}
+	}
 	var nameSubs []string
 	var named [][]string
 	for _, n := range []string{s.Filename, s.FolderName} {
@@ -201,10 +256,20 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
 			add(c)
 		}
 	}
-	return langs, multi
+	return without(langs, notCounting), multi, false
 }
 
+// subtitleLanguages are the languages a release has full subtitles in; a
+// forced track only covers foreign-language lines.
 func subtitleLanguages(s aiostreams.Stream) []string {
+	var notCounting []string
+	if p := s.ParsedFile; p != nil {
+		var tracks []string
+		var read bool
+		if tracks, read, notCounting = trackLanguages(p.SubtitleTracks, func(t aiostreams.MediaTrack) bool { return !t.Forced }); read {
+			return tracks
+		}
+	}
 	var out []string
 	add := func(c string) {
 		if !slices.Contains(out, c) {
@@ -224,7 +289,7 @@ func subtitleLanguages(s aiostreams.Stream) []string {
 			add(c)
 		}
 	}
-	return out
+	return without(out, notCounting)
 }
 
 func subtitleRank(s aiostreams.Stream, p config.Profile) int {
@@ -244,9 +309,12 @@ func subtitleRank(s aiostreams.Stream, p config.Profile) int {
 // language is not known there is nothing to judge by, and the release stays.
 func audioRefuses(s aiostreams.Stream, p config.Profile, original string) (Reason, string) {
 	want := p.AudioLanguageList()
-	langs, multi := audioLanguages(s)
+	langs, multi, probed := audioLanguages(s)
 	if config.LanguageIndex(want, langs) >= 0 {
 		return "", ""
+	}
+	if probed && len(langs) == 0 {
+		return AudioLanguage, fmt.Sprintf("audio language: only commentary tracks, but this profile wants %s", languageList(want))
 	}
 	origin := []string{}
 	if original == "cn" {
@@ -271,7 +339,7 @@ func audioRefuses(s aiostreams.Stream, p config.Profile, original string) (Reaso
 // says Multi.
 func NeedsOriginalLanguage(releases []aiostreams.Stream) bool {
 	return slices.ContainsFunc(releases, func(s aiostreams.Stream) bool {
-		langs, multi := audioLanguages(s)
-		return multi || len(langs) == 0
+		langs, multi, probed := audioLanguages(s)
+		return !probed && (multi || len(langs) == 0)
 	})
 }
