@@ -91,3 +91,9 @@ func (s *Store) HiddenTitles(ctx context.Context) (map[string]bool, error) {
 	}
 	return out, rows.Err()
 }
+
+// forgetNotInterested is called by every transaction that inserts a title, so a title that joins the library is not left hidden for when it leaves.
+func forgetNotInterested(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM not_interested WHERE title_id = ?`, id)
+	return err
+}

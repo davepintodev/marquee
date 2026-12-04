@@ -126,3 +126,27 @@ func TestAGrabbedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing
 		t.Errorf("a title grabbed and removed again is back on Explore: %s", got)
 	}
 }
+
+func TestAnAdoptedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing.T) {
+	tm := adoptTMDB(t)
+	tm.SetTrending(438631, 329865)
+	s, err := startAdopt(t, tm, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mustCall("PUT", "/api/titles/movie-438631/not-interested", "", 204)
+	if got := exploreItems(s)["trending"]; got != "movie-329865" {
+		t.Fatalf("hidden before the adoption: %s", got)
+	}
+
+	lay(t, s.env["MARQUEE_MOVIES_PATH"], "Dune (2021)/Dune (2021) [Bluray-1080p].mkv")
+	s.rescan("/api/library/rescan")
+	if got := s.titleIDs(); strings.Join(got, ",") != "movie-438631" {
+		t.Fatalf("the folder is adopted: %v", got)
+	}
+	s.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
+
+	if got := exploreItems(s)["trending"]; !strings.Contains(got, "movie-438631") {
+		t.Errorf("a title adopted and removed again is back on Explore: %s", got)
+	}
+}
