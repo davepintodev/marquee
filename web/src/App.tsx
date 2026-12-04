@@ -354,29 +354,6 @@ export function App({
         ? { status: "ok", data: answer.load.data.map(current) }
         : answer.load;
 
-  // What the owner just saw from the service is newer than any event before it.
-  const keep = useCallback(
-    (t: TitleSummary) => {
-      if (t.inLibrary) joinWall(t.id);
-      setChanged((c) => ({ ...c, [t.id]: t }));
-      setLive((l) => {
-        const rest = { ...l };
-        delete rest[t.id];
-        return rest;
-      });
-    },
-    [joinWall],
-  );
-  const notify = useCallback<ToastRaise>(
-    (text, more) =>
-      setToast((prev) => ({
-        kind: "ok",
-        ...more,
-        text,
-        n: (prev?.n ?? 0) + 1,
-      })),
-    [],
-  );
   const [offExplore, setOffExplore] = useState<{
     ids: ReadonlySet<string>;
     undone: number;
@@ -389,6 +366,43 @@ export function App({
       return { ids, undone: prev.undone + (hidden ? 0 : 1) };
     });
   }, []);
+  const forgetMark = useCallback(
+    (id: string) =>
+      setOffExplore((prev) => {
+        if (!prev.ids.has(id)) return prev;
+        const ids = new Set(prev.ids);
+        ids.delete(id);
+        return { ids, undone: prev.undone + 1 };
+      }),
+    [],
+  );
+  // What the owner just saw from the service is newer than any event before it.
+  const keep = useCallback(
+    (t: TitleSummary) => {
+      if (t.inLibrary) {
+        joinWall(t.id);
+        // The service forgets the mark of a title that joins the library.
+        forgetMark(t.id);
+      }
+      setChanged((c) => ({ ...c, [t.id]: t }));
+      setLive((l) => {
+        const rest = { ...l };
+        delete rest[t.id];
+        return rest;
+      });
+    },
+    [joinWall, forgetMark],
+  );
+  const notify = useCallback<ToastRaise>(
+    (text, more) =>
+      setToast((prev) => ({
+        kind: "ok",
+        ...more,
+        text,
+        n: (prev?.n ?? 0) + 1,
+      })),
+    [],
+  );
   const dismissToast = useCallback(() => setToast(null), []);
 
   return (

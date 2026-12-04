@@ -140,14 +140,13 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	// What the shelves leave out: the library, and what the owner is not interested in.
-	have, err := a.Catalog.HiddenTitles(r.Context())
+	excluded, err := a.Catalog.HiddenTitles(r.Context())
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
 	for _, t := range library {
-		have[t.ID] = true
+		excluded[t.ID] = true
 	}
 	specs := a.shelfSpecs(library)
 
@@ -184,7 +183,7 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 			answered[j] = true
 			lists = append(lists, an.items)
 		}
-		items := interleave(lists, have)
+		items := interleave(lists, excluded)
 		if len(items) == 0 {
 			continue
 		}
@@ -197,7 +196,7 @@ func (a *api) explore(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"shelves": shelves})
 }
 
-func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Summary {
+func interleave(lists [][]metadata.Summary, excluded map[string]bool) []metadata.Summary {
 	var out []metadata.Summary
 	seen := map[string]bool{}
 	for n := 0; len(out) < shelfSize; n++ {
@@ -209,7 +208,7 @@ func interleave(lists [][]metadata.Summary, have map[string]bool) []metadata.Sum
 			more = true
 			m := l[n]
 			id := catalog.TitleID(m.Kind, m.TMDBID)
-			if have[id] || seen[id] || m.Title == "" || m.PosterPath == "" || len(out) == shelfSize {
+			if excluded[id] || seen[id] || m.Title == "" || m.PosterPath == "" || len(out) == shelfSize {
 				continue
 			}
 			seen[id] = true

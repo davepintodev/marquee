@@ -60,7 +60,6 @@ const full = (t: TitleSummary): Title => ({
   history: [],
 });
 
-// A service that remembers what was marked, as the real one does.
 function serve() {
   const hidden = new Set<string>();
   return (url: URL, init: Request) => {
@@ -211,4 +210,64 @@ test("a refused mark says so on the page and leaves the title on the shelves", a
   expect(window.location.hash).toBe("#/title/series-2");
   expect(writes.some((w) => w.method === "PUT")).toBe(true);
   expect(screen.getByRole("button", { name: "Not interested" })).toBeTruthy();
+});
+
+test("a marked title that is added and then removed is on the shelves again", async () => {
+  const hidden = new Set<string>();
+  let inLibrary = false;
+  const added = (): Title => ({
+    ...full(severance),
+    inLibrary: true,
+    monitored: true,
+    badge: { state: "searching", label: "Searching" },
+  });
+  const world = (url: URL, init: Request) => {
+    if (url.pathname === "/api/titles/series-2/not-interested") {
+      if (init.method === "PUT") hidden.add("series-2");
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/api/titles" && init.method === "POST") {
+      inLibrary = true;
+      hidden.delete("series-2");
+      return json(added(), 201);
+    }
+    if (url.pathname === "/api/titles/series-2" && init.method === "DELETE") {
+      inLibrary = false;
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/api/titles/series-2" && init.method === "GET")
+      return inLibrary ? json(added()) : json({ error: "nope" }, 404);
+    if (url.pathname === "/api/titles/series-2/about")
+      return json(aboutOf({ notInterested: hidden.has("series-2") }));
+    if (url.pathname === "/api/explore")
+      return json(shelves(inLibrary ? new Set(["series-2"]) : hidden));
+    if (url.pathname === "/api/wall")
+      return json({ items: [{ source: "trending", title: severance }] });
+    return json({ error: "nope" }, 404);
+  };
+  setupApp(world, "#/explore");
+  await openSeveranceFromExplore();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Not interested" }),
+  );
+  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+
+  window.location.hash = "#/title/series-2";
+  fireEvent.click(await screen.findByRole("button", { name: "Add & monitor" }));
+  const group = await screen.findByRole("group", {
+    name: "Remove from marquee",
+  });
+  fireEvent.click(within(group).getByRole("button", { name: "Remove…" }));
+  fireEvent.click(
+    within(group).getByRole("button", { name: "Yes, remove “Severance”" }),
+  );
+  await waitFor(() => expect(window.location.hash).not.toContain("title"));
+  window.location.hash = "#/explore";
+
+  const trending = within(await row("Trending this week"));
+  await waitFor(() =>
+    expect(
+      trending.getByRole("button", { name: "Severance (2022)" }),
+    ).toBeTruthy(),
+  );
 });
