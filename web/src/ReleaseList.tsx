@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type { Release, Releases, TitleSummary } from "./api/types";
-import { IconChevron, IconSearch } from "./icons";
+import { IconChevron } from "./icons";
 import { bytesOf, tagWord } from "./words";
 import "./release.css";
 import { Notice } from "./Notice";
@@ -40,10 +40,6 @@ interface Props {
   episodeId?: string;
   what: string;
   hasFile?: boolean;
-  // Waits for a click before asking AIOStreams, which rate-limits.
-  manual?: boolean;
-  // Before the search, one light button instead of the empty-state block.
-  compact?: boolean;
   onChanged: (title: TitleSummary) => void;
   onToast: (text: string) => void;
 }
@@ -55,13 +51,10 @@ export function ReleaseList({
   episodeId,
   what,
   hasFile,
-  manual,
-  compact,
   onChanged,
   onToast,
 }: Props) {
   const key = `${titleId}/${episodeId ?? ""}`;
-  const [started, setStarted] = useState<string | null>(manual ? null : key);
   const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(
     null,
@@ -82,13 +75,11 @@ export function ReleaseList({
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(false);
 
-  const go = started === key || !manual;
   const askKey = `${key}/${attempt}`;
   const load: Load =
     answer?.key === askKey ? answer.load : { status: "loading" };
 
   useEffect(() => {
-    if (!go) return;
     const ctl = new AbortController();
     api.releases(titleId, episodeId, ctl.signal).then(
       (data) =>
@@ -103,7 +94,7 @@ export function ReleaseList({
         }),
     );
     return () => ctl.abort();
-  }, [api, titleId, episodeId, askKey, go]);
+  }, [api, titleId, episodeId, askKey]);
 
   const candidates = load.status === "ok" ? load.data.candidates : NONE;
   const seen = new Map<string, number>();
@@ -252,32 +243,6 @@ export function ReleaseList({
     </div>
   );
 
-  if (!go && compact) {
-    return (
-      <div className="rl-start">
-        <button
-          type="button"
-          className="btn-secondary with-icon"
-          onClick={() => setStarted(key)}
-        >
-          <IconSearch />
-          Search releases
-        </button>
-      </div>
-    );
-  }
-  if (!go) {
-    return (
-      <EmptyState
-        fit="inline"
-        tone="info"
-        action={{ label: "Search releases", onClick: () => setStarted(key) }}
-      >
-        Search AIOStreams for <strong>{what}</strong> and choose the file
-        yourself.
-      </EmptyState>
-    );
-  }
   if (load.status === "loading") {
     return <ReleasesSkeleton say={`Asking AIOStreams for ${what}`} />;
   }

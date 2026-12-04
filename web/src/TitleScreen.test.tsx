@@ -41,9 +41,12 @@ const open = async (
   title: Title,
   extra?: Parameters<typeof titleApi>[1],
   about: TitleAbout | null = aboutOf(),
+  sheet = true,
 ) => {
   const world = setupApp(titleApi(title, extra, about), `#/title/${title.id}`);
   await screen.findByRole("heading", { name: title.title, level: 1 });
+  if (sheet && title.inLibrary && title.kind === "series")
+    fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   return world;
 };
 
@@ -174,18 +177,18 @@ test("a broken cast photo falls back to initials", async () => {
   expect(screen.getByText("HL")).toBeTruthy();
 });
 
-test("a long cast shows twelve and the rest on request", async () => {
+test("the cast is one scrolling row with everyone in it, reachable from the keyboard", async () => {
   const cast = Array.from({ length: 15 }, (_, i) => ({
     personId: 100 + i,
     name: `Actor ${i}`,
     character: "",
   }));
   await open(house(), undefined, aboutOf({ cast }));
-  expect(document.querySelectorAll(".ts-cast li")).toHaveLength(12);
-  fireEvent.click(screen.getByRole("button", { name: "Show all 15" }));
   expect(document.querySelectorAll(".ts-cast li")).toHaveLength(15);
-  fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-  expect(document.querySelectorAll(".ts-cast li")).toHaveLength(12);
+  expect(
+    screen.getByRole("list", { name: "Cast" }).getAttribute("tabindex"),
+  ).toBe("0");
+  expect(screen.queryByRole("button", { name: /show all/i })).toBeNull();
 });
 
 test("the season strip switches seasons, with arrows too, and keeps Specials last", async () => {
@@ -518,10 +521,17 @@ test("an open episode survives the title being refreshed from under it", async (
   ).toBe("true");
 });
 
-test("a movie has releases and no seasons", async () => {
+test("a movie has a Releases button that opens its releases in a sheet, and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
-  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Episodes" })).toBeNull();
+  const button = screen.getByRole("button", { name: "Releases" });
+
+  fireEvent.click(button);
+
+  const sheet = screen.getByRole("dialog", { name: "Releases" });
+  expect(within(sheet).getByText("Dune")).toBeTruthy();
+  expect(button.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
 });
 
@@ -607,6 +617,10 @@ test("Esc pressed while an episode row is folding does not leave the page, and n
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(window.location.hash).toBe("#/title/series-2");
   await waitFor(() => expect(row.getAttribute("aria-expanded")).toBe("false"));
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.hash).toBe("#/title/series-2");
 
   fireEvent.keyDown(document.body, { key: "Escape" });
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
@@ -711,25 +725,16 @@ test("a failure in History is a reason in bold, a dot and no pill, and a retryab
   ]);
 });
 
-test("opening a movie keeps focus on Back instead of jumping to Search releases", async () => {
+test("opening a movie keeps focus on Back instead of jumping to Releases", async () => {
   await open(dune());
-  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Releases" })).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: "Back" }),
   );
 });
 
-test("Season, History, and Cast folds all use the shared trailing rotating chevron", async () => {
-  const manyCast = Array.from({ length: 14 }, (_, i) => ({
-    personId: i + 1,
-    name: `Actor ${i + 1}`,
-    character: `Role ${i + 1}`,
-  }));
-  await open(house(), (url) =>
-    url.pathname.endsWith("/about")
-      ? json({ ratings: [], genres: [], cast: manyCast, similar: [] })
-      : undefined,
-  );
+test("Season and History folds use the shared trailing rotating chevron", async () => {
+  await open(house());
 
   const seasonBtn = screen.getByRole("button", { name: /Season 4/ });
   expect(seasonBtn.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
@@ -742,15 +747,6 @@ test("Season, History, and Cast folds all use the shared trailing rotating chevr
   );
   fireEvent.click(histBtn);
   expect(histBtn.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
-    "true",
-  );
-
-  const castBtn = await screen.findByRole("button", { name: "Show all 14" });
-  expect(castBtn.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
-    "false",
-  );
-  fireEvent.click(castBtn);
-  expect(castBtn.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
     "true",
   );
 });
@@ -1069,69 +1065,72 @@ test("a series in the library has the same Trailer button and modal", async () =
   expect(screen.getByRole("dialog", { name: "Trailer: House" })).toBeTruthy();
 });
 
-test("a movie not in the library has no Trailer button; its trailer waits in the body to be played in place", async () => {
+test("a movie not in the library has the Trailer button too, and nothing from YouTube is requested before the click", async () => {
   const { calls } = await open(
     unadded(dune()),
     undefined,
     aboutOf({ trailerKey: "abc123XYZ_-" }),
   );
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: Dune",
-  });
-  expect(trailerButton()).toBeNull();
-  expect(play.closest(".ts-body")).toBeTruthy();
-  expect(play.closest(".ts-hero")).toBeNull();
+  const button = await screen.findByRole("button", { name: "Trailer" });
   expect(frame()).toBeNull();
   expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
   expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
+  expect(document.querySelector(".ts-body iframe")).toBeNull();
 
-  fireEvent.click(play);
+  fireEvent.click(button);
 
   const src = new URL(frame()!.getAttribute("src")!);
   expect(src.origin).toBe("https://www.youtube-nocookie.com");
   expect(src.pathname).toBe("/embed/abc123XYZ_-");
-  expect(frame()!.closest(".ts-body")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Trailer: Dune" })).toBeTruthy();
+});
+
+test("a movie not in the library looks for releases only once its sheet is opened, and Esc closes the sheet before the page", async () => {
+  const { calls } = await open(unadded(dune()), undefined, aboutOf());
+  const button = await screen.findByRole("button", { name: "Releases" });
+  const asked = () => calls.filter((u) => /releases/.test(u.pathname)).length;
+  expect(asked()).toBe(0);
+
+  fireEvent.click(button);
+  expect(screen.getByRole("dialog", { name: "Releases" })).toBeTruthy();
+  await waitFor(() => expect(asked()).toBe(1));
+  expect(screen.queryByRole("button", { name: "Search releases" })).toBeNull();
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.hash).toBe("#/title/movie-1");
+  expect(document.activeElement).toBe(button);
+  expect(document.querySelector(".ts[inert]")).toBeNull();
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 });
 
-test("a movie not in the library is one compact block: the trailer, then one Search releases button, with no Releases heading or empty-state art", async () => {
-  await open(
-    unadded(dune()),
-    undefined,
-    aboutOf({ trailerKey: "abc123XYZ_-" }),
-  );
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: Dune",
-  });
-  const search = screen.getByRole("button", { name: "Search releases" });
-  const block = play.closest(".ts-decide")!;
+test("the sheet closes with its button and with a click beside it, and holds the page inert while open", async () => {
+  await open(dune());
+  const button = screen.getByRole("button", { name: "Releases" });
 
-  expect(block.contains(search)).toBe(true);
-  expect(
-    play.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
-  expect(block.querySelector("svg.empty-art, .state, .empty")).toBeNull();
-  expect(block.querySelectorAll("section, h2")).toHaveLength(0);
+  fireEvent.click(button);
+  expect(document.querySelector(".ts[inert]")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close releases" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.click(button);
+  fireEvent.click(document.querySelector(".ts-sheet")!);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.hash).toBe("#/title/movie-1");
 });
 
-test("a series not in the library plays its trailer in the body, above the line about episodes", async () => {
+test("a series not in the library has the Trailer button and a line about episodes, and no Episodes sheet", async () => {
   await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: House",
-  });
-  const lone = screen.getByText(
-    "Seasons and episodes show up once the series is added.",
-  );
-
-  expect(trailerButton()).toBeNull();
-  expect(
-    play.compareDocumentPosition(lone) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  fireEvent.click(play);
+  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
   expect(frame()!.getAttribute("src")).toContain(
     "youtube-nocookie.com/embed/abc123",
   );
+  expect(
+    screen.getByText("Seasons and episodes show up once the series is added."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Episodes" })).toBeNull();
 });
 
 test("a title not in the library without a trailer has neither the button nor the player", async () => {

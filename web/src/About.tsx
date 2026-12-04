@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { CastMember, Rating, TitleAbout, TitleSummary } from "./api/types";
 import { Art } from "./Art";
-import { IconChevron } from "./icons";
 import { LogoImdb, LogoRottenTomatoes, LogoTmdb } from "./logos";
 
 type AboutLoad =
@@ -129,8 +128,6 @@ function Face({ api, person }: { api: Api; person: CastMember }) {
   );
 }
 
-const FIRST_CAST = 12;
-
 export function AboutSections({
   api,
   about,
@@ -140,10 +137,8 @@ export function AboutSections({
   about: AboutLoad;
   onOpen?: (t: TitleSummary, list: TitleSummary[]) => void;
 }) {
-  const [all, setAll] = useState(false);
   if (about.status !== "ok") return null;
   const a = about.about;
-  const cast = all ? a.cast : a.cast.slice(0, FIRST_CAST);
   return (
     <>
       {a.cast.length > 0 && (
@@ -151,8 +146,8 @@ export function AboutSections({
           <div className="ts-sec-head">
             <h2 id="ts-cast">Cast</h2>
           </div>
-          <ul className="ts-cast">
-            {cast.map((p) => (
+          <ul className="ts-cast" tabIndex={0} aria-label="Cast">
+            {a.cast.map((p) => (
               <li key={p.personId}>
                 <span className="ts-face">
                   <Face api={api} person={p} />
@@ -162,17 +157,6 @@ export function AboutSections({
               </li>
             ))}
           </ul>
-          {a.cast.length > FIRST_CAST && (
-            <button
-              type="button"
-              className="fold-btn ts-more"
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
-            >
-              {all ? "Show fewer" : `Show all ${a.cast.length}`}
-              <IconChevron open={all} />
-            </button>
-          )}
         </section>
       )}
       {a.similar.length > 0 && (
