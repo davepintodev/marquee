@@ -30,6 +30,9 @@ var languageWords = map[string]string{
 	"norwegian": "no", "danish": "da", "finnish": "fi", "czech": "cs", "hungarian": "hu",
 	"ukrainian": "uk", "greek": "el", "hebrew": "he", "thai": "th", "vietnamese": "vi",
 	"indonesian": "id", "tamil": "ta", "telugu": "te", "romanian": "ro", "bulgarian": "bg",
+	"bengali": "bn", "punjabi": "pa", "marathi": "mr", "gujarati": "gu", "kannada": "kn", "malayalam": "ml",
+	"persian": "fa", "lithuanian": "lt", "latvian": "lv", "estonian": "et", "slovak": "sk", "serbian": "sr",
+	"croatian": "hr", "slovenian": "sl", "malay": "ms",
 }
 
 var languageNames = map[string]string{
@@ -38,7 +41,9 @@ var languageNames = map[string]string{
 	"hi": "Hindi", "nl": "Dutch", "pl": "Polish", "tr": "Turkish", "ar": "Arabic", "sv": "Swedish",
 	"no": "Norwegian", "da": "Danish", "fi": "Finnish", "cs": "Czech", "hu": "Hungarian", "uk": "Ukrainian",
 	"el": "Greek", "he": "Hebrew", "th": "Thai", "vi": "Vietnamese", "id": "Indonesian", "ta": "Tamil",
-	"te": "Telugu", "ro": "Romanian", "bg": "Bulgarian",
+	"te": "Telugu", "ro": "Romanian", "bg": "Bulgarian", "bn": "Bengali", "pa": "Punjabi", "mr": "Marathi",
+	"gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam", "fa": "Persian", "lt": "Lithuanian", "lv": "Latvian",
+	"et": "Estonian", "sk": "Slovak", "sr": "Serbian", "hr": "Croatian", "sl": "Slovenian", "ms": "Malay",
 }
 
 func languageName(code string) string {
@@ -169,15 +174,20 @@ func sameLanguage(a, b string) bool {
 }
 
 // trackLanguages are the languages of the tracks that count, and whether
-// any track at all had a readable language: a probe that read languages is
-// the whole truth about the file, one that read none says nothing.
+// the probe read them all: only then is it the whole truth about the file.
+// One counting track without a language could be any language, so the
+// release is left to its name and the title's original language.
 func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool) {
 	for _, t := range tracks {
 		c, ok := parsedLanguage(t.Lang)
-		if !ok {
+		switch {
+		case ok:
+			read = true
+		case counts(t):
+			return nil, false
+		default:
 			continue
 		}
-		read = true
 		if counts(t) && !slices.Contains(langs, c) {
 			langs = append(langs, c)
 		}

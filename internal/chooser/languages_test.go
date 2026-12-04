@@ -331,3 +331,45 @@ func TestSubtitleTracksOverrideTheFlatListAndForcedOnesDoNotCount(t *testing.T) 
 		}
 	}
 }
+
+func TestAnUnreadMainTrackLeavesTheReleaseToTheOldReading(t *testing.T) {
+	p := lang([]string{"en"}, nil)
+	for name, s := range map[string]aiostreams.Stream{
+		"unlabelled main, English commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+		)),
+		"unlabelled main, Spanish dub": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "Spanish", Dub: true},
+		)),
+		"Unknown main, English commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1, Lang: "Unknown"}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+		)),
+	} {
+		got := chooser.Choose([]aiostreams.Stream{s}, movieIn(p, "en"))
+		if len(got.Candidates) != 1 {
+			t.Errorf("%s: taken to be in the original language, so kept: %+v", name, got.Dropped)
+		}
+		if !chooser.NeedsOriginalLanguage([]aiostreams.Stream{s}) {
+			t.Errorf("%s: judging it needs the original language", name)
+		}
+	}
+	subs := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb, subtitleTracks(aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "English"}))
+	other := rel("Other.2021.1080p.mkv", 2000*mb)
+	got := chooser.Choose([]aiostreams.Stream{other, subs}, movieIn(lang(nil, []string{"es"}), "en"))
+	if got.Candidates[0].Stream.Filename != subs.Filename {
+		t.Errorf("an unread subtitle track leaves the name's Spanish subs: %v", names(got.Candidates))
+	}
+}
+
+func TestEveryLanguageAIOStreamsNamesATrackIsRead(t *testing.T) {
+	for name, code := range map[string]string{
+		"Bengali": "bn", "Punjabi": "pa", "Marathi": "mr", "Gujarati": "gu", "Kannada": "kn", "Malayalam": "ml",
+		"Persian": "fa", "Lithuanian": "lt", "Latvian": "lv", "Estonian": "et", "Slovak": "sk", "Serbian": "sr",
+		"Croatian": "hr", "Slovenian": "sl", "Malay": "ms", "Latino": "es-419", "Portuguese (Brazil)": "pt-BR",
+	} {
+		s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(aiostreams.MediaTrack{Lang: name}))
+		if got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{code}, nil), "en")); len(got.Candidates) != 1 {
+			t.Errorf("%s: %+v", name, got.Dropped)
+		}
+	}
+}
