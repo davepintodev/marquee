@@ -173,26 +173,45 @@ func sameLanguage(a, b string) bool {
 	return config.LanguageMatches(strings.SplitN(a, "-", 2)[0], b)
 }
 
-// trackLanguages are the languages of the tracks that count, and whether
-// the probe read them all: only then is it the whole truth about the file.
-// One counting track without a language could be any language, so the
-// release is left to its name and the title's original language.
-func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool) {
+// trackLanguages are the languages of the tracks that count, whether the
+// probe read them all, and the languages only tracks that do not count
+// carry. Only a probe that read every counting track is the whole truth
+// about the file: one counting track without a language could be any
+// language, so the release is left to its name and the title's original
+// language, without the languages the probe showed do not count.
+func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool, notCounting []string) {
+	allRead := true
+	var others []string
 	for _, t := range tracks {
 		c, ok := parsedLanguage(t.Lang)
 		switch {
-		case ok:
-			read = true
+		case !ok:
+			allRead = allRead && !counts(t)
 		case counts(t):
-			return nil, false
+			read = true
+			if !slices.Contains(langs, c) {
+				langs = append(langs, c)
+			}
 		default:
-			continue
-		}
-		if counts(t) && !slices.Contains(langs, c) {
-			langs = append(langs, c)
+			read = true
+			others = append(others, c)
 		}
 	}
-	return langs, read
+	for _, c := range others {
+		if !slices.Contains(langs, c) && !slices.Contains(notCounting, c) {
+			notCounting = append(notCounting, c)
+		}
+	}
+	if !allRead {
+		return nil, false, notCounting
+	}
+	return langs, read, notCounting
+}
+
+func without(langs, drop []string) []string {
+	return slices.DeleteFunc(langs, func(c string) bool {
+		return slices.ContainsFunc(drop, func(d string) bool { return sameLanguage(d, c) })
+	})
 }
 
 // audioLanguages are the audio languages a release is known to carry,
@@ -202,9 +221,12 @@ func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.Media
 // the name only gives as a subtitle (SUBS.SPA), so a parsed language the
 // name puts next to Subs is not audio.
 func audioLanguages(s aiostreams.Stream) (langs []string, multi, probed bool) {
+	var notCounting []string
 	if p := s.ParsedFile; p != nil {
-		if langs, read := trackLanguages(p.AudioTracks, func(t aiostreams.MediaTrack) bool { return !t.Commentary }); read {
-			return langs, false, true
+		var tracks []string
+		var read bool
+		if tracks, read, notCounting = trackLanguages(p.AudioTracks, func(t aiostreams.MediaTrack) bool { return !t.Commentary }); read {
+			return tracks, false, true
 		}
 	}
 	var nameSubs []string
@@ -234,15 +256,18 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi, probed bool) {
 			add(c)
 		}
 	}
-	return langs, multi, false
+	return without(langs, notCounting), multi, false
 }
 
 // subtitleLanguages are the languages a release has full subtitles in; a
 // forced track only covers foreign-language lines.
 func subtitleLanguages(s aiostreams.Stream) []string {
+	var notCounting []string
 	if p := s.ParsedFile; p != nil {
-		if langs, read := trackLanguages(p.SubtitleTracks, func(t aiostreams.MediaTrack) bool { return !t.Forced }); read {
-			return langs
+		var tracks []string
+		var read bool
+		if tracks, read, notCounting = trackLanguages(p.SubtitleTracks, func(t aiostreams.MediaTrack) bool { return !t.Forced }); read {
+			return tracks
 		}
 	}
 	var out []string
@@ -264,7 +289,7 @@ func subtitleLanguages(s aiostreams.Stream) []string {
 			add(c)
 		}
 	}
-	return out
+	return without(out, notCounting)
 }
 
 func subtitleRank(s aiostreams.Stream, p config.Profile) int {
