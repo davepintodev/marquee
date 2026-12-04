@@ -32,7 +32,7 @@ func Fixture(name string) []byte {
 	return b
 }
 
-// Step scripts one answer to every search: a bare status, or a hang that
+// Step scripts one answer to every search and manifest read: a bare status, or a hang that
 // holds the request until the fake closes.
 type Step struct {
 	Status int
@@ -96,7 +96,7 @@ func (f *Fake) Before(fn func(Search)) {
 	f.before = fn
 }
 
-// Fail makes every search answer with the step instead of the body.
+// Fail makes every search and manifest read answer with the step instead of the body.
 func (f *Fake) Fail(s Step) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -179,7 +179,6 @@ func (f *Fake) serveManifest(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"id":"com.aiostreams.viren070","name":"AIOStreams","version":"0.0.0","resources":["stream"],"types":["movie","series"],"catalogs":[]}`))
 }
 
-// answerStep plays a scripted failure, if one is set, and says whether it did.
 func (f *Fake) answerStep(w http.ResponseWriter, r *http.Request, step *Step) bool {
 	if step == nil {
 		return false
