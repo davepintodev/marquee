@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"github.com/davepintodev/marquee/internal/debridfake"
+	"github.com/davepintodev/marquee/internal/tmdbfake"
 	"strings"
 	"testing"
 )
@@ -99,5 +101,28 @@ func TestAddingAHiddenTitleForgetsThatItWasHidden(t *testing.T) {
 	s.mustCall("DELETE", "/api/titles/movie-7", "", 204)
 	if got := exploreItems(s)["trending"]; !strings.Contains(got, "movie-7") {
 		t.Errorf("a title added and removed again is offered as before: %s", got)
+	}
+}
+
+func TestAGrabbedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing.T) {
+	tm := newTMDB(t)
+	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Poster: "/dune-p.jpg", Backdrop: "/dune-b.jpg", IMDb: "tt1160419", Language: "en"})
+	tm.SetTrending(7, 438631)
+	r := newSchedRigWith(t, false, tm, nil)
+	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	r.aio.Answer("movie", duneID, results(
+		listed{name: "Dune.2021.1080p.WEB-DL.x264.mkv", size: 3000 << 20, url: url, languages: []string{"English"}},
+	))
+	r.mustCall("PUT", "/api/titles/movie-438631/not-interested", "", 204)
+	if got := exploreItems(r.realSvc)["trending"]; got != "movie-7" {
+		t.Fatalf("hidden before the grab: %s", got)
+	}
+
+	id := r.releaseReasons()["Dune.2021.1080p.WEB-DL.x264.mkv"].id
+	r.mustCall("POST", "/api/titles/movie-438631/releases/"+id+"/grab", "", 202)
+	r.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
+
+	if got := exploreItems(r.realSvc)["trending"]; !strings.Contains(got, "movie-438631") {
+		t.Errorf("a title grabbed and removed again is back on Explore: %s", got)
 	}
 }
