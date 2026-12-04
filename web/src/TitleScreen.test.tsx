@@ -1003,3 +1003,90 @@ test("the facts line of the title still loading shows no year 0 either", () => {
   );
   expect(document.querySelector(".ts-facts")!.textContent).toBe("Movie");
 });
+
+const line = () => document.querySelector(".ts-avail")?.textContent ?? null;
+
+test("a movie out to stream says since when, with the year only when it is not this one", async () => {
+  await open(
+    dune(),
+    undefined,
+    aboutOf({ availability: { state: "streaming", since: "2026-11-12" } }),
+  );
+  await waitFor(() => expect(line()).toBe("Out to stream since 12 Nov"));
+  cleanup();
+
+  await open(
+    dune(),
+    undefined,
+    aboutOf({ availability: { state: "streaming", since: "2025-03-04" } }),
+  );
+  await waitFor(() => expect(line()).toBe("Out to stream since 4 Mar 2025"));
+});
+
+test("a movie in the cinemas only, and one not out yet, say so", async () => {
+  await open(
+    dune(),
+    undefined,
+    aboutOf({ availability: { state: "cinemas" } }),
+  );
+  await waitFor(() => expect(line()).toBe("In cinemas only"));
+  cleanup();
+
+  await open(
+    dune(),
+    undefined,
+    aboutOf({ availability: { state: "unreleased" } }),
+  );
+  await waitFor(() => expect(line()).toBe("Not released yet"));
+});
+
+test("with no availability from the service the page has no such line", async () => {
+  await open(dune(), undefined, aboutOf());
+  await screen.findByRole("list", { name: "Scores" });
+  expect(line()).toBeNull();
+});
+
+test("the trailer is not loaded until Trailer is clicked, then plays in place from youtube-nocookie.com", async () => {
+  const { calls } = await open(
+    dune(),
+    undefined,
+    aboutOf({ trailerKey: "abc123XYZ_-" }),
+  );
+  const button = await screen.findByRole("button", { name: "Trailer" });
+  expect(document.querySelector("iframe")).toBeNull();
+  expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
+  expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
+
+  fireEvent.click(button);
+
+  const frame = document.querySelector("iframe")!;
+  const src = new URL(frame.getAttribute("src")!);
+  expect(src.origin).toBe("https://www.youtube-nocookie.com");
+  expect(src.pathname).toBe("/embed/abc123XYZ_-");
+  expect(src.searchParams.get("autoplay")).toBe("1");
+  expect(frame.getAttribute("title")).toBe("Trailer: Dune");
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(window.location.hash).toBe("#/title/movie-1");
+});
+
+test("Esc closes the trailer first and the page only on the next Esc; Trailer again closes it too", async () => {
+  await open(dune(), undefined, aboutOf({ trailerKey: "abc123" }));
+  const button = await screen.findByRole("button", { name: "Trailer" });
+  fireEvent.click(button);
+  expect(document.querySelector("iframe")).toBeTruthy();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  expect(document.querySelector("iframe")).toBeNull();
+  expect(window.location.hash).toBe("#/title/movie-1");
+
+  fireEvent.click(button);
+  expect(document.querySelector("iframe")).toBeTruthy();
+  fireEvent.click(button);
+  expect(document.querySelector("iframe")).toBeNull();
+});
+
+test("a title without a trailer has no Trailer button", async () => {
+  await open(dune(), undefined, aboutOf());
+  await screen.findByRole("list", { name: "Scores" });
+  expect(screen.queryByRole("button", { name: /trailer/i })).toBeNull();
+});

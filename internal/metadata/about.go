@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 const (
@@ -31,7 +32,15 @@ type About struct {
 	IMDbID  string
 	Cast    []Credit
 	Similar []Summary
+	// ReleaseDate is a movie's primary release date; DigitalDate the earliest digital release (TMDB type 4) of any
+	// country. Both are YYYY-MM-DD, or empty when TMDB gives none, and a series has neither.
+	ReleaseDate, DigitalDate string
+	// TrailerKey is the YouTube id of the best trailer; empty when TMDB lists none.
+	TrailerKey string
 }
+
+// digitalRelease is the type TMDB gives a release on a digital platform.
+const digitalRelease = 4
 
 // About fetches a title's facts, cast and similar titles in one request.
 func (c *Client) About(ctx context.Context, kind string, id int) (About, error) {
@@ -64,14 +73,54 @@ func (c *Client) About(ctx context.Context, kind string, id int) (About, error) 
 		Similar struct {
 			Results []rawTitle `json:"results"`
 		} `json:"similar"`
+		ReleaseDates struct {
+			Results []struct {
+				Dates []struct {
+					Type int    `json:"type"`
+					Date string `json:"release_date"`
+				} `json:"release_dates"`
+			} `json:"results"`
+		} `json:"release_dates"`
+		Videos struct {
+			Results []struct {
+				Key      string `json:"key"`
+				Site     string `json:"site"`
+				Type     string `json:"type"`
+				Official bool   `json:"official"`
+			} `json:"results"`
+		} `json:"videos"`
 	}
-	q := url.Values{"append_to_response": {"credits,similar,external_ids"}}
+	extras := "credits,similar,external_ids,videos"
+	if kind == "movie" {
+		extras += ",release_dates"
+	}
+	q := url.Values{"append_to_response": {extras}}
 	if err := c.getJSON(ctx, "/"+apiKind(kind)+"/"+strconv.Itoa(id), q, &r); err != nil {
 		return About{}, err
 	}
 	a := About{Status: r.Status, Score: r.VoteAverage, Votes: r.VoteCount, Genres: []string{}}
 	for _, g := range r.Genres {
 		a.Genres = append(a.Genres, g.Name)
+	}
+	if kind == "movie" {
+		a.ReleaseDate = dayOf(r.ReleaseDate)
+		for _, c := range r.ReleaseDates.Results {
+			for _, d := range c.Dates {
+				if day := dayOf(d.Date); d.Type == digitalRelease && day != "" && (a.DigitalDate == "" || day < a.DigitalDate) {
+					a.DigitalDate = day
+				}
+			}
+		}
+	}
+	// An official trailer beats a fan upload; TMDB lists other kinds (teasers, clips) and other sites too.
+	officialTrailer := false
+	for _, v := range r.Videos.Results {
+		if v.Site != "YouTube" || v.Type != "Trailer" || v.Key == "" {
+			continue
+		}
+		if a.TrailerKey == "" || (v.Official && !officialTrailer) {
+			a.TrailerKey, officialTrailer = v.Key, v.Official
+		}
 	}
 	a.RuntimeMinutes = max(r.Runtime, r.LastEpisode.Runtime)
 	for _, l := range r.SpokenLanguages {
@@ -102,4 +151,15 @@ func (c *Client) About(ctx context.Context, kind string, id int) (About, error) 
 		}
 	}
 	return a, nil
+}
+
+// dayOf is the date part of TMDB's "2021-09-15" or "2021-09-15T00:00:00.000Z", or "" when it is neither.
+func dayOf(s string) string {
+	if len(s) < len(time.DateOnly) {
+		return ""
+	}
+	if _, err := time.Parse(time.DateOnly, s[:len(time.DateOnly)]); err != nil {
+		return ""
+	}
+	return s[:len(time.DateOnly)]
 }

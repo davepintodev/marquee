@@ -69,6 +69,46 @@ export function Ratings({ about }: { about: AboutLoad }) {
   );
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+// "12 Nov", with the year when it is not this one.
+function dayOf(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = `${d} ${MONTHS[m - 1]}`;
+  return y === new Date().getFullYear() ? day : `${day} ${y}`;
+}
+
+export function Availability({ about }: { about: AboutLoad }) {
+  const a = about.status === "ok" ? about.about.availability : undefined;
+  if (!a) return null;
+  const text =
+    a.state === "streaming" && a.since
+      ? `Out to stream since ${dayOf(a.since)}`
+      : a.state === "cinemas"
+        ? "In cinemas only"
+        : a.state === "unreleased"
+          ? "Not released yet"
+          : null;
+  return text ? (
+    <p className="ts-avail" data-state={a.state}>
+      {text}
+    </p>
+  ) : null;
+}
+
 export function FactList({ about }: { about: AboutLoad }) {
   if (about.status !== "ok") return null;
   const a = about.about;
@@ -138,7 +178,7 @@ export function AboutSections({
 }: {
   api: Api;
   about: AboutLoad;
-  onOpen?: (t: TitleSummary) => void;
+  onOpen?: (t: TitleSummary, list: TitleSummary[]) => void;
 }) {
   const [all, setAll] = useState(false);
   if (about.status !== "ok") return null;
@@ -185,7 +225,7 @@ export function AboutSections({
               <li key={s.id}>
                 <button
                   type="button"
-                  onClick={() => onOpen?.(s)}
+                  onClick={() => onOpen?.(s, a.similar)}
                   aria-label={s.year > 0 ? `${s.title}, ${s.year}` : s.title}
                 >
                   <span className="ts-sim-art">

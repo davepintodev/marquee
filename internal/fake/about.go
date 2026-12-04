@@ -20,24 +20,33 @@ type castMember struct {
 	ProfilePath string `json:"profilePath,omitempty"`
 }
 
+type availability struct {
+	State string `json:"state"`
+	Since string `json:"since,omitempty"`
+}
+
 type aboutEntry struct {
-	Ratings        []rating     `json:"ratings"`
-	Genres         []string     `json:"genres"`
-	RuntimeMinutes int          `json:"runtimeMinutes,omitempty"`
-	Status         string       `json:"status,omitempty"`
-	Language       string       `json:"language,omitempty"`
-	Cast           []castMember `json:"cast"`
-	Similar        []string     `json:"similar"`
+	Ratings        []rating      `json:"ratings"`
+	Genres         []string      `json:"genres"`
+	RuntimeMinutes int           `json:"runtimeMinutes,omitempty"`
+	Status         string        `json:"status,omitempty"`
+	Language       string        `json:"language,omitempty"`
+	Cast           []castMember  `json:"cast"`
+	Availability   *availability `json:"availability,omitempty"`
+	TrailerKey     string        `json:"trailerKey,omitempty"`
+	Similar        []string      `json:"similar"`
 }
 
 type aboutOut struct {
-	Ratings        []rating     `json:"ratings"`
-	Genres         []string     `json:"genres"`
-	RuntimeMinutes int          `json:"runtimeMinutes,omitempty"`
-	Status         string       `json:"status,omitempty"`
-	Language       string       `json:"language,omitempty"`
-	Cast           []castMember `json:"cast"`
-	Similar        []summary    `json:"similar"`
+	Ratings        []rating      `json:"ratings"`
+	Genres         []string      `json:"genres"`
+	RuntimeMinutes int           `json:"runtimeMinutes,omitempty"`
+	Status         string        `json:"status,omitempty"`
+	Language       string        `json:"language,omitempty"`
+	Cast           []castMember  `json:"cast"`
+	Availability   *availability `json:"availability,omitempty"`
+	TrailerKey     string        `json:"trailerKey,omitempty"`
+	Similar        []summary     `json:"similar"`
 }
 
 func (f *Fake) about(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +56,7 @@ func (f *Fake) about(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such title")
 		return
 	}
-	out := aboutOut{Ratings: a.Ratings, Genres: a.Genres, RuntimeMinutes: a.RuntimeMinutes, Status: a.Status, Language: a.Language, Cast: []castMember{}, Similar: []summary{}}
+	out := aboutOut{Ratings: a.Ratings, Genres: a.Genres, RuntimeMinutes: a.RuntimeMinutes, Status: a.Status, Language: a.Language, Cast: []castMember{}, Availability: a.Availability, TrailerKey: a.TrailerKey, Similar: []summary{}}
 	for _, c := range a.Cast {
 		// A photo is linked only when the art folder has one, as TMDB leaves some cast without.
 		if f.opts.ArtDir != "" {

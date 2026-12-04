@@ -14,7 +14,13 @@ import type {
   Title,
   TitleSummary,
 } from "./api/types";
-import { AboutSections, FactList, Ratings, useAbout } from "./About";
+import {
+  AboutSections,
+  Availability,
+  FactList,
+  Ratings,
+  useAbout,
+} from "./About";
 import { AddBar } from "./AddBar";
 import { Art } from "./Art";
 import {
@@ -27,7 +33,13 @@ import {
 } from "./episodes";
 import { metaOf } from "./year";
 import { HistoryList } from "./HistoryList";
-import { IconBookmark, IconButton, IconChevron, IconSearch } from "./icons";
+import {
+  IconBookmark,
+  IconButton,
+  IconChevron,
+  IconPlay,
+  IconSearch,
+} from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
 import { MonitorMark } from "./MonitorMark";
@@ -36,6 +48,8 @@ import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
 import { useEscape } from "./useEscape";
+import { useStepping } from "./useStepping";
+import type { Neighbours } from "./sequence";
 import {
   SubBadge,
   SubtitleNote,
@@ -60,7 +74,11 @@ interface Props {
   onChanged: (title: TitleSummary) => void;
   onRemoved: (title: Title, deletedFiles: boolean) => void;
   onToast: (text: string) => void;
-  onOpenTitle?: (title: TitleSummary) => void;
+  onOpenTitle?: (title: TitleSummary, list: TitleSummary[]) => void;
+  neighbours?: Neighbours;
+  onStep?: (title: TitleSummary) => void;
+  // False while a screen over the app owns the keyboard.
+  keys?: boolean;
 }
 
 const dateOf = (iso: string) =>
@@ -96,6 +114,9 @@ export function TitleScreen({
   onRemoved,
   onToast,
   onOpenTitle,
+  neighbours = {},
+  onStep,
+  keys = true,
 }: Props) {
   const { load, setLoad, busy, error, run, remove, reload } = useTitleScreen({
     api,
@@ -114,6 +135,7 @@ export function TitleScreen({
   const [seasonOpen, setSeasonOpen] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  const [trailer, setTrailer] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -172,6 +194,11 @@ export function TitleScreen({
     );
   });
 
+  // Esc closes the trailer before it leaves the page.
+  useEscape(trailer, () => setTrailer(false));
+  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys);
+  const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
+
   const t = load.status === "ok" ? load.title : null;
   const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(
@@ -196,8 +223,15 @@ export function TitleScreen({
         aria-label={
           load.status === "error" ? "Can't open this title" : "Loading"
         }
+        {...swipe}
       >
-        <BackBar solid={!seed} back={back} onClose={onClose} />
+        <BackBar
+          solid={!seed}
+          back={back}
+          onClose={onClose}
+          neighbours={neighbours}
+          onStep={onStep}
+        />
         {seed && (
           // What the list already knew, so the clicked poster has somewhere to land while the full title loads.
           <div className="ts-hero">
@@ -299,8 +333,16 @@ export function TitleScreen({
       ref={root}
       role="main"
       aria-labelledby="ts-h1"
+      {...swipe}
     >
-      <BackBar title={t.title} solid={scrolled} back={back} onClose={onClose} />
+      <BackBar
+        title={t.title}
+        solid={scrolled}
+        back={back}
+        onClose={onClose}
+        neighbours={neighbours}
+        onStep={onStep}
+      />
 
       <div className="ts-hero">
         <div className="ts-backdrop" aria-hidden="true">
@@ -325,6 +367,7 @@ export function TitleScreen({
               {movieSub && <SubBadge file={movieSub} />}
             </p>
             {movieSub && <SubtitleNote file={movieSub} />}
+            <Availability about={about} />
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}
@@ -396,7 +439,30 @@ export function TitleScreen({
                   onAdded={(added) => setLoad({ status: "ok", title: added })}
                 />
               )}
+              {trailerKey && (
+                <button
+                  type="button"
+                  className="btn-secondary with-icon"
+                  aria-expanded={trailer}
+                  aria-controls="ts-trailer"
+                  onClick={() => setTrailer(!trailer)}
+                >
+                  <IconPlay />
+                  Trailer
+                </button>
+              )}
             </div>
+            {trailer && trailerKey && (
+              <div id="ts-trailer" className="ts-trailer">
+                <iframe
+                  title={`Trailer: ${t.title}`}
+                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&rel=0`}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            )}
             <FactList about={about} />
           </div>
         </div>

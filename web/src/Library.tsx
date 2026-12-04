@@ -75,7 +75,7 @@ export function colsOf(width: number) {
 interface Props {
   api: Api;
   items: TitleSummary[] | null;
-  onSelect?: (title: TitleSummary) => void;
+  onSelect?: (title: TitleSummary, list: TitleSummary[]) => void;
   notice?: ReactNode;
   active?: boolean;
   torbox?: boolean;
@@ -246,7 +246,11 @@ export function Library({
           >
             {shown.map((t, i) => (
               <li key={`${section}-${kind}-${t.id}`} style={slot(i)}>
-                <Cell api={api} title={t} onSelect={onSelect} />
+                <Cell
+                  api={api}
+                  title={t}
+                  onSelect={(picked) => onSelect?.(picked, shown)}
+                />
               </li>
             ))}
           </ul>

@@ -15,8 +15,10 @@ import {
   leaveTo,
   parseRoute,
   pushTo,
+  replaceWith,
   useRoute,
 } from "./route";
+import { keepSequence, neighboursOf, sequenceOf } from "./sequence";
 import { TitleScreen } from "./TitleScreen";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
@@ -62,9 +64,18 @@ export function App({
   }>({ query: "", load: { status: "loading" } });
   // The title the owner last clicked: the title screen opens on it and uses it when the service does not know the title yet.
   const [selected, setSelected] = useState<TitleSummary | null>(null);
-  const openTitle = useCallback((t: TitleSummary) => {
+  const openTitle = useCallback((t: TitleSummary, list?: TitleSummary[]) => {
     setSelected(t);
-    pushTo({ name: "title", id: t.id }, "page");
+    pushTo(
+      { name: "title", id: t.id },
+      "page",
+      list && { sequence: keepSequence(list) },
+    );
+  }, []);
+  // Stepping replaces the entry, so Back leaves for the list the title was opened from, not for the title before.
+  const stepTitle = useCallback((t: TitleSummary) => {
+    setSelected(t);
+    replaceWith({ name: "title", id: t.id });
   }, []);
   // Titles changed from the title screen: the wall and results lists were fetched before.
   const [changed, setChanged] = useState<Record<string, TitleSummary>>({});
@@ -266,11 +277,13 @@ export function App({
     const left = pageOf.current;
     pageOf.current = onTitle;
     if (!left || onTitle || atFront) return;
+    // The page hands focus back to its opener; that tile stays when it is the title last shown, but after stepping the last shown one takes it, scrolled into view.
+    if (document.activeElement?.getAttribute("data-tid") === left) return;
     gridScreen.current
       ?.querySelector<HTMLElement>(
         `:is(.stage, .search-panel):not([inert]) [data-tid="${CSS.escape(left)}"]`,
       )
-      ?.focus({ preventScroll: true });
+      ?.focus();
   }, [onTitle, atFront]);
 
   // The wall is the library first, so a title that joins it is fetched for once the wall is up.
@@ -377,6 +390,14 @@ export function App({
       })),
     [],
   );
+  const neighbours = useMemo(
+    () =>
+      route.name === "title"
+        ? neighboursOf(sequenceOf(window.history.state), route.id)
+        : {},
+    [route],
+  );
+
   const dismissToast = useCallback(() => setToast(null), []);
 
   return (
@@ -576,6 +597,9 @@ export function App({
           }}
           onToast={notify}
           onOpenTitle={openTitle}
+          neighbours={neighbours}
+          onStep={stepTitle}
+          keys={keys}
         />
       )}
       {route.name === "health" && (

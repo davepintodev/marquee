@@ -23,7 +23,7 @@ type Load =
 interface Props {
   api: Api;
   owned: ReadonlySet<string>;
-  onSelect: (title: TitleSummary) => void;
+  onSelect: (title: TitleSummary, list: TitleSummary[]) => void;
 }
 
 // A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
@@ -99,7 +99,7 @@ function Shelf({
 }: {
   api: Api;
   shelf: ExploreShelf;
-  onSelect: (title: TitleSummary) => void;
+  onSelect: (title: TitleSummary, list: TitleSummary[]) => void;
 }) {
   const row = useRef<HTMLUListElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
@@ -196,7 +196,11 @@ function Shelf({
       >
         {shelf.items.map((t) => (
           <li key={t.id}>
-            <Cell api={api} title={t} onSelect={onSelect} />
+            <Cell
+              api={api}
+              title={t}
+              onSelect={(picked) => onSelect(picked, shelf.items)}
+            />
           </li>
         ))}
       </ul>
