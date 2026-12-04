@@ -47,6 +47,25 @@ test("a route's href parses back to the same route", () => {
   }
 });
 
+test("a title's address may name its tab, and a tab the page does not know is no address", () => {
+  expect(parseRoute("#/title/movie-5/releases")).toEqual({
+    name: "title",
+    id: "movie-5",
+    tab: "releases",
+  });
+  expect(hrefOf({ name: "title", id: "series-3", tab: "episodes" })).toBe(
+    "#/title/series-3/episodes",
+  );
+  expect(
+    parseRoute(hrefOf({ name: "title", id: "movie-9", tab: "overview" })),
+  ).toEqual({
+    name: "title",
+    id: "movie-9",
+    tab: "overview",
+  });
+  expect(parseRoute("#/title/movie-5/cast")).toEqual({ name: "wall" });
+});
+
 test("#/explore is the Explore page and its href parses back", () => {
   expect(parseRoute("#/explore")).toEqual({ name: "explore" });
   expect(hrefOf({ name: "explore" })).toBe("#/explore");

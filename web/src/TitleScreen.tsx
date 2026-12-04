@@ -27,13 +27,7 @@ import {
 } from "./episodes";
 import { metaOf } from "./year";
 import { HistoryList } from "./HistoryList";
-import {
-  IconBookmark,
-  IconButton,
-  IconChevron,
-  IconPlay,
-  IconSearch,
-} from "./icons";
+import { IconBookmark, IconButton, IconChevron, IconSearch } from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
 import { MonitorMark } from "./MonitorMark";
@@ -41,7 +35,9 @@ import { ProgressLine, Wait } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
-import { TrailerEmbed, TrailerModal } from "./Trailer";
+import { TrailerEmbed } from "./Trailer";
+import { TabStrip, panelId, tabId } from "./TitleTabs";
+import type { TitleTab } from "./route";
 import { useEscape } from "./useEscape";
 import { useStepping } from "./useStepping";
 import type { Neighbours } from "./sequence";
@@ -72,6 +68,9 @@ interface Props {
   onOpenTitle?: (title: TitleSummary, list: TitleSummary[]) => void;
   neighbours?: Neighbours;
   onStep?: (title: TitleSummary) => void;
+  // The tab named in the address, and the way to put another there.
+  tab?: TitleTab;
+  onTab?: (tab: TitleTab) => void;
   // False while a screen over the app owns the keyboard.
   keys?: boolean;
 }
@@ -95,6 +94,17 @@ const filesKey = (t: Title) =>
       )
     : (t.badge?.state ?? "");
 
+const tabsOf = (t: Title): TitleTab[] =>
+  t.kind === "series"
+    ? t.inLibrary
+      ? ["overview", "episodes"]
+      : ["overview"]
+    : ["overview", "releases"];
+
+// A title in the library lands on the tab where it is managed; one that is not is looked over first.
+const firstTab = (t: Title): TitleTab =>
+  !t.inLibrary ? "overview" : t.kind === "series" ? "episodes" : "releases";
+
 const FOLD_MS = 200;
 const reduced = () =>
   typeof window.matchMedia === "function" &&
@@ -111,6 +121,8 @@ export function TitleScreen({
   onOpenTitle,
   neighbours = {},
   onStep,
+  tab,
+  onTab,
   keys = true,
 }: Props) {
   const { load, setLoad, busy, error, run, remove, reload } = useTitleScreen({
@@ -130,8 +142,6 @@ export function TitleScreen({
   const [seasonOpen, setSeasonOpen] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
-  const [modal, setModal] = useState(false);
-  const trailerButton = useRef<HTMLButtonElement>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -178,8 +188,30 @@ export function TitleScreen({
     }, FOLD_MS);
   }, []);
 
+  const t = load.status === "ok" ? load.title : null;
+  // Where the page first landed stays its tab until one is chosen, so adding a series does not move the reader.
+  const [landed, setLanded] = useState<TitleTab | null>(null);
+  if (t && landed === null) setLanded(firstTab(t));
+  const tabs = t ? tabsOf(t) : [];
+  const active: TitleTab | null = !t
+    ? null
+    : tab && tabs.includes(tab)
+      ? tab
+      : tabs.includes(landed ?? firstTab(t))
+        ? (landed ?? firstTab(t))
+        : "overview";
+  // Releases and Episodes keep their search and open rows while another tab shows; the trailer does not, so it stops.
+  const [seen, setSeen] = useState<ReadonlySet<TitleTab>>(new Set());
+  if (active && !seen.has(active)) setSeen(new Set(seen).add(active));
+  const choose = (next: TitleTab) => {
+    window.clearTimeout(fold.current);
+    setOpen(null);
+    setClosing(false);
+    onTab?.(next);
+  };
+
   // While a release list is open, or folding, Esc belongs to it; only after that does App's Esc leave the page.
-  useEscape(open !== null, () => {
+  useEscape(open !== null && active === "episodes", () => {
     if (closing || !open) return;
     const row = open;
     closeRow();
@@ -190,10 +222,9 @@ export function TitleScreen({
     );
   });
 
-  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !modal);
+  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys);
   const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
 
-  const t = load.status === "ok" ? load.title : null;
   const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(
     () =>
@@ -253,7 +284,6 @@ export function TitleScreen({
                   <p className="ts-overview">{seed.overview}</p>
                 )}
                 <div className="ts-actions ts-ghost sk" aria-hidden="true" />
-                <div className="ts-factlist ts-ghost sk" aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -432,163 +462,26 @@ export function TitleScreen({
                   onAdded={(added) => setLoad({ status: "ok", title: added })}
                 />
               )}
-              {inLib && trailerKey && (
-                <button
-                  ref={trailerButton}
-                  type="button"
-                  className="btn-secondary with-icon"
-                  aria-haspopup="dialog"
-                  aria-expanded={modal}
-                  onClick={() => setModal(true)}
-                >
-                  <IconPlay />
-                  Trailer
-                </button>
-              )}
             </div>
-            <FactList about={about} />
           </div>
         </div>
       </div>
       <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
 
-      {modal && inLib && trailerKey && (
-        <TrailerModal
-          title={t.title}
-          videoKey={trailerKey}
-          page={root}
-          opener={trailerButton}
-          onClose={() => setModal(false)}
-        />
-      )}
-
       <div className="ts-body">
-        {isSeries && inLib && chosen && (
-          <section className="ts-sec" aria-labelledby="ts-eps">
-            <div className="ts-sec-head">
-              <h2 id="ts-eps">Episodes</h2>
-            </div>
-
-            <SeasonStrip
-              seasons={ordered}
-              chosen={chosen.number}
-              onChoose={(n) => {
-                setSeason(n);
-                setSeasonOpen(true);
-                setOpen(null);
-                setClosing(false);
-              }}
-            />
-
-            <SeasonBar
-              season={chosen}
-              expanded={seasonOpen}
-              onToggle={() => {
-                setSeasonOpen(!seasonOpen);
-                setOpen(null);
-                setClosing(false);
-              }}
-              busy={busy === `season-${chosen.number}`}
-              onlyMissing={onlyMissing}
-              setOnlyMissing={setOnlyMissing}
-              onMonitor={(on) =>
-                run(
-                  `season-${chosen.number}`,
-                  () => api.setSeasonMonitored(t.id, chosen.number, on),
-                  `${seasonName(chosen.number)} ${on ? "monitored" : "not monitored"}.`,
-                )
-              }
-            />
-
-            <div id="ts-season-list" hidden={!seasonOpen}>
-              <ul
-                className="ts-eps"
-                aria-label={`${seasonName(chosen.number)} episodes`}
-              >
-                {chosen.episodes
-                  .filter(
-                    (e) =>
-                      !onlyMissing ||
-                      (e.state !== "downloaded" && e.state !== "unaired"),
-                  )
-                  .map((e) => {
-                    const expanded = open === e.id;
-                    return (
-                      <EpisodeRow
-                        key={e.id}
-                        episode={e}
-                        season={chosen}
-                        expanded={expanded}
-                        closing={expanded && closing}
-                        subtitles={subs}
-                        autoBusy={busy === `now-${e.id}`}
-                        monitorBusy={busy === e.id}
-                        exception={exceptionOf(chosen, e.monitored)}
-                        onToggle={() =>
-                          expanded && !closing ? closeRow() : openRow(e.id)
-                        }
-                        onAuto={() =>
-                          run(
-                            `now-${e.id}`,
-                            () => api.searchEpisodeNow(t.id, e.id),
-                            `Searching for ${e.name} now.`,
-                          )
-                        }
-                        onMonitor={() =>
-                          run(e.id, () =>
-                            api.setEpisodeMonitored(t.id, e.id, !e.monitored),
-                          )
-                        }
-                        wrong={
-                          e.state === "downloaded" && (
-                            <WrongFile
-                              what={`${codeOf(chosen.number, e.number)} ${e.name}`}
-                              shared={sharedWith(e, chosen)}
-                              busy={busy === `wrong-${e.id}`}
-                              onChoose={(reSearch) => wrongFile(e, reSearch)}
-                            />
-                          )
-                        }
-                      >
-                        <ReleaseList
-                          key={lists.key}
-                          api={api}
-                          titleId={t.id}
-                          titleName={t.title}
-                          episodeId={e.id}
-                          what={`${seasonName(chosen.number)} · ${e.name}`}
-                          hasFile={e.state === "downloaded"}
-                          onChanged={onChanged}
-                          onToast={onToast}
-                        />
-                      </EpisodeRow>
-                    );
-                  })}
-                {onlyMissing &&
-                  chosen.episodes.every(
-                    (e) => e.state === "downloaded" || e.state === "unaired",
-                  ) && (
-                    <li className="ts-none">
-                      Nothing is missing from this season.
-                    </li>
-                  )}
-              </ul>
-            </div>
-          </section>
+        {tabs.length > 1 && active && (
+          <TabStrip tabs={tabs} active={active} onChoose={choose} />
         )}
 
-        {isSeries && inLib && !chosen && (
-          <section className="ts-sec">
-            <Notice tone="quiet">
-              This series has no episodes listed yet.
-            </Notice>
-          </section>
-        )}
-
-        {!inLib && (isSeries ? trailerKey : true) && (
-          <section
-            className="ts-sec ts-decide"
-            aria-label={isSeries ? "Trailer" : "Trailer and releases"}
+        {active === "overview" && (
+          <div
+            className="ts-pane ts-overview-pane"
+            {...(tabs.length > 1 && {
+              role: "tabpanel",
+              id: panelId("overview"),
+              "aria-labelledby": tabId("overview"),
+              tabIndex: -1,
+            })}
           >
             {trailerKey && (
               <TrailerEmbed
@@ -599,48 +492,165 @@ export function TitleScreen({
                 videoKey={trailerKey}
               />
             )}
-            {isSeries ? (
+            <FactList about={about} />
+            {isSeries && !inLib && (
               <p className="ts-lone">
                 Seasons and episodes show up once the series is added.
               </p>
-            ) : (
-              <ReleaseList
-                key={lists.key}
-                api={api}
-                titleId={t.id}
-                titleName={t.title}
-                what={t.title}
-                hasFile={false}
-                manual={!lists.pick}
-                compact
-                onChanged={onChanged}
-                onToast={onToast}
-              />
             )}
-          </section>
+            <AboutSections api={api} about={about} onOpen={onOpenTitle} />
+          </div>
         )}
 
-        {isSeries && !inLib && !trailerKey && (
-          <section className="ts-sec">
-            <p className="ts-lone">
-              Seasons and episodes show up once the series is added.
-            </p>
-          </section>
+        {seen.has("episodes") && isSeries && inLib && (
+          <div
+            className="ts-pane"
+            role="tabpanel"
+            id={panelId("episodes")}
+            aria-labelledby={tabId("episodes")}
+            hidden={active !== "episodes"}
+          >
+            {chosen ? (
+              <>
+                <SeasonStrip
+                  seasons={ordered}
+                  chosen={chosen.number}
+                  onChoose={(n) => {
+                    setSeason(n);
+                    setSeasonOpen(true);
+                    setOpen(null);
+                    setClosing(false);
+                  }}
+                />
+
+                <SeasonBar
+                  season={chosen}
+                  expanded={seasonOpen}
+                  onToggle={() => {
+                    setSeasonOpen(!seasonOpen);
+                    setOpen(null);
+                    setClosing(false);
+                  }}
+                  busy={busy === `season-${chosen.number}`}
+                  onlyMissing={onlyMissing}
+                  setOnlyMissing={setOnlyMissing}
+                  onMonitor={(on) =>
+                    run(
+                      `season-${chosen.number}`,
+                      () => api.setSeasonMonitored(t.id, chosen.number, on),
+                      `${seasonName(chosen.number)} ${on ? "monitored" : "not monitored"}.`,
+                    )
+                  }
+                />
+
+                <div id="ts-season-list" hidden={!seasonOpen}>
+                  <ul
+                    className="ts-eps"
+                    aria-label={`${seasonName(chosen.number)} episodes`}
+                  >
+                    {chosen.episodes
+                      .filter(
+                        (e) =>
+                          !onlyMissing ||
+                          (e.state !== "downloaded" && e.state !== "unaired"),
+                      )
+                      .map((e) => {
+                        const expanded = open === e.id;
+                        return (
+                          <EpisodeRow
+                            key={e.id}
+                            episode={e}
+                            season={chosen}
+                            expanded={expanded}
+                            closing={expanded && closing}
+                            subtitles={subs}
+                            autoBusy={busy === `now-${e.id}`}
+                            monitorBusy={busy === e.id}
+                            exception={exceptionOf(chosen, e.monitored)}
+                            onToggle={() =>
+                              expanded && !closing ? closeRow() : openRow(e.id)
+                            }
+                            onAuto={() =>
+                              run(
+                                `now-${e.id}`,
+                                () => api.searchEpisodeNow(t.id, e.id),
+                                `Searching for ${e.name} now.`,
+                              )
+                            }
+                            onMonitor={() =>
+                              run(e.id, () =>
+                                api.setEpisodeMonitored(
+                                  t.id,
+                                  e.id,
+                                  !e.monitored,
+                                ),
+                              )
+                            }
+                            wrong={
+                              e.state === "downloaded" && (
+                                <WrongFile
+                                  what={`${codeOf(chosen.number, e.number)} ${e.name}`}
+                                  shared={sharedWith(e, chosen)}
+                                  busy={busy === `wrong-${e.id}`}
+                                  onChoose={(reSearch) =>
+                                    wrongFile(e, reSearch)
+                                  }
+                                />
+                              )
+                            }
+                          >
+                            <ReleaseList
+                              key={lists.key}
+                              api={api}
+                              titleId={t.id}
+                              titleName={t.title}
+                              episodeId={e.id}
+                              what={`${seasonName(chosen.number)} · ${e.name}`}
+                              hasFile={e.state === "downloaded"}
+                              onChanged={onChanged}
+                              onToast={onToast}
+                            />
+                          </EpisodeRow>
+                        );
+                      })}
+                    {onlyMissing &&
+                      chosen.episodes.every(
+                        (e) =>
+                          e.state === "downloaded" || e.state === "unaired",
+                      ) && (
+                        <li className="ts-none">
+                          Nothing is missing from this season.
+                        </li>
+                      )}
+                  </ul>
+                </div>
+              </>
+            ) : (
+              <Notice tone="quiet">
+                This series has no episodes listed yet.
+              </Notice>
+            )}
+          </div>
         )}
 
-        {!isSeries && inLib && (
-          <section className="ts-sec" aria-labelledby="ts-rel">
-            <div className="ts-sec-head">
-              <h2 id="ts-rel">Releases</h2>
-              {movieHasFile && (
+        {seen.has("releases") && !isSeries && (
+          <div
+            className="ts-pane"
+            role="tabpanel"
+            id={panelId("releases")}
+            aria-labelledby={tabId("releases")}
+            hidden={active !== "releases"}
+          >
+            {movieHasFile && (
+              <div className="ts-pane-tools">
                 <WrongFile
                   what={`“${t.title}”`}
                   shared={[]}
                   busy={busy === "wrong-movie"}
                   onChoose={(reSearch) => wrongFile(undefined, reSearch)}
                 />
-              )}
-            </div>
+              </div>
+            )}
             <ReleaseList
               key={lists.key}
               api={api}
@@ -649,13 +659,12 @@ export function TitleScreen({
               what={t.title}
               hasFile={movieHasFile}
               manual={!lists.pick}
+              compact={!inLib}
               onChanged={onChanged}
               onToast={onToast}
             />
-          </section>
+          </div>
         )}
-
-        <AboutSections api={api} about={about} onOpen={onOpenTitle} />
 
         {inLib && (
           <section className="ts-sec">

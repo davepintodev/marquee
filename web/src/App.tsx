@@ -592,6 +592,8 @@ export function App({
           key={route.id}
           api={api}
           id={route.id}
+          tab={route.tab}
+          onTab={(tab) => replaceWith({ name: "title", id: route.id, tab })}
           seed={selected?.id === route.id ? current(selected) : undefined}
           onClose={closePage}
           onChanged={keep}

@@ -387,10 +387,6 @@
   min-height: 48px;
 }
 
-.ts-factlist.ts-ghost {
-  min-height: 38px;
-}
-
 /* Decided once when the screen mounts: a screen that arrived by morph never plays its own fade, and nothing later can start it. */
 .ts[data-enter] {
   animation: ts-in 0.28s var(--ease-out) both;

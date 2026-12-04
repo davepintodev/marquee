@@ -37,6 +37,8 @@ const episodeList = () =>
   within(screen.getByRole("list", { name: /episodes$/ })).getAllByRole(
     "listitem",
   );
+const tab = (name: string) =>
+  fireEvent.click(screen.getByRole("tab", { name }));
 const open = async (
   title: Title,
   extra?: Parameters<typeof titleApi>[1],
@@ -74,7 +76,7 @@ test("a series opens on its season with each episode's state, and 'N missing' on
   ).toBe("true");
 });
 
-test("the details block has the description, two actions and the four facts, and the scores wear their service's name", async () => {
+test("the details block has the description, two actions and the scores, and the four facts wait on the Overview tab", async () => {
   await open(house());
 
   expect(screen.getByRole("button", { name: "Search now" })).toBeTruthy();
@@ -83,6 +85,7 @@ test("the details block has the description, two actions and the four facts, and
       .getByRole("button", { name: "Monitored. Stop monitoring this title" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
+  tab("Overview");
   const facts = Object.fromEntries(
     [...document.querySelectorAll(".ts-factlist div")].map((d) => [
       d.querySelector("dt")!.textContent,
@@ -127,6 +130,7 @@ test("with TMDB's score alone the screen shows that one mark and no empty slot",
 
 test("cast and 'More like this' come from the about, a similar title opens its own page, and a failed about just leaves them out", async () => {
   await open(house());
+  tab("Overview");
   expect(screen.getByRole("heading", { name: "Cast" })).toBeTruthy();
   expect(screen.getByText("Gregory House")).toBeTruthy();
   expect(screen.getByText("LE")).toBeTruthy();
@@ -142,6 +146,7 @@ test("cast and 'More like this' come from the about, a similar title opens its o
   cleanup();
   window.location.hash = "";
   await open(house(), undefined, null);
+  tab("Overview");
   expect(screen.queryByRole("heading", { name: "Cast" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "More like this" })).toBeNull();
   expect(screen.queryByRole("list", { name: "Scores" })).toBeNull();
@@ -162,6 +167,7 @@ test("a similar title with no release year shows no year instead of 0", async ()
     inLibrary: false,
   };
   await open(house(), undefined, aboutOf({ similar: [stub] }));
+  tab("Overview");
   const tile = screen.getByRole("button", { name: "Marley" });
   expect(within(tile).getByText("Marley")).toBeTruthy();
   expect(within(tile).queryByText("0")).toBeNull();
@@ -170,6 +176,7 @@ test("a similar title with no release year shows no year instead of 0", async ()
 
 test("a broken cast photo falls back to initials", async () => {
   await open(house());
+  tab("Overview");
   fireEvent.error(document.querySelector(".ts-face img")!);
   expect(screen.getByText("HL")).toBeTruthy();
 });
@@ -181,6 +188,7 @@ test("a long cast shows twelve and the rest on request", async () => {
     character: "",
   }));
   await open(house(), undefined, aboutOf({ cast }));
+  tab("Overview");
   expect(document.querySelectorAll(".ts-cast li")).toHaveLength(12);
   fireEvent.click(screen.getByRole("button", { name: "Show all 15" }));
   expect(document.querySelectorAll(".ts-cast li")).toHaveLength(15);
@@ -208,7 +216,9 @@ test("the season strip switches seasons, with arrows too, and keeps Specials las
   ];
   await open(withSpecials);
 
-  const tabs = screen.getAllByRole("tab");
+  const tabs = within(
+    screen.getByRole("tablist", { name: "Seasons" }),
+  ).getAllByRole("tab");
   expect(tabs.map((t) => t.textContent)).toEqual(["3", "4", "SP"]);
   expect(
     screen
@@ -520,8 +530,10 @@ test("an open episode survives the title being refreshed from under it", async (
 
 test("a movie has releases and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
-  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
+  expect(
+    screen.getByRole("tab", { name: "Releases" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(screen.queryByRole("tab", { name: "Episodes" })).toBeNull();
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
 });
 
@@ -745,6 +757,7 @@ test("Season, History, and Cast folds all use the shared trailing rotating chevr
     "true",
   );
 
+  tab("Overview");
   const castBtn = await screen.findByRole("button", { name: "Show all 14" });
   expect(castBtn.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
     "false",
@@ -1011,111 +1024,73 @@ const unadded = (t: Title): Title => ({
   badge: undefined,
   history: [],
 });
-const trailerButton = () => screen.queryByRole("button", { name: "Trailer" });
 const frame = () => document.querySelector("iframe");
+const trailerSrc = () => new URL(frame()!.getAttribute("src")!);
 
-test("a title in the library opens its trailer in a modal from the Trailer button, loaded only on the click", async () => {
+test("the trailer waits on the Overview tab, loads only on its click, and is gone again when another tab shows", async () => {
   const { calls } = await open(
     dune(),
     undefined,
     aboutOf({ trailerKey: "abc123XYZ_-" }),
   );
-  const button = await screen.findByRole("button", { name: "Trailer" });
-  expect(frame()).toBeNull();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
-  expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
-
-  fireEvent.click(button);
-
-  const dialog = screen.getByRole("dialog", { name: "Trailer: Dune" });
-  const src = new URL(
-    within(dialog).getByTitle("Trailer: Dune").getAttribute("src")!,
-  );
-  expect(src.origin).toBe("https://www.youtube-nocookie.com");
-  expect(src.pathname).toBe("/embed/abc123XYZ_-");
-  expect(src.searchParams.get("autoplay")).toBe("1");
-  expect(button.getAttribute("aria-expanded")).toBe("true");
-  expect(document.querySelector(".ts-hero iframe")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-});
-
-test("the trailer modal closes with Esc without leaving the page, with its close button and with a click on the backdrop, and focus goes back to Trailer", async () => {
-  await open(dune(), undefined, aboutOf({ trailerKey: "abc123" }));
-  const button = await screen.findByRole("button", { name: "Trailer" });
-
-  fireEvent.click(button);
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-  expect(document.activeElement).toBe(button);
-
-  fireEvent.click(button);
-  fireEvent.click(screen.getByRole("button", { name: "Close trailer" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-
-  fireEvent.click(button);
-  const dialog = screen.getByRole("dialog");
-  fireEvent.click(within(dialog).getByTitle("Trailer: Dune"));
-  expect(screen.queryByRole("dialog")).toBeTruthy();
-  fireEvent.click(dialog);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-});
-
-test("a series in the library has the same Trailer button and modal", async () => {
-  await open(house(), undefined, aboutOf({ trailerKey: "abc123" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
-  expect(screen.getByRole("dialog", { name: "Trailer: House" })).toBeTruthy();
-});
-
-test("a movie not in the library has no Trailer button; its trailer waits in the body to be played in place", async () => {
-  const { calls } = await open(
-    unadded(dune()),
-    undefined,
-    aboutOf({ trailerKey: "abc123XYZ_-" }),
-  );
+  expect(screen.queryByRole("button", { name: "Trailer" })).toBeNull();
+  tab("Overview");
   const play = await screen.findByRole("button", {
     name: "Play trailer: Dune",
   });
-  expect(trailerButton()).toBeNull();
-  expect(play.closest(".ts-body")).toBeTruthy();
+  expect(play.closest('[role="tabpanel"]')).toBeTruthy();
   expect(play.closest(".ts-hero")).toBeNull();
   expect(frame()).toBeNull();
   expect(document.documentElement.innerHTML).not.toMatch(/youtube/i);
   expect(calls.every((u) => !/youtube/i.test(u.host))).toBe(true);
 
   fireEvent.click(play);
+  expect(trailerSrc().origin).toBe("https://www.youtube-nocookie.com");
+  expect(trailerSrc().pathname).toBe("/embed/abc123XYZ_-");
+  expect(trailerSrc().searchParams.get("autoplay")).toBe("1");
 
-  const src = new URL(frame()!.getAttribute("src")!);
-  expect(src.origin).toBe("https://www.youtube-nocookie.com");
-  expect(src.pathname).toBe("/embed/abc123XYZ_-");
-  expect(frame()!.closest(".ts-body")).toBeTruthy();
-  expect(screen.queryByRole("dialog")).toBeNull();
+  tab("Releases");
+  expect(frame()).toBeNull();
+  tab("Overview");
+  expect(frame()).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Play trailer: Dune" }),
+  ).toBeTruthy();
 });
 
-test("a movie not in the library is one compact block: the trailer, then one Search releases button, with no Releases heading or empty-state art", async () => {
+test("a series in the library has its trailer on the Overview tab too", async () => {
+  await open(house(), undefined, aboutOf({ trailerKey: "abc123" }));
+  tab("Overview");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Play trailer: House" }),
+  );
+  expect(trailerSrc().pathname).toBe("/embed/abc123");
+});
+
+test("a movie not in the library opens on Overview; Releases holds one Search releases button, with no empty-state art", async () => {
   await open(
     unadded(dune()),
     undefined,
     aboutOf({ trailerKey: "abc123XYZ_-" }),
   );
-  const play = await screen.findByRole("button", {
-    name: "Play trailer: Dune",
-  });
-  const search = screen.getByRole("button", { name: "Search releases" });
-  const block = play.closest(".ts-decide")!;
-
-  expect(block.contains(search)).toBe(true);
   expect(
-    play.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    screen.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(
+    await screen.findByRole("button", { name: "Play trailer: Dune" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Search releases" })).toBeNull();
+
+  tab("Releases");
+  const panel = screen.getByRole("tabpanel", { name: "Releases" });
+  expect(
+    within(panel).getByRole("button", { name: "Search releases" }),
   ).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
-  expect(block.querySelector("svg.empty-art, .state, .empty")).toBeNull();
-  expect(block.querySelectorAll("section, h2")).toHaveLength(0);
+  expect(panel.querySelector("svg.empty-art, .state, .empty")).toBeNull();
 });
 
-test("a series not in the library plays its trailer in the body, above the line about episodes", async () => {
+test("a series not in the library has no tab strip: its trailer sits above the line about episodes", async () => {
   await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
   const play = await screen.findByRole("button", {
     name: "Play trailer: House",
@@ -1123,8 +1098,7 @@ test("a series not in the library plays its trailer in the body, above the line 
   const lone = screen.getByText(
     "Seasons and episodes show up once the series is added.",
   );
-
-  expect(trailerButton()).toBeNull();
+  expect(screen.queryByRole("tablist", { name: /Sections/ })).toBeNull();
   expect(
     play.compareDocumentPosition(lone) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -1134,15 +1108,72 @@ test("a series not in the library plays its trailer in the body, above the line 
   );
 });
 
-test("a title not in the library without a trailer has neither the button nor the player", async () => {
+test("a title without a trailer has no player", async () => {
   await open(unadded(dune()), undefined, aboutOf());
   await screen.findByRole("list", { name: "Scores" });
-  expect(trailerButton()).toBeNull();
   expect(screen.queryByRole("button", { name: /play trailer/i })).toBeNull();
 });
 
-test("a title without a trailer has no Trailer button", async () => {
-  await open(dune(), undefined, aboutOf());
-  await screen.findByRole("list", { name: "Scores" });
-  expect(screen.queryByRole("button", { name: /trailer/i })).toBeNull();
+test("the tabs: a series in the library has Overview and Episodes, a movie Overview and Releases, and the chosen tab is in the address", async () => {
+  await open(house());
+  const strip = screen.getByRole("tablist", { name: "Sections of this title" });
+  expect(
+    within(strip)
+      .getAllByRole("tab")
+      .map((t) => t.textContent),
+  ).toEqual(["Overview", "Episodes"]);
+  expect(
+    screen.getByRole("tab", { name: "Episodes" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(window.location.hash).toBe("#/title/series-2");
+
+  tab("Overview");
+  expect(window.location.hash).toBe("#/title/series-2/overview");
+  expect(screen.getByRole("heading", { name: "Cast" })).toBeTruthy();
+  expect(document.getElementById("ts-panel-episodes")!.hidden).toBe(true);
+  tab("Episodes");
+  expect(window.location.hash).toBe("#/title/series-2/episodes");
+  expect(screen.queryByRole("heading", { name: "Cast" })).toBeNull();
+  expect(episodeList()).toHaveLength(5);
+});
+
+test("a typed address with a tab opens on it, and a tab the title has not got is ignored", async () => {
+  setupApp(titleApi(dune(), undefined, aboutOf()), "#/title/movie-1/overview");
+  await screen.findByRole("heading", { name: "Dune", level: 1 });
+  expect(
+    screen.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected"),
+  ).toBe("true");
+
+  cleanup();
+  setupApp(titleApi(dune(), undefined, aboutOf()), "#/title/movie-1/episodes");
+  await screen.findByRole("heading", { name: "Dune", level: 1 });
+  expect(
+    screen.getByRole("tab", { name: "Releases" }).getAttribute("aria-selected"),
+  ).toBe("true");
+});
+
+test("Left and Right on a focused tab move between tabs and never step to another title", async () => {
+  await open(house());
+  const episodes = screen.getByRole("tab", { name: "Episodes" });
+  episodes.focus();
+  fireEvent.keyDown(episodes, { key: "ArrowLeft" });
+  expect(window.location.hash).toBe("#/title/series-2/overview");
+  const overview = screen.getByRole("tab", { name: "Overview" });
+  expect(document.activeElement).toBe(overview);
+  fireEvent.keyDown(overview, { key: "ArrowLeft" });
+  expect(window.location.hash).toBe("#/title/series-2/overview");
+  fireEvent.keyDown(overview, { key: "End" });
+  expect(window.location.hash).toBe("#/title/series-2/episodes");
+});
+
+test("an open episode's releases fold away when another tab shows", async () => {
+  await open(house());
+  fireEvent.click(screen.getByRole("button", { name: /S04E02 Big Baby/ }));
+  tab("Overview");
+  tab("Episodes");
+  expect(
+    screen
+      .getByRole("button", { name: /S04E02 Big Baby/ })
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
 });

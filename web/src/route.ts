@@ -8,7 +8,10 @@ export type Route =
   | { name: "activity" }
   | { name: "health" }
   | { name: "settings"; profile?: ProfileTarget }
-  | { name: "title"; id: string };
+  | { name: "title"; id: string; tab?: TitleTab };
+
+export const TITLE_TABS = ["overview", "releases", "episodes"] as const;
+export type TitleTab = (typeof TITLE_TABS)[number];
 
 export type ProfileTarget = { kind: "new" } | { kind: "edit"; name: string };
 
@@ -31,8 +34,14 @@ export function parseRoute(hash: string): Route {
       return { name: "settings" };
     }
   }
-  const m = /^#\/title\/((?:movie|series)-\d+)$/.exec(hash);
-  if (m) return { name: "title", id: m[1] };
+  const m =
+    /^#\/title\/((?:movie|series)-\d+)(?:\/(overview|releases|episodes))?$/.exec(
+      hash,
+    );
+  if (m)
+    return m[2]
+      ? { name: "title", id: m[1], tab: m[2] as TitleTab }
+      : { name: "title", id: m[1] };
   return { name: "wall" };
 }
 
@@ -52,7 +61,7 @@ export function hrefOf(r: Route) {
         ? "#/settings/new-profile"
         : `#/settings/profile/${encodeURIComponent(r.profile.name)}`;
     case "title":
-      return `#/title/${r.id}`;
+      return r.tab ? `#/title/${r.id}/${r.tab}` : `#/title/${r.id}`;
     case "wall":
       return "#/";
   }

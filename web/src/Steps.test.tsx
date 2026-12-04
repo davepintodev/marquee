@@ -240,6 +240,7 @@ test("a title opened from Similar steps through those titles", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Alien (2020)"));
   await heading("Alien");
+  fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
   fireEvent.click(await screen.findByRole("button", { name: "Heat, 2020" }));
   await heading("Heat");
   expect(prev()).toBeNull();
@@ -330,25 +331,41 @@ test("a modifier with the arrow key is left to the browser", async () => {
   expect(window.location.hash).toBe("#/title/movie-1");
 });
 
-test("while the trailer modal is open the arrow keys and swipes do not step, and Esc closes it without leaving the page", async () => {
+test("Left and Right on a focused tab move between tabs and do not step to the next title", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Blade Runner Series (2020)"));
   await heading("Blade Runner Series");
-  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
-  expect(screen.getByRole("dialog")).toBeTruthy();
+  const episodes = screen.getByRole("tab", { name: "Episodes" });
+  episodes.focus();
+  press("ArrowLeft", episodes);
+  expect(window.location.hash).toBe("#/title/series-2/overview");
+  expect(
+    screen.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected"),
+  ).toBe("true");
 
-  press("ArrowRight");
-  press("ArrowLeft");
   const page = screen.getByRole("main");
-  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 200 }] });
+  fireEvent.touchStart(
+    screen.getByRole("tablist", { name: "Sections of this title" }),
+    {
+      touches: [{ clientX: 300, clientY: 200 }],
+    },
+  );
   fireEvent.touchEnd(page, {
     changedTouches: [{ clientX: 100, clientY: 200 }],
   });
-  expect(window.location.hash).toBe("#/title/series-2");
+  expect(window.location.hash).toBe("#/title/series-2/overview");
 
-  press("Escape", document.activeElement ?? document.body);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/series-2");
-  press("ArrowRight");
+  press("ArrowRight", document.body);
   await heading("Cube");
+  expect(window.location.hash).toBe("#/title/movie-3");
+});
+
+test("Back from a tab other than the first still returns to the list the title was opened from", async () => {
+  setupApp(serve(), "#/grid");
+  fireEvent.click(await tile("Blade Runner Series (2020)"));
+  await heading("Blade Runner Series");
+  fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+  expect(window.location.hash).toBe("#/title/series-2/overview");
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 });
