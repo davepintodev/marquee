@@ -178,7 +178,9 @@ func sameLanguage(a, b string) bool {
 // carry. Only a probe that read every counting track is the whole truth
 // about the file: one counting track without a language could be any
 // language, so the release is left to its name and the title's original
-// language, without the languages the probe showed do not count.
+// language, and AIOStreams' flat list, which it derives from the tracks,
+// loses the languages the probe showed do not count; the name keeps them,
+// since a labelled commentary is evidence for the name, not against it.
 func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool, notCounting []string) {
 	allRead := true
 	var others []string
@@ -251,12 +253,13 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi, probed bool) {
 			}
 		}
 	}
+	langs = without(langs, notCounting)
 	for _, a := range named {
 		for _, c := range a {
 			add(c)
 		}
 	}
-	return without(langs, notCounting), multi, false
+	return langs, multi, false
 }
 
 // subtitleLanguages are the languages a release has full subtitles in; a
@@ -283,13 +286,14 @@ func subtitleLanguages(s aiostreams.Stream) []string {
 			}
 		}
 	}
+	out = without(out, notCounting)
 	for _, n := range []string{s.Filename, s.FolderName} {
 		_, _, subs := readName(n)
 		for _, c := range subs {
 			add(c)
 		}
 	}
-	return without(out, notCounting)
+	return out
 }
 
 func subtitleRank(s aiostreams.Stream, p config.Profile) int {

@@ -374,22 +374,39 @@ func TestEveryLanguageAIOStreamsNamesATrackIsRead(t *testing.T) {
 	}
 }
 
-func TestALanguageOnlyOnTracksThatDoNotCountIsDroppedFromTheOldReading(t *testing.T) {
+func TestAnUnlabelledMainTrackKeepsTheLanguageTheNameGives(t *testing.T) {
 	s := rel("Film.2021.ENGLISH.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
 		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
 	))
 	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "es"))
-	if len(got.Candidates) != 0 || len(got.Dropped) != 1 ||
-		(got.Dropped[0].Reason != chooser.AudioLanguage && got.Dropped[0].Reason != chooser.AudioLanguageUnknown) {
+	if len(got.Candidates) != 1 || len(got.Dropped) != 0 {
+		t.Errorf("the name says English, so the English commentary does not refuse it: %+v", got.Dropped)
+	}
+}
+
+func TestALanguageOnlyOnTracksThatDoNotCountIsDroppedFromTheFlatList(t *testing.T) {
+	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
+		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+	))
+	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "es"))
+	if len(got.Candidates) != 0 || len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguageUnknown {
 		t.Errorf("English commentary is not English audio: %+v", got)
 	}
 
-	forced := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb, subtitled("Spanish"), subtitleTracks(
+	other := rel("Other.2021.1080p.mkv", 2000*mb)
+	unnamed := rel("Film.2021.1080p.mkv", 2000*mb, subtitled("Spanish"), subtitleTracks(
 		aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "Spanish", Forced: true},
 	))
-	other := rel("Other.2021.1080p.mkv", 2000*mb)
-	got = chooser.Choose([]aiostreams.Stream{other, forced}, movieIn(lang(nil, []string{"es"}), "en"))
+	got = chooser.Choose([]aiostreams.Stream{other, unnamed}, movieIn(lang(nil, []string{"es"}), "en"))
 	if got.Candidates[0].Stream.Filename != other.Filename {
 		t.Errorf("forced Spanish subtitles are not Spanish subtitles: %v", names(got.Candidates))
+	}
+
+	named := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb, subtitled("Spanish"), subtitleTracks(
+		aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "Spanish", Forced: true},
+	))
+	got = chooser.Choose([]aiostreams.Stream{other, named}, movieIn(lang(nil, []string{"es"}), "en"))
+	if got.Candidates[0].Stream.Filename != named.Filename {
+		t.Errorf("the name's Spanish subs keep their credit: %v", names(got.Candidates))
 	}
 }
