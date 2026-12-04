@@ -413,3 +413,27 @@ func TestUncachedReleasesStillFaceEveryOtherRule(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestUpscaledAndRegradedReleasesAreRejectedOnlyWhenTheProfileSaysSo(t *testing.T) {
+	upscaled := rel("Dune.2160p.Upscaled.mkv", 800*mb, func(s *aiostreams.Stream) { s.ParsedFile.Upscaled = true })
+	regraded := rel("Dune.1080p.Regraded.mkv", 800*mb, func(s *aiostreams.Stream) { s.ParsedFile.Regraded = true })
+	both := []aiostreams.Stream{upscaled, regraded}
+	ctx := func(p config.Profile) chooser.Context { return chooser.Context{Kind: "movie", Now: now, Profile: p} }
+
+	strict := anyProfile
+	strict.RejectUpscaled, strict.RejectRegraded = true, true
+	got := chooser.Choose(both, ctx(strict))
+	if len(got.Candidates) != 0 || len(got.Dropped) != 2 {
+		t.Fatalf("both rejected: %+v", got)
+	}
+	for i, word := range []string{"upscaled", "regraded"} {
+		d := got.Dropped[i]
+		if d.Reason != chooser.ProfileRejected || !strings.Contains(d.Message, word) || !d.Reason.Overridable() {
+			t.Errorf("%s: %s %q", word, d.Reason, d.Message)
+		}
+	}
+
+	if got := chooser.Choose(both, ctx(anyProfile)); len(got.Candidates) != 2 {
+		t.Errorf("with both off they are candidates as before: %+v", got.Dropped)
+	}
+}

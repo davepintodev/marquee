@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -18,6 +20,9 @@ import (
 // must carry one of them, and none set means English. SubtitleLanguages,
 // best first, only rank: a release with one of them beats an otherwise
 // equal one, and none set means no preference.
+//
+// RejectUpscaled and RejectRegraded drop the releases AIOStreams marks as
+// upscaled or regraded.
 type Profile struct {
 	Qualities         []string   `json:"qualities"`
 	Reject            []string   `json:"reject"`
@@ -25,6 +30,22 @@ type Profile struct {
 	SizeLimits        SizeLimits `json:"size_limits"`
 	AudioLanguages    []string   `json:"audio_languages"`
 	SubtitleLanguages []string   `json:"subtitle_languages"`
+	RejectUpscaled    bool       `json:"reject_upscaled"`
+	RejectRegraded    bool       `json:"reject_regraded"`
+}
+
+// UnmarshalJSON reads a profile from the config file or the database. One
+// that predates reject_upscaled rejects upscaled releases, the default.
+func (p *Profile) UnmarshalJSON(b []byte) error {
+	type plain Profile
+	v := plain{RejectUpscaled: true}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	*p = Profile(v)
+	return nil
 }
 
 // SizeLimits bounds a release's size in MiB; zero means no limit.
@@ -88,8 +109,9 @@ func DefaultProfile() Profile {
 			"WEBDL-1080p", "WEBRip-1080p", "Bluray-1080p", "HDTV-1080p",
 			"WEBDL-720p", "WEBRip-720p", "Bluray-720p", "HDTV-720p",
 		},
-		Reject: []string{TagTrueHD, TagDTSHD, TagDTSX, TagDVP7},
-		Prefer: []string{TagDV, TagHDR10Plus, TagDDPAtmos, TagDDP, TagDTS, TagDD},
+		Reject:         []string{TagTrueHD, TagDTSHD, TagDTSX, TagDVP7},
+		Prefer:         []string{TagDV, TagHDR10Plus, TagDDPAtmos, TagDDP, TagDTS, TagDD},
+		RejectUpscaled: true,
 	}
 }
 

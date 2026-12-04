@@ -580,3 +580,15 @@ button.pe-chip-rank:focus-visible,
     flex: 1;
   }
 }
+
+.pe-flag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 28rem;
+}
+
+.pe-flag-name {
+  flex: 1;
+  min-width: 0;
+}

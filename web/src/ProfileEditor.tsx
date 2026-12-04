@@ -21,6 +21,8 @@ interface Draft {
   maxMb: string;
   audio: string[];
   subs: string[];
+  upscaled: boolean;
+  regraded: boolean;
 }
 
 const EMPTY: Draft = {
@@ -32,6 +34,8 @@ const EMPTY: Draft = {
   maxMb: "",
   audio: [],
   subs: [],
+  upscaled: true,
+  regraded: false,
 };
 
 const sizeText = (mb: number) => (mb === 0 ? "" : String(mb));
@@ -45,6 +49,8 @@ const toDraft = (p: Profile): Draft => ({
   maxMb: sizeText(p.sizeLimits.maxMb),
   audio: p.audioLanguages,
   subs: p.subtitleLanguages,
+  upscaled: p.rejectUpscaled,
+  regraded: p.rejectRegraded,
 });
 
 const sameDraft = (a: Draft, b: Draft) =>
@@ -110,6 +116,8 @@ const KEYS = [
   "sizeLimits.maxMb",
   "audioLanguages",
   "subtitleLanguages",
+  "rejectUpscaled",
+  "rejectRegraded",
 ];
 
 function Loading({ list, onReload }: { list: List; onReload: () => void }) {
@@ -352,6 +360,8 @@ export function ProfilePage({
       sizeLimits: { minMb: min, maxMb: max },
       audioLanguages: draft.audio,
       subtitleLanguages: draft.subs,
+      rejectUpscaled: draft.upscaled,
+      rejectRegraded: draft.regraded,
     };
     const creating = target.kind === "new";
     lock.current = true;
@@ -537,6 +547,34 @@ export function ProfilePage({
         announce={setSaid}
         onChange={(reject) => set({ reject }, ["reject"])}
       />
+      <fieldset className="pe-sec">
+        <legend className="pe-sec-title">Reworked video</legend>
+        <p className="pe-sec-hint">
+          AIOStreams marks a release whose picture was upscaled from a lower
+          resolution, or whose colour was regraded by the uploader.
+        </p>
+        {(
+          [
+            ["upscaled", "Reject upscaled releases", "rejectUpscaled"],
+            ["regraded", "Reject regraded releases", "rejectRegraded"],
+          ] as const
+        ).map(([field, label, key]) => (
+          <label key={field} className="pe-flag">
+            <span className="pe-flag-name" aria-hidden="true">
+              {label}
+            </span>
+            <span className="sg-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={label}
+                checked={draft[field]}
+                onChange={(e) => set({ [field]: e.target.checked }, [key])}
+              />
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <ChipField
         legend="Prefer tags, most wanted first"
         inputLabel="Add a prefer tag"

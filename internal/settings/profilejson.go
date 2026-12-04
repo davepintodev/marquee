@@ -21,6 +21,8 @@ type ProfileView struct {
 	} `json:"sizeLimits"`
 	AudioLanguages    []string      `json:"audioLanguages"`
 	SubtitleLanguages []string      `json:"subtitleLanguages"`
+	RejectUpscaled    bool          `json:"rejectUpscaled"`
+	RejectRegraded    bool          `json:"rejectRegraded"`
 	Source            config.Source `json:"source"`
 	IsDefault         bool          `json:"isDefault"`
 	Titles            int           `json:"titles"`
@@ -48,6 +50,7 @@ func ViewProfiles(ps config.ProfileSet, movies, series map[string]int) ProfilesV
 		v := ProfileView{
 			Name: name, Qualities: nonNil(p.Qualities), Reject: nonNil(p.Reject), Prefer: nonNil(p.Prefer),
 			AudioLanguages: nonNil(p.AudioLanguages), SubtitleLanguages: nonNil(p.SubtitleLanguages),
+			RejectUpscaled: p.RejectUpscaled, RejectRegraded: p.RejectRegraded,
 			Source: config.SourceDefault, IsDefault: name == out.DefaultMovieProfile || name == out.DefaultSeriesProfile,
 			Titles: usage[name],
 		}
@@ -77,6 +80,8 @@ type profileFields struct {
 	} `json:"sizeLimits"`
 	AudioLanguages    []string `json:"audioLanguages"`
 	SubtitleLanguages []string `json:"subtitleLanguages"`
+	RejectUpscaled    *bool    `json:"rejectUpscaled"`
+	RejectRegraded    *bool    `json:"rejectRegraded"`
 }
 
 type profileBody struct {
@@ -88,6 +93,8 @@ func (f profileFields) profile() config.Profile {
 	p := config.Profile{
 		Qualities: f.Qualities, Reject: f.Reject, Prefer: f.Prefer,
 		AudioLanguages: f.AudioLanguages, SubtitleLanguages: f.SubtitleLanguages,
+		RejectUpscaled: f.RejectUpscaled == nil || *f.RejectUpscaled,
+		RejectRegraded: f.RejectRegraded != nil && *f.RejectRegraded,
 	}
 	if f.SizeLimits != nil {
 		p.SizeLimits = config.SizeLimits{MinMB: f.SizeLimits.MinMB, MaxMB: f.SizeLimits.MaxMB}

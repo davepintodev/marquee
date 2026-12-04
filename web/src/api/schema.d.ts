@@ -1042,7 +1042,7 @@ export interface components {
             /** @description A profile name from `GET /api/profiles`, or null to use the default of the title's kind. An unknown name answers 400. */
             profile?: string | null;
         };
-        /** @description What a profile holds. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, or whose audio is in none of `audioLanguages` is dropped from automatic search. */
+        /** @description What a profile holds. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, that is upscaled or regraded while `rejectUpscaled` or `rejectRegraded` says so, or whose audio is in none of `audioLanguages` is dropped from automatic search. */
         ProfileFields: {
             /** @description Canonical quality names such as `WEBDL-1080p`, best first. At least one. */
             qualities: string[];
@@ -1059,6 +1059,10 @@ export interface components {
             audioLanguages?: string[];
             /** @description The same codes, best first. They only rank; a release with one of them beats an otherwise equal one. Empty means no preference. */
             subtitleLanguages?: string[];
+            /** @description Drop a release AIOStreams marks as upscaled. Left out means true. */
+            rejectUpscaled?: boolean;
+            /** @description Drop a release AIOStreams marks as regraded. Left out means false. */
+            rejectRegraded?: boolean;
         };
         ProfileCreate: {
             /** @description Not blank, no slash. */
@@ -1069,7 +1073,7 @@ export interface components {
          * @enum {string}
          */
         ProfileSource: "saved" | "file" | "default";
-        /** @description A named rule set. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, or whose audio is in none of `audioLanguages` is dropped from automatic search as `profile_rejected` or `audio_language`. */
+        /** @description A named rule set. A release whose quality is not in `qualities`, that carries a `reject` tag, whose size is outside `sizeLimits`, that is upscaled or regraded while `rejectUpscaled` or `rejectRegraded` says so, or whose audio is in none of `audioLanguages` is dropped from automatic search as `profile_rejected` or `audio_language`. */
         Profile: {
             name: string;
             /** @description Canonical quality names such as `WEBDL-1080p`, best first. */
@@ -1087,6 +1091,10 @@ export interface components {
             audioLanguages: string[];
             /** @description Codes that rank a release higher, best first; empty means no preference. */
             subtitleLanguages: string[];
+            /** @description A release AIOStreams marks as upscaled is dropped as `profile_rejected`. */
+            rejectUpscaled: boolean;
+            /** @description A release AIOStreams marks as regraded is dropped as `profile_rejected`. */
+            rejectRegraded: boolean;
             source: components["schemas"]["ProfileSource"];
             /** @description The profile is the default of movies, series or both. */
             isDefault: boolean;
