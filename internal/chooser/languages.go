@@ -168,12 +168,35 @@ func sameLanguage(a, b string) bool {
 	return config.LanguageMatches(strings.SplitN(a, "-", 2)[0], b)
 }
 
-// audioLanguages are the audio languages a release is known to carry and
+// trackLanguages are the languages of the tracks that count, and whether
+// any track at all had a readable language: a probe that read languages is
+// the whole truth about the file, one that read none says nothing.
+func trackLanguages(tracks []aiostreams.MediaTrack, counts func(aiostreams.MediaTrack) bool) (langs []string, read bool) {
+	for _, t := range tracks {
+		c, ok := parsedLanguage(t.Lang)
+		if !ok {
+			continue
+		}
+		read = true
+		if counts(t) && !slices.Contains(langs, c) {
+			langs = append(langs, c)
+		}
+	}
+	return langs, read
+}
+
+// audioLanguages are the audio languages a release is known to carry,
 // whether it also says it has several (Multi, Dual Audio) without naming
-// them. AIOStreams' parse can list a language the name only gives as a
-// subtitle (SUBS.SPA), so a parsed language the name puts next to Subs is
-// not audio.
-func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
+// them, and whether they come from probed tracks. A commentary track is not
+// the film's audio. Without tracks, AIOStreams' parse can list a language
+// the name only gives as a subtitle (SUBS.SPA), so a parsed language the
+// name puts next to Subs is not audio.
+func audioLanguages(s aiostreams.Stream) (langs []string, multi, probed bool) {
+	if p := s.ParsedFile; p != nil {
+		if langs, read := trackLanguages(p.AudioTracks, func(t aiostreams.MediaTrack) bool { return !t.Commentary }); read {
+			return langs, false, true
+		}
+	}
 	var nameSubs []string
 	var named [][]string
 	for _, n := range []string{s.Filename, s.FolderName} {
@@ -201,10 +224,17 @@ func audioLanguages(s aiostreams.Stream) (langs []string, multi bool) {
 			add(c)
 		}
 	}
-	return langs, multi
+	return langs, multi, false
 }
 
+// subtitleLanguages are the languages a release has full subtitles in; a
+// forced track only covers foreign-language lines.
 func subtitleLanguages(s aiostreams.Stream) []string {
+	if p := s.ParsedFile; p != nil {
+		if langs, read := trackLanguages(p.SubtitleTracks, func(t aiostreams.MediaTrack) bool { return !t.Forced }); read {
+			return langs
+		}
+	}
 	var out []string
 	add := func(c string) {
 		if !slices.Contains(out, c) {
@@ -244,9 +274,12 @@ func subtitleRank(s aiostreams.Stream, p config.Profile) int {
 // language is not known there is nothing to judge by, and the release stays.
 func audioRefuses(s aiostreams.Stream, p config.Profile, original string) (Reason, string) {
 	want := p.AudioLanguageList()
-	langs, multi := audioLanguages(s)
+	langs, multi, probed := audioLanguages(s)
 	if config.LanguageIndex(want, langs) >= 0 {
 		return "", ""
+	}
+	if probed && len(langs) == 0 {
+		return AudioLanguage, fmt.Sprintf("audio language: only commentary tracks, but this profile wants %s", languageList(want))
 	}
 	origin := []string{}
 	if original == "cn" {
@@ -271,7 +304,7 @@ func audioRefuses(s aiostreams.Stream, p config.Profile, original string) (Reaso
 // says Multi.
 func NeedsOriginalLanguage(releases []aiostreams.Stream) bool {
 	return slices.ContainsFunc(releases, func(s aiostreams.Stream) bool {
-		langs, multi := audioLanguages(s)
-		return multi || len(langs) == 0
+		langs, multi, probed := audioLanguages(s)
+		return !probed && (multi || len(langs) == 0)
 	})
 }
