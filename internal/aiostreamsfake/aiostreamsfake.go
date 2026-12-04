@@ -1,7 +1,7 @@
 // Package aiostreamsfake is a stand-in for an AIOStreams instance's search
-// API, for tests that must never reach the real network. It records the
-// searches it receives and can be told to rate-limit, refuse the
-// credentials, fail or hang.
+// API and manifest, for tests that must never reach the real network. It
+// records the searches and manifest reads it receives and can be told to
+// rate-limit, refuse the credentials, fail or hang.
 package aiostreamsfake
 
 import (
@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 )
 
@@ -42,11 +43,12 @@ type Fake struct {
 	srv     *httptest.Server
 	release chan struct{}
 
-	mu       sync.Mutex
-	answers  map[string][]byte
-	searches []Search
-	always   *Step
-	before   func(Search)
+	mu        sync.Mutex
+	answers   map[string][]byte
+	searches  []Search
+	manifests int
+	always    *Step
+	before    func(Search)
 }
 
 // Search is one request the fake received.
@@ -115,7 +117,18 @@ func (f *Fake) Searches() []Search {
 	return append([]Search(nil), f.searches...)
 }
 
+// Manifests counts the manifest reads received.
+func (f *Fake) Manifests() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.manifests
+}
+
 func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/stremio/") {
+		f.serveManifest(w, r)
+		return
+	}
 	if r.URL.Path != "/api/v1/search" {
 		http.NotFound(w, r)
 		return
@@ -137,15 +150,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	if before != nil {
 		before(Search{typ, id})
 	}
-	if step != nil {
-		if step.Hang {
-			select {
-			case <-f.release:
-			case <-r.Context().Done():
-			}
-			return
-		}
-		w.WriteHeader(step.Status)
+	if f.answerStep(w, r, step) {
 		return
 	}
 	if !ok {
@@ -153,4 +158,39 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(body)
+}
+
+// serveManifest answers a wrong uuid or password the way AIOStreams does:
+// 400 with USER_INVALID_DETAILS, not 401.
+func (f *Fake) serveManifest(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	f.manifests++
+	step := f.always
+	f.mu.Unlock()
+	if f.answerStep(w, r, step) {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if r.URL.Path != "/stremio/"+User+"/"+Password+"/manifest.json" {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"success":false,"detail":null,"data":null,"error":{"code":"USER_INVALID_DETAILS","message":"Invalid UUID or password"}}`))
+		return
+	}
+	_, _ = w.Write([]byte(`{"id":"com.aiostreams.viren070","name":"AIOStreams","version":"0.0.0","resources":["stream"],"types":["movie","series"],"catalogs":[]}`))
+}
+
+// answerStep plays a scripted failure, if one is set, and says whether it did.
+func (f *Fake) answerStep(w http.ResponseWriter, r *http.Request, step *Step) bool {
+	if step == nil {
+		return false
+	}
+	if step.Hang {
+		select {
+		case <-f.release:
+		case <-r.Context().Done():
+		}
+		return true
+	}
+	w.WriteHeader(step.Status)
+	return true
 }
