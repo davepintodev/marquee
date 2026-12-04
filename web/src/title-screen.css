@@ -448,6 +448,13 @@
   color: var(--fg);
 }
 
+.ts-screen-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 @keyframes ts-fade {
   from {
     opacity: 0;
