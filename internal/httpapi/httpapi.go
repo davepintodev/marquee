@@ -173,6 +173,8 @@ func New(d Deps) *API {
 	mux.HandleFunc("GET /api/history", a.listHistory)
 	mux.HandleFunc("GET /api/wall", a.wall)
 	mux.HandleFunc("GET /api/explore", a.explore)
+	mux.HandleFunc("PUT /api/titles/{id}/not-interested", a.markNotInterested)
+	mux.HandleFunc("DELETE /api/titles/{id}/not-interested", a.unmarkNotInterested)
 	mux.HandleFunc("GET /api/search", a.search)
 	mux.HandleFunc("GET /api/profiles", a.listProfiles)
 	mux.HandleFunc("POST /api/profiles", a.createProfile)

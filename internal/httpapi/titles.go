@@ -202,6 +202,9 @@ func (a *api) addTitle(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
+	if err := a.Catalog.UnhideTitle(r.Context(), id); err != nil {
+		a.Log.Warn("could not forget a not-interested mark", "title", id, "err", err)
+	}
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated

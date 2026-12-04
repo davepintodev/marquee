@@ -107,6 +107,9 @@ export interface Api {
     deleteFiles?: boolean,
     signal?: AbortSignal,
   ): Promise<void>;
+  // Hides a title that is not in the library from Explore; the library's own titles answer with an error.
+  markNotInterested(id: string, signal?: AbortSignal): Promise<void>;
+  unmarkNotInterested(id: string, signal?: AbortSignal): Promise<void>;
   rescanLibrary(signal?: AbortSignal): Promise<LibraryRescan>;
   rescanTitle(id: string, signal?: AbortSignal): Promise<Title>;
   // Deletes the movie's file, or the episode's (and every episode sharing it). reSearch false leaves the choice to Interactive Search.
@@ -513,6 +516,22 @@ export function createApi({
             path: { id },
             ...(deleteFiles ? { query: { deleteFiles } } : {}),
           },
+          signal,
+        }),
+      );
+    },
+    markNotInterested(id, signal) {
+      return callVoid(() =>
+        client.PUT("/api/titles/{id}/not-interested", {
+          params: { path: { id } },
+          signal,
+        }),
+      );
+    },
+    unmarkNotInterested(id, signal) {
+      return callVoid(() =>
+        client.DELETE("/api/titles/{id}/not-interested", {
+          params: { path: { id } },
           signal,
         }),
       );

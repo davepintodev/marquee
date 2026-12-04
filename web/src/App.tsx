@@ -377,6 +377,18 @@ export function App({
       })),
     [],
   );
+  const [offExplore, setOffExplore] = useState<{
+    ids: ReadonlySet<string>;
+    undone: number;
+  }>({ ids: new Set(), undone: 0 });
+  const setNotInterested = useCallback((id: string, hidden: boolean) => {
+    setOffExplore((prev) => {
+      const ids = new Set(prev.ids);
+      if (hidden) ids.add(id);
+      else ids.delete(id);
+      return { ids, undone: prev.undone + (hidden ? 0 : 1) };
+    });
+  }, []);
   const dismissToast = useCallback(() => setToast(null), []);
 
   return (
@@ -494,7 +506,13 @@ export function App({
               onExplore={openExplore}
               onLeaveExplore={leaveExplore}
               explore={
-                <Explore api={api} owned={ownedIds} onSelect={openTitle} />
+                <Explore
+                  api={api}
+                  owned={ownedIds}
+                  hidden={offExplore.ids}
+                  undone={offExplore.undone}
+                  onSelect={openTitle}
+                />
               }
               notice={
                 wall.status === "error" ? (
@@ -575,6 +593,7 @@ export function App({
             );
           }}
           onToast={notify}
+          onHidden={setNotInterested}
           onOpenTitle={openTitle}
         />
       )}

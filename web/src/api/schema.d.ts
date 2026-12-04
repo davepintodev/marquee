@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Shelves of titles to browse, each with the reason it is there.
-         * @description Up to six shelves, always in this order: `trending` (TMDB's trending this week), `because` (TMDB's recommendations for up to four titles recently added to the library; absent while the library is empty), `streaming` (movies with a digital release in the last 60 days), `new_seasons` (series with an episode out in the last 30 days that began long ago), `acclaimed` (top rated, with many votes) and `hidden_gems` (high score, few votes). Titles in the library are left out, and so are shelves left with no title.
+         * @description Up to six shelves, always in this order: `trending` (TMDB's trending this week), `because` (TMDB's recommendations for up to four titles recently added to the library; absent while the library is empty), `streaming` (movies with a digital release in the last 60 days), `new_seasons` (series with an episode out in the last 30 days that began long ago), `acclaimed` (top rated, with many votes) and `hidden_gems` (high score, few votes). Titles in the library are left out, and so are titles marked not interested and shelves left with no title.
          *
          *     TMDB's answers are kept in marquee's database for 6 to 24 hours, so a page load asks TMDB for nothing while they are fresh. A shelf TMDB cannot answer is served from an older copy when there is one and left out when there is not; a page load never fails for one shelf. No indexer is asked.
          */
@@ -666,6 +666,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/titles/{id}/not-interested": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TitleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide a title that is not in the library from Explore.
+         * @description The title leaves every Explore shelf (and Discover, once it exists) until the mark is removed; it is kept in marquee's database, so it stays hidden across restarts. Marking a title already marked changes nothing. A title in the library cannot be marked and answers 409; the title is not asked of TMDB, so any well-formed id is accepted. Adding a marked title to the library forgets the mark.
+         */
+        put: operations["markNotInterested"];
+        post?: never;
+        /**
+         * Bring a hidden title back to Explore.
+         * @description Removing a mark that is not there changes nothing.
+         */
+        delete: operations["unmarkNotInterested"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/titles/{id}/subtitles": {
         parameters: {
             query?: never;
@@ -958,6 +984,8 @@ export interface components {
             profilePath?: string;
         };
         TitleAbout: {
+            /** @description Whether the owner marked the title not interested, which hides it from Explore. Always false for a title in the library. */
+            notInterested: boolean;
             /** @description TMDB's score first, then any other source marquee reaches. Empty when there is none. */
             ratings: components["schemas"]["Rating"][];
             genres: string[];
@@ -2424,6 +2452,53 @@ export interface operations {
             500: components["responses"]["InternalError"];
             502: components["responses"]["BadGateway"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    markNotInterested: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TitleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden from Explore. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unmarkNotInterested: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TitleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
         };
     };
     getTitleSubtitles: {
