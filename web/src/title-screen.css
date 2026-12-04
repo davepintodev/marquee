@@ -205,26 +205,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ts-avail {
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.ts-decide {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
 }
 
-.ts-avail[data-state="streaming"] {
-  color: var(--ok);
+.ts-decide > .rl {
+  justify-self: stretch;
 }
 
-.ts-avail[data-state="cinemas"] {
-  color: var(--warn);
-}
-
-.ts-avail[data-state="unreleased"] {
-  color: var(--mute);
+.ts-decide .ts-lone {
+  text-align: center;
 }
 
 .ts-embed {
+  width: 100%;
   max-width: 820px;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -831,7 +827,6 @@
     margin-top: 0;
   }
 
-  .ts-avail,
   .ts-rates,
   .ts-overview,
   .ts-actions,

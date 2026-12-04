@@ -1004,48 +1004,6 @@ test("the facts line of the title still loading shows no year 0 either", () => {
   expect(document.querySelector(".ts-facts")!.textContent).toBe("Movie");
 });
 
-const line = () => document.querySelector(".ts-avail")?.textContent ?? null;
-
-test("a movie out to stream says since when, with the year only when it is not this one", async () => {
-  await open(
-    dune(),
-    undefined,
-    aboutOf({ availability: { state: "streaming", since: "2026-11-12" } }),
-  );
-  await waitFor(() => expect(line()).toBe("Out to stream since 12 Nov"));
-  cleanup();
-
-  await open(
-    dune(),
-    undefined,
-    aboutOf({ availability: { state: "streaming", since: "2025-03-04" } }),
-  );
-  await waitFor(() => expect(line()).toBe("Out to stream since 4 Mar 2025"));
-});
-
-test("a movie in the cinemas only, and one not out yet, say so", async () => {
-  await open(
-    dune(),
-    undefined,
-    aboutOf({ availability: { state: "cinemas" } }),
-  );
-  await waitFor(() => expect(line()).toBe("In cinemas only"));
-  cleanup();
-
-  await open(
-    dune(),
-    undefined,
-    aboutOf({ availability: { state: "unreleased" } }),
-  );
-  await waitFor(() => expect(line()).toBe("Not released yet"));
-});
-
-test("with no availability from the service the page has no such line", async () => {
-  await open(dune(), undefined, aboutOf());
-  await screen.findByRole("list", { name: "Scores" });
-  expect(line()).toBeNull();
-});
-
 const unadded = (t: Title): Title => ({
   ...t,
   inLibrary: false,
@@ -1134,6 +1092,27 @@ test("a movie not in the library has no Trailer button; its trailer waits in the
   expect(src.pathname).toBe("/embed/abc123XYZ_-");
   expect(frame()!.closest(".ts-body")).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a movie not in the library is one compact block: the trailer, then one Search releases button, with no Releases heading or empty-state art", async () => {
+  await open(
+    unadded(dune()),
+    undefined,
+    aboutOf({ trailerKey: "abc123XYZ_-" }),
+  );
+  const play = await screen.findByRole("button", {
+    name: "Play trailer: Dune",
+  });
+  const search = screen.getByRole("button", { name: "Search releases" });
+  const block = play.closest(".ts-decide")!;
+
+  expect(block.contains(search)).toBe(true);
+  expect(
+    play.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
+  expect(block.querySelector("svg.empty-art, .state, .empty")).toBeNull();
+  expect(block.querySelectorAll("section, h2")).toHaveLength(0);
 });
 
 test("a series not in the library plays its trailer in the body, above the line about episodes", async () => {

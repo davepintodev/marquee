@@ -36,28 +36,23 @@ export function TrailerEmbed({
 }) {
   const [playing, setPlaying] = useState(false);
   return (
-    <section className="ts-sec" aria-labelledby="ts-trailer-h">
-      <div className="ts-sec-head">
-        <h2 id="ts-trailer-h">Trailer</h2>
-      </div>
-      <div className="ts-embed">
-        {playing ? (
-          <Player title={title} videoKey={videoKey} />
-        ) : (
-          <button
-            type="button"
-            className="ts-embed-play"
-            aria-label={`Play trailer: ${title}`}
-            onClick={() => setPlaying(true)}
-          >
-            <Art src={api.imageUrl(backdropPath)} title="" year={year} />
-            <span className="ts-embed-icon" aria-hidden="true">
-              <IconPlay />
-            </span>
-          </button>
-        )}
-      </div>
-    </section>
+    <div className="ts-embed">
+      {playing ? (
+        <Player title={title} videoKey={videoKey} />
+      ) : (
+        <button
+          type="button"
+          className="ts-embed-play"
+          aria-label={`Play trailer: ${title}`}
+          onClick={() => setPlaying(true)}
+        >
+          <Art src={api.imageUrl(backdropPath)} title="" year={year} />
+          <span className="ts-embed-icon" aria-hidden="true">
+            <IconPlay />
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 

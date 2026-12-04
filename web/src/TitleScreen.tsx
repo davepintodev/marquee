@@ -14,13 +14,7 @@ import type {
   Title,
   TitleSummary,
 } from "./api/types";
-import {
-  AboutSections,
-  Availability,
-  FactList,
-  Ratings,
-  useAbout,
-} from "./About";
+import { AboutSections, FactList, Ratings, useAbout } from "./About";
 import { AddBar } from "./AddBar";
 import { Art } from "./Art";
 import {
@@ -367,7 +361,6 @@ export function TitleScreen({
               {movieSub && <SubBadge file={movieSub} />}
             </p>
             {movieSub && <SubtitleNote file={movieSub} />}
-            <Availability about={about} />
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}
@@ -592,17 +585,42 @@ export function TitleScreen({
           </section>
         )}
 
-        {!inLib && trailerKey && (
-          <TrailerEmbed
-            api={api}
-            title={t.title}
-            year={t.year}
-            backdropPath={t.backdropPath}
-            videoKey={trailerKey}
-          />
+        {!inLib && (isSeries ? trailerKey : true) && (
+          <section
+            className="ts-sec ts-decide"
+            aria-label={isSeries ? "Trailer" : "Trailer and releases"}
+          >
+            {trailerKey && (
+              <TrailerEmbed
+                api={api}
+                title={t.title}
+                year={t.year}
+                backdropPath={t.backdropPath}
+                videoKey={trailerKey}
+              />
+            )}
+            {isSeries ? (
+              <p className="ts-lone">
+                Seasons and episodes show up once the series is added.
+              </p>
+            ) : (
+              <ReleaseList
+                key={lists.key}
+                api={api}
+                titleId={t.id}
+                titleName={t.title}
+                what={t.title}
+                hasFile={false}
+                manual={!lists.pick}
+                compact
+                onChanged={onChanged}
+                onToast={onToast}
+              />
+            )}
+          </section>
         )}
 
-        {isSeries && !inLib && (
+        {isSeries && !inLib && !trailerKey && (
           <section className="ts-sec">
             <p className="ts-lone">
               Seasons and episodes show up once the series is added.
@@ -610,7 +628,7 @@ export function TitleScreen({
           </section>
         )}
 
-        {!isSeries && (
+        {!isSeries && inLib && (
           <section className="ts-sec" aria-labelledby="ts-rel">
             <div className="ts-sec-head">
               <h2 id="ts-rel">Releases</h2>

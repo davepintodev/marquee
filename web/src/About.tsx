@@ -69,45 +69,6 @@ export function Ratings({ about }: { about: AboutLoad }) {
   );
 }
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function dayOf(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const day = `${d} ${MONTHS[m - 1]}`;
-  return y === new Date().getFullYear() ? day : `${day} ${y}`;
-}
-
-export function Availability({ about }: { about: AboutLoad }) {
-  const a = about.status === "ok" ? about.about.availability : undefined;
-  if (!a) return null;
-  const text =
-    a.state === "streaming" && a.since
-      ? `Out to stream since ${dayOf(a.since)}`
-      : a.state === "cinemas"
-        ? "In cinemas only"
-        : a.state === "unreleased"
-          ? "Not released yet"
-          : null;
-  return text ? (
-    <p className="ts-avail" data-state={a.state}>
-      {text}
-    </p>
-  ) : null;
-}
-
 export function FactList({ about }: { about: AboutLoad }) {
   if (about.status !== "ok") return null;
   const a = about.about;
