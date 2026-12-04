@@ -1711,6 +1711,27 @@ components:
             history:
               type: array
               items: { $ref: "#/components/schemas/HistoryEntry" }
+            file:
+              $ref: "#/components/schemas/MovieFile"
+              description: Present when the title is a movie with its file in the library.
+    MovieFile:
+      type: object
+      description: >
+        The movie's file in the library. What marquee learned from the
+        release it downloaded is present only when that download is still
+        on record; a file marquee adopted from the library has none of it.
+      required: [name, sizeBytes]
+      properties:
+        name: { type: string, description: The file's name without its folder. }
+        sizeBytes: { type: integer, minimum: 0 }
+        release: { type: string, description: The name of the release it was downloaded from. }
+        quality: { type: string, description: The release's source as AIOStreams read it., examples: [BluRay] }
+        resolution: { type: string, examples: [1080p] }
+        tags:
+          type: array
+          description: Format tags read from the release, as Release.tags.
+          items: { type: string }
+        importedAt: { type: string, format: date-time, description: When marquee moved it into the library. }
     Release:
       type: object
       required: [id, name, quality, sizeBytes, source, cached]

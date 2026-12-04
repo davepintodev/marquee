@@ -582,7 +582,8 @@ test("no candidates says so and offers to search again", async () => {
     Promise.resolve(again ? json(rels) : json({ candidates: [], dropped: [] })),
   );
 
-  expect(await screen.findByText(/AIOStreams has nothing for/)).toBeTruthy();
+  const empty = await screen.findByText(/AIOStreams has nothing for/);
+  expect(empty.textContent).toBe("AIOStreams has nothing for Dune right now.");
   expect(screen.queryByText(/was dropped/)).toBeNull();
   expect(screen.queryByRole("list", { name: "Releases for Dune" })).toBeNull();
   again = true;
@@ -739,4 +740,92 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
       "/api/titles/movie-1/releases/rel-6/grab",
     ]),
   );
+});
+
+const onDisk = (file: Title["file"]) =>
+  dune({ badge: { state: "downloaded", label: "Downloaded" }, file });
+
+const fileFacts = () =>
+  Object.fromEntries(
+    within(screen.getByRole("group", { name: "File on disk" }))
+      .queryAllByRole("term")
+      .map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]),
+  );
+
+test("a movie's file from a release shows what is on disk, and searching keeps it in view with Replace file", async () => {
+  const movie = onDisk({
+    name: "Dune (2021) [Bluray-1080p].mkv",
+    sizeBytes: 9 * 1024 ** 3,
+    release: "Dune.2021.1080p.BluRay.TrueHD.x264-GRP",
+    quality: "BluRay",
+    resolution: "1080p",
+    tags: ["truehd", "avc"],
+    importedAt: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+  });
+  const { calls } = setupApp(
+    titleApi(movie, serve(rels), aboutOf()),
+    `#/title/${movie.id}`,
+  );
+  const disk = await screen.findByRole("group", { name: "File on disk" });
+
+  expect(within(disk).getByText("On disk")).toBeTruthy();
+  expect(within(disk).getByText("Dune (2021) [Bluray-1080p].mkv")).toBeTruthy();
+  expect(fileFacts()).toEqual({
+    Quality: "1080p BluRay",
+    Format: "TrueHDAVC",
+    Size: "9 GB",
+    Imported: "3 h ago",
+    Release: "Dune.2021.1080p.BluRay.TrueHD.x264-GRP",
+  });
+  expect(screen.queryByText(/choose the file yourself/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
+  expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
+
+  fireEvent.click(
+    within(disk).getByRole("button", { name: "Search releases" }),
+  );
+  const list = await table();
+  expect(
+    within(list).getAllByRole("button", { name: /^Replace file / }).length,
+  ).toBeGreaterThan(0);
+  const still = screen.getByRole("group", { name: "File on disk" });
+  expect(
+    within(still).queryByRole("button", { name: "Search releases" }),
+  ).toBeNull();
+});
+
+test("an adopted file shows only its name and size", async () => {
+  const movie = onDisk({ name: "Dune.mkv", sizeBytes: 4 * 1024 ** 3 });
+  setupApp(titleApi(movie, serve(rels), aboutOf()), `#/title/${movie.id}`);
+  const disk = await screen.findByRole("group", { name: "File on disk" });
+
+  expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
+  expect(fileFacts()).toEqual({ Size: "4 GB" });
+  expect(within(disk).queryByText(/undefined/)).toBeNull();
+});
+
+test("subfit's status for the movie's file shows beside the file", async () => {
+  const movie = onDisk({ name: "Dune.mkv", sizeBytes: 1024 ** 3 });
+  setupApp(
+    titleApi(
+      movie,
+      (url, init) =>
+        url.pathname === `/api/titles/${movie.id}/subtitles`
+          ? json({ files: [{ state: "synced" }] })
+          : serve(rels)(url, init),
+      aboutOf(),
+    ),
+    `#/title/${movie.id}`,
+  );
+  await screen.findByRole("group", { name: "File on disk" });
+  await waitFor(() => expect(fileFacts().Subtitles).toBe("Synced"));
+});
+
+test("a movie with no file keeps the search empty state and no file panel", async () => {
+  setupApp(titleApi(dune(), serve(rels), aboutOf()), "#/title/movie-1");
+  await screen.findByRole("heading", { name: "Dune", level: 1 });
+
+  expect(screen.getByText(/choose the file yourself/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "File on disk" })).toBeNull();
 });

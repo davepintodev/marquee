@@ -247,3 +247,44 @@ func (s *Store) SharesFile(ctx context.Context, titleID, path string, season int
 		titleID, path, season, string(leaving)).Scan(&n)
 	return n > 0, err
 }
+
+// MovieFile is a movie's file in the library and, when the download that
+// imported it is still on record, what that download knew of the release.
+type MovieFile struct {
+	Path        string
+	Size        int64
+	Release     string
+	Resolution  string
+	Quality     string
+	ImportedAt  time.Time
+	FromRelease bool
+}
+
+// MovieFileOf answers the movie's file; false when it is not a movie with a
+// file. The download is matched by where it put the file, so a file adopted
+// later in the same place as an older import is not credited to it.
+func (s *Store) MovieFileOf(ctx context.Context, titleID string) (MovieFile, bool, error) {
+	f, err := s.FileOf(ctx, titleID, 0, 0)
+	if errors.Is(err, ErrNotFound) || (err == nil && (!f.Have || f.Path == "")) {
+		return MovieFile{}, false, nil
+	}
+	if err != nil {
+		return MovieFile{}, false, err
+	}
+	out := MovieFile{Path: f.Path, Size: f.Size}
+	var updated string
+	err = s.r.QueryRowContext(ctx, `SELECT release_name, resolution, quality, updated_at FROM downloads
+		WHERE title_id = ?1 AND season = 0 AND number = 0 AND state = 'done'
+		AND (library_path = ?2 OR substr(library_path, -length(?2) - 1) = '/' || ?2)
+		ORDER BY at_ms DESC, rowid DESC LIMIT 1`, titleID, f.Path).
+		Scan(&out.Release, &out.Resolution, &out.Quality, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, true, nil
+	}
+	if err != nil {
+		return MovieFile{}, false, err
+	}
+	out.FromRelease = true
+	out.ImportedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return out, true, nil
+}

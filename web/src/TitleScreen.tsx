@@ -588,6 +588,8 @@ export function TitleScreen({
               titleName={t.title}
               what={t.title}
               hasFile={movieHasFile}
+              file={movieHasFile ? t.file : undefined}
+              subtitle={movieSub}
               manual={!lists.pick}
               onChanged={onChanged}
               onToast={onToast}

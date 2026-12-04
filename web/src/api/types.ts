@@ -17,6 +17,7 @@ export type SubtitleState = Schemas["SubtitleState"];
 export type Rating = Schemas["Rating"];
 export type CastMember = Schemas["CastMember"];
 export type Release = Schemas["Release"];
+export type MovieFile = Schemas["MovieFile"];
 export type Profiles = Schemas["Profiles"];
 export type Profile = Schemas["Profile"];
 export type ProfileFields = Schemas["ProfileFields"];

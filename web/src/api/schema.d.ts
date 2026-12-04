@@ -1155,6 +1155,30 @@ export interface components {
             /** @description One plain sentence, such as "Tried 3 releases, 2 fake, 1 stalled, retrying in 6h." */
             historySummary: string;
             history?: components["schemas"]["HistoryEntry"][];
+            /** @description Present when the title is a movie with its file in the library. */
+            file?: components["schemas"]["MovieFile"];
+        };
+        /** @description The movie's file in the library. What marquee learned from the release it downloaded is present only when that download is still on record; a file marquee adopted from the library has none of it. */
+        MovieFile: {
+            /** @description The file's name without its folder. */
+            name: string;
+            sizeBytes: number;
+            /** @description The name of the release it was downloaded from. */
+            release?: string;
+            /**
+             * @description The release's source as AIOStreams read it.
+             * @example BluRay
+             */
+            quality?: string;
+            /** @example 1080p */
+            resolution?: string;
+            /** @description Format tags read from the release, as Release.tags. */
+            tags?: string[];
+            /**
+             * Format: date-time
+             * @description When marquee moved it into the library.
+             */
+            importedAt?: string;
         };
         Release: {
             id: string;

@@ -2,10 +2,13 @@ package httpapi
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"time"
 
+	"github.com/davepintodev/marquee/internal/aiostreams"
 	"github.com/davepintodev/marquee/internal/catalog"
+	"github.com/davepintodev/marquee/internal/chooser"
 	"github.com/davepintodev/marquee/internal/metadata"
 )
 
@@ -93,11 +96,33 @@ type seasonJSON struct {
 
 type titleJSON struct {
 	summaryJSON
-	Seasons        []seasonJSON  `json:"seasons"`
-	Profile        *string       `json:"profile"`
-	NextSearchAt   *time.Time    `json:"nextSearchAt"`
-	HistorySummary string        `json:"historySummary"`
-	History        []historyJSON `json:"history"`
+	Seasons        []seasonJSON   `json:"seasons"`
+	Profile        *string        `json:"profile"`
+	NextSearchAt   *time.Time     `json:"nextSearchAt"`
+	HistorySummary string         `json:"historySummary"`
+	History        []historyJSON  `json:"history"`
+	File           *movieFileJSON `json:"file,omitempty"`
+}
+
+type movieFileJSON struct {
+	Name       string     `json:"name"`
+	SizeBytes  int64      `json:"sizeBytes"`
+	Release    string     `json:"release,omitempty"`
+	Quality    string     `json:"quality,omitempty"`
+	Resolution string     `json:"resolution,omitempty"`
+	Tags       []string   `json:"tags,omitempty"`
+	ImportedAt *time.Time `json:"importedAt,omitempty"`
+}
+
+func movieFileOf(f catalog.MovieFile) *movieFileJSON {
+	out := &movieFileJSON{Name: path.Base(f.Path), SizeBytes: f.Size}
+	if !f.FromRelease {
+		return out
+	}
+	out.Release, out.Quality, out.Resolution = f.Release, f.Quality, f.Resolution
+	out.Tags = chooser.ExtractTags(aiostreams.Stream{Filename: f.Release})
+	out.ImportedAt = timeOrNil(f.ImportedAt)
+	return out
 }
 
 // titleOf shows a title; profile is the name it chose, or empty when it uses the default of its kind.
