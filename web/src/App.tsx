@@ -282,6 +282,28 @@ export function App({
   }, [route]);
   const pageOf = useRef("");
   const onTitle = route.name === "title" ? route.id : "";
+  // The card floats over the list it came from; a step keeps the list behind it on the poster now shown.
+  useEffect(() => {
+    if (!onTitle || !pageOf.current || pageOf.current === onTitle) return;
+    const scope = openedFrom.current;
+    const tid = `[data-tid="${CSS.escape(onTitle)}"]`;
+    const shown = ":is(.stage, .search-panel)";
+    const tile =
+      (scope &&
+        gridScreen.current?.querySelector<HTMLElement>(
+          `${shown} [data-list="${CSS.escape(scope)}"] ${tid}`,
+        )) ||
+      gridScreen.current?.querySelector<HTMLElement>(`${shown} ${tid}`);
+    if (typeof tile?.scrollIntoView === "function")
+      tile.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "auto"
+          : "smooth",
+      });
+  }, [onTitle]);
   useEffect(() => {
     const left = pageOf.current;
     pageOf.current = onTitle;

@@ -51,6 +51,13 @@ export const IconPlay = () => (
     <path d="M8 5.5v13l11-6.5z" />
   </svg>
 );
+export const IconFlip = () => (
+  <svg {...base}>
+    <rect x="8.5" y="3" width="7" height="13" rx="1.5" />
+    <path d="M6 10.2C3.6 10.9 2 12 2 13.2c0 2.1 4.5 3.8 10 3.8s10-1.7 10-3.8c0-1.2-1.6-2.3-4-3" />
+    <path d="M10.5 14.8l2 2.2-2 2.2" />
+  </svg>
+);
 export const IconCheck = () => (
   <svg {...base} strokeWidth={2.4}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />

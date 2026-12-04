@@ -154,55 +154,6 @@ export function HealthSkeleton() {
   );
 }
 
-export function TitleSkeleton() {
-  return (
-    <div aria-hidden="true">
-      <section className="ts-sec">
-        <div className="ts-sec-head">
-          <Sk shape="h2" width={110} />
-        </div>
-        <div className="sk-stack">
-          {range(3).map((i) => (
-            <Sk key={i} shape="row" />
-          ))}
-        </div>
-      </section>
-      <section className="ts-sec">
-        <div className="ts-sec-head">
-          <Sk shape="h2" width={64} />
-        </div>
-        <ul className="ts-cast">
-          {range(4).map((i) => (
-            <li key={i}>
-              <Sk shape="face" />
-              <Sk
-                shape="line"
-                width="64%"
-                style={{ alignSelf: "end", marginBottom: 5 }}
-              />
-              <Sk
-                shape="line"
-                width="40%"
-                style={{ alignSelf: "start", marginTop: 5 }}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="ts-sec">
-        <div className="ts-sec-head">
-          <Sk shape="h2" width={140} />
-        </div>
-        <ul className="ts-sim">
-          {range(6).map((i) => (
-            <li key={i} className="sk sk-poster" />
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
-
 export function ReleasesSkeleton({ say }: { say: string }) {
   return (
     <div className="rl rl-t" aria-busy="true">

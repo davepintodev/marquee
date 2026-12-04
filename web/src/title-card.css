@@ -1,0 +1,725 @@
+/* The title as a card over the list it came from: the list stays on screen, dimmed, and the card turns over to grab a file. */
+.ts {
+  --card: #131319;
+  --card-w: min(980px, 100vw - 360px);
+  --card-h: min(700px, 100dvh - 64px - 32px);
+  --chrome-h: 64px;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr var(--card-w) 1fr;
+  grid-template-rows: var(--chrome-h) var(--card-h) 1fr;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-color-scheme: light) {
+  .ts {
+    --card: #ffffff;
+  }
+}
+
+.ts button:focus-visible,
+.ts summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tc-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  backdrop-filter: blur(2px) saturate(0.85);
+}
+
+.tc-chrome {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  padding: env(safe-area-inset-top) var(--edge) 0;
+  pointer-events: none;
+}
+
+.tc-back {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    transform 0.08s;
+}
+
+.tc-back:hover {
+  background: var(--card);
+}
+
+.tc-back:active {
+  transform: scale(0.97);
+}
+
+.tc-back svg,
+.tc-step-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The neighbours: real cards tucked under the open one's edges, so a step reads as pulling the next card over. */
+.tc-step {
+  position: relative;
+  grid-row: 2;
+  align-self: center;
+  width: clamp(112px, 10vw, 150px);
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: var(--tile);
+  cursor: pointer;
+  opacity: 0.55;
+  box-shadow: var(--shadow-soft);
+  transition:
+    opacity var(--dur-med) var(--ease-out),
+    transform var(--dur-med) var(--ease-out);
+}
+
+.tc-step[data-side="prev"] {
+  grid-column: 1;
+  justify-self: end;
+  margin-right: -28px;
+  transform: rotate(-4deg);
+}
+
+.tc-step[data-side="next"] {
+  grid-column: 3;
+  justify-self: start;
+  margin-left: -28px;
+  transform: rotate(4deg);
+}
+
+.tc-step:hover,
+.tc-step:focus-visible {
+  opacity: 0.95;
+}
+
+.tc-step[data-side="prev"]:hover {
+  transform: rotate(-6deg) translateX(-14px);
+}
+
+.tc-step[data-side="next"]:hover {
+  transform: rotate(6deg) translateX(14px);
+}
+
+.tc-step-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.tc-step-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tc-step-icon {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 50%;
+  background: var(--pill);
+  color: var(--pill-fg);
+  backdrop-filter: blur(8px);
+}
+
+.tc-step[data-side="prev"] .tc-step-icon {
+  left: 10px;
+}
+
+.tc-step[data-side="next"] .tc-step-icon {
+  right: 10px;
+}
+
+.tc-card {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  perspective: 2200px;
+}
+
+.tc-flip {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.ts[data-flipped] .tc-flip {
+  transform: rotateY(180deg);
+}
+
+.tc-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--card);
+  outline: 1px solid var(--line-subtle);
+  outline-offset: -1px;
+  box-shadow: var(--shadow-float);
+  backface-visibility: hidden;
+}
+
+.tc-rear {
+  transform: rotateY(180deg);
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Front: the poster carries the left of the card, what decides reads on the right. */
+.tc-front {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.tc-cover {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  background: var(--tile);
+}
+
+.ts-poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: var(--tile);
+}
+
+.ts-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tc-play {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pill);
+  color: var(--pill-fg);
+  backdrop-filter: blur(10px);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+
+.tc-play:hover {
+  background: color-mix(in srgb, var(--pill) 100%, var(--pill-fg) 8%);
+}
+
+.tc-play:active {
+  transform: scale(0.97);
+}
+
+.tc-play svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tc-read {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 40px 36px 36px;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.tc-read h1 {
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.tc-read .ts-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-read > .notice {
+  margin-top: var(--space-4);
+}
+
+.tc-read .ts-actions {
+  margin-top: var(--space-5);
+}
+
+.tc-quiet {
+  min-height: 48px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tc-quiet:hover {
+  color: var(--fg);
+}
+
+.tc-note {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.tc-read .ts-factlist {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-subtle);
+}
+
+.tc-read .ts-sec {
+  margin-top: var(--space-6);
+}
+
+.tc-read .ts-sec-head h2 {
+  font-size: var(--text-md);
+}
+
+/* Cast and similar titles run sideways inside the card rather than stacking it tall. */
+.tc-read .ts-cast,
+.tc-read .ts-sim {
+  display: flex;
+  gap: var(--space-4);
+  margin-inline: -36px;
+  padding: 0 36px var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 36px;
+  scrollbar-width: none;
+}
+
+.tc-read .ts-cast::-webkit-scrollbar,
+.tc-read .ts-sim::-webkit-scrollbar {
+  display: none;
+}
+
+.tc-read .ts-cast li {
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  scroll-snap-align: start;
+}
+
+.tc-read .ts-cast .ts-face {
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-1);
+}
+
+.tc-read .ts-cast b {
+  width: 100%;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.tc-read .ts-cast small {
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.tc-read .ts-sim li {
+  flex: 0 0 108px;
+  scroll-snap-align: start;
+}
+
+.tc-read .ts-sim b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-xs);
+}
+
+/* Back: the grab side, the card's full width. */
+.tc-rear {
+  --rear-head: 72px;
+}
+
+.tc-rear-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--rear-head);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 28px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.tc-thumb {
+  flex: none;
+  width: 32px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--tile);
+}
+
+.tc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tc-rear-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tc-unturn {
+  min-height: 40px;
+  padding: 8px 16px 8px 12px;
+  font-size: var(--text-sm);
+}
+
+.ts .with-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tc-rear .ts-body {
+  padding: var(--space-2) 28px 36px;
+}
+
+.tc-rear .ts-body > .notice {
+  margin-top: var(--space-4);
+}
+
+.tc-rear .ts-strip {
+  top: var(--rear-head);
+  margin-inline: -28px;
+  padding-inline: 28px;
+  background: var(--card);
+}
+
+.tc-tools {
+  margin-top: var(--space-4);
+}
+
+.tc-rear .ts-sec {
+  margin-top: var(--space-5);
+}
+
+.tc-rear .ts-sec + .ts-sec {
+  margin-top: 40px;
+}
+
+/* The trailer plays on the card itself, which goes dark for it. */
+.tc-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: #000;
+  animation: tc-fade 0.25s var(--ease-out) both;
+}
+
+.tc-screen-frame {
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.tc-screen-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.ib.tc-screen-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.ib.tc-screen-close svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+
+@keyframes tc-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tc-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+@keyframes tc-from-next {
+  from {
+    opacity: 0;
+    transform: translateX(64px) rotate(2deg);
+  }
+}
+
+@keyframes tc-from-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-64px) rotate(-2deg);
+  }
+}
+
+/* Decided once when the card mounts: a card that arrived by morph never plays its own entrance. */
+.ts[data-enter]:not([data-from]) .tc-scrim {
+  animation: tc-fade 0.28s var(--ease-out) both;
+}
+
+.ts[data-enter]:not([data-from]) .tc-card {
+  animation: tc-in 0.32s var(--ease-out) both;
+}
+
+.ts[data-from="next"] .tc-card {
+  animation: tc-from-next 0.34s var(--ease-out) both;
+}
+
+.ts[data-from="prev"] .tc-card {
+  animation: tc-from-prev 0.34s var(--ease-out) both;
+}
+
+/* Narrower than the card plus its neighbours: the neighbours become arrows above the card. */
+@media (max-width: 1180px) {
+  .ts {
+    --card-w: min(980px, 100vw - 2 * var(--edge));
+  }
+
+  /* Placed against the whole layer, not their grid column. */
+  .tc-step {
+    position: absolute;
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    top: calc(env(safe-area-inset-top) + 12px);
+    width: 40px;
+    height: 40px;
+    aspect-ratio: auto;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--card) 80%, transparent);
+    color: var(--fg);
+    opacity: 1;
+    box-shadow: none;
+  }
+
+  .tc-step[data-side="prev"],
+  .tc-step[data-side="prev"]:hover {
+    right: calc(var(--edge) + 48px);
+    margin: 0;
+    transform: none;
+  }
+
+  .tc-step[data-side="next"],
+  .tc-step[data-side="next"]:hover {
+    right: var(--edge);
+    margin: 0;
+    transform: none;
+  }
+
+  .tc-step-art {
+    display: none;
+  }
+
+  .tc-step .tc-step-icon,
+  .tc-step[data-side] .tc-step-icon {
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    background: none;
+    color: inherit;
+    backdrop-filter: none;
+  }
+}
+
+/* Phone: the card is a sheet with the list showing above it; the front scrolls as one column. */
+@media (max-width: 760px) {
+  .ts {
+    --chrome-h: calc(60px + env(safe-area-inset-top));
+    --card-w: calc(100vw - 16px);
+    --card-h: calc(
+      100dvh - var(--chrome-h) - 8px - env(safe-area-inset-bottom)
+    );
+    grid-template-columns: 8px var(--card-w) 8px;
+  }
+
+  .tc-chrome {
+    padding-inline: 8px;
+  }
+
+  .tc-step[data-side="prev"],
+  .tc-step[data-side="prev"]:hover {
+    right: 56px;
+  }
+
+  .tc-step[data-side="next"],
+  .tc-step[data-side="next"]:hover {
+    right: 8px;
+  }
+
+  .tc-face {
+    border-radius: 20px;
+  }
+
+  .tc-front {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .tc-cover {
+    height: auto;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 44dvh;
+  }
+
+  .tc-read .ts-overview {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ts-poster img {
+    object-position: center 20%;
+  }
+
+  .tc-read {
+    overflow: visible;
+    padding: var(--space-5) 20px 28px;
+  }
+
+  .tc-read h1 {
+    font-size: clamp(26px, 8vw, 34px);
+  }
+
+  .tc-read .ts-cast,
+  .tc-read .ts-sim {
+    margin-inline: -20px;
+    padding-inline: 20px;
+    scroll-padding-inline: 20px;
+  }
+
+  .tc-read .ts-actions > .btn-primary,
+  .tc-read .ts-actions > .add-split,
+  .tc-read .ts-actions > .tc-turn {
+    flex: 1 1 auto;
+  }
+
+  .tc-rear {
+    --rear-head: 60px;
+  }
+
+  .tc-rear-head {
+    padding: 0 var(--space-4);
+  }
+
+  .tc-rear .ts-strip {
+    margin-inline: calc(var(--space-3) * -1);
+    padding-inline: var(--space-3);
+  }
+
+  .tc-rear-title {
+    font-size: var(--text-md);
+  }
+
+  .tc-rear .ts-body {
+    padding: var(--space-1) var(--space-3) 28px;
+  }
+
+  .tc-rear .ts-ep-hint {
+    display: none;
+  }
+
+  .tc-screen {
+    border-radius: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-flip,
+  .tc-step {
+    transition: none;
+  }
+
+  .ts .tc-card,
+  .ts .tc-scrim,
+  .tc-screen {
+    animation: none;
+  }
+}

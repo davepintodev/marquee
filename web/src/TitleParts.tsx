@@ -5,67 +5,85 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Api } from "./api/client";
 import type { Title, TitleSummary } from "./api/types";
+import { Art } from "./Art";
 import type { Neighbours } from "./sequence";
-import {
-  IconBack,
-  IconButton,
-  IconChevron,
-  IconForward,
-  IconTrash,
-} from "./icons";
+import { IconBack, IconChevron, IconForward, IconTrash } from "./icons";
 
-export function BackBar({
+// The cards either side of the open one, tucked under its edges; on a narrow screen they shrink to arrows above it.
+function StepCard({
+  api,
+  side,
   title,
-  solid,
+  onStep,
+}: {
+  api: Api;
+  side: "prev" | "next";
+  title: TitleSummary;
+  onStep?: (title: TitleSummary) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="tc-step"
+      data-side={side}
+      aria-label={`${side === "prev" ? "Previous" : "Next"} title: ${title.title}`}
+      title={title.title}
+      onClick={() => onStep?.(title)}
+    >
+      <span className="tc-step-art" aria-hidden="true">
+        <Art
+          src={api.imageUrl(title.posterPath)}
+          title={title.title}
+          year={title.year}
+        />
+      </span>
+      <span className="tc-step-icon" aria-hidden="true">
+        {side === "prev" ? <IconBack /> : <IconForward />}
+      </span>
+    </button>
+  );
+}
+
+export function CardChrome({
+  api,
   onClose,
   back,
   neighbours = {},
   onStep,
 }: {
-  title?: string;
-  solid: boolean;
+  api: Api;
   onClose: () => void;
   back: React.Ref<HTMLButtonElement>;
   neighbours?: Neighbours;
   onStep?: (title: TitleSummary) => void;
 }) {
   return (
-    <header className="ts-bar" data-solid={solid}>
-      <div className="ts-bar-in">
-        <button ref={back} type="button" className="ts-back" onClick={onClose}>
+    <>
+      <header className="tc-chrome">
+        <button ref={back} type="button" className="tc-back" onClick={onClose}>
           <IconBack />
           Back
         </button>
-        {title && (
-          <span className="ts-bar-title" aria-hidden="true">
-            {title}
-          </span>
-        )}
-        {(neighbours.prev || neighbours.next) && (
-          <div className="ts-steps">
-            {neighbours.prev && (
-              <IconButton
-                label={`Previous title: ${neighbours.prev.title}`}
-                quiet
-                onClick={() => onStep?.(neighbours.prev!)}
-              >
-                <IconBack />
-              </IconButton>
-            )}
-            {neighbours.next && (
-              <IconButton
-                label={`Next title: ${neighbours.next.title}`}
-                quiet
-                onClick={() => onStep?.(neighbours.next!)}
-              >
-                <IconForward />
-              </IconButton>
-            )}
-          </div>
-        )}
-      </div>
-    </header>
+      </header>
+      {neighbours.prev && (
+        <StepCard
+          api={api}
+          side="prev"
+          title={neighbours.prev}
+          onStep={onStep}
+        />
+      )}
+      {neighbours.next && (
+        <StepCard
+          api={api}
+          side="next"
+          title={neighbours.next}
+          onStep={onStep}
+        />
+      )}
+    </>
   );
 }
 

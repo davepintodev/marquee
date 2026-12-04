@@ -330,11 +330,15 @@ test("a modifier with the arrow key is left to the browser", async () => {
   expect(window.location.hash).toBe("#/title/movie-1");
 });
 
-test("while the trailer modal is open the arrow keys and swipes do not step, and Esc closes it without leaving the page", async () => {
+test("while the trailer plays the arrow keys and swipes do not step, and Esc closes it without leaving the page", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Blade Runner Series (2020)"));
   await heading("Blade Runner Series");
-  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Play trailer: Blade Runner Series",
+    }),
+  );
   expect(screen.getByRole("dialog")).toBeTruthy();
 
   press("ArrowRight");
