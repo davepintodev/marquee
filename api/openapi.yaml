@@ -1519,9 +1519,10 @@ components:
       type: object
       description: >
         What a profile holds. A release whose quality is not in `qualities`,
-        that carries a `reject` tag, whose size is outside `sizeLimits`, or
-        whose audio is in none of `audioLanguages` is dropped from automatic
-        search.
+        that carries a `reject` tag, whose size is outside `sizeLimits`, that
+        is upscaled or regraded while `rejectUpscaled` or `rejectRegraded`
+        says so, or whose audio is in none of `audioLanguages` is dropped
+        from automatic search.
       required: [qualities]
       properties:
         qualities:
@@ -1553,6 +1554,12 @@ components:
           type: array
           description: The same codes, best first. They only rank; a release with one of them beats an otherwise equal one. Empty means no preference.
           items: { type: string }
+        rejectUpscaled:
+          type: boolean
+          description: Drop a release AIOStreams marks as upscaled. Left out means true.
+        rejectRegraded:
+          type: boolean
+          description: Drop a release AIOStreams marks as regraded. Left out means false.
     ProfileCreate:
       allOf:
         - type: object
@@ -1570,10 +1577,11 @@ components:
       type: object
       description: >
         A named rule set. A release whose quality is not in `qualities`, that
-        carries a `reject` tag, whose size is outside `sizeLimits`, or whose
-        audio is in none of `audioLanguages` is dropped from automatic search
-        as `profile_rejected` or `audio_language`.
-      required: [name, qualities, reject, prefer, sizeLimits, audioLanguages, subtitleLanguages, source, isDefault, titles]
+        carries a `reject` tag, whose size is outside `sizeLimits`, that is
+        upscaled or regraded while `rejectUpscaled` or `rejectRegraded` says
+        so, or whose audio is in none of `audioLanguages` is dropped from
+        automatic search as `profile_rejected` or `audio_language`.
+      required: [name, qualities, reject, prefer, sizeLimits, audioLanguages, subtitleLanguages, rejectUpscaled, rejectRegraded, source, isDefault, titles]
       properties:
         name: { type: string }
         qualities:
@@ -1603,6 +1611,8 @@ components:
           type: array
           description: Codes that rank a release higher, best first; empty means no preference.
           items: { type: string }
+        rejectUpscaled: { type: boolean, description: A release AIOStreams marks as upscaled is dropped as `profile_rejected`. }
+        rejectRegraded: { type: boolean, description: A release AIOStreams marks as regraded is dropped as `profile_rejected`. }
         source: { $ref: "#/components/schemas/ProfileSource" }
         isDefault: { type: boolean, description: "The profile is the default of movies, series or both." }
         titles:

@@ -83,7 +83,7 @@ The temp folder must be on the same filesystem as both library folders, so the f
 
 ## Quality profiles
 
-A profile says which releases marquee may download for a title. Out of the box there is one, `default`, made for players that cannot decode everything (an Android TV, for instance): WEB, HDTV and Blu-ray releases from 2160p down to 720p, never a Remux, and never a release tagged TrueHD, DTS-HD, DTS:X or Dolby Vision Profile 7.
+A profile says which releases marquee may download for a title. Out of the box there is one, `default`, made for players that cannot decode everything (an Android TV, for instance): WEB, HDTV and Blu-ray releases from 2160p down to 720p, never a Remux, never an upscaled release, and never a release tagged TrueHD, DTS-HD, DTS:X or Dolby Vision Profile 7.
 
 To define your own, write a JSON config file, add `profiles` to it and point `MARQUEE_CONFIG` at it (in `compose.yaml`, uncomment the `<config-file>` mount and the `MARQUEE_CONFIG` line):
 
@@ -115,6 +115,8 @@ To define your own, write a JSON config file, add `profiles` to it and point `MA
 | `size_limits` | `min_mb` and `max_mb`, in MiB. `0` or missing means no limit. |
 | `audio_languages` | The languages a release's audio must include one of, in [language codes](#audio-and-subtitle-languages). Missing or empty means `["en"]`. |
 | `subtitle_languages` | The subtitle languages you would like a release to carry, best first. Only a preference: a release without them is never dropped. Missing or empty means no preference. |
+| `reject_upscaled` | `true` rules out a release AIOStreams marks as upscaled, such as a 1080p source sold as 2160p. Missing means `true`. |
+| `reject_regraded` | `true` rules out a release AIOStreams marks as regraded (its colour reworked by the uploader). Missing means `false`. |
 | `default_movie_profile`, `default_series_profile` | The profile a title gets when it names none. Each must be one of `profiles`. Defining any `profiles` replaces the built-in `default`, so name your own profile here (or keep one called `default`). |
 
 Qualities: `Remux-2160p`, `Bluray-2160p`, `WEBDL-2160p`, `WEBRip-2160p`, `HDTV-2160p`, `Remux-1080p`, `Bluray-1080p`, `WEBDL-1080p`, `WEBRip-1080p`, `HDTV-1080p`, `Bluray-720p`, `WEBDL-720p`, `WEBRip-720p`, `HDTV-720p`, `Bluray-576p`, `Bluray-480p`, `WEBDL-480p`, `WEBRip-480p`, `DVD`, `SDTV`, `CAM`, `TELESYNC`, `TELECINE`, `DVDSCR`, `Unknown`.

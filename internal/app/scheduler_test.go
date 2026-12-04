@@ -199,6 +199,7 @@ type listed struct {
 	// pack lists a season pack: the season and no episode.
 	pack                 bool
 	languages, subtitles []string
+	upscaled, regraded   bool
 }
 
 // results is an AIOStreams answer holding the given releases, all cached.
@@ -220,6 +221,12 @@ func results(rs ...listed) []byte {
 		}
 		if l.subtitles != nil {
 			parsed["subtitles"] = l.subtitles
+		}
+		if l.upscaled {
+			parsed["upscaled"] = true
+		}
+		if l.regraded {
+			parsed["regraded"] = true
 		}
 		hash := l.hash
 		if hash == "" {

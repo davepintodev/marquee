@@ -64,7 +64,7 @@ func Packs(releases []aiostreams.Stream, c Context) []Candidate {
 			continue
 		}
 		seen[id] = true
-		if profileRefuses(s, config.Profile{Qualities: c.Profile.Qualities, Reject: c.Profile.Reject}) != "" {
+		if profileRefuses(s, config.Profile{Qualities: c.Profile.Qualities, Reject: c.Profile.Reject, RejectUpscaled: c.Profile.RejectUpscaled, RejectRegraded: c.Profile.RejectRegraded}) != "" {
 			continue
 		}
 		if reason, _ := audioRefuses(s, c.Profile, c.OriginalLanguage); reason != "" {
