@@ -54,7 +54,6 @@ type aboutFacts struct {
 	TrailerKey     string       `json:"trailerKey,omitempty"`
 }
 
-// availabilityJSON is where a movie can be had: streaming since a date, in the cinemas only, or not out yet.
 type availabilityJSON struct {
 	State string `json:"state"`
 	Since string `json:"since,omitempty"`

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
-import { aboutOf } from "./fixtures";
+import { aboutOf, rels } from "./fixtures";
 import { json, setupApp, type Handler } from "./testkit";
 
 const summary = (
@@ -66,10 +66,12 @@ function serve(): Handler {
             id: "other",
             label: "Another shelf",
             reason: "More",
-            items: [summary(6, "movie", "Ran", false)],
+            items: [summary(6, "movie", "Ran", false), stray],
           },
         ],
       });
+    if (/^\/api\/titles\/[^/]+\/releases$/.test(url.pathname))
+      return json(rels);
     const about = /^\/api\/titles\/([^/]+)\/about$/.exec(url.pathname);
     if (about)
       return json(
@@ -273,25 +275,48 @@ test("a title reached by a typed address after another was stepped from has no s
   expect(next()).toBeNull();
 });
 
-test("arrow keys in a text field or the release list move its cursor and the page stays", async () => {
+test("arrow keys in a text field or the real release list move its cursor and the page stays", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Alien (2020)"));
   await heading("Alien");
   const page = screen.getByRole("main");
-  const field = document.createElement("input");
-  const list = document.createElement("div");
-  list.className = "rl";
-  const inList = document.createElement("button");
-  list.append(inList);
-  page.append(field, list);
+  const field = document.createElement("textarea");
+  page.append(field);
+  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
+  const control = await waitFor(() => {
+    const c = document.querySelector<HTMLElement>(".rl button");
+    if (!c) throw new Error("the release list is not open yet");
+    return c;
+  });
 
+  control.focus();
+  press("ArrowRight", control);
+  press("ArrowLeft", control);
   press("ArrowRight", field);
-  press("ArrowRight", inList);
-  press("ArrowRight", document.createElement("textarea"));
   expect(window.location.hash).toBe("#/title/movie-1");
 
   press("ArrowRight", page);
   await heading("Blade Runner Series");
+});
+
+test("Back after stepping to a title that is on two shelves returns to the shelf the owner opened from", async () => {
+  setupApp(serve(), "#/explore");
+  const other = within(
+    await screen.findByRole("list", { name: "Another shelf" }),
+  );
+  fireEvent.click(other.getByRole("button", { name: "Ran (2020)" }));
+  await heading("Ran");
+  press("ArrowRight");
+  await heading("Stray");
+
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("data-tid")).toBe("movie-7"),
+  );
+  expect(
+    document.activeElement?.closest("[aria-label='Another shelf']"),
+  ).toBeTruthy();
 });
 
 test("a modifier with the arrow key is left to the browser", async () => {

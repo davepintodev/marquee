@@ -22,7 +22,6 @@ function scrollsSideways(from: EventTarget, root: Element) {
   return false;
 }
 
-// Arrow keys and a sideways swipe step to the neighbouring title of the list the page was opened from.
 export function useStepping(
   { prev, next }: Neighbours,
   onStep: (title: TitleSummary) => void,

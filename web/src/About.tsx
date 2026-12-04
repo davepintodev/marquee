@@ -84,7 +84,6 @@ const MONTHS = [
   "Dec",
 ];
 
-// "12 Nov", with the year when it is not this one.
 function dayOf(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
   const day = `${d} ${MONTHS[m - 1]}`;
