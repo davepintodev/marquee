@@ -42,3 +42,58 @@ func (s *Store) RememberList(ctx context.Context, key string, body []byte) error
 	}
 	return tx.Commit()
 }
+
+// ErrInLibrary is answered when a title in the library is marked not interested.
+var ErrInLibrary = errors.New("catalog: the title is in the library")
+
+// HideTitle marks a title not interested; marking it again changes nothing.
+// A title in the library answers ErrInLibrary: the check and the insert are
+// one statement, so a title added meanwhile is never marked.
+func (s *Store) HideTitle(ctx context.Context, id string) error {
+	res, err := s.w.ExecContext(ctx, `INSERT INTO not_interested (title_id, at_ms)
+		SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM titles WHERE id = ?)
+		ON CONFLICT(title_id) DO NOTHING`, id, s.now().UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		var inLibrary bool
+		if err := s.w.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM titles WHERE id = ?)`, id).Scan(&inLibrary); err != nil {
+			return err
+		}
+		if inLibrary {
+			return ErrInLibrary
+		}
+	}
+	return nil
+}
+
+// UnhideTitle forgets the mark; a title that has none is left as it is.
+func (s *Store) UnhideTitle(ctx context.Context, id string) error {
+	_, err := s.w.ExecContext(ctx, `DELETE FROM not_interested WHERE title_id = ?`, id)
+	return err
+}
+
+// HiddenTitles returns the ids of the titles marked not interested.
+func (s *Store) HiddenTitles(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT title_id FROM not_interested`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// forgetNotInterested is called by every transaction that inserts a title, so a title that joins the library is not left hidden for when it leaves.
+func forgetNotInterested(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM not_interested WHERE title_id = ?`, id)
+	return err
+}

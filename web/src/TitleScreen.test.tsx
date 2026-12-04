@@ -999,6 +999,7 @@ test("the facts line of the title still loading shows no year 0 either", () => {
       onChanged={() => {}}
       onRemoved={() => {}}
       onToast={() => {}}
+      onHidden={() => {}}
     />,
   );
   expect(document.querySelector(".ts-facts")!.textContent).toBe("Movie");

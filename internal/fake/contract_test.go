@@ -82,6 +82,8 @@ var calls = map[string]call{
 	"deleteProfile":        {"DELETE", "/api/profiles/default", "", 409},
 	"getSettings":          {"GET", "/api/settings", "", 200},
 	"updateSettings":       {"PATCH", "/api/settings", `{"rescan_interval":"15m","jellyfin_url":"http://jellyfin.example.test:8096"}`, 200},
+	"markNotInterested":    {"PUT", "/api/titles/series-95396/not-interested", "", 204},
+	"unmarkNotInterested":  {"DELETE", "/api/titles/series-95396/not-interested", "", 204},
 	"getTitleAbout":        {"GET", "/api/titles/series-95396/about", "", 200},
 	"getPersonImage":       {"GET", "/api/people/9/image", "", 404},
 	"getTitleSubtitles":    {"GET", "/api/titles/series-1408/subtitles", "", 200},

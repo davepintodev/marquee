@@ -319,6 +319,11 @@ CREATE TABLE explore_cache (
   fetched_ms INTEGER NOT NULL,
   body       TEXT NOT NULL
 ) WITHOUT ROWID;
+`, `
+CREATE TABLE not_interested (
+  title_id TEXT PRIMARY KEY,
+  at_ms    INTEGER NOT NULL
+) WITHOUT ROWID;
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {

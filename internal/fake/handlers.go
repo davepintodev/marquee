@@ -81,6 +81,8 @@ func (f *Fake) routes() http.Handler {
 	}
 	h("GET /api/wall", f.wall)
 	h("GET /api/explore", f.explore)
+	h("PUT /api/titles/{id}/not-interested", f.markNotInterested)
+	h("DELETE /api/titles/{id}/not-interested", f.unmarkNotInterested)
 	h("GET /api/search", f.search)
 	h("GET /api/profiles", f.listProfiles)
 	h("POST /api/profiles", f.createProfile)
@@ -422,7 +424,7 @@ func (f *Fake) addToLibrary(t *entry, profile, monitor string) {
 	}
 	f.addSeq++
 	t.added = f.addSeq
-	t.InLibrary, t.monitored, t.profile = true, monitor != "none", profile
+	t.InLibrary, t.monitored, t.profile, t.hidden = true, monitor != "none", profile, false
 	t.nextSearch = time.Now().Add(defaultNextSearch)
 	if t.Kind == "movie" {
 		t.State = "wanted"

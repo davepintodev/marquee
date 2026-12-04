@@ -1255,3 +1255,59 @@ func TestExploreBecauseShelfNamesTheNewestLibraryTitlesAndLeavesWithThem(t *test
 		t.Errorf("an empty library has no because shelf: %q", reason)
 	}
 }
+
+func TestFakeNotInterestedHidesAndRestoresATitleAndRefusesALibraryOne(t *testing.T) {
+	srv := startFake(t)
+	send := func(method, path string) int {
+		req, err := http.NewRequest(method, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	offered := func() bool {
+		var v struct {
+			Shelves []struct{ Items []struct{ ID string } }
+		}
+		getJSON(t, srv, "/api/explore", &v)
+		for _, s := range v.Shelves {
+			for _, it := range s.Items {
+				if it.ID == "movie-872585" {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	flagged := func() bool {
+		var v struct{ NotInterested bool }
+		getJSON(t, srv, "/api/titles/movie-872585/about", &v)
+		return v.NotInterested
+	}
+	if !offered() || flagged() {
+		t.Fatal("the fixtures should offer Oppenheimer unmarked")
+	}
+	if got := send("PUT", "/api/titles/movie-872585/not-interested"); got != 204 {
+		t.Fatalf("mark: %d", got)
+	}
+	if offered() || !flagged() {
+		t.Errorf("marked: offered=%v flagged=%v", offered(), flagged())
+	}
+	if got := send("DELETE", "/api/titles/movie-872585/not-interested"); got != 204 {
+		t.Fatalf("unmark: %d", got)
+	}
+	if !offered() || flagged() {
+		t.Errorf("unmarked: offered=%v flagged=%v", offered(), flagged())
+	}
+	if got := send("PUT", "/api/titles/series-1408/not-interested"); got != 409 {
+		t.Errorf("a library title: %d", got)
+	}
+	if got := send("PUT", "/api/titles/movie-1/not-interested"); got != 404 {
+		t.Errorf("an unknown title: %d", got)
+	}
+}

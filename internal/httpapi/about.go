@@ -82,8 +82,9 @@ type aboutDoc struct {
 
 type aboutJSON struct {
 	aboutFacts
-	Availability *availabilityJSON `json:"availability,omitempty"`
-	Similar      []summaryJSON     `json:"similar"`
+	Availability  *availabilityJSON `json:"availability,omitempty"`
+	NotInterested bool              `json:"notInterested"`
+	Similar       []summaryJSON     `json:"similar"`
 }
 
 func availabilityAt(d aboutDoc, now time.Time) *availabilityJSON {
@@ -128,14 +129,14 @@ func (a *api) about(w http.ResponseWriter, r *http.Request) {
 		fresh = scoresRetry
 	}
 	if found && kept.Rev >= aboutRev && a.Now().Sub(at) < fresh {
-		a.writeAbout(w, r, kept)
+		a.writeAbout(w, r, id, kept)
 		return
 	}
 
 	doc, photos, outcome, err := a.fetchAbout(r, kind, tmdbID)
 	if err != nil {
 		if found {
-			a.writeAbout(w, r, kept)
+			a.writeAbout(w, r, id, kept)
 			return
 		}
 		a.upstream(w, r, err)
@@ -145,7 +146,7 @@ func (a *api) about(w http.ResponseWriter, r *http.Request) {
 	case scoresMissing:
 		// OMDb did not answer: its scores stay as they were, and it is asked again next time.
 		doc.Ratings = withKept(doc.Ratings, kept.Ratings)
-		a.writeAbout(w, r, doc)
+		a.writeAbout(w, r, id, doc)
 		return
 	case scoresRefused:
 		doc.Ratings = withKept(doc.Ratings, kept.Ratings)
@@ -155,7 +156,7 @@ func (a *api) about(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	a.writeAbout(w, r, doc)
+	a.writeAbout(w, r, id, doc)
 }
 
 // withKept adds the scores of other services from an earlier copy to what TMDB just said.
@@ -241,13 +242,19 @@ func (a *api) keepAbout(r *http.Request, id string, doc aboutDoc, photos []catal
 	return a.Catalog.RememberAbout(r.Context(), id, body, photos)
 }
 
-func (a *api) writeAbout(w http.ResponseWriter, r *http.Request, doc aboutDoc) {
+func (a *api) writeAbout(w http.ResponseWriter, r *http.Request, id string, doc aboutDoc) {
 	library, err := a.libraryByID(r)
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
-	out := aboutJSON{aboutFacts: doc.aboutFacts, Availability: availabilityAt(doc, a.Now()), Similar: make([]summaryJSON, 0, len(doc.Similar))}
+	hidden, err := a.Catalog.HiddenTitles(r.Context())
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	_, owned := library[id]
+	out := aboutJSON{aboutFacts: doc.aboutFacts, Availability: availabilityAt(doc, a.Now()), NotInterested: hidden[id] && !owned, Similar: make([]summaryJSON, 0, len(doc.Similar))}
 	for _, m := range doc.Similar {
 		out.Similar = append(out.Similar, fromTMDB(m, library))
 	}
