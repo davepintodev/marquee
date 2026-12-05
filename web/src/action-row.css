@@ -1,0 +1,633 @@
+/* The title page's action row. Five candidate designs, chosen by data-actions on <html>; with
+   no attribute the page shows design 1. */
+
+.ts-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.ts-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ts-act > svg,
+.ts-act > .sk-dot {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.add-split .add-toggle {
+  min-height: 48px;
+}
+
+.ts-fold,
+.ts-fold-panel {
+  display: contents;
+}
+
+.ts-actions .ts-fold-toggle {
+  display: none;
+}
+
+.ts-actions .pp {
+  flex: 0 1 auto;
+  min-height: 48px;
+}
+
+.ts-actions .pp-select {
+  field-sizing: content;
+  font-size: var(--text-md);
+}
+
+.ts-act-mon .ts-act-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ts-actions .ib.ts-act-mon {
+  width: 48px;
+  height: 48px;
+}
+
+@media (max-width: 640px) {
+  .ts-actions {
+    margin-top: var(--space-4);
+  }
+
+  .ts-act,
+  .add-split .add-toggle,
+  .ts-actions .pp {
+    min-height: 44px;
+  }
+
+  .ts-actions .ib.ts-act-mon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ts-actions:has(.ts-act-mon) .pp-label {
+    display: none;
+  }
+
+  .ts-actions .pp-select {
+    max-width: 12ch;
+    text-align: left;
+  }
+}
+
+/* 1 Quiet: one solid primary; every other action is plain text with its icon. */
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions {
+  gap: var(--space-1);
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-act-primary {
+  margin-right: var(--space-3);
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .btn-primary {
+  padding: 0 22px;
+  border-radius: 8px;
+}
+
+:root:is(:not([data-actions]), [data-actions="1"])
+  .add-split
+  > .btn-primary:not(:last-child) {
+  border-radius: 8px 0 0 8px;
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .add-split .add-toggle {
+  padding: 0 14px;
+  border-radius: 0 8px 8px 0;
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .btn-secondary,
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .ib,
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp {
+  width: auto;
+  height: auto;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: color-mix(in srgb, var(--fg) 86%, var(--mute));
+}
+
+:root:is(:not([data-actions]), [data-actions="1"])
+  .ts-actions
+  .btn-secondary:hover:not([aria-disabled="true"]),
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .ib:hover,
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-act-mon .ts-act-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp {
+  gap: 6px;
+}
+
+:root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp .fold-chev {
+  right: 12px;
+}
+
+@media (max-width: 640px) {
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-actions {
+    gap: 2px;
+  }
+
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-act-primary {
+    flex: 1 1 100%;
+    margin: 0 0 var(--space-1);
+  }
+
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .btn-secondary,
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .ib,
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-actions .pp {
+    flex: 0 1 auto;
+  }
+
+  :root:is(:not([data-actions]), [data-actions="1"]) .ts-act-mon .ts-act-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* 2 Square: the same row with squared, outlined buttons. */
+:root[data-actions="2"] .ts-actions .btn-primary,
+:root[data-actions="2"] .ts-actions .btn-secondary,
+:root[data-actions="2"] .ts-actions .ib,
+:root[data-actions="2"] .ts-actions .pp {
+  border-radius: 3px;
+}
+
+:root[data-actions="2"] .ts-actions .btn-primary {
+  padding: 0 22px;
+}
+
+:root[data-actions="2"] .add-split > .btn-primary:not(:last-child) {
+  border-radius: 3px 0 0 3px;
+}
+
+:root[data-actions="2"] .add-split .add-toggle {
+  padding: 0 14px;
+  border-radius: 0 3px 3px 0;
+}
+
+:root[data-actions="2"] .ts-actions .btn-secondary,
+:root[data-actions="2"] .ts-actions .ib,
+:root[data-actions="2"] .ts-actions .pp {
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--fg) 24%, transparent);
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  color: var(--fg);
+}
+
+:root[data-actions="2"] .ts-actions .ib {
+  padding: 0;
+}
+
+:root[data-actions="2"]
+  .ts-actions
+  .btn-secondary:hover:not([aria-disabled="true"]),
+:root[data-actions="2"] .ts-actions .ib:hover,
+:root[data-actions="2"] .ts-actions .pp:hover {
+  border-color: color-mix(in srgb, var(--fg) 45%, transparent);
+  background: var(--hover);
+}
+
+@media (max-width: 640px) {
+  :root[data-actions="2"] .ts-act-primary {
+    flex: 1 1 100%;
+  }
+
+  :root[data-actions="2"] .ts-actions .btn-secondary,
+  :root[data-actions="2"] .ts-actions .pp {
+    flex: 1 1 auto;
+    padding: 0 12px;
+  }
+}
+
+/* 3 Icons: a labelled primary, then icon-only tiles whose name shows on hover and focus. */
+:root[data-actions="3"] .ts-actions .btn-primary {
+  padding: 0 22px;
+  border-radius: 12px;
+}
+
+:root[data-actions="3"] .add-split > .btn-primary:not(:last-child) {
+  border-radius: 12px 0 0 12px;
+}
+
+:root[data-actions="3"] .add-split .add-toggle {
+  padding: 0 14px;
+  border-radius: 0 12px 12px 0;
+}
+
+:root[data-actions="3"] .ts-actions .btn-secondary,
+:root[data-actions="3"] .ts-actions .ib,
+:root[data-actions="3"] .ts-actions .pp {
+  position: relative;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--fg) 10%,
+    color-mix(in srgb, var(--bg) 50%, transparent)
+  );
+  color: var(--fg);
+}
+
+:root[data-actions="3"] .ts-actions .btn-secondary,
+:root[data-actions="3"] .ts-actions .ib {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+
+:root[data-actions="3"] .ts-actions .pp {
+  padding: 0 14px;
+}
+
+:root[data-actions="3"] .ts-actions .pp-label {
+  display: none;
+}
+
+:root[data-actions="3"]
+  .ts-actions
+  .btn-secondary:hover:not([aria-disabled="true"]),
+:root[data-actions="3"] .ts-actions .ib:hover,
+:root[data-actions="3"] .ts-actions .pp:hover {
+  background: color-mix(
+    in srgb,
+    var(--fg) 18%,
+    color-mix(in srgb, var(--bg) 50%, transparent)
+  );
+}
+
+:root[data-actions="3"] .ts-actions .ts-act:not(.ts-act-primary) .ts-act-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  line-height: 1;
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--ease-out),
+    translate 120ms var(--ease-out);
+}
+
+:root[data-actions="3"] .ts-actions .ts-act:hover .ts-act-label,
+:root[data-actions="3"] .ts-actions .ts-act:focus-visible .ts-act-label {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-actions="3"] .ts-actions .ts-act .ts-act-label {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-actions="3"] .ts-act-primary {
+    flex: 1 1 100%;
+  }
+
+  :root[data-actions="3"] .ts-actions .btn-secondary,
+  :root[data-actions="3"] .ts-actions .ib {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* 4 Toolbar: every action is a segment of one bar. */
+:root[data-actions="4"] .ts-actions {
+  z-index: 5;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  gap: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+:root[data-actions="4"] .ts-actions .btn-primary,
+:root[data-actions="4"] .ts-actions .btn-secondary,
+:root[data-actions="4"] .ts-actions .ib,
+:root[data-actions="4"] .ts-actions .pp {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-actions="4"] .ts-actions .btn-secondary,
+:root[data-actions="4"] .ts-actions .ib,
+:root[data-actions="4"] .ts-actions .pp {
+  background: transparent;
+  color: var(--fg);
+}
+
+:root[data-actions="4"] .ts-actions .ib.ts-act-mon {
+  width: 48px;
+  height: 46px;
+  padding: 0;
+}
+
+:root[data-actions="4"] .ts-actions > .ts-act:not(.ts-act-primary),
+:root[data-actions="4"] .ts-fold-panel > * {
+  box-shadow: inset 1px 0 0 var(--line);
+}
+
+:root[data-actions="4"] .ts-actions > .btn-primary,
+:root[data-actions="4"] .add-split > .btn-primary:first-child {
+  border-radius: 11px 0 0 11px;
+}
+
+:root[data-actions="4"] .add-split .add-toggle {
+  padding: 0 14px;
+}
+
+:root[data-actions="4"] .ts-actions > .ts-act:last-child,
+:root[data-actions="4"] .ts-fold-panel > :last-child {
+  border-radius: 0 11px 11px 0;
+}
+
+:root[data-actions="4"]
+  .ts-actions
+  .btn-secondary:hover:not([aria-disabled="true"]),
+:root[data-actions="4"] .ts-actions .ib:hover,
+:root[data-actions="4"] .ts-actions .pp:hover {
+  background: var(--hover);
+}
+
+:root[data-actions="4"] .ts-actions button:focus-visible,
+:root[data-actions="4"] .ts-actions .pp:focus-within {
+  outline-offset: -4px;
+}
+
+:root[data-actions="4"] .ts-actions .btn-primary:focus-visible {
+  outline-color: var(--bg);
+}
+
+@media (max-width: 640px) {
+  :root[data-actions="4"] .ts-actions {
+    width: 100%;
+  }
+
+  :root[data-actions="4"] .ts-actions .btn-primary,
+  :root[data-actions="4"] .ts-actions .btn-secondary,
+  :root[data-actions="4"] .ts-actions .ib,
+  :root[data-actions="4"] .ts-actions .pp {
+    min-height: 42px;
+    padding: 0 12px;
+  }
+
+  :root[data-actions="4"] .ts-act-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :root[data-actions="4"] .ts-actions .btn-secondary {
+    width: 44px;
+    padding: 0;
+  }
+
+  :root[data-actions="4"] .ts-actions .ib.ts-act-mon {
+    width: 44px;
+    height: 42px;
+  }
+
+  :root[data-actions="4"] .ts-actions .btn-secondary .ts-act-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :root[data-actions="4"] .ts-actions .pp {
+    min-width: 0;
+  }
+
+  :root[data-actions="4"] .ts-actions .pp-label {
+    display: none;
+  }
+
+  :root[data-actions="4"] .ts-actions .pp-select {
+    max-width: 9ch;
+  }
+}
+
+/* 5 Fold: the primary and Trailer stay out; the rest fold into a More panel. */
+:root[data-actions="5"] .ts-actions .btn-primary {
+  padding: 0 22px;
+  border-radius: 10px;
+}
+
+:root[data-actions="5"] .add-split > .btn-primary:not(:last-child) {
+  border-radius: 10px 0 0 10px;
+}
+
+:root[data-actions="5"] .add-split .add-toggle {
+  padding: 0 14px;
+  border-radius: 0 10px 10px 0;
+}
+
+:root[data-actions="5"] .ts-actions > .btn-secondary,
+:root[data-actions="5"] .ts-actions .ts-fold-toggle {
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--fg) 24%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  color: var(--fg);
+}
+
+:root[data-actions="5"] .ts-fold {
+  position: relative;
+  display: block;
+}
+
+:root[data-actions="5"] .ts-actions .ts-fold-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+
+:root[data-actions="5"] .ts-actions > .btn-secondary:hover,
+:root[data-actions="5"] .ts-actions .ts-fold-toggle:hover,
+:root[data-actions="5"] .ts-fold[data-open] .ts-fold-toggle {
+  border-color: color-mix(in srgb, var(--fg) 45%, transparent);
+  background: var(--hover);
+}
+
+:root[data-actions="5"] .ts-fold-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 6;
+  flex-direction: column;
+  min-width: 248px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: var(--shadow-soft);
+  transform-origin: top right;
+}
+
+:root[data-actions="5"] .ts-fold[data-open] .ts-fold-panel {
+  display: flex;
+  animation: ts-fold-in 150ms var(--ease-out) both;
+}
+
+@keyframes ts-fold-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-actions="5"] .ts-fold[data-open] .ts-fold-panel {
+    animation: none;
+  }
+}
+
+:root[data-actions="5"] .ts-fold-panel > .ts-act,
+:root[data-actions="5"] .ts-fold-panel > .pp {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+:root[data-actions="5"] .ts-fold-panel > .ts-act:hover,
+:root[data-actions="5"] .ts-fold-panel > .pp:hover {
+  background: var(--hover);
+}
+
+:root[data-actions="5"] .ts-fold-panel .ts-act-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+:root[data-actions="5"] .ts-fold-panel > .pp {
+  justify-content: space-between;
+}
+
+:root[data-actions="5"] .ts-fold-panel > .pp:not(:first-child) {
+  margin-top: 7px;
+}
+
+:root[data-actions="5"] .ts-fold-panel > .pp:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 8px;
+  left: 8px;
+  border-top: 1px solid var(--line);
+}
+
+:root[data-actions="5"] .ts-fold-panel .pp-label {
+  display: inline;
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+:root[data-actions="5"] .ts-fold-panel .pp-select {
+  max-width: 14ch;
+  text-align: right;
+  color: var(--mute);
+}
+
+:root[data-actions="5"] .ts-fold-panel .pp .fold-chev {
+  right: 12px;
+}
+
+:root[data-actions="5"] .ts-fold-panel button:focus-visible,
+:root[data-actions="5"] .ts-fold-panel .pp:focus-within {
+  outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  :root[data-actions="5"] .ts-actions {
+    flex-wrap: nowrap;
+  }
+
+  :root[data-actions="5"] .ts-act-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :root[data-actions="5"] .ts-actions .btn-primary {
+    padding: 0 16px;
+  }
+
+  :root[data-actions="5"] .ts-actions > .btn-secondary {
+    padding: 0 14px;
+  }
+
+  :root[data-actions="5"] .ts-actions .ts-fold-toggle {
+    width: 44px;
+    height: 44px;
+  }
+}

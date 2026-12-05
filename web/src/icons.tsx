@@ -51,6 +51,19 @@ export const IconPlay = () => (
     <path d="M8 5.5v13l11-6.5z" />
   </svg>
 );
+export const IconRescan = () => (
+  <svg {...base}>
+    <path d="M19.5 12a7.5 7.5 0 0 1-13.1 5M4.5 12a7.5 7.5 0 0 1 13.1-5" />
+    <path d="M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7" />
+  </svg>
+);
+export const IconMore = () => (
+  <svg {...base} fill="currentColor" stroke="none">
+    <circle cx="5.5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="18.5" cy="12" r="1.7" />
+  </svg>
+);
 export const IconList = () => (
   <svg {...base}>
     <path d="M9 7h10M9 12h10M9 17h10M5 7h.01M5 12h.01M5 17h.01" />

@@ -15,6 +15,7 @@ import type {
   TitleSummary,
 } from "./api/types";
 import { AboutSections, FactList, Ratings, useAbout } from "./About";
+import { ActionFold } from "./ActionFold";
 import { AddBar } from "./AddBar";
 import { Art } from "./Art";
 import {
@@ -32,6 +33,7 @@ import {
   IconButton,
   IconChevron,
   IconPlay,
+  IconRescan,
   IconSearch,
 } from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
@@ -59,6 +61,7 @@ import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
 import "./icons.css";
 import "./title-screen.css";
 import "./title-details.css";
+import "./action-row.css";
 import { Notice } from "./Notice";
 
 interface Props {
@@ -320,6 +323,20 @@ export function TitleScreen({
     else openRow(episode.id);
   };
 
+  const trailer = trailerKey && (
+    <button
+      ref={trailerButton}
+      type="button"
+      className="btn-secondary ts-act"
+      aria-haspopup="dialog"
+      aria-expanded={modal}
+      onClick={() => setModal(true)}
+    >
+      <IconPlay />
+      <span className="ts-act-label">Trailer</span>
+    </button>
+  );
+
   return (
     <div
       className="ts"
@@ -364,38 +381,42 @@ export function TitleScreen({
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}
-            <div className="ts-actions">
-              {inLib ? (
-                <>
+            {inLib ? (
+              <div className="ts-actions">
+                <button
+                  type="button"
+                  className="btn-primary ts-act ts-act-primary"
+                  aria-disabled={busy === "search" || searching}
+                  aria-busy={busy === "search"}
+                  onClick={() => busy !== "search" && !searching && searchNow()}
+                >
+                  {busy === "search" ? <Sk shape="dot" /> : <IconSearch />}
+                  <span className="ts-act-label">Search now</span>
+                </button>
+                {trailer}
+                <ActionFold>
                   <button
                     type="button"
-                    className="btn-primary with-icon"
-                    aria-disabled={busy === "search" || searching}
-                    aria-busy={busy === "search"}
-                    onClick={() =>
-                      busy !== "search" && !searching && searchNow()
-                    }
-                  >
-                    {busy === "search" ? <Sk shape="dot" /> : <IconSearch />}
-                    Search now
-                  </button>
-                  <IconButton
-                    label={
+                    className="ib ts-act ts-act-mon"
+                    aria-label={
                       monitored
                         ? "Monitored. Stop monitoring this title"
                         : "Not monitored. Start monitoring this title"
                     }
-                    pressed={monitored}
+                    aria-pressed={monitored}
                     aria-disabled={busy === "monitor"}
                     onClick={() =>
                       run("monitor", () => api.setMonitored(t.id, !monitored))
                     }
                   >
                     <IconBookmark on={monitored} />
-                  </IconButton>
+                    <span className="ts-act-label">
+                      {monitored ? "Monitored" : "Monitor"}
+                    </span>
+                  </button>
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="btn-secondary ts-act"
                     aria-disabled={busy === "rescan"}
                     aria-busy={busy === "rescan"}
                     onClick={() =>
@@ -406,7 +427,8 @@ export function TitleScreen({
                       )
                     }
                   >
-                    {busy === "rescan" ? <Sk shape="dot" /> : "Rescan"}
+                    {busy === "rescan" ? <Sk shape="dot" /> : <IconRescan />}
+                    <span className="ts-act-label">Rescan</span>
                   </button>
                   {profiles && (
                     <ProfilePicker
@@ -421,31 +443,19 @@ export function TitleScreen({
                       }
                     />
                   )}
-                </>
-              ) : (
-                <AddBar
-                  api={api}
-                  profiles={profiles}
-                  title={t}
-                  onChanged={onChanged}
-                  onToast={onToast}
-                  onAdded={(added) => setLoad({ status: "ok", title: added })}
-                />
-              )}
-              {trailerKey && (
-                <button
-                  ref={trailerButton}
-                  type="button"
-                  className="btn-secondary with-icon"
-                  aria-haspopup="dialog"
-                  aria-expanded={modal}
-                  onClick={() => setModal(true)}
-                >
-                  <IconPlay />
-                  Trailer
-                </button>
-              )}
-            </div>
+                </ActionFold>
+              </div>
+            ) : (
+              <AddBar
+                api={api}
+                profiles={profiles}
+                title={t}
+                onChanged={onChanged}
+                onToast={onToast}
+                onAdded={(added) => setLoad({ status: "ok", title: added })}
+                trailer={trailer}
+              />
+            )}
             {isSeries && !inLib && (
               <p className="ts-hint">
                 Seasons and episodes show up once the series is added.

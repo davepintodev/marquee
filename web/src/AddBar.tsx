@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import type { Profiles, Title, TitleSummary } from "./api/types";
+import { ActionFold } from "./ActionFold";
 import { AddMenu, addChoices, type AddChoice } from "./AddMenu";
 import { Notice } from "./Notice";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
@@ -12,6 +13,7 @@ interface Props {
   onChanged: (title: TitleSummary) => void;
   onToast: (text: string) => void;
   onAdded: (title: Title) => void;
+  trailer?: ReactNode;
 }
 
 export function AddBar({
@@ -21,6 +23,7 @@ export function AddBar({
   onChanged,
   onToast,
   onAdded,
+  trailer,
 }: Props) {
   const working = useRef(false);
   const lastChoice = useRef<AddChoice>("all");
@@ -79,25 +82,30 @@ export function AddBar({
           {error}
         </Notice>
       )}
-      <div className="add-split">
-        <button
-          ref={primary}
-          type="button"
-          className="btn-primary"
-          aria-disabled={busy}
-          onClick={() => press()}
-        >
-          Add & monitor
-        </button>
-        {isSeries && <AddMenu busy={busy} onChoose={press} />}
+      <div className="ts-actions">
+        <div className="add-split ts-act-primary">
+          <button
+            ref={primary}
+            type="button"
+            className="btn-primary ts-act"
+            aria-disabled={busy}
+            onClick={() => press()}
+          >
+            <span className="ts-act-label">Add & monitor</span>
+          </button>
+          {isSeries && <AddMenu busy={busy} onChoose={press} />}
+        </div>
+        {trailer}
+        {profiles && (
+          <ActionFold>
+            <ProfilePicker
+              profiles={profiles}
+              value={chosen ?? defaultProfile(profiles, title.kind)}
+              onChange={setChosen}
+            />
+          </ActionFold>
+        )}
       </div>
-      {profiles && (
-        <ProfilePicker
-          profiles={profiles}
-          value={chosen ?? defaultProfile(profiles, title.kind)}
-          onChange={setChosen}
-        />
-      )}
     </>
   );
 }

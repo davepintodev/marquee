@@ -274,24 +274,6 @@
   text-wrap: pretty;
 }
 
-.ts-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.ts-actions .ib {
-  width: 48px;
-  height: 48px;
-}
-
-.ts-actions .btn-primary.with-icon {
-  padding-left: 18px;
-  padding-right: 22px;
-}
-
 .ts-sentinel {
   height: 1px;
   margin-top: -1px;
@@ -759,17 +741,6 @@
     grid-column: 1 / -1;
   }
 
-  .ts-actions {
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-  }
-
-  .ts-actions .btn-primary,
-  .ts-actions .btn-secondary {
-    min-height: 44px;
-    padding-inline: var(--space-4);
-  }
-
   .ts-factlist {
     margin-top: var(--space-4);
     gap: var(--space-2) var(--space-5);
@@ -780,12 +751,6 @@
     -webkit-line-clamp: 5;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-
-  .ts-actions > .btn-secondary,
-  .ts-actions > .add-split,
-  .ts-actions > .btn-primary {
-    flex: 1 1 auto;
   }
 
   .ts-ep-main {
