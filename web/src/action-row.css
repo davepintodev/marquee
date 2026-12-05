@@ -295,7 +295,10 @@
   );
 }
 
-:root[data-actions="3"] .ts-actions .ts-act:not(.ts-act-primary) .ts-act-label {
+:root[data-actions="3"]
+  .ts-actions
+  .ts-act:not(.ts-act-primary, .ts-act-primary *)
+  .ts-act-label {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
