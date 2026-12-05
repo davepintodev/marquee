@@ -518,8 +518,10 @@ test("an open episode survives the title being refreshed from under it", async (
   ).toBe("true");
 });
 
-test("a movie has releases and no seasons", async () => {
+test("a movie has releases, shown on Search releases, and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
+  expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
   expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
@@ -947,7 +949,9 @@ test("without profiles from the API the screen has no picker", async () => {
 
 test("a title with no release year shows just its kind in the facts line", async () => {
   await open(dune({ year: 0 }));
-  expect(document.querySelector(".ts-facts")!.textContent).toBe("Movie");
+  expect(document.querySelector(".ts-facts")!.firstChild!.textContent).toBe(
+    "Movie",
+  );
   cleanup();
 
   await open(house({ year: 0 }));
@@ -1072,15 +1076,17 @@ test("a movie not in the library has the Trailer button too, and nothing from Yo
   expect(screen.getByRole("dialog", { name: "Trailer: Dune" })).toBeTruthy();
 });
 
-test("a movie not in the library has a Releases section that asks AIOStreams only after one Search releases click", async () => {
+test("a movie not in the library shows its Releases section and asks AIOStreams only after one Search releases click", async () => {
   const { calls } = await open(unadded(dune()), undefined, aboutOf());
   const search = await screen.findByRole("button", { name: "Search releases" });
   const asked = () => calls.filter((u) => /releases/.test(u.pathname)).length;
-  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
-  expect(search.closest(".ts-body")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
+  expect(search.closest(".ts-facts")).toBeTruthy();
   expect(asked()).toBe(0);
 
   fireEvent.click(search);
+  const heading = screen.getByRole("heading", { name: "Releases" });
+  expect(document.activeElement).toBe(heading);
   await waitFor(() => expect(asked()).toBe(1));
 });
 
@@ -1107,4 +1113,25 @@ test("a title without a trailer has no Trailer button", async () => {
   await open(dune(), undefined, aboutOf());
   await screen.findByRole("list", { name: "Scores" });
   expect(screen.queryByRole("button", { name: /trailer/i })).toBeNull();
+});
+
+test("More folds the library title's other actions, and Esc closes it and stays on the page", async () => {
+  await open(house());
+  const more = screen.getByRole("button", { name: "More actions" });
+  const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
+  expect(within(panel).getByRole("button", { name: "Rescan" })).toBeTruthy();
+  expect(
+    within(panel).getByRole("button", {
+      name: "Monitored. Stop monitoring this title",
+    }),
+  ).toBeTruthy();
+
+  fireEvent.click(more);
+  expect(more.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.keyDown(within(panel).getByRole("button", { name: "Rescan" }), {
+    key: "Escape",
+  });
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(more);
+  expect(window.location.hash).toBe("#/title/series-2");
 });

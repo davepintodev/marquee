@@ -695,7 +695,9 @@ test("clicking a wall tile opens the title's page with poster, year, kind and su
       .querySelector(".ts-poster img")!
       .getAttribute("src"),
   ).toBe(`${BASE}/api/images/poster/movie-1`);
-  expect(page().getByRole("button", { name: "Add & monitor" })).toBeTruthy();
+  expect(
+    await page().findByRole("button", { name: "Add & monitor" }),
+  ).toBeTruthy();
   expect(page().getByRole("button", { name: "Search releases" })).toBeTruthy();
   expect(writes).toEqual([]);
 });

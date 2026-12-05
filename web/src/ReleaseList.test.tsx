@@ -821,11 +821,10 @@ test("subfit's status for the movie's file shows beside the file", async () => {
   await waitFor(() => expect(fileFacts().Subtitles).toBe("Synced"));
 });
 
-test("a movie with no file keeps the search empty state and no file panel", async () => {
+test("a movie with no file offers Search releases and no file panel", async () => {
   setupApp(titleApi(dune(), serve(rels), aboutOf()), "#/title/movie-1");
   await screen.findByRole("heading", { name: "Dune", level: 1 });
 
-  expect(screen.getByText(/choose the file yourself/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
   expect(screen.queryByRole("group", { name: "File on disk" })).toBeNull();
 });

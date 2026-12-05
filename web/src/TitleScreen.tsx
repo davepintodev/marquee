@@ -58,6 +58,7 @@ import {
 import { useProfiles } from "./useProfiles";
 import { useNotInterested } from "./useNotInterested";
 import { useTitleScreen } from "./useTitleScreen";
+import { useReleasesLook } from "./look";
 import type { ToastRaise } from "./Toast";
 import { WrongFile } from "./WrongFile";
 import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
@@ -157,6 +158,20 @@ export function TitleScreen({
   const sentinel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const fold = useRef<number>(0);
+  const releasesLook = useReleasesLook();
+  const [releasesFor, setReleasesFor] = useState<string | null>(null);
+  const releasesHead = useRef<HTMLHeadingElement>(null);
+  const jumpToReleases = useRef(false);
+
+  useEffect(() => {
+    if (releasesFor === null || !jumpToReleases.current) return;
+    jumpToReleases.current = false;
+    releasesHead.current?.focus({ preventScroll: true });
+    releasesHead.current?.scrollIntoView?.({
+      behavior: reduced() ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [releasesFor]);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -337,11 +352,29 @@ export function TitleScreen({
     else openRow(episode.id);
   };
 
+  const releasesShown =
+    releasesFor === t.id || lists.pick || movieHasFile || isSeries;
+  const showReleases = () => {
+    jumpToReleases.current = true;
+    setReleasesFor(t.id);
+  };
+  const releasesInMore = !releasesShown && releasesLook === "A" && (
+    <button
+      key="releases"
+      type="button"
+      className="ts-act ts-quiet"
+      onClick={showReleases}
+    >
+      <IconSearch />
+      <span className="ts-act-label">Search releases</span>
+    </button>
+  );
+
   const trailer = trailerKey && (
     <button
       ref={trailerButton}
       type="button"
-      className="btn-secondary ts-act"
+      className="ts-act ts-quiet"
       aria-haspopup="dialog"
       aria-expanded={modal}
       onClick={() => setModal(true)}
@@ -390,6 +423,16 @@ export function TitleScreen({
               )}
               {inLib && <Wait title={t} />}
               {movieSub && <SubBadge file={movieSub} />}
+              {!releasesShown && releasesLook === "C" && (
+                <button
+                  type="button"
+                  className="ul-link ts-facts-rel"
+                  onClick={showReleases}
+                >
+                  <IconSearch />
+                  Search releases
+                </button>
+              )}
             </p>
             {movieSub && <SubtitleNote file={movieSub} />}
             <Ratings about={about} />
@@ -409,9 +452,10 @@ export function TitleScreen({
                 </button>
                 {trailer}
                 <ActionFold>
+                  {releasesInMore}
                   <button
                     type="button"
-                    className="ib ts-act ts-act-mon"
+                    className="ts-act ts-quiet ts-act-mon"
                     aria-label={
                       monitored
                         ? "Monitored. Stop monitoring this title"
@@ -430,7 +474,7 @@ export function TitleScreen({
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary ts-act"
+                    className="ts-act ts-quiet"
                     aria-disabled={busy === "rescan"}
                     aria-busy={busy === "rescan"}
                     onClick={() =>
@@ -468,18 +512,22 @@ export function TitleScreen({
                 onToast={onToast}
                 onAdded={(added) => setLoad({ status: "ok", title: added })}
                 trailer={trailer}
-                notInterested={
-                  notInterested.offered &&
-                  !notInterested.hidden && (
-                    <button
-                      type="button"
-                      className="btn-secondary ts-act ts-act-ni"
-                      aria-disabled={notInterested.busy}
-                      onClick={notInterested.mark}
-                    >
-                      <IconNotInterested />
-                      <span className="ts-act-label">Not interested</span>
-                    </button>
+                more={
+                  (releasesInMore || notInterested.offered) && (
+                    <>
+                      {notInterested.offered && !notInterested.hidden && (
+                        <button
+                          type="button"
+                          className="ts-act ts-quiet"
+                          aria-disabled={notInterested.busy}
+                          onClick={notInterested.mark}
+                        >
+                          <IconNotInterested />
+                          <span className="ts-act-label">Not interested</span>
+                        </button>
+                      )}
+                      {releasesInMore}
+                    </>
                   )
                 }
               />
@@ -639,30 +687,12 @@ export function TitleScreen({
           </section>
         )}
 
-        {!isSeries && !inLib && (
-          <section className="ts-sec" aria-labelledby="ts-rel">
+        {!isSeries && releasesShown && (
+          <section className="ts-sec ts-rel" aria-labelledby="ts-rel">
             <div className="ts-sec-head">
-              <h2 id="ts-rel">Releases</h2>
-            </div>
-            <ReleaseList
-              key={lists.key}
-              api={api}
-              titleId={t.id}
-              titleName={t.title}
-              what={t.title}
-              hasFile={false}
-              manual={!lists.pick}
-              compact
-              onChanged={onChanged}
-              onToast={onToast}
-            />
-          </section>
-        )}
-
-        {!isSeries && inLib && (
-          <section className="ts-sec" aria-labelledby="ts-rel">
-            <div className="ts-sec-head">
-              <h2 id="ts-rel">Releases</h2>
+              <h2 id="ts-rel" ref={releasesHead} tabIndex={-1}>
+                Releases
+              </h2>
               {movieHasFile && (
                 <WrongFile
                   what={`“${t.title}”`}
@@ -681,10 +711,21 @@ export function TitleScreen({
               hasFile={movieHasFile}
               file={movieHasFile ? t.file : undefined}
               subtitle={movieSub}
-              manual={!lists.pick}
+              manual={releasesFor !== t.id && !lists.pick}
               onChanged={onChanged}
               onToast={onToast}
             />
+          </section>
+        )}
+
+        {!releasesShown && releasesLook === "B" && (
+          <section className="ts-sec">
+            <p className="ts-rel-line">
+              Want a particular file?{" "}
+              <button type="button" className="ul-link" onClick={showReleases}>
+                Search releases
+              </button>
+            </p>
           </section>
         )}
 

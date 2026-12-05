@@ -2,9 +2,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconMore } from "./icons";
 import { useEscape } from "./useEscape";
 
-// The title page's secondary actions. Only the "Fold" action-row design shows the toggle and
-// folds them into a panel; every other design lays the panel out flat in the row, so the same
-// controls exist once whatever the design.
 export function ActionFold({ children }: { children: ReactNode }) {
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -43,7 +40,7 @@ export function ActionFold({ children }: { children: ReactNode }) {
       <button
         ref={toggle}
         type="button"
-        className="ib ts-act ts-fold-toggle"
+        className="ts-act ts-quiet ts-fold-toggle"
         aria-label="More actions"
         aria-expanded={open}
         aria-controls={panelId}

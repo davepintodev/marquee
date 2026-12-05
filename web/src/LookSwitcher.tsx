@@ -1,67 +1,89 @@
 import { useEffect, useState } from "react";
 import "./look-switcher.css";
 
-const designs = [
-  { id: "1", name: "Quiet" },
-  { id: "2", name: "Square" },
-  { id: "3", name: "Icons" },
-  { id: "4", name: "Toolbar" },
-  { id: "5", name: "Fold" },
-];
-
-const key = "marquee.look.actions";
-
-function saved(): string {
-  try {
-    const v = localStorage.getItem(key);
-    if (designs.some((d) => d.id === v)) return v as string;
-  } catch {
-    // Storage blocked: start from the default design.
-  }
-  return "1";
+interface Row {
+  attr: "releases";
+  label: string;
+  fallback: string;
+  options: { id: string; name: string }[];
 }
 
-export default function LookSwitcher() {
-  const [pick, setPick] = useState(saved);
+const rows: Row[] = [
+  {
+    attr: "releases",
+    label: "Releases",
+    fallback: "C",
+    options: [
+      { id: "A", name: "In More" },
+      { id: "B", name: "Quiet line" },
+      { id: "C", name: "In facts" },
+    ],
+  },
+];
+
+const keyOf = (r: Row) => `marquee.look.${r.attr}`;
+
+function saved(r: Row): string {
+  try {
+    const v = localStorage.getItem(keyOf(r));
+    if (r.options.some((o) => o.id === v)) return v as string;
+  } catch {
+    // Storage blocked: start from the default.
+  }
+  return r.fallback;
+}
+
+function SwitchRow({ row }: { row: Row }) {
+  const [pick, setPick] = useState(() => saved(row));
 
   useEffect(() => {
-    document.documentElement.dataset.actions = pick;
+    document.documentElement.dataset[row.attr] = pick;
     try {
-      localStorage.setItem(key, pick);
+      localStorage.setItem(keyOf(row), pick);
     } catch {
       // Storage blocked: the pick lasts until reload.
     }
-  }, [pick]);
+  }, [row, pick]);
 
   useEffect(
     () => () => {
-      delete document.documentElement.dataset.actions;
+      delete document.documentElement.dataset[row.attr];
     },
-    [],
+    [row],
   );
 
-  const name = designs.find((d) => d.id === pick)?.name;
-
   return (
-    <div className="look-sw" role="group" aria-label="Action row design">
-      <span className="look-sw-dev" aria-hidden="true">
-        dev
-      </span>
-      <span className="look-sw-k">Actions</span>
-      {designs.map((d) => (
+    <div className="look-sw-row" role="group" aria-label={`${row.label} look`}>
+      <span className="look-sw-k">{row.label}</span>
+      {row.options.map((o) => (
         <button
-          key={d.id}
+          key={o.id}
           type="button"
-          aria-pressed={pick === d.id}
-          aria-label={`${d.id} ${d.name}`}
-          onClick={() => setPick(d.id)}
+          aria-pressed={pick === o.id}
+          aria-label={`${o.id} ${o.name}`}
+          onClick={() => setPick(o.id)}
         >
-          {d.id}
+          {o.id}
         </button>
       ))}
       <span className="look-sw-name" aria-live="polite">
-        {name}
+        {row.options.find((o) => o.id === pick)?.name}
       </span>
+    </div>
+  );
+}
+
+export default function LookSwitcher() {
+  return (
+    <div className="look-sw">
+      <span className="look-sw-dev" aria-hidden="true">
+        dev
+      </span>
+      <div className="look-sw-rows">
+        {rows.map((r) => (
+          <SwitchRow key={r.attr} row={r} />
+        ))}
+      </div>
     </div>
   );
 }

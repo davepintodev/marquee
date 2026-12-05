@@ -14,7 +14,7 @@ interface Props {
   onToast: (text: string) => void;
   onAdded: (title: Title) => void;
   trailer?: ReactNode;
-  notInterested?: ReactNode;
+  more?: ReactNode;
 }
 
 export function AddBar({
@@ -25,7 +25,7 @@ export function AddBar({
   onToast,
   onAdded,
   trailer,
-  notInterested,
+  more,
 }: Props) {
   const working = useRef(false);
   const lastChoice = useRef<AddChoice>("all");
@@ -98,9 +98,9 @@ export function AddBar({
           {isSeries && <AddMenu busy={busy} onChoose={press} />}
         </div>
         {trailer}
-        {(notInterested || profiles) && (
+        {(more || profiles) && (
           <ActionFold>
-            {notInterested}
+            {more}
             {profiles && (
               <ProfilePicker
                 profiles={profiles}

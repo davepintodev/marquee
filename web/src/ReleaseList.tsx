@@ -7,7 +7,7 @@ import type {
   SubtitleFile,
   TitleSummary,
 } from "./api/types";
-import { IconChevron, IconSearch } from "./icons";
+import { IconChevron } from "./icons";
 import { bytesOf, tagWord } from "./words";
 import "./release.css";
 import { Notice } from "./Notice";
@@ -52,8 +52,6 @@ interface Props {
   subtitle?: SubtitleFile;
   // Waits for a click before asking AIOStreams, which rate-limits.
   manual?: boolean;
-  // Before the search, one light button instead of the empty-state block.
-  compact?: boolean;
   onChanged: (title: TitleSummary) => void;
   onToast: (text: string) => void;
 }
@@ -68,7 +66,6 @@ export function ReleaseList({
   file,
   subtitle,
   manual,
-  compact,
   onChanged,
   onToast,
 }: Props) {
@@ -280,21 +277,6 @@ export function ReleaseList({
     ) : (
       body
     );
-
-  if (!go && compact && !onDisk) {
-    return (
-      <div className="rl-start">
-        <button
-          type="button"
-          className="btn-secondary with-icon"
-          onClick={() => setStarted(key)}
-        >
-          <IconSearch />
-          Search releases
-        </button>
-      </div>
-    );
-  }
 
   if (!go) {
     if (onDisk) return onDisk;
