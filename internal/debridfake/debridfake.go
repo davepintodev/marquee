@@ -240,12 +240,17 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
 		}
-		defer func() {
+	}
+	counted := !rec.Probe
+	release := func() {
+		if counted {
+			counted = false
 			s.mu.Lock()
 			s.inflight[name]--
 			s.mu.Unlock()
-		}()
+		}
 	}
+	defer release()
 
 	w.Header().Set("Accept-Ranges", "bytes")
 	if ranged {
@@ -269,6 +274,14 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		if f.StallAt > 0 && pos+n > f.StallAt {
 			n = max(f.StallAt-pos, 0)
 		}
+		last := pos+n > end
+		if last {
+			// The client can see the end of the body as soon as the last
+			// bytes go out, and may start its next request before this
+			// handler returns; counting it past that point would show two
+			// downloads overlapping that never did.
+			release()
+		}
 		if n > 0 {
 			if _, err := w.Write(f.Data[pos : pos+n]); err != nil {
 				return
@@ -285,7 +298,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			s.hang(r.Context())
 			return
 		}
-		if f.Pace > 0 {
+		if f.Pace > 0 && !last {
 			select {
 			case <-time.After(f.Pace):
 			case <-r.Context().Done():

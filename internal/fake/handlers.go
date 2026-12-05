@@ -55,6 +55,7 @@ type titleOut struct {
 	NextSearchAt   *time.Time      `json:"nextSearchAt"`
 	HistorySummary string          `json:"historySummary"`
 	History        []*historyEntry `json:"history"`
+	File           *movieFile      `json:"file,omitempty"`
 }
 
 type downloadOut struct {
@@ -278,6 +279,9 @@ func (f *Fake) title(t *entry) titleOut {
 	out := titleOut{summary: f.summary(t), Seasons: []seasonOut{}, NextSearchAt: next, HistorySummary: summarize(hs, next), History: hs}
 	if t.profile != "" {
 		out.Profile = &t.profile
+	}
+	if t.Kind == "movie" && t.State == "downloaded" {
+		out.File = t.File
 	}
 	for _, s := range t.Seasons {
 		so := seasonOut{Number: s.Number, Badge: f.seasonBadge(t, s), Episodes: []episodeOut{}}

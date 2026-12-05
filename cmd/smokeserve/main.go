@@ -6,6 +6,10 @@
 //	smokeserve [--listen addr]            the whole service, UI included
 //	smokeserve --fakes-only --dir <dir>   a seeded library and the fakes'
 //	                                      settings, for the real binary
+//	smokeserve --record-import <title id> --data <dir> --movies <dir>
+//	           --release <name> --resolution <res> --quality <q>
+//	                                      a finished download for an adopted
+//	                                      movie, for the look preview
 package main
 
 import (
@@ -59,8 +63,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	listen := fs.String("listen", "127.0.0.1:18081", "address of the service")
 	fakesOnly := fs.Bool("fakes-only", false, "serve only the fakes and print the settings that point a real marquee at them")
 	dir := fs.String("dir", "", "folder for the library, data and temp files (default: a new temporary folder)")
+	recordFor := fs.String("record-import", "", "record a finished download for this adopted movie and exit")
+	data := fs.String("data", "", "with --record-import: the service's data folder")
+	movies := fs.String("movies", "", "with --record-import: the service's movies folder")
+	releaseName := fs.String("release", "", "with --record-import: the release name")
+	resolution := fs.String("resolution", "", "with --record-import: the release's resolution")
+	quality := fs.String("quality", "", "with --record-import: the release's quality")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *recordFor != "" {
+		if err := recordImport(*data, *movies, *recordFor, *releaseName, *resolution, *quality); err != nil {
+			_, _ = fmt.Fprintln(stderr, "smokeserve:", err)
+			return 1
+		}
+		return 0
 	}
 	root := *dir
 	if root == "" {

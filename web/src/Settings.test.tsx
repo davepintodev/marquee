@@ -145,6 +145,8 @@ const profile = (name: string) => ({
   sizeLimits: { minMb: 0, maxMb: 0 },
   audioLanguages: [],
   subtitleLanguages: [],
+  rejectUpscaled: true,
+  rejectRegraded: false,
   source: "file",
   isDefault: name === "default",
   titles: 0,

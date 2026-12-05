@@ -123,9 +123,7 @@ func timedOut(err error) bool { return errors.Is(err, context.DeadlineExceeded) 
 
 func (a *api) checkAIOStreams(ctx context.Context) check {
 	const id, name = "aiostreams", "AIOStreams"
-	// A search for an id nothing has is the one authenticated call the
-	// client makes; it costs AIOStreams a search, so Health is read on demand only.
-	_, err := a.Source.Search(ctx, "movie", "tt0000000")
+	err := a.Source.Ping(ctx)
 	switch {
 	case err == nil:
 		return healthy(id, name, "Reachable.")

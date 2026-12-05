@@ -264,3 +264,149 @@ func TestTMDBsCnIsChinese(t *testing.T) {
 		t.Errorf("a Cantonese original is wanted by zh: %+v", got.Dropped)
 	}
 }
+
+func audioTracks(tr ...aiostreams.MediaTrack) opt {
+	return func(s *aiostreams.Stream) { s.ParsedFile.AudioTracks = tr }
+}
+
+func subtitleTracks(tr ...aiostreams.MediaTrack) opt {
+	return func(s *aiostreams.Stream) { s.ParsedFile.SubtitleTracks = tr }
+}
+
+func TestACommentaryTrackDoesNotMeetTheAudioRequirement(t *testing.T) {
+	p := lang([]string{"en"}, nil)
+	for name, s := range map[string]aiostreams.Stream{
+		"dub with commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English", "Spanish"), audioTracks(
+			aiostreams.MediaTrack{Lang: "Spanish", Dub: true},
+			aiostreams.MediaTrack{Lang: "English", Commentary: true},
+		)),
+		"commentary only": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
+			aiostreams.MediaTrack{Lang: "English", Commentary: true},
+		)),
+	} {
+		got := chooser.Choose([]aiostreams.Stream{s}, movieIn(p, "en"))
+		if len(got.Candidates) != 0 || len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguage {
+			t.Errorf("%s: candidates %v, dropped %+v", name, names(got.Candidates), got.Dropped)
+		}
+	}
+}
+
+func TestAudioTracksOverrideWhatTheNameSays(t *testing.T) {
+	p := lang([]string{"en"}, nil)
+	s := rel("Film.2021.SPANISH.1080p.WEB-DL.mkv", 2000*mb, langs("Spanish"), audioTracks(
+		aiostreams.MediaTrack{Lang: "Spanish"}, aiostreams.MediaTrack{Lang: "English", Original: true},
+	))
+	if got := chooser.Choose([]aiostreams.Stream{s}, movieIn(p, "en")); len(got.Candidates) != 1 {
+		t.Errorf("a probed English track meets the requirement: %+v", got.Dropped)
+	}
+	unread := rel("Film.2021.SPANISH.1080p.WEB-DL.mkv", 2000*mb, audioTracks(aiostreams.MediaTrack{Codec: "aac"}))
+	if got := chooser.Choose([]aiostreams.Stream{unread}, movieIn(p, "en")); len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguage {
+		t.Errorf("tracks without a language fall back to the name: %+v", got)
+	}
+}
+
+func TestASpanishSubtitleTrackRanksHigher(t *testing.T) {
+	p := lang(nil, []string{"es"})
+	plain := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, subtitleTracks(aiostreams.MediaTrack{Lang: "English"}))
+	spanish := rel("Film.2021.1080p.WEB-DL.x264.mkv", 2000*mb, subtitleTracks(
+		aiostreams.MediaTrack{Lang: "English"}, aiostreams.MediaTrack{Lang: "Spanish"},
+	))
+	got := chooser.Choose([]aiostreams.Stream{plain, spanish}, movieIn(p, "en"))
+	if want := []string{spanish.Filename, plain.Filename}; !slices.Equal(names(got.Candidates), want) {
+		t.Errorf("order = %v, want %v", names(got.Candidates), want)
+	}
+}
+
+func TestSubtitleTracksOverrideTheFlatListAndForcedOnesDoNotCount(t *testing.T) {
+	p := lang(nil, []string{"es"})
+	other := rel("Other.2021.1080p.mkv", 2000*mb)
+	for name, s := range map[string]aiostreams.Stream{
+		"forced only": rel("Film.2021.1080p.mkv", 2000*mb, subtitleTracks(aiostreams.MediaTrack{Lang: "Spanish", Forced: true})),
+		"flat list says Spanish, tracks do not": rel("Film.2021.1080p.mkv", 2000*mb, subtitled("Spanish"),
+			subtitleTracks(aiostreams.MediaTrack{Lang: "English"})),
+	} {
+		got := chooser.Choose([]aiostreams.Stream{other, s}, movieIn(p, "en"))
+		if got.Candidates[0].Stream.Filename != other.Filename {
+			t.Errorf("%s: %v", name, names(got.Candidates))
+		}
+	}
+}
+
+func TestAnUnreadMainTrackLeavesTheReleaseToTheOldReading(t *testing.T) {
+	p := lang([]string{"en"}, nil)
+	for name, s := range map[string]aiostreams.Stream{
+		"unlabelled main, English commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+		)),
+		"unlabelled main, Spanish dub": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "Spanish", Dub: true},
+		)),
+		"Unknown main, English commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
+			aiostreams.MediaTrack{Index: 1, Lang: "Unknown"}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+		)),
+	} {
+		got := chooser.Choose([]aiostreams.Stream{s}, movieIn(p, "en"))
+		if len(got.Candidates) != 1 {
+			t.Errorf("%s: taken to be in the original language, so kept: %+v", name, got.Dropped)
+		}
+		if !chooser.NeedsOriginalLanguage([]aiostreams.Stream{s}) {
+			t.Errorf("%s: judging it needs the original language", name)
+		}
+	}
+	subs := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb, subtitleTracks(aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "English"}))
+	other := rel("Other.2021.1080p.mkv", 2000*mb)
+	got := chooser.Choose([]aiostreams.Stream{other, subs}, movieIn(lang(nil, []string{"es"}), "en"))
+	if got.Candidates[0].Stream.Filename != subs.Filename {
+		t.Errorf("an unread subtitle track leaves the name's Spanish subs: %v", names(got.Candidates))
+	}
+}
+
+func TestEveryLanguageAIOStreamsNamesATrackIsRead(t *testing.T) {
+	for name, code := range map[string]string{
+		"Bengali": "bn", "Punjabi": "pa", "Marathi": "mr", "Gujarati": "gu", "Kannada": "kn", "Malayalam": "ml",
+		"Persian": "fa", "Lithuanian": "lt", "Latvian": "lv", "Estonian": "et", "Slovak": "sk", "Serbian": "sr",
+		"Croatian": "hr", "Slovenian": "sl", "Malay": "ms", "Latino": "es-419", "Portuguese (Brazil)": "pt-BR",
+	} {
+		s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(aiostreams.MediaTrack{Lang: name}))
+		if got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{code}, nil), "en")); len(got.Candidates) != 1 {
+			t.Errorf("%s: %+v", name, got.Dropped)
+		}
+	}
+}
+
+func TestAnUnlabelledMainTrackKeepsTheLanguageTheNameGives(t *testing.T) {
+	s := rel("Film.2021.ENGLISH.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
+		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+	))
+	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "es"))
+	if len(got.Candidates) != 1 || len(got.Dropped) != 0 {
+		t.Errorf("the name says English, so the English commentary does not refuse it: %+v", got.Dropped)
+	}
+}
+
+func TestALanguageOnlyOnTracksThatDoNotCountIsDroppedFromTheFlatList(t *testing.T) {
+	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
+		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
+	))
+	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "es"))
+	if len(got.Candidates) != 0 || len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguageUnknown {
+		t.Errorf("English commentary is not English audio: %+v", got)
+	}
+
+	other := rel("Other.2021.1080p.mkv", 2000*mb)
+	unnamed := rel("Film.2021.1080p.mkv", 2000*mb, subtitled("Spanish"), subtitleTracks(
+		aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "Spanish", Forced: true},
+	))
+	got = chooser.Choose([]aiostreams.Stream{other, unnamed}, movieIn(lang(nil, []string{"es"}), "en"))
+	if got.Candidates[0].Stream.Filename != other.Filename {
+		t.Errorf("forced Spanish subtitles are not Spanish subtitles: %v", names(got.Candidates))
+	}
+
+	named := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb, subtitled("Spanish"), subtitleTracks(
+		aiostreams.MediaTrack{Index: 3}, aiostreams.MediaTrack{Index: 4, Lang: "Spanish", Forced: true},
+	))
+	got = chooser.Choose([]aiostreams.Stream{other, named}, movieIn(lang(nil, []string{"es"}), "en"))
+	if got.Candidates[0].Stream.Filename != named.Filename {
+		t.Errorf("the name's Spanish subs keep their credit: %v", names(got.Candidates))
+	}
+}

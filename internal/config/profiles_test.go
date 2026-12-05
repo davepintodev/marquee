@@ -53,8 +53,9 @@ func TestOmittedProfilesLoadTheBuiltInTVSafeDefault(t *testing.T) {
 					"WEBDL-1080p", "WEBRip-1080p", "Bluray-1080p", "HDTV-1080p",
 					"WEBDL-720p", "WEBRip-720p", "Bluray-720p", "HDTV-720p",
 				},
-				Reject: []string{"truehd", "dts-hd", "dts-x", "dv-p7"},
-				Prefer: []string{"dv", "hdr10+", "dd+-atmos", "dd+", "dts", "dd"},
+				Reject:         []string{"truehd", "dts-hd", "dts-x", "dv-p7"},
+				Prefer:         []string{"dv", "hdr10+", "dd+-atmos", "dd+", "dts", "dd"},
+				RejectUpscaled: true,
 			}
 			if got := cfg.Profiles["default"]; !reflect.DeepEqual(got, want) {
 				t.Errorf("built-in profile = %+v, want %+v", got, want)
@@ -276,5 +277,28 @@ func TestLanguageMatching(t *testing.T) {
 		if got := config.LanguageMatches(tc.want, tc.have); got != tc.ok {
 			t.Errorf("LanguageMatches(%q, %q) = %v, want %v", tc.want, tc.have, got, tc.ok)
 		}
+	}
+}
+
+func TestAProfileRejectsUpscaledButNotRegradedUnlessItSaysOtherwise(t *testing.T) {
+	cfg, err := loadWith(t, `"profiles":{
+		"quiet":{"qualities":["WEBDL-1080p"]},
+		"open":{"qualities":["WEBDL-1080p"],"reject_upscaled":false,"reject_regraded":false},
+		"strict":{"qualities":["WEBDL-1080p"],"reject_upscaled":true,"reject_regraded":true}
+	}`, map[string]string{"MARQUEE_DEFAULT_MOVIE_PROFILE": "quiet", "MARQUEE_DEFAULT_SERIES_PROFILE": "quiet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string][2]bool{"quiet": {true, false}, "open": {false, false}, "strict": {true, true}} {
+		p := cfg.Profiles[name]
+		if got := [2]bool{p.RejectUpscaled, p.RejectRegraded}; got != want {
+			t.Errorf("%s: reject upscaled, regraded = %v, want %v", name, got, want)
+		}
+	}
+	if d := config.DefaultProfile(); !d.RejectUpscaled || d.RejectRegraded {
+		t.Errorf("built-in: %+v", d)
+	}
+	if _, err := loadWith(t, `"profiles":{"default":{"qualities":["WEBDL-1080p"],"reject_upscale":true}}`, nil); err == nil {
+		t.Error("an unknown profile field is still refused")
 	}
 }

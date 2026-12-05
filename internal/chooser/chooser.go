@@ -267,6 +267,14 @@ func profileRefuses(s aiostreams.Stream, p config.Profile) string {
 	}
 	tags := ExtractTags(s)
 	var hit []string
+	if f := s.ParsedFile; f != nil {
+		if p.RejectUpscaled && f.Upscaled {
+			hit = append(hit, "upscaled")
+		}
+		if p.RejectRegraded && f.Regraded {
+			hit = append(hit, "regraded")
+		}
+	}
 	for _, t := range p.Reject {
 		if slices.Contains(tags, t) {
 			hit = append(hit, tagWords[t])

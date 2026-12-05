@@ -61,6 +61,14 @@ echo "preview scratch folder: $box" >&2
 echo "preview process group: $(ps -o pgid= $$ | tr -d ' ')" >&2
 
 mkdir -p "$box/home" "$box/data" "$box/lib/movies" "$box/lib/tv" "$box/lib/tmp"
+# Two movies already on disk, adopted at startup, so the title page shows a
+# file: Pulp Fiction as if imported from a release, The Dark Knight as found.
+# Sparse files take no space.
+pulp="Pulp Fiction (1994)/Pulp Fiction (1994) [Bluray-1080p].mkv"
+knight="The Dark Knight (2008)/The Dark Knight (2008) [Bluray-2160p].mkv"
+mkdir -p "$box/lib/movies/${pulp%/*}" "$box/lib/movies/${knight%/*}"
+truncate -s 2340000000 "$box/lib/movies/$pulp"
+truncate -s 61200000000 "$box/lib/movies/$knight"
 "$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
 pids+=($!)
 for _ in $(seq 50); do
@@ -84,7 +92,7 @@ fi
 		echo "preview: the service did not answer on :$port, no titles added" >&2
 		exit 0
 	fi
-	pool="movie:680 movie:27205 movie:603 movie:155 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
+	pool="movie:27205 movie:603 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
 	added=0
 	for t in $(printf '%s\n' $pool | shuf -n 10); do
 		if curl -sf -o /dev/null -X POST -H 'Content-Type: application/json' \
@@ -95,6 +103,16 @@ fi
 		fi
 	done
 	echo "preview: seeded $added titles" >&2
+	for _ in $(seq "${PREVIEW_HEALTH_TRIES:-100}"); do
+		curl -sf "http://127.0.0.1:$port/api/titles/movie-680" | grep -q '"file"' && break
+		sleep "${PREVIEW_HEALTH_INTERVAL:-0.3}"
+	done
+	if "$bin/smokeserve" --record-import movie-680 --data "$box/data" --movies "$box/lib/movies" \
+		--release Pulp.Fiction.1994.1080p.BluRay.DTS-HD.MA.5.1.x264-FGT --resolution 1080p --quality BluRay; then
+		echo "preview: Pulp Fiction is on disk from a release, The Dark Knight adopted" >&2
+	else
+		echo "preview: could not record Pulp Fiction's import" >&2
+	fi
 ) &
 pids+=($!)
 

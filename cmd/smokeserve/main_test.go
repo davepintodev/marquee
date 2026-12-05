@@ -5,7 +5,11 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -53,5 +57,54 @@ func TestTheHarnessServesTheRealServiceAndTheFakeTMDBBehindIt(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the harness did not stop")
+	}
+}
+
+// Playwright stops its servers with SIGTERM and a Ctrl-C reaches them as
+// SIGINT; either must leave the temp dir as it was.
+func TestASignalledHarnessRemovesItsTempFolder(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	bin := filepath.Join(t.TempDir(), "smokeserve")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT} {
+		t.Run(sig.String(), func(t *testing.T) {
+			tmp := t.TempDir()
+			cmd := exec.Command(bin, "--listen", "127.0.0.1:0")
+			cmd.Env = append(os.Environ(), "TMPDIR="+tmp)
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = cmd.Process.Kill() }()
+			if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
+				t.Fatalf("no ready line: %v", err)
+			}
+			if left, _ := filepath.Glob(filepath.Join(tmp, "marquee-smoke-*")); len(left) != 1 {
+				t.Fatalf("temp folders while running = %v, want one", left)
+			}
+			if err := cmd.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			waited := make(chan error, 1)
+			go func() { waited <- cmd.Wait() }()
+			select {
+			case err := <-waited:
+				if err != nil {
+					t.Errorf("exit: %v", err)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the harness did not stop")
+			}
+			if left, _ := filepath.Glob(filepath.Join(tmp, "marquee-smoke-*")); len(left) != 0 {
+				t.Errorf("temp folders left = %v", left)
+			}
+		})
 	}
 }

@@ -18,6 +18,8 @@ const profile = (over: Partial<Profile>): Profile => ({
   sizeLimits: { minMb: 0, maxMb: 0 },
   audioLanguages: [],
   subtitleLanguages: [],
+  rejectUpscaled: true,
+  rejectRegraded: false,
   source: "saved",
   isDefault: false,
   titles: 0,
@@ -395,6 +397,8 @@ test("a save shows a toast, sends the edited fields and the page shows the saved
         sizeLimits: { minMb: 0, maxMb: 6000 },
         audioLanguages: ["en", "es-419"],
         subtitleLanguages: [],
+        rejectUpscaled: true,
+        rejectRegraded: false,
       },
     },
   ]);
@@ -403,6 +407,36 @@ test("a save shows a toast, sends the edited fields and the page shows the saved
   expect(
     within(again).queryByRole("button", { name: "Save profile" }),
   ).toBeNull();
+});
+
+test("upscaled and regraded are switches on the profile page, saved through the profiles API", async () => {
+  const svc = await open();
+  const page = await edit("spare");
+  const upscaled = within(page).getByRole("switch", {
+    name: "Reject upscaled releases",
+  }) as HTMLInputElement;
+  const regraded = within(page).getByRole("switch", {
+    name: "Reject regraded releases",
+  }) as HTMLInputElement;
+  expect([upscaled.checked, regraded.checked]).toEqual([true, false]);
+
+  fireEvent.click(upscaled);
+  fireEvent.click(regraded);
+  fireEvent.click(within(page).getByRole("button", { name: "Save profile" }));
+  await screen.findByText(/Saved profile spare/);
+  expect(svc.state.writes[0]).toMatchObject({
+    method: "PUT",
+    path: "/api/profiles/spare",
+    body: { rejectUpscaled: false, rejectRegraded: true },
+  });
+  const again = screen.getByRole("region", { name: "spare" });
+  expect(
+    (
+      within(again).getByRole("switch", {
+        name: "Reject regraded releases",
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
 });
 
 test("Discard in the save bar puts the saved values back", async () => {
@@ -460,7 +494,12 @@ test("New profile saves a new profile that then has its own page and can be chos
   expect(svc.state.writes[0]).toMatchObject({
     method: "POST",
     path: "/api/profiles",
-    body: { name: "anime", qualities: ["Bluray-1080p"] },
+    body: {
+      name: "anime",
+      qualities: ["Bluray-1080p"],
+      rejectUpscaled: true,
+      rejectRegraded: false,
+    },
   });
   await screen.findByRole("region", { name: "anime" });
   expect(window.location.hash).toBe("#/settings/profile/anime");
@@ -700,7 +739,7 @@ test("every control on the page is a labelled button, switch or field, and there
       (b.getAttribute("aria-label") ?? b.textContent ?? "").trim(),
     ).not.toBe("");
   for (const s of within(page).getAllByRole("switch"))
-    expect(s.getAttribute("aria-label")).toMatch(/^Accept /);
+    expect(s.getAttribute("aria-label")).toMatch(/^(Accept|Reject) /);
   expect(page.querySelector("select")).toBeNull();
   expect(page.querySelector(".bd-act")).toBeNull();
 });

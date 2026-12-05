@@ -135,3 +135,43 @@ func (c *Client) Search(ctx context.Context, typ, id string) ([]Stream, error) {
 	}
 	return body.Data.Results, nil
 }
+
+// Ping reads the instance's manifest: it proves AIOStreams answers and
+// accepts the uuid and password without a search, which on a cold instance
+// can outlast any short timeout.
+func (c *Client) Ping(ctx context.Context) error {
+	t := c.target.Load()
+	u := t.base + "/stremio/" + url.PathEscape(t.user.Reveal()) + "/" + url.PathEscape(t.pass.Reveal()) + "/manifest.json"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return ErrUnavailable
+	}
+	req.Header.Set("User-Agent", "marquee")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrUnavailable
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var body struct {
+		ID    string `json:"id"`
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	decoded := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&body) == nil
+	switch {
+	case resp.StatusCode == http.StatusTooManyRequests:
+		return ErrRateLimited
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return ErrRejected
+	// AIOStreams answers a wrong uuid or password with 400 and this code.
+	case resp.StatusCode == http.StatusBadRequest && decoded && body.Error.Code == "USER_INVALID_DETAILS":
+		return ErrRejected
+	case resp.StatusCode != http.StatusOK || !decoded || body.ID == "":
+		return ErrUnavailable
+	}
+	return nil
+}

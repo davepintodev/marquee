@@ -20,6 +20,7 @@ import (
 // Source is the part of the AIOStreams client the API uses.
 type Source interface {
 	Search(ctx context.Context, typ, id string) ([]aiostreams.Stream, error)
+	Ping(ctx context.Context) error
 }
 
 // searchTarget is what a release search needs to know about a title.

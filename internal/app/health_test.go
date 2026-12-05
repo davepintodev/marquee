@@ -109,6 +109,22 @@ func TestHealthNamesAnAIOStreamsOutageBadCredentialsAndRateLimiting(t *testing.T
 	}
 }
 
+// A cold AIOStreams can take longer than Health's timeout to search, so
+// Health must reach it without searching.
+func TestHealthReachesAIOStreamsWithoutSearching(t *testing.T) {
+	r := startHealth(t)
+	slow := make(chan struct{})
+	t.Cleanup(func() { close(slow) })
+	r.aio.Before(func(aiostreamsfake.Search) { <-slow })
+	r.wantCheck("aiostreams", "ok", "reachable")
+	if s := r.aio.Searches(); len(s) != 0 {
+		t.Errorf("Health searched AIOStreams: %v", s)
+	}
+	if r.aio.Manifests() == 0 {
+		t.Error("Health never asked AIOStreams for the manifest")
+	}
+}
+
 func TestHealthNamesAnAIOStreamsManifestWithTheWrongPassword(t *testing.T) {
 	aio := aiostreamsfake.New()
 	defer aio.Close()
