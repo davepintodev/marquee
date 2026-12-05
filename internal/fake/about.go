@@ -38,6 +38,7 @@ type aboutEntry struct {
 }
 
 type aboutOut struct {
+	NotInterested  bool          `json:"notInterested"`
 	Ratings        []rating      `json:"ratings"`
 	Genres         []string      `json:"genres"`
 	RuntimeMinutes int           `json:"runtimeMinutes,omitempty"`
@@ -56,7 +57,7 @@ func (f *Fake) about(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such title")
 		return
 	}
-	out := aboutOut{Ratings: a.Ratings, Genres: a.Genres, RuntimeMinutes: a.RuntimeMinutes, Status: a.Status, Language: a.Language, Cast: []castMember{}, Availability: a.Availability, TrailerKey: a.TrailerKey, Similar: []summary{}}
+	out := aboutOut{NotInterested: t.hidden && !t.InLibrary, Ratings: a.Ratings, Genres: a.Genres, RuntimeMinutes: a.RuntimeMinutes, Status: a.Status, Language: a.Language, Cast: []castMember{}, Availability: a.Availability, TrailerKey: a.TrailerKey, Similar: []summary{}}
 	for _, c := range a.Cast {
 		// A photo is linked only when the art folder has one, as TMDB leaves some cast without.
 		if f.opts.ArtDir != "" {

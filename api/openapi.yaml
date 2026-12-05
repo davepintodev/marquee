@@ -48,7 +48,8 @@ paths:
         `new_seasons` (series with an episode out in the last 30 days that
         began long ago), `acclaimed` (top rated, with many votes) and
         `hidden_gems` (high score, few votes). Titles in the library are left
-        out, and so are shelves left with no title.
+        out, and so are titles marked not interested and shelves left with no
+        title.
 
 
         TMDB's answers are kept in marquee's database for 6 to 24 hours, so a
@@ -919,6 +920,36 @@ paths:
         "500": { $ref: "#/components/responses/InternalError" }
         "502": { $ref: "#/components/responses/BadGateway" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /api/titles/{id}/not-interested:
+    parameters:
+      - { $ref: "#/components/parameters/TitleId" }
+    put:
+      tags: [discovery]
+      operationId: markNotInterested
+      summary: Hide a title that is not in the library from Explore.
+      description: >-
+        The title leaves every Explore shelf (and Discover, once it exists)
+        until the mark is removed; it is kept in marquee's database, so it
+        stays hidden across restarts. Marking a title already marked changes
+        nothing. A title in the library cannot be marked and answers 409; the
+        title is not asked of TMDB, so any well-formed id is accepted. Adding
+        a marked title to the library forgets the mark.
+      responses:
+        "204": { description: Hidden from Explore. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [discovery]
+      operationId: unmarkNotInterested
+      summary: Bring a hidden title back to Explore.
+      description: Removing a mark that is not there changes nothing.
+      responses:
+        "204": { description: No longer hidden. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/titles/{id}/subtitles:
     parameters:
       - { $ref: "#/components/parameters/TitleId" }
@@ -1378,8 +1409,13 @@ components:
         profilePath: { type: string, description: Same-origin URL path of the photo. Absent when TMDB has none. }
     TitleAbout:
       type: object
-      required: [ratings, genres, cast, similar]
+      required: [ratings, genres, cast, similar, notInterested]
       properties:
+        notInterested:
+          type: boolean
+          description: >-
+            Whether the owner marked the title not interested, which hides it
+            from Explore. Always false for a title in the library.
         ratings:
           type: array
           description: TMDB's score first, then any other source marquee reaches. Empty when there is none.

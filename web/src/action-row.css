@@ -80,7 +80,7 @@
     height: 44px;
   }
 
-  .ts-actions:has(.ts-act-mon) .pp-label {
+  .ts-actions:has(.ts-act-mon, .ts-act-ni) .pp-label {
     display: none;
   }
 

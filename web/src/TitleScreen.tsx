@@ -32,6 +32,7 @@ import {
   IconBookmark,
   IconButton,
   IconChevron,
+  IconNotInterested,
   IconPlay,
   IconRescan,
   IconSearch,
@@ -55,7 +56,9 @@ import {
   type SubtitleMap,
 } from "./Subtitles";
 import { useProfiles } from "./useProfiles";
+import { useNotInterested } from "./useNotInterested";
 import { useTitleScreen } from "./useTitleScreen";
+import type { ToastRaise } from "./Toast";
 import { WrongFile } from "./WrongFile";
 import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
 import "./icons.css";
@@ -71,7 +74,8 @@ interface Props {
   onClose: () => void;
   onChanged: (title: TitleSummary) => void;
   onRemoved: (title: Title, deletedFiles: boolean) => void;
-  onToast: (text: string) => void;
+  onToast: ToastRaise;
+  onHidden: (id: string, hidden: boolean) => void;
   onOpenTitle?: (title: TitleSummary, list: TitleSummary[]) => void;
   neighbours?: Neighbours;
   onStep?: (title: TitleSummary) => void;
@@ -111,6 +115,7 @@ export function TitleScreen({
   onChanged,
   onRemoved,
   onToast,
+  onHidden,
   onOpenTitle,
   neighbours = {},
   onStep,
@@ -125,6 +130,15 @@ export function TitleScreen({
     onToast,
   });
   const about = useAbout(api, id);
+  const notInterested = useNotInterested({
+    api,
+    id,
+    title: load.status === "ok" ? load.title : null,
+    about: about.status === "ok" ? about.about : null,
+    onClose,
+    onToast,
+    onHidden,
+  });
   const profiles = useProfiles(api);
   const [enter] = useState(
     () => !document.documentElement.hasAttribute("data-morph"),
@@ -454,7 +468,32 @@ export function TitleScreen({
                 onToast={onToast}
                 onAdded={(added) => setLoad({ status: "ok", title: added })}
                 trailer={trailer}
+                notInterested={
+                  notInterested.offered &&
+                  !notInterested.hidden && (
+                    <button
+                      type="button"
+                      className="btn-secondary ts-act ts-act-ni"
+                      aria-disabled={notInterested.busy}
+                      onClick={notInterested.mark}
+                    >
+                      <IconNotInterested />
+                      <span className="ts-act-label">Not interested</span>
+                    </button>
+                  )
+                }
               />
+            )}
+            {notInterested.hidden && (
+              <Notice
+                tone="quiet"
+                action={{ label: "Undo", onClick: notInterested.undo }}
+              >
+                You are not interested in this title, so Explore leaves it out.
+              </Notice>
+            )}
+            {notInterested.error && (
+              <Notice tone="error">{notInterested.error}</Notice>
             )}
             {isSeries && !inLib && (
               <p className="ts-hint">

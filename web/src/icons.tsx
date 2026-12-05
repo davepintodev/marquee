@@ -57,6 +57,12 @@ export const IconRescan = () => (
     <path d="M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7" />
   </svg>
 );
+export const IconNotInterested = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M6.4 6.4l11.2 11.2" />
+  </svg>
+);
 export const IconMore = () => (
   <svg {...base} fill="currentColor" stroke="none">
     <circle cx="5.5" cy="12" r="1.7" />

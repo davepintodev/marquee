@@ -915,7 +915,7 @@ func TestAnAdoptedSeriesFromBeforeTheFixIsRefreshedAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	// What the database looked like when adoption left no refresh row behind.
-	if _, err := db.Exec(`DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; 
+	if _, err := db.Exec(`DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; 
 		ALTER TABLE titles DROP COLUMN profile; ALTER TABLE titles ADD COLUMN preferred_quality TEXT;
 		DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
 		ALTER TABLE downloads DROP COLUMN at_ms; ALTER TABLE activity DROP COLUMN at_ms; ALTER TABLE titles DROP COLUMN monitor_new;
