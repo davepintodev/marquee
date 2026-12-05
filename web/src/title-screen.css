@@ -105,8 +105,7 @@
 }
 
 .ts button:focus-visible,
-.ts summary:focus-visible,
-.ts-sheet button:focus-visible {
+.ts summary:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -228,6 +227,13 @@
   border-radius: var(--radius-tile);
   background: #000;
   box-shadow: var(--shadow-float);
+}
+
+.ts-modal-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 
 .ts-modal-close {
@@ -798,8 +804,7 @@
   }
 }
 
-.ts,
-.ts-sheet {
+.ts {
   --have: var(--ok);
   --have-text: color-mix(in srgb, var(--ok) 80%, var(--fg));
 }
@@ -1435,100 +1440,5 @@
     flex-direction: column-reverse;
     align-items: flex-end;
     gap: var(--space-1);
-  }
-}
-
-.ts-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 25;
-  display: flex;
-  justify-content: flex-end;
-  background: color-mix(in srgb, #000 58%, transparent);
-  animation: ts-scrim-in var(--dur-med) var(--ease-out) both;
-}
-
-.ts-sheet-panel {
-  --edge: var(--space-5);
-  width: min(620px, 100%);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  border-left: 1px solid var(--line);
-  animation: ts-sheet-in var(--dur-med) var(--ease-out) both;
-}
-
-.ts-sheet-head {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--edge)
-    var(--space-3);
-  border-bottom: 1px solid var(--line-subtle);
-}
-
-.ts-sheet-head > div {
-  min-width: 0;
-}
-
-.ts-sheet-head h2 {
-  font-size: var(--text-lg);
-}
-
-.ts-sheet-head p {
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--mute);
-  font-size: var(--text-sm);
-}
-
-.ts-sheet-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-3) var(--edge)
-    calc(var(--space-6) + env(safe-area-inset-bottom));
-  scrollbar-color: var(--line-strong) transparent;
-}
-
-.ts-sheet .ts-strip {
-  top: calc(var(--space-3) * -1);
-  margin-top: calc(var(--space-3) * -1);
-}
-
-.ts-sheet-wrong {
-  margin-bottom: var(--space-3);
-}
-
-@keyframes ts-scrim-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes ts-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-}
-
-@media (max-width: 640px) {
-  .ts-sheet-panel {
-    --edge: var(--space-4);
-    border-left: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ts-sheet,
-  .ts-sheet-panel {
-    animation: none;
   }
 }

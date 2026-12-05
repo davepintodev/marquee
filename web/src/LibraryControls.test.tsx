@@ -78,16 +78,6 @@ const open = async (title: Title, extra?: Parameters<typeof titleApi>[1]) => {
     `#/title/${title.id}`,
   );
   await screen.findByRole("heading", { name: title.title, level: 1 });
-  if (title.inLibrary && title.kind === "series")
-    fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
-  return world;
-};
-const openSheet = async (
-  title: Title,
-  extra?: Parameters<typeof titleApi>[1],
-) => {
-  const world = await open(title, extra);
-  fireEvent.click(await screen.findByRole("button", { name: "Releases" }));
   return world;
 };
 
@@ -475,15 +465,15 @@ const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
 };
 
 test("a downloaded movie has Wrong file; a missing one does not", async () => {
-  await openSheet(dune());
+  await open(dune());
   expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
   cleanup();
-  await openSheet(downloadedMovie());
+  await open(downloadedMovie());
   expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
 });
 
 test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves everything", async () => {
-  const { writes } = await openSheet(
+  const { writes } = await open(
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
@@ -511,7 +501,7 @@ test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves ever
 });
 
 test("'Search automatically' on a wrong movie file deletes it and searches for another", async () => {
-  const { writes, calls } = await openSheet(
+  const { writes, calls } = await open(
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
@@ -521,11 +511,9 @@ test("'Search automatically' on a wrong movie file deletes it and searches for a
     within(ask).getByRole("button", { name: "Search automatically" }),
   );
 
-  expect(
-    await screen.findByText(
-      "Deleted the file for “Dune”. Searching for another release.",
-    ),
-  ).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Deleted the file for “Dune”. Searching for another release.",
+  );
   expect(writes).toEqual([
     {
       method: "POST",
@@ -533,12 +521,12 @@ test("'Search automatically' on a wrong movie file deletes it and searches for a
       body: { reSearch: true },
     },
   ]);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(calls.filter((u) => u.pathname.endsWith("/releases"))).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
+  expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 });
 
 test("'Pick another release' on a wrong movie file deletes it without a search and opens Interactive Search", async () => {
-  const { writes } = await openSheet(
+  const { writes } = await open(
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
@@ -566,7 +554,7 @@ test("'Pick another release' on a wrong movie file deletes it without a search a
 });
 
 test("a refused Wrong file (dry-run) says why and keeps the question open to try again or cancel", async () => {
-  await openSheet(downloadedMovie(), (url, init) =>
+  await open(downloadedMovie(), (url, init) =>
     init.method === "POST" && url.pathname.endsWith("/wrong-file")
       ? json(
           {
@@ -574,7 +562,7 @@ test("a refused Wrong file (dry-run) says why and keeps the question open to try
           },
           409,
         )
-      : releasesAnswer(url, init),
+      : undefined,
   );
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   fireEvent.click(
@@ -690,11 +678,14 @@ test("'Pick another release' on an episode keeps its releases open for choosing"
 });
 
 test("a downloaded movie's releases say Replace file and a grab sends replace: true", async () => {
-  const { writes } = await openSheet(downloadedMovie(), (url, init) =>
+  const { writes } = await open(downloadedMovie(), (url, init) =>
     init.method === "POST" &&
     url.pathname === "/api/titles/movie-1/releases/rel-1/grab"
       ? json(queued(), 202)
       : releasesAnswer(url, init),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search releases" }),
   );
   await screen.findByRole("list", { name: "Releases for Dune" });
 
@@ -720,7 +711,10 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
 });
 
 test("a dropped release that can be overridden says Replace anyway when the movie has a file", async () => {
-  await openSheet(downloadedMovie(), releasesAnswer);
+  await open(downloadedMovie(), releasesAnswer);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search releases" }),
+  );
   await screen.findByRole("list", { name: "Releases for Dune" });
   fireEvent.click(
     screen.getByRole("button", { name: "Show 3 dropped releases" }),
@@ -757,8 +751,11 @@ test("a downloaded episode's grab names the episode and replaces", async () => {
 });
 
 test("a missing movie still says Pick and does not ask to replace", async () => {
-  const { writes } = await openSheet(dune(), (url, init) =>
+  const { writes } = await open(dune(), (url, init) =>
     init.method === "POST" ? json(queued(), 202) : releasesAnswer(url, init),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search releases" }),
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),

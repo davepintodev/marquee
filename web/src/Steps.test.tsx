@@ -283,7 +283,7 @@ test("arrow keys in a text field or the real release list move its cursor and th
   const page = screen.getByRole("main");
   const field = document.createElement("textarea");
   page.append(field);
-  fireEvent.click(screen.getByRole("button", { name: "Releases" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
   const control = await waitFor(() => {
     const c = document.querySelector<HTMLElement>(".rl button");
     if (!c) throw new Error("the release list is not open yet");
@@ -296,7 +296,6 @@ test("arrow keys in a text field or the real release list move its cursor and th
   press("ArrowRight", field);
   expect(window.location.hash).toBe("#/title/movie-1");
 
-  fireEvent.keyDown(document.body, { key: "Escape" });
   press("ArrowRight", page);
   await heading("Blade Runner Series");
 });

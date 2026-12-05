@@ -41,12 +41,9 @@ const open = async (
   title: Title,
   extra?: Parameters<typeof titleApi>[1],
   about: TitleAbout | null = aboutOf(),
-  sheet = true,
 ) => {
   const world = setupApp(titleApi(title, extra, about), `#/title/${title.id}`);
   await screen.findByRole("heading", { name: title.title, level: 1 });
-  if (sheet && title.inLibrary && title.kind === "series")
-    fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   return world;
 };
 
@@ -521,17 +518,10 @@ test("an open episode survives the title being refreshed from under it", async (
   ).toBe("true");
 });
 
-test("a movie has a Releases button that opens its releases in a sheet, and no seasons", async () => {
+test("a movie has releases and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Episodes" })).toBeNull();
-  const button = screen.getByRole("button", { name: "Releases" });
-
-  fireEvent.click(button);
-
-  const sheet = screen.getByRole("dialog", { name: "Releases" });
-  expect(within(sheet).getByText("Dune")).toBeTruthy();
-  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
 });
 
@@ -617,10 +607,6 @@ test("Esc pressed while an episode row is folding does not leave the page, and n
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(window.location.hash).toBe("#/title/series-2");
   await waitFor(() => expect(row.getAttribute("aria-expanded")).toBe("false"));
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/series-2");
 
   fireEvent.keyDown(document.body, { key: "Escape" });
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
@@ -725,9 +711,9 @@ test("a failure in History is a reason in bold, a dot and no pill, and a retryab
   ]);
 });
 
-test("opening a movie keeps focus on Back instead of jumping to Releases", async () => {
+test("opening a movie keeps focus on Back instead of jumping to Search releases", async () => {
   await open(dune());
-  expect(screen.getByRole("button", { name: "Releases" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: "Back" }),
   );
@@ -1085,43 +1071,19 @@ test("a movie not in the library has the Trailer button too, and nothing from Yo
   expect(screen.getByRole("dialog", { name: "Trailer: Dune" })).toBeTruthy();
 });
 
-test("a movie not in the library looks for releases only once its sheet is opened, and Esc closes the sheet before the page", async () => {
+test("a movie not in the library has a Releases section that asks AIOStreams only after one Search releases click", async () => {
   const { calls } = await open(unadded(dune()), undefined, aboutOf());
-  const button = await screen.findByRole("button", { name: "Releases" });
+  const search = await screen.findByRole("button", { name: "Search releases" });
   const asked = () => calls.filter((u) => /releases/.test(u.pathname)).length;
+  expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
+  expect(search.closest(".ts-body")).toBeTruthy();
   expect(asked()).toBe(0);
 
-  fireEvent.click(button);
-  expect(screen.getByRole("dialog", { name: "Releases" })).toBeTruthy();
+  fireEvent.click(search);
   await waitFor(() => expect(asked()).toBe(1));
-  expect(screen.queryByRole("button", { name: "Search releases" })).toBeNull();
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-  expect(document.activeElement).toBe(button);
-  expect(document.querySelector(".ts[inert]")).toBeNull();
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 });
 
-test("the sheet closes with its button and with a click beside it, and holds the page inert while open", async () => {
-  await open(dune());
-  const button = screen.getByRole("button", { name: "Releases" });
-
-  fireEvent.click(button);
-  expect(document.querySelector(".ts[inert]")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close releases" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-
-  fireEvent.click(button);
-  fireEvent.click(document.querySelector(".ts-sheet")!);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-});
-
-test("a series not in the library has the Trailer button and a line about episodes, and no Episodes sheet", async () => {
+test("a series not in the library has the Trailer button and a line about episodes, and no Episodes section", async () => {
   await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
   fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
   expect(frame()!.getAttribute("src")).toContain(
@@ -1130,7 +1092,7 @@ test("a series not in the library has the Trailer button and a line about episod
   expect(
     screen.getByText("Seasons and episodes show up once the series is added."),
   ).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Episodes" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
 });
 
 test("a title not in the library without a trailer has neither the button nor the player", async () => {

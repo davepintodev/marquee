@@ -37,8 +37,6 @@ const open = async (title: Title, files: SubtitleFile[] | Response) => {
     `#/title/${title.id}`,
   );
   await screen.findByRole("heading", { name: title.title, level: 1 });
-  if (title.kind === "series")
-    fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   return world;
 };
 const episodeList = () =>

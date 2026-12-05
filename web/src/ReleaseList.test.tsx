@@ -45,7 +45,9 @@ async function openMovie(
     `#/title/${movie.id}`,
   );
   await screen.findByRole("heading", { name: movie.title, level: 1 });
-  fireEvent.click(await screen.findByRole("button", { name: "Releases" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search releases" }),
+  );
   return world;
 }
 
@@ -55,7 +57,7 @@ const namesOf = (list: HTMLElement) =>
     .getAllByRole("listitem")
     .map((r) => r.querySelector(".rt-file")!.firstChild!.textContent);
 
-test("a movie waits for its Releases button before asking AIOStreams, and opening the sheet asks once and adds nothing", async () => {
+test("a movie waits for a click before asking AIOStreams, and the click asks once and adds nothing", async () => {
   const { calls, writes } = setupApp(
     titleApi(dune(), serve(rels), aboutOf()),
     "#/title/movie-1",
@@ -63,7 +65,7 @@ test("a movie waits for its Releases button before asking AIOStreams, and openin
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
-  fireEvent.click(screen.getByRole("button", { name: "Releases" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
   await table();
 
   expect(
@@ -619,7 +621,6 @@ test("a series lists the releases of the episode that was opened, asks for that 
     "#/title/series-2",
   );
   await screen.findByRole("heading", { name: "House", level: 1 });
-  fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);
@@ -672,7 +673,6 @@ test("leaving an episode closes its list, and a late answer for it never lands i
     "#/title/series-2",
   );
   await screen.findByRole("heading", { name: "House", level: 1 });
-  fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   fireEvent.click(screen.getByRole("button", { name: /S04E02 Big Baby/ }));
   await waitFor(() => expect(lateE02).toBeDefined());
 
@@ -695,7 +695,6 @@ test("leaving an episode closes its list, and a late answer for it never lands i
 test("closing an episode collapses it in place and a second click opens it again", async () => {
   setupApp(titleApi(house(), serve(rels), aboutOf()), "#/title/series-2");
   await screen.findByRole("heading", { name: "House", level: 1 });
-  fireEvent.click(await screen.findByRole("button", { name: "Episodes" }));
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);
