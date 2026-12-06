@@ -58,7 +58,7 @@ import {
 import { useProfiles } from "./useProfiles";
 import { useNotInterested } from "./useNotInterested";
 import { useTitleScreen } from "./useTitleScreen";
-import { Workflow } from "./Workflow";
+import { EpisodeFlow, EpisodeTrack, Workflow } from "./Workflow";
 import type { ToastRaise } from "./Toast";
 import { WrongFile } from "./WrongFile";
 import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
@@ -652,6 +652,15 @@ export function TitleScreen({
                             api.setEpisodeMonitored(t.id, e.id, !e.monitored),
                           )
                         }
+                        track={<EpisodeTrack api={api} title={t} episode={e} />}
+                        flow={
+                          <EpisodeFlow
+                            api={api}
+                            title={t}
+                            episode={e}
+                            season={chosen}
+                          />
+                        }
                         wrong={
                           e.state === "downloaded" && (
                             <WrongFile
@@ -760,6 +769,8 @@ function EpisodeRow({
   onToggle,
   onAuto,
   onMonitor,
+  track,
+  flow,
   wrong,
   children,
 }: {
@@ -774,6 +785,8 @@ function EpisodeRow({
   onToggle: () => void;
   onAuto: () => void;
   onMonitor: () => void;
+  track?: React.ReactNode;
+  flow?: React.ReactNode;
   wrong: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -840,6 +853,7 @@ function EpisodeRow({
               {dateOf(e.airDate)}
               {wait && ` · ${wait.charAt(0).toLowerCase()}${wait.slice(1)}`}
             </small>
+            {track}
           </span>
           <span className="ts-ep-end">
             {sub && <SubBadge file={sub} />}
@@ -877,6 +891,7 @@ function EpisodeRow({
         <div className="ts-ep-wrap" data-closing={closing} id={panel}>
           <div className="ts-ep-panel">
             <div className="ts-ep-panel-in">
+              {flow}
               {sub && <SubtitleNote file={sub} />}
               {wrong && <div className="ts-ep-wrong">{wrong}</div>}
               {children}

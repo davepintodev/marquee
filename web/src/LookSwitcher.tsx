@@ -1,15 +1,37 @@
 import { useEffect, useState } from "react";
+import { DEFAULT_LAYOUT, DEFAULT_SERIES } from "./look";
 import "./look-switcher.css";
 
 interface Row {
-  attr: "flow";
+  attr: "flow" | "layout" | "series";
   label: string;
   fallback: string;
   options: { id: string; name: string }[];
 }
 
-// "live" sets no attribute, so the page shows the title's real state.
+// The fallback sets no attribute, so the page shows what a normal build shows.
 const rows: Row[] = [
+  {
+    attr: "layout",
+    label: "Layout",
+    fallback: DEFAULT_LAYOUT,
+    options: [
+      { id: "timeline", name: "A timeline" },
+      { id: "card", name: "B card" },
+      { id: "tiles", name: "C tiles" },
+      { id: "inline", name: "D inline" },
+    ],
+  },
+  {
+    attr: "series",
+    label: "Series",
+    fallback: DEFAULT_SERIES,
+    options: [
+      { id: "above", name: "1 above" },
+      { id: "rows", name: "2 in rows" },
+      { id: "summary", name: "3 summary" },
+    ],
+  },
   {
     attr: "flow",
     label: "State",

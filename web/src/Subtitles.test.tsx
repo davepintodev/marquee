@@ -113,7 +113,7 @@ test("a movie's file shows its subtitle state in the library step, with the reas
     { state: "flagged", reason: "No Spanish subtitles matched." },
   ]);
   const facts = await waitFor(() => {
-    const el = document.querySelector<HTMLElement>(".wkf-file .wkf-sub");
+    const el = document.querySelector<HTMLElement>(".wkf-facts .wkf-sub");
     expect(el).toBeTruthy();
     return el!;
   });

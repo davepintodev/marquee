@@ -783,8 +783,12 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
     Format: "TrueHDAVC",
     Size: "9 GB",
     Imported: "3 h ago",
-    Release: "Dune.2021.1080p.BluRay.TrueHD.x264-GRP",
   });
+  expect(
+    screen.getByText("Dune.2021.1080p.BluRay.TrueHD.x264-GRP", {
+      selector: ".wkf-sum",
+    }),
+  ).toBeTruthy();
   expect(screen.queryByText(/choose the file yourself/)).toBeNull();
   expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
