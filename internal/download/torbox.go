@@ -138,6 +138,9 @@ func (t *TorBox) cache(ctx context.Context, req Request, id int) (torbox.Torrent
 	}
 	var best float64
 	for {
+		// Progress dates from the ask, not the answer: an answer read late
+		// must not push the stall past a clock that moved meanwhile.
+		asked := t.o.Now()
 		tor, err := t.o.Client.GetTorrent(ctx, id)
 		switch {
 		case ctx.Err() != nil:
@@ -151,7 +154,7 @@ func (t *TorBox) cache(ctx context.Context, req Request, id int) (torbox.Torrent
 				return tor, nil
 			}
 			if tor.Progress > best || tor.DownloadSpeed > 0 {
-				progressAt = t.o.Now()
+				progressAt = asked
 			}
 			best = max(best, tor.Progress)
 			if rerr := t.report(ctx, req, int(best*100), id, 0); rerr != nil {

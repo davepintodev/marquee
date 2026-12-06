@@ -255,7 +255,8 @@ func TestAStalledTorrentIsDeletedBlocklistedAndTheNextCandidateTried(t *testing.
 	r.waitCaching(30)
 	r.tb.Stall(id)
 	r.advance(29 * time.Minute)
-	time.Sleep(100 * time.Millisecond)
+	seen := r.tb.Hits("/torrents/mylist")
+	waitFor(t, "two polls after the jump", 10*time.Second, func() bool { return r.tb.Hits("/torrents/mylist") >= seen+2 })
 	if d := r.downloads(); len(d) != 1 {
 		t.Fatalf("29 minutes without progress must not fail it: %v", d)
 	}
