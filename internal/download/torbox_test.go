@@ -429,3 +429,45 @@ func TestATransientTorBoxOutageWhileCachingDoesNotFailTheDownload(t *testing.T) 
 		t.Fatal(out.err)
 	}
 }
+
+// heldClient holds one GetTorrent answer, once armed, after TorBox gave it
+// and before the downloader reads it.
+type heldClient struct {
+	download.TorBoxClient
+	armed         atomic.Bool
+	held, release chan struct{}
+}
+
+func (h *heldClient) GetTorrent(ctx context.Context, id int) (torbox.Torrent, error) {
+	tor, err := h.TorBoxClient.GetTorrent(ctx, id)
+	if h.armed.CompareAndSwap(true, false) {
+		close(h.held)
+		<-h.release
+	}
+	return tor, err
+}
+
+func TestProgressCountsFromWhenTorBoxWasAskedNotWhenTheAnswerWasRead(t *testing.T) {
+	var held *heldClient
+	r := newRig(t, func(o *download.TorBoxOptions) {
+		held = &heldClient{TorBoxClient: o.Client, held: make(chan struct{}), release: make(chan struct{})}
+		o.Client = held
+	})
+	c := &caching{}
+	done := r.start(context.Background(), download.Request{InfoHash: tbHash, OnCaching: c.on})
+	waitFor(t, "the torrent", func() bool { id, _ := c.ids(); return id != 0 })
+	id, _ := c.ids()
+	r.fake.Step(id, 0.2, 500)
+	waitFor(t, "20 percent", func() bool { return slices.Contains(c.seen(), 20) })
+	held.armed.Store(true)
+	<-held.held
+	r.fake.Stall(id)
+	r.clock.Advance(29 * time.Minute)
+	close(held.release)
+	r.clock.Advance(2 * time.Minute)
+
+	f, ok := download.AsFailure(finish(t, done).err)
+	if !ok || f.Reason != download.ReasonStalled {
+		t.Fatalf("an answer read after a clock jump moved the stall forward: got %+v", f)
+	}
+}
