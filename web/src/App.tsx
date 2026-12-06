@@ -111,10 +111,13 @@ export function App({
   const [attention, setAttention] = useState(false);
   // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
   const [torbox, setTorbox] = useState(false);
-  const enter = useCallback((seed = "") => {
-    setQuery(seed);
-    pushTo({ name: "grid" }, "grid");
-  }, []);
+  const enter = useCallback(
+    (seed = "") => {
+      setQuery(seed);
+      pushTo({ name: base }, "grid");
+    },
+    [base],
+  );
   const leave = useCallback(() => leaveTo({ name: "wall" }, "grid"), []);
   // A rescan can adopt titles the wall has not seen; refetching in place keeps the posters on screen meanwhile.
   const refreshWall = useCallback(() => {

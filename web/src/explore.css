@@ -4,6 +4,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--space-6) * 1.5);
   padding-top: var(--space-4);
+  transition: opacity 0.55s var(--ease-out) 450ms;
 }
 
 .shelf {

@@ -5,5 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: { proxy: { "/api": "http://localhost:8080" } },
   // e2e/ is the Playwright smoke run, started by `make smoke`.
-  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+  test: {
+    exclude: [...configDefaults.exclude, "e2e/**"],
+    css: { include: [/\.css\?raw$/] },
+  },
 });
