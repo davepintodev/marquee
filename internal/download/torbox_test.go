@@ -430,8 +430,6 @@ func TestATransientTorBoxOutageWhileCachingDoesNotFailTheDownload(t *testing.T) 
 	}
 }
 
-// heldClient holds one GetTorrent answer, once armed, after TorBox gave it
-// and before the downloader reads it.
 type heldClient struct {
 	download.TorBoxClient
 	armed         atomic.Bool
