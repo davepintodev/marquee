@@ -19,7 +19,8 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 }
 
-.look-sw-dev {
+.look-sw .look-sw-dev {
+  height: auto;
   padding: 3px 5px;
   border-radius: 4px;
   background: #ffb547;
@@ -73,4 +74,12 @@
 .look-sw button:focus-visible {
   outline: 2px solid #ffb547;
   outline-offset: 1px;
+}
+
+.look-sw .look-sw-dev:hover {
+  background: #ffc670;
+}
+
+.look-sw-rows[hidden] {
+  display: none;
 }

@@ -100,12 +100,19 @@ function SwitchRow({ row }: { row: Row }) {
 }
 
 export default function LookSwitcher() {
+  const [open, setOpen] = useState(true);
   return (
     <div className="look-sw">
-      <span className="look-sw-dev" aria-hidden="true">
+      <button
+        type="button"
+        className="look-sw-dev"
+        aria-expanded={open}
+        aria-label={open ? "Hide the look switcher" : "Show the look switcher"}
+        onClick={() => setOpen(!open)}
+      >
         dev
-      </span>
-      <div className="look-sw-rows">
+      </button>
+      <div className="look-sw-rows" hidden={!open}>
         {rows.map((r) => (
           <SwitchRow key={r.attr} row={r} />
         ))}
