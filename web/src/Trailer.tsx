@@ -37,12 +37,13 @@ export function TrailerModal({
   useEscape(true, onClose);
   useEffect(() => {
     const el = page.current;
+    const back = opener.current;
     el?.setAttribute("inert", "");
     close.current?.focus();
     return () => {
       el?.removeAttribute("inert");
       // An inert page cannot take focus, so it goes back only once the page is live again.
-      opener.current?.focus({ preventScroll: true });
+      back?.focus({ preventScroll: true });
     };
   }, [page, opener]);
   return createPortal(

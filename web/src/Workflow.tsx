@@ -18,9 +18,7 @@ import {
   type StepKey,
   type StepStatus,
 } from "./flow";
-import { sampleFlow } from "./flowSample";
 import { IconCheck, IconChevron, IconList } from "./icons";
-import { useFlowForce } from "./look";
 import { subtitleLabel, SubtitleNote } from "./Subtitles";
 import { ago, bytesOf, inHours, tagWord } from "./words";
 import "./workflow.css";
@@ -64,17 +62,9 @@ function useInput(
   base: FlowInput | null,
   episode?: string,
 ): FlowInput | null {
-  const forced = useFlowForce();
-  let input = base;
-  if (import.meta.env.VITE_LOOK_SWITCHER === "1" && forced)
-    input = sampleFlow(
-      base ?? { state: "wanted", monitored: true, history: [] },
-      forced,
-      t.title,
-    );
-  const download = useDownload(api, input, t.id, episode);
-  if (!input) return null;
-  return input.download ? input : { ...input, download };
+  const download = useDownload(api, base, t.id, episode);
+  if (!base) return null;
+  return base.download ? base : { ...base, download };
 }
 
 const WORD: Record<StepStatus, string> = {
