@@ -207,38 +207,10 @@
   }
 }
 
-.ts-facts .ts-facts-rel,
-.ts-rel-line .ul-link {
-  font-size: inherit;
-  color: color-mix(in srgb, var(--fg) 80%, var(--mute));
-}
-
-.ts-facts .ts-facts-rel:hover,
-.ts-facts .ts-facts-rel:focus-visible,
-.ts-rel-line .ul-link:hover,
-.ts-rel-line .ul-link:focus-visible {
-  color: var(--fg);
-}
-
-.ts-facts .ts-facts-rel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ts-facts-rel svg {
-  width: 14px;
-  height: 14px;
-}
-
 .ts-rel h2 {
   scroll-margin-top: 88px;
 }
 
 .ts-rel h2:focus {
   outline: none;
-}
-
-.ts-rel-line {
-  color: var(--mute);
 }

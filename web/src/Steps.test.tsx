@@ -283,7 +283,11 @@ test("arrow keys in a text field or the real release list move its cursor and th
   const page = screen.getByRole("main");
   const field = document.createElement("textarea");
   page.append(field);
-  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  );
   const control = await waitFor(() => {
     const c = document.querySelector<HTMLElement>(".rl button");
     if (!c) throw new Error("the release list is not open yet");

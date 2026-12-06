@@ -46,7 +46,9 @@ async function openMovie(
   );
   await screen.findByRole("heading", { name: movie.title, level: 1 });
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   );
   return world;
 }
@@ -65,7 +67,11 @@ test("a movie waits for a click before asking AIOStreams, and the click asks onc
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
-  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  );
   await table();
 
   expect(
@@ -768,7 +774,9 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
   );
   const disk = await screen.findByRole("group", { name: "File on disk" });
 
-  expect(within(disk).getByText("On disk")).toBeTruthy();
+  expect(
+    screen.getByText("In the library", { selector: ".wkf-head" }),
+  ).toBeTruthy();
   expect(within(disk).getByText("Dune (2021) [Bluray-1080p].mkv")).toBeTruthy();
   expect(fileFacts()).toEqual({
     Quality: "1080p BluRay",
@@ -782,15 +790,19 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
   fireEvent.click(
-    within(disk).getByRole("button", { name: "Search releases" }),
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   );
   const list = await table();
   expect(
     within(list).getAllByRole("button", { name: /^Replace file / }).length,
   ).toBeGreaterThan(0);
-  const still = screen.getByRole("group", { name: "File on disk" });
+  expect(screen.getByRole("group", { name: "File on disk" })).toBeTruthy();
   expect(
-    within(still).queryByRole("button", { name: "Search releases" }),
+    screen.queryByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   ).toBeNull();
 });
 
@@ -821,10 +833,14 @@ test("subfit's status for the movie's file shows beside the file", async () => {
   await waitFor(() => expect(fileFacts().Subtitles).toBe("Synced"));
 });
 
-test("a movie with no file offers Search releases and no file panel", async () => {
+test("a movie with no file offers to choose a release and has no file panel", async () => {
   setupApp(titleApi(dune(), serve(rels), aboutOf()), "#/title/movie-1");
   await screen.findByRole("heading", { name: "Dune", level: 1 });
 
-  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  ).toBeTruthy();
   expect(screen.queryByRole("group", { name: "File on disk" })).toBeNull();
 });

@@ -1332,30 +1332,6 @@
   padding-top: calc(var(--space-6) + 56px);
 }
 
-.ts-wait {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.ts-wait > i {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--st, var(--mute));
-}
-
-.ts-wait[data-state="searching"] > i {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ts-wait[data-state="searching"] > i {
-    animation: none;
-  }
-}
-
 .sub {
   --sub: var(--mute);
   display: inline-flex;

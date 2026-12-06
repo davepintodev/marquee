@@ -108,16 +108,17 @@ test("opening an episode shows subfit's reason in words, for a screen that canno
   ).toBeTruthy();
 });
 
-test("a movie's file shows its state beside the facts, with the reason spelled out", async () => {
+test("a movie's file shows its subtitle state in the library step, with the reason spelled out", async () => {
   await open(dune({ badge: { state: "downloaded", label: "Downloaded" } }), [
     { state: "flagged", reason: "No Spanish subtitles matched." },
   ]);
   const facts = await waitFor(() => {
-    const el = document.querySelector<HTMLElement>(".ts-facts .sub");
+    const el = document.querySelector<HTMLElement>(".wkf-file .wkf-sub");
     expect(el).toBeTruthy();
     return el!;
   });
-  expect(facts.textContent).toBe("SubsFlagged");
+  expect(facts.textContent).toBe("Flagged");
+  expect(document.querySelector(".ts-facts .sub")).toBeNull();
   expect(
     screen.getByText("Subtitles flagged: No Spanish subtitles matched."),
   ).toBeTruthy();

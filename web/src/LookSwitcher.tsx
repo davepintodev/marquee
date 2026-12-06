@@ -2,21 +2,27 @@ import { useEffect, useState } from "react";
 import "./look-switcher.css";
 
 interface Row {
-  attr: "releases";
+  attr: "flow";
   label: string;
   fallback: string;
   options: { id: string; name: string }[];
 }
 
+// "live" sets no attribute, so the page shows the title's real state.
 const rows: Row[] = [
   {
-    attr: "releases",
-    label: "Releases",
-    fallback: "C",
+    attr: "flow",
+    label: "State",
+    fallback: "live",
     options: [
-      { id: "A", name: "In More" },
-      { id: "B", name: "Quiet line" },
-      { id: "C", name: "In facts" },
+      { id: "live", name: "live" },
+      { id: "searching", name: "searching" },
+      { id: "chosen", name: "chosen" },
+      { id: "caching", name: "caching" },
+      { id: "downloading", name: "downloading" },
+      { id: "done", name: "done" },
+      { id: "not_found", name: "nothing found" },
+      { id: "dry_run", name: "dry run" },
     ],
   },
 ];
@@ -37,7 +43,9 @@ function SwitchRow({ row }: { row: Row }) {
   const [pick, setPick] = useState(() => saved(row));
 
   useEffect(() => {
-    document.documentElement.dataset[row.attr] = pick;
+    if (pick === row.fallback)
+      delete document.documentElement.dataset[row.attr];
+    else document.documentElement.dataset[row.attr] = pick;
     try {
       localStorage.setItem(keyOf(row), pick);
     } catch {
@@ -60,15 +68,11 @@ function SwitchRow({ row }: { row: Row }) {
           key={o.id}
           type="button"
           aria-pressed={pick === o.id}
-          aria-label={`${o.id} ${o.name}`}
           onClick={() => setPick(o.id)}
         >
-          {o.id}
+          {o.name}
         </button>
       ))}
-      <span className="look-sw-name" aria-live="polite">
-        {row.options.find((o) => o.id === pick)?.name}
-      </span>
     </div>
   );
 }

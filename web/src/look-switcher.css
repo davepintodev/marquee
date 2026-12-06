@@ -7,6 +7,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  max-width: calc(100vw - 24px);
   padding: 4px 6px 4px 4px;
   border: 1px dashed #ffb547;
   border-radius: 8px;
@@ -36,6 +37,7 @@
 
 .look-sw-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
@@ -47,9 +49,8 @@
 }
 
 .look-sw button {
-  width: 28px;
   height: 28px;
-  padding: 0;
+  padding: 0 7px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -72,10 +73,4 @@
 .look-sw button:focus-visible {
   outline: 2px solid #ffb547;
   outline-offset: 1px;
-}
-
-.look-sw-name {
-  min-width: 7ch;
-  margin-left: 6px;
-  color: #ffb547;
 }

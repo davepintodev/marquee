@@ -356,7 +356,9 @@ test("an episode and the title can be un-monitored, and the page shows the answe
       body: { monitored: false },
     },
   ]);
-  expect(screen.getByText("Not monitored", { selector: ".tag" })).toBeTruthy();
+  expect(
+    screen.getByText("Not monitored", { selector: ".wkf-head" }),
+  ).toBeTruthy();
 });
 
 test("Search automatically on an episode and Search now on the title skip the backoff", async () => {
@@ -379,7 +381,15 @@ test("Search automatically on an episode and Search now on the title skip the ba
   ]);
 });
 
-test("a wanted movie says when it is searched next beside its facts, and the one Search now button starts a search the page follows", async () => {
+const flow = () => screen.getByRole("region", { name: /^Progress of / });
+const step = (name: string) =>
+  within(flow())
+    .getAllByRole("listitem")
+    .find((li) =>
+      li.querySelector(".wkf-label")!.textContent!.startsWith(name),
+    )!;
+
+test("a wanted movie's workflow says when it searches next, the facts line keeps only year and kind, and Search now starts a search the page follows", async () => {
   const wanted = dune({
     badge: { state: "wanted", label: "Wanted" },
     nextSearchAt: "2026-11-18T14:00:00Z",
@@ -395,33 +405,32 @@ test("a wanted movie says when it is searched next beside its facts, and the one
         })
       : undefined,
   );
-  const line = screen.getByText("Next search in 2h").closest(".ts-wait")!;
-  expect(line.getAttribute("data-state")).toBe("wanted");
-  expect(line.closest(".ts-facts")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Search now" })).toHaveLength(1);
+  expect(document.querySelector(".ts-facts")!.textContent).toBe("2021 · Movie");
   expect(
-    screen.queryByRole("button", { name: "Search automatically" }),
-  ).toBeNull();
+    within(flow()).getByText("Next search in 2h", { selector: ".wkf-head" }),
+  ).toBeTruthy();
+  expect(step("Search").getAttribute("aria-current")).toBe("step");
+  expect(step("Search").getAttribute("data-status")).toBe("now");
+  const search = screen.getByRole("button", { name: "Search now" });
+  expect(search.getAttribute("aria-disabled")).toBe("false");
+  expect(screen.getAllByRole("button", { name: "Search now" })).toHaveLength(1);
 
-  fireEvent.click(screen.getByRole("button", { name: "Search now" }));
+  fireEvent.click(search);
   expect(await screen.findByText("Searching for “Dune” now.")).toBeTruthy();
-  await screen.findByText("Searching now");
+  await within(flow()).findByText("Searching AIOStreams", {
+    selector: ".wkf-head",
+  });
+  expect(step("Search").getAttribute("data-status")).toBe("live");
   expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
     "POST /api/titles/movie-1/search",
   ]);
-  expect(
-    screen
-      .getByText("Searching now")
-      .closest(".ts-wait")!
-      .getAttribute("data-state"),
-  ).toBe("searching");
   const button = screen.getByRole("button", { name: "Search now" });
   expect(button.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button);
   expect(writes).toHaveLength(1);
 });
 
-test("a series says Nothing found only when every waiting episode found nothing, and Searching while any episode is", async () => {
+test("a series' workflow follows the episode marquee is working on, else the next one it still wants", async () => {
   const base = house();
   const eps = (states: string[]) => [
     {
@@ -433,11 +442,30 @@ test("a series says Nothing found only when every waiting episode found nothing,
       ),
     },
   ];
-  await open(house({ seasons: eps(["wanted", "not_found"]) }));
-  expect(screen.getByText("Next search in 6h")).toBeTruthy();
+  await open(house());
+  expect(flow().getAttribute("aria-label")).toBe(
+    "Progress of S04E03 You Don't Want to Know",
+  );
+  expect(step("Download").getAttribute("data-status")).toBe("live");
   cleanup();
-  await open(house({ seasons: eps(["searching", "not_found"]) }));
-  expect(screen.getByText("Searching now")).toBeTruthy();
+
+  await open(
+    house({
+      seasons: eps(["downloaded", "not_found", "downloaded", "downloaded"]),
+    }),
+  );
+  expect(flow().getAttribute("aria-label")).toBe("Progress of S04E02 Big Baby");
+  expect(
+    within(flow()).getByText("Nothing found · next try in 6h", {
+      selector: ".wkf-head",
+    }),
+  ).toBeTruthy();
+  expect(step("Search").getAttribute("data-status")).toBe("failed");
+  cleanup();
+
+  await open(house({ seasons: eps(["downloaded", "searching"]) }));
+  expect(flow().getAttribute("aria-label")).toBe("Progress of S04E02 Big Baby");
+  expect(step("Search").getAttribute("data-status")).toBe("live");
 });
 
 test("the episode that is downloading cannot be searched, and an unaired one has no search at all", async () => {
@@ -518,10 +546,14 @@ test("an open episode survives the title being refreshed from under it", async (
   ).toBe("true");
 });
 
-test("a movie has releases, shown on Search releases, and no seasons", async () => {
+test("a movie has releases, shown on Choose a release yourself, and no seasons", async () => {
   await open(dune(), undefined, aboutOf());
   expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  );
   expect(screen.getByRole("heading", { name: "Releases" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
   expect(screen.getByText("2021 · Movie")).toBeTruthy();
@@ -667,8 +699,9 @@ test("History is one muted line with the progress and the next try, closed until
     screen.getByRole("img", { name: "2 of 5 aired episodes downloaded" })
       .textContent,
   ).toBe("2 of 5downloaded");
-  const wait = screen.getByText("Nothing found · next try in 6h");
-  expect(wait.closest(".ts-facts")).toBeTruthy();
+  expect(document.querySelector(".ts-facts")!.textContent).not.toMatch(
+    /Nothing found|next try|Next search/,
+  );
   expect(
     screen.getByRole("heading", { name: "History", level: 2 }).parentElement!
       .textContent,
@@ -713,9 +746,13 @@ test("a failure in History is a reason in bold, a dot and no pill, and a retryab
   ]);
 });
 
-test("opening a movie keeps focus on Back instead of jumping to Search releases", async () => {
+test("opening a movie keeps focus on Back instead of jumping to the release choice", async () => {
   await open(dune());
-  expect(screen.getByRole("button", { name: "Search releases" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  ).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: "Back" }),
   );
@@ -1081,7 +1118,7 @@ test("a movie not in the library shows its Releases section and asks AIOStreams 
   const search = await screen.findByRole("button", { name: "Search releases" });
   const asked = () => calls.filter((u) => /releases/.test(u.pathname)).length;
   expect(screen.queryByRole("heading", { name: "Releases" })).toBeNull();
-  expect(search.closest(".ts-facts")).toBeTruthy();
+  expect(search.closest(".ts-fold-panel")).toBeTruthy();
   expect(asked()).toBe(0);
 
   fireEvent.click(search);
@@ -1134,4 +1171,72 @@ test("More folds the library title's other actions, and Esc closes it and stays 
   expect(more.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(more);
   expect(window.location.hash).toBe("#/title/series-2");
+});
+
+test("a dry-run movie shows the release marquee would grab and that nothing was downloaded", async () => {
+  await open(
+    dune({
+      badge: { state: "wanted", label: "Wanted" },
+      history: [
+        {
+          id: "w1",
+          at: "2026-11-18T11:00:00Z",
+          kind: "would_grab",
+          titleId: "movie-1",
+          titleName: "Dune",
+          message:
+            "Would grab Dune.2021.2160p.WEB-DL (dry-run, nothing was downloaded).",
+          retryable: false,
+        },
+      ],
+    }),
+  );
+  expect(
+    within(flow()).getByText("Dry run · nothing downloaded", {
+      selector: ".wkf-head",
+    }),
+  ).toBeTruthy();
+  expect(within(flow()).getByText("Dune.2021.2160p.WEB-DL")).toBeTruthy();
+  expect(step("Download").getAttribute("data-status")).toBe("skipped");
+});
+
+test("a movie being downloaded names its release from the queue and shows its progress", async () => {
+  const { calls } = await open(
+    dune({
+      badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
+    }),
+    (url) =>
+      url.pathname === "/api/downloads"
+        ? json({
+            paused: false,
+            downloads: [
+              {
+                id: "d1",
+                titleId: "movie-1",
+                titleName: "Dune",
+                releaseName: "Dune.2021.1080p.BluRay-GRP",
+                state: "downloading",
+                percent: 40,
+                bytesDone: 4 * 1024 ** 3,
+                bytesTotal: 10 * 1024 ** 3,
+                stalled: false,
+                bytesPerSecond: 0,
+              },
+            ],
+          })
+        : undefined,
+  );
+  await within(flow()).findByText("Dune.2021.1080p.BluRay-GRP");
+  expect(
+    within(flow())
+      .getByRole("progressbar", { name: "Downloading" })
+      .getAttribute("aria-valuenow"),
+  ).toBe("40");
+  expect(within(flow()).getByText("4 GB of 10 GB")).toBeTruthy();
+  expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
+});
+
+test("a title not in the library has no workflow", async () => {
+  await open(unadded(dune()));
+  expect(screen.queryByRole("region", { name: /^Progress of / })).toBeNull();
 });

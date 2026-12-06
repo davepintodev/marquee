@@ -40,7 +40,7 @@ import {
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
 import { MonitorMark } from "./MonitorMark";
-import { ProgressLine, Wait } from "./Progress";
+import { ProgressLine } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
 import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
@@ -58,7 +58,7 @@ import {
 import { useProfiles } from "./useProfiles";
 import { useNotInterested } from "./useNotInterested";
 import { useTitleScreen } from "./useTitleScreen";
-import { useReleasesLook } from "./look";
+import { Workflow } from "./Workflow";
 import type { ToastRaise } from "./Toast";
 import { WrongFile } from "./WrongFile";
 import { stateLabel, titleRescanSummary, waitLine, waitOf } from "./words";
@@ -158,7 +158,6 @@ export function TitleScreen({
   const sentinel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const fold = useRef<number>(0);
-  const releasesLook = useReleasesLook();
   const [releasesFor, setReleasesFor] = useState<string | null>(null);
   const releasesHead = useRef<HTMLHeadingElement>(null);
   const jumpToReleases = useRef(false);
@@ -352,13 +351,12 @@ export function TitleScreen({
     else openRow(episode.id);
   };
 
-  const releasesShown =
-    releasesFor === t.id || lists.pick || movieHasFile || isSeries;
+  const releasesShown = releasesFor === t.id || lists.pick || isSeries;
   const showReleases = () => {
     jumpToReleases.current = true;
     setReleasesFor(t.id);
   };
-  const releasesInMore = !releasesShown && releasesLook === "A" && (
+  const releasesInMore = !releasesShown && !inLib && (
     <button
       key="releases"
       type="button"
@@ -416,25 +414,7 @@ export function TitleScreen({
           </span>
           <div className="ts-info">
             <h1 id="ts-h1">{t.title}</h1>
-            <p className="ts-facts">
-              {factsOf(t)}
-              {inLib && !monitored && (
-                <span className="tag">Not monitored</span>
-              )}
-              {inLib && <Wait title={t} />}
-              {movieSub && <SubBadge file={movieSub} />}
-              {!releasesShown && releasesLook === "C" && (
-                <button
-                  type="button"
-                  className="ul-link ts-facts-rel"
-                  onClick={showReleases}
-                >
-                  <IconSearch />
-                  Search releases
-                </button>
-              )}
-            </p>
-            {movieSub && <SubtitleNote file={movieSub} />}
+            <p className="ts-facts">{factsOf(t)}</p>
             <Ratings about={about} />
             {t.overview && <p className="ts-overview">{t.overview}</p>}
             {error && <Notice tone="error">{error}</Notice>}
@@ -452,7 +432,6 @@ export function TitleScreen({
                 </button>
                 {trailer}
                 <ActionFold>
-                  {releasesInMore}
                   <button
                     type="button"
                     className="ts-act ts-quiet ts-act-mon"
@@ -565,6 +544,38 @@ export function TitleScreen({
       )}
 
       <div className="ts-body">
+        {inLib && (
+          <Workflow
+            api={api}
+            title={t}
+            subtitle={movieSub}
+            choosing={releasesShown && !isSeries}
+            onChoose={(episode) => {
+              if (episode) {
+                openRow(episode);
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLElement>(`[data-ep="${episode}"]`)
+                    ?.scrollIntoView?.({
+                      behavior: reduced() ? "auto" : "smooth",
+                      block: "center",
+                    }),
+                );
+              } else showReleases();
+            }}
+            wrongFile={
+              movieHasFile && (
+                <WrongFile
+                  what={`“${t.title}”`}
+                  shared={[]}
+                  busy={busy === "wrong-movie"}
+                  onChoose={(reSearch) => wrongFile(undefined, reSearch)}
+                />
+              )
+            }
+          />
+        )}
+
         {isSeries && inLib && chosen && (
           <section className="ts-sec" aria-labelledby="ts-eps">
             <div className="ts-sec-head">
@@ -693,14 +704,6 @@ export function TitleScreen({
               <h2 id="ts-rel" ref={releasesHead} tabIndex={-1}>
                 Releases
               </h2>
-              {movieHasFile && (
-                <WrongFile
-                  what={`“${t.title}”`}
-                  shared={[]}
-                  busy={busy === "wrong-movie"}
-                  onChoose={(reSearch) => wrongFile(undefined, reSearch)}
-                />
-              )}
             </div>
             <ReleaseList
               key={lists.key}
@@ -709,23 +712,10 @@ export function TitleScreen({
               titleName={t.title}
               what={t.title}
               hasFile={movieHasFile}
-              file={movieHasFile ? t.file : undefined}
-              subtitle={movieSub}
               manual={releasesFor !== t.id && !lists.pick}
               onChanged={onChanged}
               onToast={onToast}
             />
-          </section>
-        )}
-
-        {!releasesShown && releasesLook === "B" && (
-          <section className="ts-sec">
-            <p className="ts-rel-line">
-              Want a particular file?{" "}
-              <button type="button" className="ul-link" onClick={showReleases}>
-                Search releases
-              </button>
-            </p>
           </section>
         )}
 
