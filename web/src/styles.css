@@ -1172,7 +1172,9 @@ a.btn-secondary {
 
 [data-screen="front"] .top,
 [data-screen="front"] .chips-row,
-[data-screen="front"] .kinds {
+[data-screen="front"] .kinds,
+[data-screen="front"] .sk-chips,
+[data-screen="front"] .explore {
   opacity: 0;
   transition-delay: 0s;
 }

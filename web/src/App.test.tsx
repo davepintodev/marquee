@@ -11,7 +11,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { colsOf, Library } from "./Library";
 import { createApi } from "./api/client";
-import type { Badge, TitleSummary, Wall } from "./api/types";
+import type { Badge, Explore, TitleSummary, Wall } from "./api/types";
+import stylesCss from "./styles.css?raw";
+import exploreCss from "./explore.css?raw";
 
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 const BASE = "http://marquee.test";
@@ -1077,3 +1079,74 @@ test("search shows skeleton placeholders while results are loading", async () =>
   await screen.findByRole("list", { name: /results/i });
   expect(resultsStage.querySelectorAll(".sk")).toHaveLength(0);
 });
+
+const explored: Explore = {
+  shelves: [
+    {
+      id: "because",
+      label: "More like your library",
+      reason: "Close to what you keep",
+      items: [severance],
+    },
+  ],
+};
+
+// The front is told apart from the grid by these sheets alone, so the test reads them as the browser does.
+function useSheets() {
+  const style = document.createElement("style");
+  style.textContent = stylesCss + exploreCss;
+  document.head.append(style);
+  return () => style.remove();
+}
+
+const shown = (el: Element | null) => {
+  for (let n = el; n; n = n.parentElement) {
+    const s = getComputedStyle(n);
+    if (s.opacity === "0" || s.visibility === "hidden" || s.display === "none")
+      return false;
+  }
+  return true;
+};
+
+const serveExplore = (url: URL) =>
+  url.pathname === "/api/wall"
+    ? json(wall)
+    : url.pathname === "/api/explore"
+      ? json(explored)
+      : json({ error: "nope" }, 404);
+
+test.each([
+  ["Esc", () => fireEvent.keyDown(window, { key: "Escape" })],
+  ["browser Back", () => (window.location.hash = "#/")],
+])(
+  "the wall reached from Explore by %s shows none of Explore's shelves, and the invite brings them back",
+  async (_, out) => {
+    const drop = useSheets();
+    try {
+      setup(serveExplore, "#/explore");
+      const heading = await screen.findByRole("heading", {
+        name: "More like your library",
+      });
+      expect(shown(heading)).toBe(true);
+
+      out();
+      await waitFor(() =>
+        expect(
+          document.querySelector<HTMLElement>("[data-screen]")!.dataset.screen,
+        ).toBe("front"),
+      );
+
+      const explore = document.querySelector(".explore")!;
+      expect(shown(explore)).toBe(false);
+      expect(shown(heading)).toBe(false);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /what are we watching/i }),
+      );
+      await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+      expect(shown(document.querySelector(".explore"))).toBe(true);
+    } finally {
+      drop();
+    }
+  },
+);
