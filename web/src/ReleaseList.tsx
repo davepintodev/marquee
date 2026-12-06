@@ -1,17 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Api } from "./api/client";
-import type {
-  MovieFile,
-  Release,
-  Releases,
-  SubtitleFile,
-  TitleSummary,
-} from "./api/types";
+import type { Release, Releases, TitleSummary } from "./api/types";
 import { IconChevron } from "./icons";
 import { bytesOf, tagWord } from "./words";
 import "./release.css";
 import { Notice } from "./Notice";
-import { OnDisk } from "./OnDisk";
 import { ReleasesSkeleton } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
 
@@ -47,9 +40,6 @@ interface Props {
   episodeId?: string;
   what: string;
   hasFile?: boolean;
-  // The file already in the library, shown above the releases so a replacement can be weighed against it.
-  file?: MovieFile;
-  subtitle?: SubtitleFile;
   // Waits for a click before asking AIOStreams, which rate-limits.
   manual?: boolean;
   onChanged: (title: TitleSummary) => void;
@@ -63,8 +53,6 @@ export function ReleaseList({
   episodeId,
   what,
   hasFile,
-  file,
-  subtitle,
   manual,
   onChanged,
   onToast,
@@ -261,25 +249,7 @@ export function ReleaseList({
     </div>
   );
 
-  const onDisk = file && (
-    <OnDisk
-      file={file}
-      subtitle={subtitle}
-      onSearch={go ? undefined : () => setStarted(key)}
-    />
-  );
-  const withFile = (body: ReactNode) =>
-    onDisk ? (
-      <div className="rl-on-disk">
-        {onDisk}
-        {body}
-      </div>
-    ) : (
-      body
-    );
-
   if (!go) {
-    if (onDisk) return onDisk;
     return (
       <EmptyState
         fit="inline"
@@ -292,16 +262,16 @@ export function ReleaseList({
     );
   }
   if (load.status === "loading") {
-    return withFile(<ReleasesSkeleton say={`Asking AIOStreams for ${what}`} />);
+    return <ReleasesSkeleton say={`Asking AIOStreams for ${what}`} />;
   }
   if (load.status === "error") {
-    return withFile(
+    return (
       <ErrorState
         fit="inline"
         action={{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }}
       >
         {load.message}
-      </ErrorState>,
+      </ErrorState>
     );
   }
 
@@ -311,7 +281,7 @@ export function ReleaseList({
   const folded = inOrder && shown.length > FIRST + 1;
   const lead = folded && !folds.more ? shown.slice(0, FIRST) : shown;
   const later = folded ? shown.length - FIRST : 0;
-  return withFile(
+  return (
     <div className="rl rl-t">
       {candidates.length > 0 && (inOrder || resolutions.length > 1) && (
         <div className="rl-head">
@@ -417,6 +387,6 @@ export function ReleaseList({
           )}
         </div>
       )}
-    </div>,
+    </div>
   );
 }

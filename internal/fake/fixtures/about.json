@@ -66,7 +66,12 @@
    "movie-335984",
    "movie-13187",
    "movie-693134"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2026-11-12"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-13187": {
   "ratings": [
@@ -198,7 +203,12 @@
    "movie-157336",
    "movie-687163",
    "movie-13187"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2024-05-14"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-329865": {
   "ratings": [
@@ -262,7 +272,12 @@
    "movie-286217",
    "movie-687163",
    "movie-13187"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2017-02-14"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-335984": {
   "ratings": [
@@ -335,7 +350,12 @@
    "movie-157336",
    "movie-687163",
    "movie-13187"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2018-01-16"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-27205": {
   "ratings": [
@@ -381,7 +401,12 @@
    "movie-157336",
    "movie-335984",
    "movie-329865"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2010-12-07"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-157336": {
   "ratings": [
@@ -450,7 +475,12 @@
    "movie-687163",
    "movie-13187",
    "movie-693134"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2014-12-05"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-286217": {
   "ratings": [
@@ -519,7 +549,12 @@
    "movie-693134",
    "movie-13187",
    "movie-335984"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2016-01-12"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-438631": {
   "ratings": [
@@ -587,7 +622,12 @@
    "movie-329865",
    "movie-687163",
    "movie-13187"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2021-10-22"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-1408": {
   "ratings": [
@@ -665,7 +705,8 @@
    "series-226745",
    "series-213375",
    "movie-687163"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-226745": {
   "ratings": [
@@ -691,7 +732,8 @@
    "series-95396",
    "series-83867",
    "series-62560"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-213375": {
   "ratings": [
@@ -734,7 +776,8 @@
    "series-226745",
    "series-62560",
    "movie-687163"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-95396": {
   "ratings": [
@@ -813,7 +856,8 @@
    "series-226745",
    "series-213375",
    "movie-687163"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-83867": {
   "ratings": [
@@ -882,7 +926,8 @@
    "series-1408",
    "series-226745",
    "movie-687163"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-62560": {
   "ratings": [
@@ -950,7 +995,8 @@
    "series-226745",
    "series-213375",
    "movie-687163"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-1668": {
   "ratings": [
@@ -972,7 +1018,8 @@
    "series-1408",
    "series-226745",
    "series-95396"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-872585": {
   "ratings": [
@@ -1006,7 +1053,10 @@
    "movie-1064213",
    "movie-496243",
    "movie-244786"
-  ]
+  ],
+  "availability": {
+   "state": "cinemas"
+  }
  },
  "movie-1064213": {
   "ratings": [
@@ -1041,7 +1091,12 @@
    "movie-496243",
    "movie-545611",
    "movie-872585"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2026-10-21"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-545611": {
   "ratings": [
@@ -1076,7 +1131,12 @@
    "movie-496243",
    "movie-1233413",
    "movie-244786"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2022-06-14"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-496243": {
   "ratings": [
@@ -1111,7 +1171,12 @@
    "movie-545611",
    "movie-1064213",
    "movie-244786"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2020-02-18"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-244786": {
   "ratings": [
@@ -1145,7 +1210,11 @@
    "movie-872585",
    "movie-496243",
    "movie-1064213"
-  ]
+  ],
+  "availability": {
+   "state": "unreleased"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "movie-1233413": {
   "ratings": [
@@ -1179,7 +1248,12 @@
    "movie-545611",
    "movie-872585",
    "movie-496243"
-  ]
+  ],
+  "availability": {
+   "state": "streaming",
+   "since": "2026-11-04"
+  },
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-1396": {
   "ratings": [
@@ -1213,7 +1287,8 @@
    "series-60622",
    "series-62560",
    "series-95480"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-136315": {
   "ratings": [
@@ -1247,7 +1322,8 @@
    "series-126308",
    "series-95480",
    "series-1396"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-126308": {
   "ratings": [
@@ -1281,7 +1357,8 @@
    "series-83867",
    "series-95396",
    "series-136315"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-95480": {
   "ratings": [
@@ -1316,7 +1393,8 @@
    "series-62560",
    "series-1396",
    "series-60622"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-249042": {
   "ratings": [
@@ -1350,7 +1428,8 @@
    "series-1396",
    "series-60622",
    "series-95480"
-  ]
+  ],
+  "trailerKey": "dQw4w9WgXcQ"
  },
  "series-60622": {
   "ratings": [

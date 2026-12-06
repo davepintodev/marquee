@@ -1,0 +1,216 @@
+/* The title page's action row: one solid primary, then glyph-only actions (icon and words, never
+   a box), with everything else folded behind More. */
+
+.ts-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+}
+
+.ts-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ts-act > svg,
+.ts-act > .sk-dot {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.ts-act-primary {
+  margin-right: var(--space-3);
+}
+
+.ts-actions .btn-primary {
+  padding: 0 22px;
+  border-radius: 8px;
+}
+
+.ts-actions .add-split > .btn-primary:not(:last-child) {
+  border-radius: 8px 0 0 8px;
+}
+
+.ts-actions .add-split .add-toggle {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 0 8px 8px 0;
+}
+
+.ts-quiet {
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: color-mix(in srgb, var(--fg) 76%, var(--mute));
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.ts-quiet .ts-act-label {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: text-decoration-color var(--dur-fast) var(--ease-out);
+}
+
+.ts-quiet:hover:not([aria-disabled="true"]),
+.ts-quiet[aria-expanded="true"] {
+  color: var(--fg);
+}
+
+.ts-quiet:hover:not([aria-disabled="true"]) .ts-act-label {
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+.ts-quiet:active:not([aria-disabled="true"]) {
+  opacity: 0.65;
+}
+
+.ts-quiet[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.ts .ts-quiet:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}
+
+.ts-fold {
+  position: relative;
+}
+
+.ts-fold-toggle {
+  width: 44px;
+  padding: 0;
+}
+
+.ts-fold-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 6;
+  flex-direction: column;
+  width: max-content;
+  min-width: 232px;
+  max-width: calc(100vw - 2 * var(--edge));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: var(--shadow-soft);
+  transform-origin: top right;
+}
+
+.ts-fold[data-open] .ts-fold-panel {
+  display: flex;
+  animation: ts-fold-in 150ms var(--ease-out) both;
+}
+
+@keyframes ts-fold-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-fold[data-open] .ts-fold-panel {
+    animation: none;
+  }
+}
+
+.ts-fold-panel > .ts-act {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 500;
+}
+
+.ts-fold-panel > .pp {
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--fg) 76%, var(--mute));
+  font-size: var(--text-md);
+}
+
+.ts-fold-panel > .pp:hover {
+  color: var(--fg);
+}
+
+.ts-fold-panel > .pp:not(:first-child) {
+  margin-top: 7px;
+}
+
+.ts-fold-panel > .pp:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 8px;
+  left: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.ts-fold-panel .pp-select {
+  field-sizing: content;
+  max-width: 16ch;
+  color: var(--mute);
+  text-align: right;
+}
+
+.ts-fold-panel .pp .fold-chev {
+  right: 12px;
+}
+
+.ts-fold-panel .pp:focus-within {
+  outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  .ts-actions {
+    margin-top: var(--space-4);
+  }
+
+  .ts-act,
+  .ts-actions .add-split .add-toggle {
+    min-height: 44px;
+  }
+
+  .ts-act-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: var(--space-1);
+  }
+
+  .ts-actions .btn-primary {
+    padding: 0 16px;
+  }
+
+  .ts-actions .add-split > .btn-primary:first-child {
+    flex: 1 1 auto;
+  }
+}
+
+.ts-rel h2 {
+  scroll-margin-top: 88px;
+}
+
+.ts-rel h2:focus {
+  outline: none;
+}

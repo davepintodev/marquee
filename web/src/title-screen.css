@@ -205,30 +205,73 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ts-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, #000 68%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.ts-modal-box {
+  position: relative;
+  width: min(880px, 100%);
+}
+
+.ts-modal-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: #000;
+  box-shadow: var(--shadow-float);
+}
+
+.ts-modal-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.ts-modal-close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  color: var(--fg);
+}
+
+.ts-modal-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ts-steps {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.ts-steps .ib {
+  background: color-mix(in srgb, var(--bg) 52%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.ts-bar[data-solid="true"] .ts-steps .ib {
+  background: transparent;
+  backdrop-filter: none;
+}
+
 .ts-overview {
   margin-top: var(--space-3);
   max-width: 68ch;
   line-height: 1.55;
   color: color-mix(in srgb, var(--fg) 80%, var(--mute));
   text-wrap: pretty;
-}
-
-.ts-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.ts-actions .ib {
-  width: 48px;
-  height: 48px;
-}
-
-.ts-actions .btn-primary.with-icon {
-  padding-left: 18px;
-  padding-right: 22px;
 }
 
 .ts-sentinel {
@@ -243,7 +286,7 @@
 }
 
 .ts-sec {
-  margin-top: 48px;
+  margin-top: var(--space-6);
 }
 
 .ts-sec:first-child {
@@ -692,8 +735,15 @@
   .ts-rates,
   .ts-overview,
   .ts-actions,
+  .ts-factlist,
+  .ts-hint,
   .ts-info > .notice {
     grid-column: 1 / -1;
+  }
+
+  .ts-factlist {
+    margin-top: var(--space-4);
+    gap: var(--space-2) var(--space-5);
   }
 
   .ts-overview {
@@ -701,12 +751,6 @@
     -webkit-line-clamp: 5;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-
-  .ts-actions > .btn-secondary,
-  .ts-actions > .add-split,
-  .ts-actions > .btn-primary {
-    flex: 1 1 auto;
   }
 
   .ts-ep-main {
@@ -900,16 +944,35 @@
   margin-top: var(--space-2);
 }
 
-.ts-lone {
+.ts-hint {
+  margin-top: var(--space-3);
   color: var(--mute);
+  font-size: var(--text-sm);
 }
 
-.ts-cast {
+.ts-cast,
+.ts-sim {
   list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: var(--space-4) var(--space-5);
+  display: flex;
+  gap: var(--space-5);
+  margin: 0 calc(var(--edge) * -1);
+  padding: var(--space-1) var(--edge) var(--space-3);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--edge);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.ts-cast:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.ts-cast > li {
+  flex: 0 0 214px;
+  scroll-snap-align: start;
 }
 
 .ts-cast li {
@@ -971,44 +1034,13 @@
   overflow-wrap: anywhere;
 }
 
-.ts-more {
-  margin-top: var(--space-4);
-}
-
 .ts-sim {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-4);
+  gap: var(--space-4);
 }
 
-@media (max-width: 1120px) {
-  .ts-sim {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 900px) {
-  .ts-sim {
-    display: flex;
-    gap: var(--space-3);
-    margin-inline: calc(var(--edge) * -1);
-    padding: 0 var(--edge) var(--space-2);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--edge);
-    scrollbar-width: none;
-  }
-
-  .ts-sim::-webkit-scrollbar {
-    display: none;
-  }
-
-  .ts-sim li {
-    flex: 0 0 clamp(128px, 38vw, 180px);
-    scroll-snap-align: start;
-  }
+.ts-sim > li {
+  flex: 0 0 clamp(120px, 11vw, 152px);
+  scroll-snap-align: start;
 }
 
 .ts-sim button {
@@ -1257,10 +1289,6 @@
   gap: var(--space-2) var(--space-5);
 }
 
-.ts-sec-head .ts-prog {
-  gap: var(--space-1) var(--space-5);
-}
-
 .ts-have b {
   white-space: nowrap;
 }
@@ -1298,30 +1326,6 @@
 
 .ts-bar + .ts-body {
   padding-top: calc(var(--space-6) + 56px);
-}
-
-.ts-wait {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.ts-wait > i {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--st, var(--mute));
-}
-
-.ts-wait[data-state="searching"] > i {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ts-wait[data-state="searching"] > i {
-    animation: none;
-  }
 }
 
 .sub {

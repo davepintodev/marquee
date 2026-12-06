@@ -26,7 +26,7 @@ interface Props {
   // Titles marked not interested since this page loaded, and how many marks were undone since: an undo asks again, as the title may not be in the answer held.
   hidden: ReadonlySet<string>;
   undone: number;
-  onSelect: (title: TitleSummary) => void;
+  onSelect: (title: TitleSummary, list: TitleSummary[], scope: string) => void;
 }
 
 // A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
@@ -104,7 +104,7 @@ function Shelf({
 }: {
   api: Api;
   shelf: ExploreShelf;
-  onSelect: (title: TitleSummary) => void;
+  onSelect: (title: TitleSummary, list: TitleSummary[], scope: string) => void;
 }) {
   const row = useRef<HTMLUListElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
@@ -196,12 +196,17 @@ function Shelf({
         ref={row}
         className="shelf-row"
         aria-label={shelf.label}
+        data-list={shelf.id}
         onScroll={measure}
         onKeyDown={walk}
       >
         {shelf.items.map((t) => (
           <li key={t.id}>
-            <Cell api={api} title={t} onSelect={onSelect} />
+            <Cell
+              api={api}
+              title={t}
+              onSelect={(picked) => onSelect(picked, shelf.items, shelf.id)}
+            />
           </li>
         ))}
       </ul>

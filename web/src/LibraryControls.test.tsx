@@ -685,7 +685,9 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
       : releasesAnswer(url, init),
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   );
   await screen.findByRole("list", { name: "Releases for Dune" });
 
@@ -713,7 +715,9 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
 test("a dropped release that can be overridden says Replace anyway when the movie has a file", async () => {
   await open(downloadedMovie(), releasesAnswer);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   );
   await screen.findByRole("list", { name: "Releases for Dune" });
   fireEvent.click(
@@ -755,7 +759,9 @@ test("a missing movie still says Pick and does not ask to replace", async () => 
     init.method === "POST" ? json(queued(), 202) : releasesAnswer(url, init),
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),

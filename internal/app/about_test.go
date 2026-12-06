@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/app"
+	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/omdbfake"
 	"github.com/davepintodev/marquee/internal/tmdbfake"
 )
@@ -436,5 +438,122 @@ func TestAboutWhenOMDbGlitchesStoresNothingSoItsScoresComeBack(t *testing.T) {
 	v = r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
 	if len(sources(v)) != 3 {
 		t.Errorf("a passing fault must not hide OMDb's scores for the day: %v", v["ratings"])
+	}
+}
+
+func availabilityOf(v map[string]any) map[string]any {
+	a, _ := v["availability"].(map[string]any)
+	return a
+}
+
+func TestAboutSaysWhenAMovieIsOutToStreamUsingTheEarliestDigitalRelease(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 700, Name: "Streaming", Date: "2026-09-01", Digital: []string{"2026-11-12", "2026-10-30", "2026-12-25"}, Theatrical: []string{"2026-09-01"}})
+	r := startAbout(t, tm, false)
+
+	a := availabilityOf(r.mustCall("GET", "/api/titles/movie-700/about", "", 200))
+	if a["state"] != "streaming" || a["since"] != "2026-10-30" {
+		t.Fatalf("out to stream since the earliest digital date: %v", a)
+	}
+}
+
+func TestAboutSaysInCinemasOnlyForARecentMovieWithoutAPastDigitalRelease(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 701, Name: "In Theatres", Date: "2026-10-01"})
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 702, Name: "Coming To Stream", Date: "2026-10-01", Digital: []string{"2026-12-01"}})
+	r := startAbout(t, tm, false)
+
+	for _, id := range []string{"movie-701", "movie-702"} {
+		a := availabilityOf(r.mustCall("GET", "/api/titles/"+id+"/about", "", 200))
+		if a["state"] != "cinemas" {
+			t.Errorf("%s: a release in the cinemas and not yet digital: %v", id, a)
+		}
+		if _, has := a["since"]; has {
+			t.Errorf("%s: only a streaming state has a date: %v", id, a)
+		}
+	}
+}
+
+func TestAboutSaysNotReleasedYetForAMovieWithoutAPastReleaseDate(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 703, Name: "Next Year", Date: "2027-03-01"})
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 704, Name: "Undated", Date: ""})
+	r := startAbout(t, tm, false)
+
+	for _, id := range []string{"movie-703", "movie-704"} {
+		if a := availabilityOf(r.mustCall("GET", "/api/titles/"+id+"/about", "", 200)); a["state"] != "unreleased" {
+			t.Errorf("%s: %v", id, a)
+		}
+	}
+}
+
+func TestAboutLeavesAvailabilityOutWhereTMDBCannotSayIt(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 705, Name: "Old Film", Date: "1994-06-01"})
+	r := startAbout(t, tm, false)
+
+	for _, id := range []string{"movie-705", "series-1408"} {
+		if v := r.mustCall("GET", "/api/titles/"+id+"/about", "", 200); v["availability"] != nil {
+			t.Errorf("%s: a movie out of the cinemas long ago with no digital date, and a series, have no line: %v", id, v["availability"])
+		}
+	}
+}
+
+func TestAboutAvailabilityFollowsTheClockWithoutAskingTMDBAgain(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 706, Name: "Tomorrow", Date: "2026-10-01", Digital: []string{"2026-11-19"}})
+	r := startAbout(t, tm, false)
+
+	if a := availabilityOf(r.mustCall("GET", "/api/titles/movie-706/about", "", 200)); a["state"] != "cinemas" {
+		t.Fatalf("before the digital date: %v", a)
+	}
+	asked := tm.Hits("/3/")
+	r.now.Store(today.Add(13 * time.Hour).UnixNano())
+	a := availabilityOf(r.mustCall("GET", "/api/titles/movie-706/about", "", 200))
+	if a["state"] != "streaming" || a["since"] != "2026-11-19" {
+		t.Errorf("the day after: %v", a)
+	}
+	if tm.Hits("/3/") != asked {
+		t.Errorf("the kept answer served the new state: %d requests became %d", asked, tm.Hits("/3/"))
+	}
+}
+
+func TestAboutOffersTheOfficialYouTubeTrailerAndNothingElse(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Videos: []tmdbfake.Video{
+		{Key: "teaser1", Site: "YouTube", Type: "Teaser", Official: true},
+		{Key: "vimeo1", Site: "Vimeo", Type: "Trailer", Official: true},
+		{Key: "fan1", Site: "YouTube", Type: "Trailer", Official: false},
+		{Key: "official1", Site: "YouTube", Type: "Trailer", Official: true},
+	}})
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 707, Name: "Fan Only", Date: "2021-09-15", Videos: []tmdbfake.Video{{Key: "fan2", Site: "YouTube", Type: "Trailer"}}})
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 708, Name: "No Trailer", Date: "2021-09-15", Videos: []tmdbfake.Video{{Key: "clip", Site: "YouTube", Type: "Clip", Official: true}}})
+	tm.Add(tmdbfake.Title{Kind: "series", ID: 709, Name: "Show", Date: "2021-09-15", Videos: []tmdbfake.Video{{Key: "show1", Site: "YouTube", Type: "Trailer", Official: true}}})
+	r := startAbout(t, tm, false)
+
+	for id, want := range map[string]any{"movie-438631": "official1", "movie-707": "fan2", "movie-708": nil, "series-709": "show1"} {
+		if got := r.mustCall("GET", "/api/titles/"+id+"/about", "", 200)["trailerKey"]; got != want {
+			t.Errorf("%s: trailerKey %v, want %v", id, got, want)
+		}
+	}
+}
+
+func TestAboutFetchesAgainACopyKeptBeforeItHeldReleaseDatesAndTrailers(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 710, Name: "Kept", Date: "2026-09-01", Digital: []string{"2026-10-01"}, Videos: []tmdbfake.Video{{Key: "kept1", Site: "YouTube", Type: "Trailer", Official: true}}})
+	r := startAbout(t, tm, false)
+	store, err := catalog.Open(r.env["MARQUEE_DATA_DIR"], func() time.Time { return today })
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := `{"ratings":[],"genres":["Drama"],"cast":[],"similar":[]}`
+	if err := store.RememberAbout(context.Background(), "movie-710", []byte(old), nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = store.Close()
+
+	v := r.mustCall("GET", "/api/titles/movie-710/about", "", 200)
+	if v["trailerKey"] != "kept1" || availabilityOf(v)["state"] != "streaming" {
+		t.Errorf("a copy from before these fields existed is not served as it was: %v", v)
 	}
 }

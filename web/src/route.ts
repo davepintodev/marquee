@@ -98,9 +98,13 @@ function goTo(r: Route) {
 
 // Screens the app opened itself carry a marker in the history entry, so leaving them is the
 // browser's own back and the back button and Esc agree on where they lead.
-export function pushTo(r: Route, marker: "grid" | "page" | "profile") {
+export function pushTo(
+  r: Route,
+  marker: "grid" | "page" | "profile",
+  extra?: { sequence: string },
+) {
   window.history.pushState(
-    { marquee: marker, from: parseRoute(window.location.hash).name },
+    { ...extra, marquee: marker, from: parseRoute(window.location.hash).name },
     "",
     hrefOf(r),
   );

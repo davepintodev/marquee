@@ -1,0 +1,451 @@
+/* The library title's workflow on one line: four dots (search, release, download, library), what the
+   current step is doing, and its actions; the rest folds behind Details. */
+
+.wkf {
+  --dot: 22px;
+  --gap: 28px;
+  --wkf-in: 240ms;
+}
+
+.wkf-for {
+  margin-bottom: var(--space-2);
+  color: var(--mute);
+  font-size: var(--text-sm);
+}
+
+.wkf-code {
+  margin-right: var(--space-2);
+  color: color-mix(in srgb, var(--fg) 82%, var(--mute));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wkf-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+.wkf-track {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wkf-step {
+  position: relative;
+}
+
+.wkf-step:not(:last-child) {
+  padding-right: var(--gap);
+}
+
+/* Connectors: a grey line with a fill that grows left to right once the step before it is done. */
+.wkf-step:not(:last-child)::before,
+.wkf-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot) / 2 - 1px);
+  left: calc(var(--dot) + 4px);
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.wkf-step:not(:last-child)::before {
+  background: var(--line);
+}
+
+.wkf-step:not(:last-child)::after {
+  background: color-mix(in srgb, var(--fg) 70%, transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-out);
+  transition-delay: calc(var(--i) * 90ms);
+}
+
+.wkf-step[data-status="done"]:not(:last-child)::after {
+  transform: none;
+}
+
+@starting-style {
+  .wkf-step[data-status="done"]:not(:last-child)::after {
+    transform: scaleX(0);
+  }
+}
+
+.wkf-dot-btn {
+  position: relative;
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A 44px target around a 22px dot. */
+.wkf-dot-btn::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--dot) - 44px) / 2);
+}
+
+.wkf-dot-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.wkf-dot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--bg);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.wkf-dot svg {
+  width: 12px;
+  height: 12px;
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+  transition-delay: calc(var(--i) * 90ms);
+}
+
+@starting-style {
+  .wkf-dot svg {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.wkf-step[data-status="done"] .wkf-dot {
+  border-color: var(--fg);
+  background: var(--fg);
+}
+
+.wkf-step[data-status="now"] .wkf-dot,
+.wkf-step[data-status="live"] .wkf-dot {
+  border-color: var(--fg);
+}
+
+.wkf-step[data-status="now"] .wkf-dot::after,
+.wkf-step[data-status="live"] .wkf-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+/* Live work breathes; a step that is only waiting holds still. */
+.wkf-step[data-status="live"] .wkf-dot::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--fg);
+  border-radius: 50%;
+  opacity: 0;
+  animation: wkf-pulse 1.8s var(--ease-out) infinite;
+}
+
+@keyframes wkf-pulse {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+.wkf-step[data-status="failed"] .wkf-dot {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.wkf-dot b {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.wkf-step[data-status="skipped"] .wkf-dot {
+  border-style: dashed;
+  border-color: var(--warn);
+}
+
+.wkf-head {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+.wkf-head[data-tone="bad"] {
+  color: color-mix(in srgb, var(--bad) 82%, var(--fg));
+}
+
+.wkf-head[data-tone="warn"] {
+  color: color-mix(in srgb, var(--warn) 82%, var(--fg));
+}
+
+.wkf-name {
+  max-width: 100%;
+  color: color-mix(in srgb, var(--fg) 88%, var(--mute));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wkf-text {
+  color: var(--mute);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.wkf-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.wkf-bar {
+  width: min(480px, 100%);
+  height: 4px;
+  margin-block: var(--space-1);
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.wkf-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fg);
+  transform-origin: left center;
+  transition: transform 600ms linear;
+}
+
+.wkf[data-phase="caching"] .wkf-bar i {
+  background: color-mix(in srgb, var(--fg) 60%, var(--mute));
+}
+
+.wkf-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-left: -13px;
+}
+
+.wkf-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-1) 0 0;
+}
+
+.wkf-facts > div {
+  min-width: 0;
+}
+
+.wkf-facts dt {
+  color: var(--mute);
+  font-size: var(--text-xs);
+}
+
+.wkf-facts dd {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+}
+
+.wkf-tags {
+  display: flex;
+}
+
+.wkf-sub {
+  color: var(--sub, var(--fg));
+}
+
+.wkf-release {
+  flex-basis: 100%;
+}
+
+.wkf-release dd {
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+
+/* Tooltips: the name of a glyph-only action, or what happened at a step behind the title. They fade
+   rather than hide, so the text stays the accessible name. */
+.wkf-tip {
+  position: relative;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.wkf-tt {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 120ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.wkf-tip .wkf-tt {
+  white-space: nowrap;
+}
+
+.wkf-line-acts .wkf-tt {
+  right: 0;
+  left: auto;
+}
+
+/* A step's tip starts at its dot and stops at the page edge. */
+.wkf-dot-btn .wkf-tt {
+  bottom: calc(100% + 8px);
+  max-width: min(
+    360px,
+    calc(100vw - 2 * var(--space-4) - var(--i) * (var(--dot) + var(--gap)))
+  );
+}
+
+@media (hover: hover) {
+  .wkf-tip:hover .wkf-tt {
+    opacity: 1;
+    transform: none;
+    transition-delay: 350ms;
+  }
+
+  .wkf-dot-btn:hover .wkf-tt {
+    opacity: 1;
+    transform: none;
+    transition-delay: 120ms;
+  }
+}
+
+.wkf-tip:focus-visible .wkf-tt,
+.wkf-dot-btn:focus-visible .wkf-tt,
+.wkf-dot-btn[data-open] .wkf-tt {
+  opacity: 1;
+  transform: none;
+}
+
+.wkf-line .wkf-head {
+  flex: 1 1 14em;
+  min-width: 0;
+  font-size: var(--text-md);
+}
+
+.wkf-line-acts {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.wkf-line-acts .wkf-acts {
+  margin-left: 0;
+}
+
+.wkf-detail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 64ch;
+  margin-top: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--line);
+  transition:
+    opacity var(--wkf-in) var(--ease-out),
+    translate var(--wkf-in) var(--ease-out);
+}
+
+@starting-style {
+  .wkf-detail {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .wkf {
+    --dot: 20px;
+    --gap: 20px;
+  }
+
+  .wkf-head {
+    font-size: var(--text-md);
+  }
+
+  /* Dots and actions share the first row; what is happening gets the full width below. */
+  .wkf-line {
+    row-gap: 0;
+  }
+
+  .wkf-line-acts {
+    order: 1;
+  }
+
+  .wkf-line .wkf-head {
+    flex-basis: 100%;
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wkf-step:not(:last-child)::after,
+  .wkf-dot svg,
+  .wkf-bar i,
+  .wkf-tt {
+    transition: none;
+  }
+
+  .wkf-tt {
+    transform: none;
+  }
+
+  .wkf-step[data-status="live"] .wkf-dot::before {
+    animation: none;
+  }
+
+  .wkf-detail {
+    transition: opacity var(--wkf-in) var(--ease-out);
+  }
+
+  @starting-style {
+    .wkf-detail {
+      translate: none;
+    }
+  }
+}

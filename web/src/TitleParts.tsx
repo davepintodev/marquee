@@ -5,19 +5,30 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Title } from "./api/types";
-import { IconBack, IconChevron, IconTrash } from "./icons";
+import type { Title, TitleSummary } from "./api/types";
+import type { Neighbours } from "./sequence";
+import {
+  IconBack,
+  IconButton,
+  IconChevron,
+  IconForward,
+  IconTrash,
+} from "./icons";
 
 export function BackBar({
   title,
   solid,
   onClose,
   back,
+  neighbours = {},
+  onStep,
 }: {
   title?: string;
   solid: boolean;
   onClose: () => void;
   back: React.Ref<HTMLButtonElement>;
+  neighbours?: Neighbours;
+  onStep?: (title: TitleSummary) => void;
 }) {
   return (
     <header className="ts-bar" data-solid={solid}>
@@ -30,6 +41,28 @@ export function BackBar({
           <span className="ts-bar-title" aria-hidden="true">
             {title}
           </span>
+        )}
+        {(neighbours.prev || neighbours.next) && (
+          <div className="ts-steps">
+            {neighbours.prev && (
+              <IconButton
+                label={`Previous title: ${neighbours.prev.title}`}
+                quiet
+                onClick={() => onStep?.(neighbours.prev!)}
+              >
+                <IconBack />
+              </IconButton>
+            )}
+            {neighbours.next && (
+              <IconButton
+                label={`Next title: ${neighbours.next.title}`}
+                quiet
+                onClick={() => onStep?.(neighbours.next!)}
+              >
+                <IconForward />
+              </IconButton>
+            )}
+          </div>
         )}
       </div>
     </header>
@@ -137,17 +170,17 @@ export function RemoveBlock({
 
 export function Collapse({
   label,
-  aside,
+  summary,
   children,
 }: {
   label: string;
-  aside?: ReactNode;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="ts-sec-head ts-hist-head">
+      <div className="ts-sec-head">
         <h2 className="collapse">
           <button
             type="button"
@@ -160,9 +193,9 @@ export function Collapse({
             <IconChevron open={open} />
           </button>
         </h2>
-        {aside}
       </div>
       <div id="detail-collapse" hidden={!open}>
+        {summary && <div className="ts-hist-sum">{summary}</div>}
         {children}
       </div>
     </>

@@ -16,66 +16,37 @@
   font-size: var(--text-sm);
 }
 
-.ts-sec-head .ts-prog {
+/* The history's count of what is downloaded and tried, shown first when History is open. */
+.ts-hist-sum .ts-prog {
   --have-text: var(--fg);
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-4);
   color: var(--mute);
+  font-size: var(--text-sm);
 }
 
-.ts-sec-head .ts-prog .ts-have b,
-.ts-sec-head .ts-prog .ts-have[data-state] b {
+.ts-hist-sum .ts-prog .ts-have {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.ts-hist-sum .ts-prog .ts-have b,
+.ts-hist-sum .ts-prog .ts-have[data-state] b {
   color: var(--fg);
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.ts-sec-head .ts-prog .ts-have svg {
+.ts-hist-sum .ts-prog .ts-have svg {
   width: 15px;
   height: 15px;
 }
 
-.ts-hist-head {
-  align-items: center;
-  column-gap: var(--space-4);
-}
-
-.ts-hist-head .ts-prog {
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0;
-  font-size: var(--text-sm);
-}
-
-.ts-hist-head .ts-prog .ts-have {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.ts-hist-head .ts-prog .ts-have b {
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-
-.ts-hist-head .ts-att {
-  gap: var(--space-1);
-}
-
-.ts-hist-head .ts-prog .ts-have + .ts-att::before {
+.ts-hist-sum .ts-prog .ts-have + .ts-att::before {
   content: "·";
-  margin-inline: var(--space-2) var(--space-1);
-}
-
-@media (max-width: 640px) {
-  .ts-hist-head .ts-prog {
-    flex: 1 0 100%;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .ts-hist-head .ts-prog .ts-have + .ts-att::before {
-    display: none;
-  }
+  margin-right: var(--space-1);
 }
 
 .ts-att {
