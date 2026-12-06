@@ -5,13 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import type {
-  Download,
-  Episode,
-  Season,
-  SubtitleFile,
-  Title,
-} from "./api/types";
+import type { Download, SubtitleFile, Title } from "./api/types";
 import type { Api } from "./api/client";
 import { codeOf } from "./episodes";
 import {
@@ -26,12 +20,7 @@ import {
 } from "./flow";
 import { sampleFlow } from "./flowSample";
 import { IconCheck, IconChevron, IconList } from "./icons";
-import {
-  useFlowForce,
-  useFlowLayout,
-  useSeriesMode,
-  type Layout,
-} from "./look";
+import { useFlowForce } from "./look";
 import { subtitleLabel, SubtitleNote } from "./Subtitles";
 import { ago, bytesOf, inHours, tagWord } from "./words";
 import "./workflow.css";
@@ -213,13 +202,10 @@ function detailOf(
   input: FlowInput,
   subtitle: SubtitleFile | undefined,
   now: Date,
-  releaseOnStep = false,
 ): Detail {
   const dl = input.download;
   const percent = dl?.percent ?? input.percent ?? 0;
-  const name = !releaseOnStep && flow.release && (
-    <p className="wkf-name">{flow.release}</p>
-  );
+  const name = flow.release && <p className="wkf-name">{flow.release}</p>;
   const when = nextTry(input.nextSearchAt, now);
   const text = (t: ReactNode) => <p className="wkf-text">{t}</p>;
   const none = { facts: null };
@@ -340,11 +326,7 @@ function detailOf(
         head: "In the library",
         lead: subtitle && <SubtitleNote file={subtitle} />,
         facts: (input.file || subtitle) && (
-          <FileFacts
-            file={input.file}
-            subtitle={subtitle}
-            release={!releaseOnStep}
-          />
+          <FileFacts file={input.file} subtitle={subtitle} />
         ),
       };
   }
@@ -353,11 +335,9 @@ function detailOf(
 function FileFacts({
   file,
   subtitle,
-  release,
 }: {
   file?: FlowInput["file"];
   subtitle?: SubtitleFile;
-  release: boolean;
 }) {
   const quality = [file?.resolution, file?.quality].filter(Boolean).join(" ");
   return (
@@ -413,7 +393,7 @@ function FileFacts({
             </dd>
           </div>
         )}
-        {release && file?.release && (
+        {file?.release && (
           <div className="wkf-release">
             <dt>Release</dt>
             <dd>{file.release}</dd>
@@ -424,16 +404,14 @@ function FileFacts({
   );
 }
 
-export function TipButton({
+function TipButton({
   label,
   icon,
-  className = "",
   onClick,
   ...rest
 }: {
   label: string;
   icon: ReactNode;
-  className?: string;
   onClick: () => void;
   "aria-expanded"?: boolean;
   "aria-controls"?: string;
@@ -441,61 +419,61 @@ export function TipButton({
   return (
     <button
       type="button"
-      className={`ts-act ts-quiet wkf-tip ${className}`}
+      className="ts-act ts-quiet wkf-tip"
       onClick={onClick}
       {...rest}
     >
       {icon}
-      <span className="ts-act-label">{label}</span>
+      <span className="ts-act-label wkf-tt">{label}</span>
     </button>
   );
 }
 
-function Head({ d }: { d: Detail }) {
+// Steps already behind the title explain themselves on hover, keyboard focus or a tap.
+function TipDot({ text, status }: { text: ReactNode; status: StepStatus }) {
+  const [open, setOpen] = useState(false);
   return (
-    <p className="wkf-head" data-tone={d.tone}>
-      {d.head}
-    </p>
+    <button
+      type="button"
+      className="wkf-dot-btn"
+      data-open={open || undefined}
+      onClick={() => setOpen((o) => !o)}
+      onBlur={() => setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <Dot status={status} />
+      <span className="wkf-label wkf-tt">{text}</span>
+    </button>
   );
 }
 
-function Track({ flow, labels }: { flow: Flow; labels: boolean }) {
-  const at = focusOf(flow);
-  return (
-    <ol className="wkf-track" data-labels={labels} aria-label="Steps">
-      {flow.steps.map((s, i) => (
-        <li
-          key={s.key}
-          className="wkf-step"
-          data-status={s.status}
-          style={{ "--i": i } as CSSProperties}
-          aria-current={i === at && flow.phase !== "done" ? "step" : undefined}
-        >
-          <Dot status={s.status} />
-          <span className={labels ? "wkf-label" : "wkf-label sr"}>
-            {s.label}
-            <span className="sr">, {WORD[s.status]}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-interface ViewProps {
+function Track({
+  flow,
+  input,
+  now,
+}: {
   flow: Flow;
   input: FlowInput;
-  detail: Detail;
-  acts: ReactNode;
   now: Date;
-}
-
-function TimelineView({ flow, input, detail, acts, now }: ViewProps) {
+}) {
   const at = focusOf(flow);
   return (
-    <ol className="wkf-tl" aria-label="Steps">
+    <ol className="wkf-track" aria-label="Steps">
       {flow.steps.map((s, i) => {
-        const sum = summaryOf(s.key, s.status, flow, input, now);
+        const label = (
+          <>
+            {s.label}
+            <span className="sr">, {WORD[s.status]}</span>
+          </>
+        );
+        const sum =
+          (i < at || s.status === "done") &&
+          summaryOf(s.key, s.status, flow, input, now);
         return (
           <li
             key={s.key}
@@ -506,20 +484,20 @@ function TimelineView({ flow, input, detail, acts, now }: ViewProps) {
               i === at && flow.phase !== "done" ? "step" : undefined
             }
           >
-            <Dot status={s.status} />
-            <span className="wkf-label">
-              {s.label}
-              <span className="sr">, {WORD[s.status]}</span>
-            </span>
-            {i === at ? (
-              <div className="wkf-detail" key={flow.phase}>
-                <Head d={detail} />
-                {detail.lead}
-                {detail.facts}
-                {acts}
-              </div>
+            {sum ? (
+              <TipDot
+                status={s.status}
+                text={
+                  <>
+                    {label} · {s.key === "release" ? sum : lower(sum)}
+                  </>
+                }
+              />
             ) : (
-              sum && <p className="wkf-sum">{sum}</p>
+              <>
+                <Dot status={s.status} />
+                <span className="wkf-label sr">{label}</span>
+              </>
             )}
           </li>
         );
@@ -528,118 +506,7 @@ function TimelineView({ flow, input, detail, acts, now }: ViewProps) {
   );
 }
 
-function CardView({ flow, detail, acts }: ViewProps) {
-  return (
-    <div className="wkf-card">
-      <Track flow={flow} labels />
-      <div className="wkf-card-main" key={flow.phase}>
-        <div className="wkf-card-lead">
-          <Head d={detail} />
-          {detail.lead}
-        </div>
-        {(detail.facts || acts) && (
-          <div className="wkf-card-side">
-            {detail.facts}
-            {acts}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TilesView({ flow, input, detail, acts, now }: ViewProps) {
-  const at = focusOf(flow);
-  return (
-    <ol className="wkf-tiles" aria-label="Steps">
-      {flow.steps.map((s, i) => {
-        const sum = summaryOf(s.key, s.status, flow, input, now);
-        return (
-          <li
-            key={s.key}
-            className="wkf-tile wkf-step"
-            data-status={s.status}
-            data-focus={i === at || undefined}
-            style={{ "--i": i } as CSSProperties}
-            aria-current={
-              i === at && flow.phase !== "done" ? "step" : undefined
-            }
-          >
-            <span className="wkf-tile-top">
-              <Dot status={s.status} />
-              <span className="wkf-label">
-                {s.label}
-                <span className="sr">, {WORD[s.status]}</span>
-              </span>
-            </span>
-            {i === at ? (
-              <div className="wkf-detail" key={flow.phase}>
-                <Head d={detail} />
-                {detail.lead}
-                {detail.facts}
-                {acts}
-              </div>
-            ) : (
-              sum && <p className="wkf-sum">{sum}</p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function InlineView({ flow, detail, acts }: ViewProps) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const more = !!detail.lead || !!detail.facts;
-  return (
-    <div className="wkf-inline">
-      <div className="wkf-line">
-        <Track flow={flow} labels={false} />
-        <Head d={detail} />
-        <span className="wkf-line-acts">
-          {acts}
-          {more && (
-            <TipButton
-              label={open ? "Hide details" : "Show details"}
-              icon={<IconChevron open={open} />}
-              className="wkf-more"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => setOpen((o) => !o)}
-            />
-          )}
-        </span>
-      </div>
-      {more && open && (
-        <div className="wkf-detail" id={id} key={flow.phase}>
-          {detail.lead}
-          {detail.facts}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FlowView({
-  layout,
-  caption,
-  ...props
-}: ViewProps & { layout: Layout; caption?: ReactNode }) {
-  return (
-    <>
-      {caption}
-      <p className="sr" aria-live="polite">
-        {SAID[props.flow.phase]}
-      </p>
-      {layout === "timeline" && <TimelineView {...props} />}
-      {layout === "card" && <CardView {...props} />}
-      {layout === "tiles" && <TilesView {...props} />}
-      {layout === "inline" && <InlineView {...props} />}
-    </>
-  );
-}
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 function actsOf(flow: Flow, choose?: () => void, wrongFile?: ReactNode) {
   const offer = choose && flow.phase !== "searching";
@@ -680,8 +547,8 @@ export function Workflow({
   choosing,
   wrongFile,
 }: Props) {
-  const layout = useFlowLayout();
-  const mode = useSeriesMode();
+  const id = useId();
+  const [open, setOpen] = useState(false);
   const series = t.kind === "series";
   const focus = series ? focusEpisode(t) : null;
   const episode = t.monitored === false ? undefined : focus?.episode;
@@ -693,139 +560,57 @@ export function Workflow({
         ? episodeInput(t, focus.episode)
         : null;
   const input = useInput(api, t, base, episode?.id);
-  if (!input || (series && mode === "rows")) return null;
+  if (!input) return null;
   const now = new Date();
   const flow = flowOf(input);
   const code = focus && episode ? codeOf(focus.season, episode.number) : "";
   const what = episode ? `${code} ${episode.name}` : t.title;
-  const summary = series && mode === "summary";
-  const shown = summary ? "inline" : layout;
-  const detail = detailOf(
-    flow,
-    input,
-    subtitle,
-    now,
-    shown === "timeline" || shown === "tiles",
-  );
-  const acts = actsOf(
-    flow,
-    choosing ? undefined : () => onChoose(episode?.id),
-    wrongFile,
-  );
-  const caption = episode && (
-    <p className="wkf-for">
-      <span className="wkf-code">{code}</span>
-      {episode.name}
-    </p>
-  );
+  const detail = detailOf(flow, input, subtitle, now);
+  const more = !!detail.lead || !!detail.facts;
 
   return (
     <section
       className="ts-sec wkf"
       data-phase={flow.phase}
-      data-layout={shown}
       aria-label={`Progress of ${what}`}
     >
-      {summary && <SeriesCounts title={t} />}
-      <FlowView
-        layout={shown}
-        caption={caption}
-        flow={flow}
-        input={input}
-        detail={detail}
-        acts={acts}
-        now={now}
-      />
-    </section>
-  );
-}
-
-function SeriesCounts({ title: t }: { title: Title }) {
-  const eps = t.seasons.filter((s) => s.number > 0).flatMap((s) => s.episodes);
-  const n = (f: (e: Episode) => boolean) => eps.filter(f).length;
-  const aired = n((e) => e.state !== "unaired");
-  const counts: [number, string][] = [
-    [n((e) => PENDING_EP.has(e.state)), "in progress"],
-    [n((e) => e.state === "stalled"), "stalled"],
-    [n((e) => e.monitored && e.state === "not_found"), "nothing found"],
-    [n((e) => e.monitored && e.state === "wanted"), "waiting"],
-  ];
-  const parts = [
-    `${n((e) => e.state === "downloaded")} of ${aired} aired in the library`,
-    ...counts.filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`),
-  ];
-  return <p className="wkf-counts">{parts.join(" · ")}</p>;
-}
-
-const PENDING_EP = new Set(["searching", "caching", "downloading"]);
-const QUIET_ROW = new Set(["downloaded", "unaired", "missing"]);
-
-export function EpisodeTrack({
-  api,
-  title: t,
-  episode: e,
-}: {
-  api: Api;
-  title: Title;
-  episode: Episode;
-}) {
-  const mode = useSeriesMode();
-  const active = mode === "rows" && !QUIET_ROW.has(e.state) && e.monitored;
-  const input = useInput(api, t, active ? episodeInput(t, e) : null, e.id);
-  if (!active || !input) return null;
-  return (
-    <span
-      className="wkf-track wkf-row-track"
-      data-size="mini"
-      aria-hidden="true"
-    >
-      {flowOf(input).steps.map((s, i) => (
-        <span
-          key={s.key}
-          className="wkf-step"
-          data-status={s.status}
-          style={{ "--i": i } as CSSProperties}
-        >
-          <Dot status={s.status} />
+      {episode && (
+        <p className="wkf-for">
+          <span className="wkf-code">{code}</span>
+          {episode.name}
+        </p>
+      )}
+      <p className="sr" aria-live="polite">
+        {SAID[flow.phase]}
+      </p>
+      <div className="wkf-line">
+        <Track flow={flow} input={input} now={now} />
+        <p className="wkf-head" data-tone={detail.tone}>
+          {detail.head}
+        </p>
+        <span className="wkf-line-acts">
+          {actsOf(
+            flow,
+            choosing ? undefined : () => onChoose(episode?.id),
+            wrongFile,
+          )}
+          {more && (
+            <TipButton
+              label={open ? "Hide details" : "Show details"}
+              icon={<IconChevron open={open} />}
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen((o) => !o)}
+            />
+          )}
         </span>
-      ))}
-    </span>
-  );
-}
-
-export function EpisodeFlow({
-  api,
-  title: t,
-  episode: e,
-  season,
-}: {
-  api: Api;
-  title: Title;
-  episode: Episode;
-  season: Season;
-}) {
-  const mode = useSeriesMode();
-  const active = mode === "rows" && e.state !== "unaired";
-  const input = useInput(api, t, active ? episodeInput(t, e) : null, e.id);
-  if (!active || !input) return null;
-  const now = new Date();
-  const flow = flowOf(input);
-  return (
-    <div
-      className="wkf wkf-in-row"
-      data-phase={flow.phase}
-      data-layout="inline"
-      aria-label={`Progress of ${codeOf(season.number, e.number)} ${e.name}`}
-      role="group"
-    >
-      <FlowView
-        layout="inline"
-        flow={flow}
-        input={input}
-        detail={detailOf(flow, input, undefined, now)}
-        acts={null}
-        now={now}
-      />
-    </div>
+      </div>
+      {more && open && (
+        <div className="wkf-detail" id={id} key={flow.phase}>
+          {detail.lead}
+          {detail.facts}
+        </div>
+      )}
+    </section>
   );
 }

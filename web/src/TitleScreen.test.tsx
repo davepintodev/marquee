@@ -652,6 +652,7 @@ test("Esc closes the attempts explanation first, however it was opened, then the
       ? json({ candidates: [], dropped: [] })
       : undefined,
   );
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
   const info = screen.getByRole("button", { name: "About these attempts" });
   const tip = screen.getByRole("tooltip", { hidden: true });
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
@@ -686,7 +687,7 @@ test("Esc closes the attempts explanation first, however it was opened, then the
   expect(window.location.hash).toBe("#/title/series-2");
 });
 
-test("History is one muted line with the progress and the next try, closed until opened", async () => {
+test("History is closed until opened, and its progress and next try sit inside it, not beside the heading", async () => {
   await open(house());
   const toggle = screen.getByRole("button", { name: "History" });
 
@@ -696,9 +697,9 @@ test("History is one muted line with the progress and the next try, closed until
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("list", { name: "History" })).toBeNull();
   expect(
-    screen.getByRole("img", { name: "2 of 5 aired episodes downloaded" })
-      .textContent,
-  ).toBe("2 of 5downloaded");
+    screen.queryByRole("img", { name: "2 of 5 aired episodes downloaded" }),
+  ).toBeNull();
+  expect(toggle.closest(".ts-sec-head")!.textContent).toBe("History");
   expect(document.querySelector(".ts-facts")!.textContent).not.toMatch(
     /Nothing found|next try|Next search/,
   );
@@ -710,6 +711,10 @@ test("History is one muted line with the progress and the next try, closed until
   fireEvent.click(toggle);
   const list = screen.getByRole("list", { name: "History" });
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(
+    screen.getByRole("img", { name: "2 of 5 aired episodes downloaded" })
+      .textContent,
+  ).toBe("2 of 5downloaded");
   expect(within(list).getAllByRole("listitem")).toHaveLength(3);
   fireEvent.click(toggle);
   expect(screen.queryByRole("list", { name: "History" })).toBeNull();
@@ -778,6 +783,7 @@ test("Season and History folds use the shared trailing rotating chevron", async 
 
 test("the '?' beside 'next try' explains the attempts on hover, focus or tap, and Esc closes only it", async () => {
   await open(house());
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
   const info = screen.getByRole("button", { name: "About these attempts" });
   const tip = screen.getByRole("tooltip", { hidden: true });
 
@@ -1196,7 +1202,12 @@ test("a dry-run movie shows the release marquee would grab and that nothing was 
       selector: ".wkf-head",
     }),
   ).toBeTruthy();
-  expect(within(flow()).getByText("Dune.2021.2160p.WEB-DL")).toBeTruthy();
+  fireEvent.click(within(flow()).getByRole("button", { name: "Show details" }));
+  expect(
+    within(flow()).getByText("Dune.2021.2160p.WEB-DL", {
+      selector: ".wkf-name",
+    }),
+  ).toBeTruthy();
   expect(step("Download").getAttribute("data-status")).toBe("skipped");
 });
 
@@ -1226,7 +1237,13 @@ test("a movie being downloaded names its release from the queue and shows its pr
           })
         : undefined,
   );
-  await within(flow()).findByText("Dune.2021.1080p.BluRay-GRP");
+  await within(flow()).findByText("Downloading · 40%", {
+    selector: ".wkf-head",
+  });
+  fireEvent.click(within(flow()).getByRole("button", { name: "Show details" }));
+  await within(flow()).findByText("Dune.2021.1080p.BluRay-GRP", {
+    selector: ".wkf-name",
+  });
   expect(
     within(flow())
       .getByRole("progressbar", { name: "Downloading" })

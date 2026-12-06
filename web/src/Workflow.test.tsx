@@ -1,21 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title } from "./api/types";
 import { aboutOf, dune, house } from "./fixtures";
-import type { Layout, SeriesMode } from "./look";
 import { setupApp, titleApi } from "./testkit";
-
-const look = vi.hoisted(() => ({
-  layout: "timeline" as Layout,
-  series: "summary" as SeriesMode,
-}));
-
-vi.mock("./look", async (actual) => ({
-  ...(await actual<typeof import("./look")>()),
-  useFlowLayout: () => look.layout,
-  useSeriesMode: () => look.series,
-}));
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -27,8 +15,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.location.hash = "";
-  look.layout = "timeline";
-  look.series = "summary";
 });
 
 const open = async (title: Title) => {
@@ -37,6 +23,10 @@ const open = async (title: Title) => {
 };
 
 const flow = () => screen.getByRole("region", { name: /^Progress of / });
+const steps = () =>
+  within(within(flow()).getByRole("list", { name: "Steps" })).getAllByRole(
+    "listitem",
+  );
 
 const onDisk = dune({
   badge: { state: "downloaded", label: "Downloaded" },
@@ -53,55 +43,51 @@ const wanted = dune({
   history: [],
 });
 
-describe.each(["timeline", "card", "tiles", "inline"] as const)(
-  "layout %s",
-  (layout) => {
-    beforeEach(() => {
-      look.layout = layout;
-    });
+test("a title still waiting names every step, says when it searches next, and has nothing behind it to explain", async () => {
+  await open(wanted);
+  expect(
+    steps().map((li) => li.querySelector(".wkf-label")!.textContent),
+  ).toEqual([
+    "Search, next",
+    "Release, not yet",
+    "Download, not yet",
+    "Library, not yet",
+  ]);
+  expect(within(flow()).queryAllByRole("button", { name: / · / })).toEqual([]);
+  expect(
+    within(flow()).getByText("Next search in 2h", { selector: ".wkf-head" }),
+  ).toBeTruthy();
+});
 
-    test("names every step and where the title is", async () => {
-      await open(wanted);
-      const steps = within(flow()).getByRole("list", { name: "Steps" });
-      expect(
-        within(steps)
-          .getAllByRole("listitem")
-          .map((li) => li.querySelector(".wkf-label")!.textContent),
-      ).toEqual([
-        "Search, next",
-        "Release, not yet",
-        "Download, not yet",
-        "Library, not yet",
-      ]);
-      expect(
-        within(flow()).getByText("Next search in 2h", {
-          selector: ".wkf-head",
-        }),
-      ).toBeTruthy();
-    });
-
-    test("a title in the library shows its file and the release once, and offers another release as an icon", async () => {
-      await open(onDisk);
-      if (layout === "inline")
-        fireEvent.click(
-          within(flow()).getByRole("button", { name: "Show details" }),
-        );
-      const disk = within(flow()).getByRole("group", { name: "File on disk" });
-      expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
-      expect(
-        within(flow()).getAllByText("Dune.2021.1080p.BluRay-GRP"),
-      ).toHaveLength(1);
-      const choose = within(flow()).getByRole("button", {
-        name: "Choose another release",
-      });
-      expect(choose.querySelector("svg")).toBeTruthy();
-    });
-  },
-);
-
-test("the inline layout keeps the details behind a disclosure that says whether it is open", async () => {
-  look.layout = "inline";
+test("each step behind a title is a button named for what happened there, and a tap opens its tip", async () => {
   await open(onDisk);
+  const dots = within(flow()).getAllByRole("button", { name: / · / });
+  expect(dots.map((d) => d.textContent)).toEqual([
+    "Search, done · found a release",
+    "Release, done · Dune.2021.1080p.BluRay-GRP",
+    "Download, done · 9 GB",
+    "Library, done · in the library",
+  ]);
+
+  fireEvent.click(dots[1]);
+  expect(dots[1].getAttribute("data-open")).toBe("true");
+  fireEvent.keyDown(dots[1], { key: "Escape" });
+  expect(dots[1].getAttribute("data-open")).toBeNull();
+  fireEvent.click(dots[1]);
+  fireEvent.blur(dots[1]);
+  expect(dots[1].getAttribute("data-open")).toBeNull();
+});
+
+test("a title in the library keeps its file behind Details and offers another release as an icon", async () => {
+  await open(onDisk);
+  expect(
+    within(flow()).getByText("In the library", { selector: ".wkf-head" }),
+  ).toBeTruthy();
+  const choose = within(flow()).getByRole("button", {
+    name: "Choose another release",
+  });
+  expect(choose.querySelector("svg")).toBeTruthy();
+
   const more = within(flow()).getByRole("button", { name: "Show details" });
   expect(more.getAttribute("aria-expanded")).toBe("false");
   expect(
@@ -110,37 +96,21 @@ test("the inline layout keeps the details behind a disclosure that says whether 
 
   fireEvent.click(more);
   expect(more.getAttribute("aria-expanded")).toBe("true");
-  expect(more.getAttribute("aria-label") ?? more.textContent).toContain(
-    "Hide details",
+  expect(more.textContent).toBe("Hide details");
+  const disk = within(flow()).getByRole("group", { name: "File on disk" });
+  expect(document.getElementById(more.getAttribute("aria-controls")!)).toBe(
+    disk.parentElement,
   );
-  expect(
-    document.getElementById(more.getAttribute("aria-controls")!),
-  ).toBeTruthy();
+  expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
 });
 
-test("series summary: counts for the whole series above the active episode's track", async () => {
+test("a series shows the active episode's line under its code and name, with no count line", async () => {
   await open(house());
   expect(flow().getAttribute("aria-label")).toBe(
     "Progress of S04E03 You Don't Want to Know",
   );
-  expect(within(flow()).getByText(/aired in the library/)).toBeTruthy();
-});
-
-test("series in rows: no block above the episodes, a small track on rows still being worked on, the workflow in the opened row", async () => {
-  look.series = "rows";
-  await open(house());
-  expect(screen.queryByRole("region", { name: /^Progress of / })).toBeNull();
-  const rows = within(
-    screen.getByRole("list", { name: /episodes$/ }),
-  ).getAllByRole("listitem");
-  const tracked = rows.filter((r) => r.querySelector(".wkf-row-track"));
-  expect(tracked.length).toBeGreaterThan(0);
-  expect(rows[0].querySelector(".wkf-row-track")).toBeNull();
-
-  fireEvent.click(within(rows[2]).getByRole("button", { name: /^S04E03 / }));
-  expect(
-    await screen.findByRole("group", {
-      name: "Progress of S04E03 You Don't Want to Know",
-    }),
-  ).toBeTruthy();
+  expect(flow().querySelector(".wkf-for")!.textContent).toBe(
+    "S04E03You Don't Want to Know",
+  );
+  expect(within(flow()).queryByText(/aired/)).toBeNull();
 });

@@ -751,6 +751,9 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
 const onDisk = (file: Title["file"]) =>
   dune({ badge: { state: "downloaded", label: "Downloaded" }, file });
 
+const showDetails = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
+
 const fileFacts = () =>
   Object.fromEntries(
     within(screen.getByRole("group", { name: "File on disk" }))
@@ -772,7 +775,8 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
     titleApi(movie, serve(rels), aboutOf()),
     `#/title/${movie.id}`,
   );
-  const disk = await screen.findByRole("group", { name: "File on disk" });
+  await showDetails();
+  const disk = screen.getByRole("group", { name: "File on disk" });
 
   expect(
     screen.getByText("In the library", { selector: ".wkf-head" }),
@@ -783,12 +787,8 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
     Format: "TrueHDAVC",
     Size: "9 GB",
     Imported: "3 h ago",
+    Release: "Dune.2021.1080p.BluRay.TrueHD.x264-GRP",
   });
-  expect(
-    screen.getByText("Dune.2021.1080p.BluRay.TrueHD.x264-GRP", {
-      selector: ".wkf-sum",
-    }),
-  ).toBeTruthy();
   expect(screen.queryByText(/choose the file yourself/)).toBeNull();
   expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
@@ -813,7 +813,8 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
 test("an adopted file shows only its name and size", async () => {
   const movie = onDisk({ name: "Dune.mkv", sizeBytes: 4 * 1024 ** 3 });
   setupApp(titleApi(movie, serve(rels), aboutOf()), `#/title/${movie.id}`);
-  const disk = await screen.findByRole("group", { name: "File on disk" });
+  await showDetails();
+  const disk = screen.getByRole("group", { name: "File on disk" });
 
   expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
   expect(fileFacts()).toEqual({ Size: "4 GB" });
@@ -833,7 +834,7 @@ test("subfit's status for the movie's file shows beside the file", async () => {
     ),
     `#/title/${movie.id}`,
   );
-  await screen.findByRole("group", { name: "File on disk" });
+  await showDetails();
   await waitFor(() => expect(fileFacts().Subtitles).toBe("Synced"));
 });
 

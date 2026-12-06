@@ -1289,10 +1289,6 @@
   gap: var(--space-2) var(--space-5);
 }
 
-.ts-sec-head .ts-prog {
-  gap: var(--space-1) var(--space-5);
-}
-
 .ts-have b {
   white-space: nowrap;
 }

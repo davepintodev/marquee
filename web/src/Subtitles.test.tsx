@@ -112,6 +112,7 @@ test("a movie's file shows its subtitle state in the library step, with the reas
   await open(dune({ badge: { state: "downloaded", label: "Downloaded" } }), [
     { state: "flagged", reason: "No Spanish subtitles matched." },
   ]);
+  fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
   const facts = await waitFor(() => {
     const el = document.querySelector<HTMLElement>(".wkf-facts .wkf-sub");
     expect(el).toBeTruthy();

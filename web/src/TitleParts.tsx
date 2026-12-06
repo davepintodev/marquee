@@ -170,17 +170,17 @@ export function RemoveBlock({
 
 export function Collapse({
   label,
-  aside,
+  summary,
   children,
 }: {
   label: string;
-  aside?: ReactNode;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="ts-sec-head ts-hist-head">
+      <div className="ts-sec-head">
         <h2 className="collapse">
           <button
             type="button"
@@ -193,9 +193,9 @@ export function Collapse({
             <IconChevron open={open} />
           </button>
         </h2>
-        {aside}
       </div>
       <div id="detail-collapse" hidden={!open}>
+        {summary && <div className="ts-hist-sum">{summary}</div>}
         {children}
       </div>
     </>
