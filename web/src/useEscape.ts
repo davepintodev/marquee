@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 // Layers that want Esc, the last one opened on top. One listener on the document serves them all: it runs after
 // any control's own Esc handling (which stops the event) and before App's window listener, which leaves the page.
+// Layout effects, not passive ones: a layer must leave the stack in the same commit that removes it from the DOM,
+// or an Esc pressed before React gets round to passive effects is swallowed by a layer that is already gone.
 const layers: { current: () => void }[] = [];
 
 function onKeyDown(e: KeyboardEvent) {
@@ -12,10 +14,10 @@ function onKeyDown(e: KeyboardEvent) {
 
 export function useEscape(active: boolean, close: () => void) {
   const latest = useRef(close);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = close;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
     layers.push(latest);
     if (layers.length === 1) document.addEventListener("keydown", onKeyDown);

@@ -640,9 +640,15 @@ test("Esc pressed while an episode row is folding does not leave the page, and n
   fireEvent.keyDown(document.body, { key: "Escape" });
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(window.location.hash).toBe("#/title/series-2");
-  await waitFor(() => expect(row.getAttribute("aria-expanded")).toBe("false"));
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
+  await new Promise<void>((resolve) => {
+    const mo = new MutationObserver(() => {
+      if (row.getAttribute("aria-expanded") !== "false") return;
+      mo.disconnect();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      resolve();
+    });
+    mo.observe(row, { attributes: true });
+  });
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 });
 
