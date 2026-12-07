@@ -46,6 +46,7 @@ test("a release picked by hand on the title page is queued and shows in Activity
     .getByRole("button", { name: /Arrival/ })
     .click();
   const title = page.getByRole("main");
+  await title.getByRole("button", { name: "More actions" }).click();
   await title.getByRole("button", { name: "Search releases" }).click();
   await title
     .getByRole("button", { name: "Pick Arrival.2016.1080p.WEB-DL.mkv" })
@@ -96,12 +97,17 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
     .click();
   const title = page.getByRole("main");
 
-  await expect(title.locator(".sub")).toHaveText("SubsSynced");
+  const progress = title.getByRole("region", { name: "Progress of Dune" });
+  await progress.getByRole("button", { name: "Show details" }).click();
+  await expect(
+    progress.getByRole("group", { name: "File on disk" }).locator(".wkf-sub"),
+  ).toHaveText("Synced");
   const health = await (await page.request.get("/api/health")).json();
   expect(
     health.checks.find((c: { id: string }) => c.id === "subfit"),
   ).toMatchObject({ status: "ok" });
 
+  await title.getByRole("button", { name: "More actions" }).click();
   const profile = title.getByRole("combobox", { name: "Quality profile" });
   await expect(profile).toHaveValue("tv-safe");
   await profile.selectOption("any-1080p");

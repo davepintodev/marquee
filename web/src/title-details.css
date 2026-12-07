@@ -108,17 +108,20 @@
   pointer-events: auto;
 }
 
-/* On a phone the attempts tooltip spans the heading instead of hanging off its trigger, which would push past the screen edge. */
+/* On a phone the attempts tooltip spans its section instead of hanging off its trigger, which would push past the screen edge. */
 @media (max-width: 640px) {
-  .ts-sec-head {
+  .ts-sec-head,
+  .ts-hist-sum {
     position: relative;
   }
 
-  .ts-sec-head .ts-att {
+  .ts-sec-head .ts-att,
+  .ts-hist-sum .ts-att {
     position: static;
   }
 
-  .ts-sec-head .ts-att-tip {
+  .ts-sec-head .ts-att-tip,
+  .ts-hist-sum .ts-att-tip {
     left: 0;
     right: 0;
     width: auto;
