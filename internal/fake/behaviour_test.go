@@ -922,7 +922,6 @@ func TestSearchNowOnASeriesSearchesOneEpisodeAtATimeAndTheRestReadWanted(t *test
 	}
 }
 
-// searchedOut runs a fake whose searches are over by the time end returns.
 func searchedOut(t *testing.T) (srv *httptest.Server, end func()) {
 	t.Helper()
 	f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Millisecond, Step: 1})
