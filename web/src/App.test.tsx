@@ -14,6 +14,7 @@ import { createApi } from "./api/client";
 import type { Badge, Explore, TitleSummary, Wall } from "./api/types";
 import stylesCss from "./styles.css?raw";
 import exploreCss from "./explore.css?raw";
+import { findSaid, getSaid, querySaid } from "./testkit";
 
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 const BASE = "http://marquee.test";
@@ -279,7 +280,7 @@ test("typing opens the results in a floating panel over the dimmed library, with
   ).toBeGreaterThan(0);
   const items = within(results).getAllByRole("listitem");
   expect(items).toHaveLength(2);
-  expect(screen.getByText("2 results")).toBeTruthy();
+  expect(document.querySelector(".found-count")?.textContent).toBe("2 results");
   expect(within(items[0]).getByText("Dune")).toBeTruthy();
   expect(within(items[0]).getByText("2021 · Movie")).toBeTruthy();
   expect(within(items[0]).queryByText(/downloaded|missing/i)).toBeNull();
@@ -414,13 +415,13 @@ test("a wall error from the API shows its plain message and search still works",
       : json({ results: [dune] }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "this part of marquee is not built yet",
   );
 
   type("dune");
   expect(await screen.findByText("Dune")).toBeTruthy();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
 });
 
 test("a search error shows the API's message, then clears when the query does", async () => {
@@ -432,12 +433,12 @@ test("a search error shows the API's message, then clears when the query does", 
   await grid().findAllByRole("button", { name: /house/i });
 
   type("dune");
-  const alert = await screen.findByRole("alert");
+  const alert = await findSaid("alert");
   expect(alert.textContent).toContain("TMDB did not answer");
   expect(alert.closest(".search-panel")).toBeTruthy();
 
   fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
 });
 
 test("a network failure and a non-JSON error body both give a plain message, never a crash", async () => {
@@ -448,9 +449,7 @@ test("a network failure and a non-JSON error body both give a plain message, nev
       headers: { "Content-Type": "text/html" },
     });
   });
-  expect((await screen.findByRole("alert")).textContent).toMatch(
-    /can.t reach marquee/i,
-  );
+  expect((await findSaid("alert")).textContent).toMatch(/can.t reach marquee/i);
 
   type("dune");
   await waitFor(() =>
@@ -497,7 +496,7 @@ test("a failed wall stops reading as loading", async () => {
       ? json({ error: "down" }, 502)
       : json({ checks: [] }),
   );
-  await screen.findByRole("alert");
+  await findSaid("alert");
   expect(grid().getByLabelText("Library").getAttribute("aria-busy")).toBe(
     "false",
   );
@@ -525,7 +524,7 @@ test("Try again reloads the wall after an error", async () => {
       ? json(wall)
       : json({ error: "this part of marquee is not built yet" }, 501),
   );
-  await screen.findByRole("alert");
+  await findSaid("alert");
   up = true;
 
   fireEvent.click(screen.getByRole("button", { name: /try again/i }));
@@ -533,7 +532,7 @@ test("Try again reloads the wall after an error", async () => {
   expect(
     (await screen.findAllByRole("button", { name: /house/i })).length,
   ).toBeGreaterThan(0);
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
   expect(calls.filter((u) => u.pathname === "/api/wall")).toHaveLength(2);
 });
 
@@ -562,12 +561,12 @@ test("a new query never shows the old query's error while its own answer is pend
   });
   await grid().findAllByRole("button", { name: /house/i });
   type("dune");
-  await screen.findByRole("alert");
+  await findSaid("alert");
 
   type("");
   type("x");
 
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
 });
 
 test("a library tile of a title with no release year shows no 0 in its meta line or name", () => {
@@ -752,9 +751,7 @@ test("Add & monitor adds the title, confirms with a toast and the page becomes t
 
   fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(
-    /added.*dune/i,
-  );
+  expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
   expect(writes).toEqual([
     { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
   ]);
@@ -805,9 +802,7 @@ test("a title already in the library opens with Search now, which searches it", 
   expect(page().queryByRole("button", { name: "Add & monitor" })).toBeNull();
   fireEvent.click(page().getByRole("button", { name: "Search now" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(
-    /searching.*house/i,
-  );
+  expect((await findSaid("status")).textContent).toMatch(/searching.*house/i);
   expect(writes).toEqual([
     { method: "POST", path: "/api/titles/series-2/search", body: undefined },
   ]);
@@ -844,7 +839,7 @@ test("Search now on a Missing library title moves its tile badge to Searching on
   await screen.findByRole("heading", { name: "House", level: 1 });
 
   fireEvent.click(page().getByRole("button", { name: "Search now" }));
-  await screen.findByRole("status");
+  await findSaid("status");
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
   await waitFor(() =>
@@ -871,14 +866,14 @@ test("a failed add shows the API's message on the page and can be tried again", 
 
   fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
 
-  expect((await page().findByRole("alert")).textContent).toContain(
-    "TMDB did not answer",
-  );
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    (await findSaid("alert", screen.getByRole("main"))).textContent,
+  ).toContain("TMDB did not answer");
+  expect(querySaid("status")).toBeNull();
   up = true;
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
   await page().findByRole("button", { name: "Search now" });
-  expect(page().queryByRole("alert")).toBeNull();
+  expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
 });
 
 test("an added title reads as in the library on its tile and when its page is reopened", async () => {
@@ -900,7 +895,7 @@ test("an added title reads as in the library on its tile and when its page is re
 
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
-  await waitFor(() => expect(screen.queryByRole("main")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
   const tile = screen.getAllByRole("button", {
     name: /^Dune \(2021\), Searching/,
   })[0];
@@ -920,7 +915,7 @@ test("Esc closes the page first and keeps the search", async () => {
 
   fireEvent.keyDown(window, { key: "Escape" });
 
-  await waitFor(() => expect(screen.queryByRole("main")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
   expect((bar() as HTMLInputElement).value).toBe("dune");
 });
 
@@ -934,7 +929,7 @@ test("closing a title opened from the search results hands focus back to its res
 
   fireEvent.keyDown(window, { key: "Escape" });
 
-  await waitFor(() => expect(screen.queryByRole("main")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
   const tile = document.querySelector<HTMLElement>(
     '.search-panel [data-tid="movie-1"]',
   );
@@ -950,11 +945,11 @@ test("the toast goes away by itself", async () => {
     fireEvent.click(
       await page().findByRole("button", { name: "Add & monitor" }),
     );
-    await screen.findByRole("status");
+    await findSaid("status");
 
     await vi.advanceTimersByTimeAsync(6000);
 
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    await waitFor(() => expect(querySaid("status")).toBeNull());
   } finally {
     vi.useRealTimers();
   }
@@ -964,13 +959,13 @@ test("Esc on a focused toast dismisses the toast and leaves the page open", asyn
   setup(pageApi(addAnswering(() => json(duneAdded, 201))));
   await openTile(/^Dune \(2021\)/);
   fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
-  await screen.findByRole("status");
+  await findSaid("status");
 
   fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), {
     key: "Escape",
   });
 
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  await waitFor(() => expect(querySaid("status")).toBeNull());
   expect(window.location.hash).toBe("#/title/movie-1");
   expect(screen.getByRole("main")).toBeTruthy();
 });
@@ -979,11 +974,11 @@ test("the toast's X dismisses it", async () => {
   setup(pageApi(addAnswering(() => json(duneAdded, 201))));
   await openTile(/^Dune \(2021\)/);
   fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
-  await screen.findByRole("status");
+  await findSaid("status");
 
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  await waitFor(() => expect(querySaid("status")).toBeNull());
 });
 
 test("the clear button empties the search and brings the library back", async () => {
@@ -1021,9 +1016,7 @@ test("the library shows a skeleton while the wall loads, then the titles", async
   await waitFor(() =>
     expect(stage.querySelectorAll(".sk").length).toBeGreaterThan(0),
   );
-  expect(within(stage).getByRole("status").textContent).toBe(
-    "Loading the library",
-  );
+  expect(getSaid("status", stage).textContent).toBe("Loading the library");
   expect(stage.textContent).not.toMatch(/loading…|searching…/i);
 
   resolveWall(json(wall));
@@ -1042,7 +1035,7 @@ test("a wall that failed says why with one way to try again", async () => {
   );
   const stage = document.querySelector<HTMLElement>(".library-stage")!;
   await waitFor(() =>
-    expect(within(stage).getByRole("alert").textContent).toContain(
+    expect(getSaid("alert", stage).textContent).toContain(
       "TMDB did not answer",
     ),
   );
@@ -1051,7 +1044,7 @@ test("a wall that failed says why with one way to try again", async () => {
   fireEvent.click(within(stage).getByRole("button", { name: "Try again" }));
 
   await grid().findAllByRole("button", { name: /house/i });
-  expect(within(stage).queryByRole("alert")).toBeNull();
+  expect(querySaid("alert", stage)).toBeNull();
 });
 
 test("colsOf caps grid column calculation at 1760px to match the stage max-width", () => {

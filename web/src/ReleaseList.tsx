@@ -7,6 +7,7 @@ import "./release.css";
 import { Notice } from "./Notice";
 import { ReleasesSkeleton } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
+import { useViewport } from "./useViewport";
 
 type Load =
   | { status: "loading" }
@@ -23,6 +24,9 @@ const PICKABLE_DROPS = new Set([
 ]);
 
 const FIRST = 3;
+const COLUMNS = ["Quality", "Release", "Source", "Cache", "Size", "Action"];
+// Matches the breakpoint in release.css where the rows stack and the header row is no longer shown.
+const STACKED_PX = 760;
 const isAbort = (e: unknown) =>
   e instanceof DOMException && e.name === "AbortError";
 const messageOf = (e: unknown) =>
@@ -78,6 +82,8 @@ export function ReleaseList({
   const [folds, setFolds] = useState({ more: false, dropped: false });
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(false);
+  const stacked = useViewport().width <= STACKED_PX;
+  const focusQueued = useRef<string | null>(null);
 
   const go = started === key || !manual;
   const askKey = `${key}/${attempt}`;
@@ -128,13 +134,14 @@ export function ReleaseList({
       s.by === by ? { by, dir: (s.dir * -1) as 1 | -1 } : { by, dir: -1 },
     );
 
-  const grab = async (r: Release) => {
+  const grab = async (r: Release, button: HTMLButtonElement) => {
     if (working.current) return;
     working.current = true;
     setBusy(r.id);
     setError(null);
     try {
       await api.grab(titleId, r.id, episodeId, hasFile);
+      if (document.activeElement === button) focusQueued.current = r.id;
       setQueued((q) => new Set(q).add(`${key}/${r.id}`));
       onToast(`Queued ${r.name}.`);
       api.title(titleId).then(onChanged, () => {});
@@ -155,7 +162,17 @@ export function ReleaseList({
         ? "Pick anyway"
         : "Pick";
     return queued.has(`${key}/${r.id}`) ? (
-      <span className="rl-queued">Queued</span>
+      <span
+        className="rl-queued"
+        tabIndex={-1}
+        ref={(mark) => {
+          if (!mark || focusQueued.current !== r.id) return;
+          focusQueued.current = null;
+          mark.focus({ preventScroll: true });
+        }}
+      >
+        Queued
+      </span>
     ) : (
       pick && (
         <button
@@ -164,7 +181,7 @@ export function ReleaseList({
           data-pick={i}
           aria-label={`${word} ${r.name}`}
           aria-disabled={busy === r.id}
-          onClick={() => grab(r)}
+          onClick={(e) => grab(r, e.currentTarget)}
         >
           {word}
         </button>
@@ -179,16 +196,17 @@ export function ReleaseList({
   ) => {
     const { res: q, src } = split(r.quality);
     return (
-      <li
+      <div
         key={r.id}
+        role="row"
         className="rt-row"
         data-top={opts.top ? "true" : undefined}
         data-dropped={opts.why ? "true" : undefined}
       >
-        <span className="rt-q">
+        <span className="rt-q" role="cell">
           <b>{q}</b> <small>{src}</small>
         </span>
-        <span className="rt-file">
+        <span className="rt-file" role="cell">
           {r.name}
           {r.tags && r.tags.length > 0 && (
             <span className="rl-tags">
@@ -202,50 +220,58 @@ export function ReleaseList({
           {opts.top && <small className="rl-pick-tag">marquee’s pick</small>}
           {opts.why && <small className="rl-why">{opts.why}</small>}
         </span>
-        <span className="rt-src">{r.source}</span>
-        <span className="rt-c" data-cached={r.cached}>
+        <span className="rt-src" role="cell">
+          {r.source}
+        </span>
+        <span className="rt-c" role="cell" data-cached={r.cached}>
           <i aria-hidden="true" />
           {r.cached ? "Cached" : "Uncached"}
         </span>
-        <span className="rt-size">{bytesOf(r.sizeBytes)}</span>
-        <span className="rt-act">{act(r, opts.pick, i)}</span>
-      </li>
+        <span className="rt-size" role="cell">
+          {bytesOf(r.sizeBytes)}
+        </span>
+        <span className="rt-act" role="cell">
+          {act(r, opts.pick, i)}
+        </span>
+      </div>
     );
   };
 
+  const sortHead = (by: "size" | "quality", word: string) => (
+    <span
+      role="columnheader"
+      className={by === "size" ? "rt-h-size" : undefined}
+      aria-sort={
+        sort.by === by
+          ? sort.dir === 1
+            ? "ascending"
+            : "descending"
+          : undefined
+      }
+    >
+      {stacked ? (
+        word
+      ) : (
+        <button type="button" onClick={() => sortBy(by)}>
+          {word}
+          {sort.by === by ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
+        </button>
+      )}
+    </span>
+  );
+
   const head = (
-    <div className="rt-head" role="presentation">
-      <button
-        type="button"
-        onClick={() => sortBy("quality")}
-        aria-sort={
-          sort.by === "quality"
-            ? sort.dir === 1
-              ? "ascending"
-              : "descending"
-            : undefined
-        }
-      >
-        Quality{sort.by === "quality" ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
-      </button>
-      <span>Release</span>
-      <span>Source</span>
-      <span>Cache</span>
-      <button
-        type="button"
-        className="rt-h-size"
-        onClick={() => sortBy("size")}
-        aria-sort={
-          sort.by === "size"
-            ? sort.dir === 1
-              ? "ascending"
-              : "descending"
-            : undefined
-        }
-      >
-        Size{sort.by === "size" ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
-      </button>
-      <span />
+    <div role="rowgroup">
+      <div className="rt-head" role="row">
+        {sortHead("quality", "Quality")}
+        <span role="columnheader">Release</span>
+        <span role="columnheader">Source</span>
+        <span role="columnheader">Cache</span>
+        {sortHead("size", "Size")}
+        <span role="columnheader">
+          <span className="sr">Action</span>
+        </span>
+      </div>
     </div>
   );
 
@@ -318,12 +344,14 @@ export function ReleaseList({
       {error && <Notice tone="error">{error}</Notice>}
       {candidates.length > 0 ? (
         <div className="rl-main">
-          {head}
-          <ul className="rt-list" aria-label={`Releases for ${what}`}>
-            {lead.map((r, i) =>
-              tableRow(r, i, { top: inOrder && i === 0, pick: "plain" }),
-            )}
-          </ul>
+          <div role="table" aria-label={`Releases for ${what}`}>
+            {head}
+            <div className="rt-list" role="rowgroup">
+              {lead.map((r, i) =>
+                tableRow(r, i, { top: inOrder && i === 0, pick: "plain" }),
+              )}
+            </div>
+          </div>
           {later > 0 && (
             <button
               type="button"
@@ -375,14 +403,25 @@ export function ReleaseList({
           {folds.dropped && (
             <>
               <p className="rl-skip-note">marquee will not try these.</p>
-              <ul className="rt-list" aria-label="Dropped releases">
-                {dropped.map((d, i) =>
-                  tableRow(d.release, i, {
-                    why: d.message,
-                    pick: PICKABLE_DROPS.has(d.reason) ? "anyway" : undefined,
-                  }),
-                )}
-              </ul>
+              <div role="table" aria-label="Dropped releases">
+                <div className="sr" role="rowgroup">
+                  <div role="row">
+                    {COLUMNS.map((c) => (
+                      <span key={c} role="columnheader">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="rt-list" role="rowgroup">
+                  {dropped.map((d, i) =>
+                    tableRow(d.release, i, {
+                      why: d.message,
+                      pick: PICKABLE_DROPS.has(d.reason) ? "anyway" : undefined,
+                    }),
+                  )}
+                </div>
+              </div>
             </>
           )}
         </div>

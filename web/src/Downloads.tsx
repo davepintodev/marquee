@@ -164,6 +164,7 @@ function Row({
           <button
             type="button"
             className="dl-btn"
+            data-hold={d.id}
             aria-label={`Pause ${label}`}
             onClick={() => ops.pause(d)}
           >
@@ -174,6 +175,7 @@ function Row({
           <button
             type="button"
             className="dl-btn"
+            data-hold={d.id}
             aria-label={`Resume ${label}`}
             onClick={() => ops.resume(d)}
           >
@@ -277,6 +279,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
               <button
                 type="button"
                 className="dl-btn"
+                data-hold={g.id}
                 aria-label={`Pause all downloads of ${g.name}`}
                 onClick={() => ops.pauseGroup(g)}
               >
@@ -287,6 +290,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
               <button
                 type="button"
                 className="dl-btn"
+                data-hold={g.id}
                 aria-label={`Resume downloads of ${g.name}`}
                 onClick={() => ops.resumeGroup(g)}
               >

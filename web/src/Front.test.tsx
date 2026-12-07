@@ -8,7 +8,15 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { FakeEventSource, json, setupApp, BASE, type Handler } from "./testkit";
+import {
+  FakeEventSource,
+  json,
+  setupApp,
+  BASE,
+  type Handler,
+  findSaid,
+  querySaid,
+} from "./testkit";
 import type { TitleSummary } from "./api/types";
 import { mostColourful, type Tint } from "./tint";
 
@@ -239,7 +247,7 @@ test("a wall that failed to load says why on the front and Try again reloads it"
           : json({ error: "this part of marquee is not built yet" }, 501),
     "",
   );
-  expect((await within(front()).findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert", front())).textContent).toContain(
     "not built yet",
   );
   up = true;
@@ -247,7 +255,7 @@ test("a wall that failed to load says why on the front and Try again reloads it"
   fireEvent.click(within(front()).getByRole("button", { name: /try again/i }));
 
   await waitFor(() => expect(posters().length).toBeGreaterThan(5));
-  expect(within(front()).queryByRole("alert")).toBeNull();
+  expect(querySaid("alert", front())).toBeNull();
   expect(calls.filter((u) => u.pathname === "/api/wall")).toHaveLength(2);
 });
 

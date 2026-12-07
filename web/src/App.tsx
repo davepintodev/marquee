@@ -17,9 +17,11 @@ import { Health } from "./Health";
 import { Library } from "./Library";
 import { Settings } from "./Settings";
 import { EmptyState, ErrorState } from "./State";
-import { Results, ResultsSkeleton } from "./Results";
+import { countOf, Results, ResultsSkeleton } from "./Results";
+import { pageTitle } from "./pageTitle";
 import {
   goHome,
+  hrefOf,
   leaveTitle,
   leaveTo,
   parseRoute,
@@ -101,6 +103,8 @@ export function App({
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const bar = useRef<HTMLInputElement>(null);
   const gridScreen = useRef<HTMLDivElement>(null);
+  const frontMain = useRef<HTMLDivElement>(null);
+  const gridMain = useRef<HTMLDivElement>(null);
   const touch =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(pointer: coarse)").matches;
@@ -128,6 +132,20 @@ export function App({
     route.name === "settings" ||
     route.name === "title" ||
     route.name === "person";
+  const listName =
+    route.name === "explore"
+      ? route.discover
+        ? "Discover"
+        : "Explore"
+      : "Library";
+  // A page over the app names the tab itself.
+  useEffect(() => {
+    if (!onPage) document.title = pageTitle(atFront ? undefined : listName);
+  }, [onPage, atFront, listName]);
+  const skip = (e: React.MouseEvent) => {
+    e.preventDefault();
+    (atFront ? frontMain : gridMain).current?.focus();
+  };
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
   // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
@@ -487,7 +505,25 @@ export function App({
       data-screen={atFront ? "front" : "grid"}
       data-mode={onPage ? "page" : searching ? "search" : "library"}
     >
-      <div className="front" inert={!atFront}>
+      {!onPage && (
+        <a className="skip" href={hrefOf(route)} onClick={skip}>
+          Skip to content
+        </a>
+      )}
+      <p className="sr" role="status">
+        {searching && !onPage && results.status === "ok"
+          ? countOf(results.data.length)
+          : ""}
+      </p>
+      <div
+        ref={frontMain}
+        className="front"
+        role={atFront ? "main" : undefined}
+        tabIndex={-1}
+        data-landing=""
+        inert={!atFront}
+      >
+        {atFront && <h1 className="sr">marquee</h1>}
         <Front
           api={api}
           items={wallTitles}
@@ -581,85 +617,93 @@ export function App({
         </header>
 
         <div
-          className="stage library-stage"
-          aria-hidden={searching}
-          inert={searching || onPage}
+          ref={gridMain}
+          role={!atFront && !onPage ? "main" : undefined}
+          tabIndex={-1}
+          data-landing=""
         >
-          <div className="stage-in">
-            <Library
-              api={api}
-              items={wallTitles}
-              onSelect={openTitle}
-              active={!atFront && !onPage}
-              torbox={torbox}
-              exploring={base === "explore"}
-              onExplore={openExplore}
-              onLeaveExplore={leaveExplore}
-              explore={
-                <Explore
-                  api={api}
-                  owned={ownedIds}
-                  hidden={offExplore.ids}
-                  undone={offExplore.undone}
-                  onSelect={openTitle}
-                  discover={exploreView}
-                  onView={viewExplore}
-                />
-              }
-              notice={
-                wall.status === "error" ? (
-                  <ErrorState
-                    action={{ label: "Try again", onClick: retryWall }}
-                  >
-                    {wall.message}
-                  </ErrorState>
-                ) : wall.status === "ok" && wall.data.length === 0 ? (
-                  <EmptyState>
-                    Nothing to show yet. Search for a title to start.
-                  </EmptyState>
-                ) : undefined
-              }
-            />
-          </div>
-        </div>
-
-        {searching && (
-          <>
-            {!onPage && <div className="search-scrim" onClick={dismiss} />}
-            <div
-              className="search-panel"
-              role="region"
-              aria-label="Search results"
-              inert={onPage}
-            >
-              {results.status === "error" && (
-                <ErrorState
-                  fit="inline"
-                  action={{
-                    label: "Try again",
-                    onClick: () => {
-                      setAnswer({ query: "", load: { status: "loading" } });
-                      setSearchTry((n) => n + 1);
-                    },
-                  }}
-                >
-                  {results.message}
-                </ErrorState>
-              )}
-              {results.status === "loading" && <ResultsSkeleton />}
-              {results.status === "ok" && results.data.length === 0 && (
-                <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>
-              )}
-              {results.status === "ok" && results.data.length > 0 && (
-                <Results
-                  api={api}
-                  results={results.data}
-                  onSelect={openTitle}
-                />
-              )}
+          {!atFront && !onPage && <h1 className="sr">{listName}</h1>}
+          <div
+            className="stage library-stage"
+            aria-hidden={searching}
+            inert={searching || onPage}
+          >
+            <div className="stage-in">
+              <Library
+                api={api}
+                items={wallTitles}
+                onSelect={openTitle}
+                active={!atFront && !onPage}
+                torbox={torbox}
+                exploring={base === "explore"}
+                onExplore={openExplore}
+                onLeaveExplore={leaveExplore}
+                explore={
+                  <Explore
+                    api={api}
+                    owned={ownedIds}
+                    hidden={offExplore.ids}
+                    undone={offExplore.undone}
+                    onSelect={openTitle}
+                    discover={exploreView}
+                    onView={viewExplore}
+                  />
+                }
+                notice={
+                  wall.status === "error" ? (
+                    <ErrorState
+                      action={{ label: "Try again", onClick: retryWall }}
+                    >
+                      {wall.message}
+                    </ErrorState>
+                  ) : wall.status === "ok" && wall.data.length === 0 ? (
+                    <EmptyState>
+                      Nothing to show yet. Search for a title to start.
+                    </EmptyState>
+                  ) : undefined
+                }
+              />
             </div>
-          </>
-        )}
+          </div>
+
+          {searching && (
+            <>
+              {!onPage && <div className="search-scrim" onClick={dismiss} />}
+              <div
+                className="search-panel"
+                role="region"
+                aria-label="Search results"
+                inert={onPage}
+              >
+                {results.status === "error" && (
+                  <ErrorState
+                    fit="inline"
+                    action={{
+                      label: "Try again",
+                      onClick: () => {
+                        setAnswer({ query: "", load: { status: "loading" } });
+                        setSearchTry((n) => n + 1);
+                      },
+                    }}
+                  >
+                    {results.message}
+                  </ErrorState>
+                )}
+                {results.status === "loading" && <ResultsSkeleton />}
+                {results.status === "ok" && results.data.length === 0 && (
+                  <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>
+                )}
+                {results.status === "ok" && results.data.length > 0 && (
+                  <Results
+                    api={api}
+                    results={results.data}
+                    onSelect={openTitle}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {route.name === "title" && (

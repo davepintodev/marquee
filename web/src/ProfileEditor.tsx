@@ -7,6 +7,7 @@ import { QualityList } from "./QualityList";
 import { hrefOf, type ProfileTarget } from "./route";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
+import { Alert } from "./Alert";
 import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
 import type { ProfileList as List } from "./useProfiles";
@@ -677,9 +678,7 @@ export function ProfilePage({
             <p className="pe-bar-note">Applies to future searches only</p>
           )}
           {formError ? (
-            <p className="sg-err pe-bar-state" role="alert">
-              {formError}
-            </p>
+            <Alert className="sg-err pe-bar-state">{formError}</Alert>
           ) : (
             <p className="pe-bar-state">Unsaved changes</p>
           )}

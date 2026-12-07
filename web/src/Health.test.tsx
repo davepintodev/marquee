@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Health } from "./Health";
 import { createApi } from "./api/client";
 import type { Health as HealthData } from "./api/types";
+import { findSaid, querySaid } from "./testkit";
 
 const BASE = "http://marquee.test";
 
@@ -549,14 +550,14 @@ test("a failed read says why and Try again reads once more", async () => {
     () => json(sick),
   ]);
 
-  expect(await screen.findByRole("alert")).toHaveProperty(
+  expect(await findSaid("alert")).toHaveProperty(
     "textContent",
     expect.stringContaining("something went wrong"),
   );
   expect(screen.queryByRole("button", { name: /check again/i })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /try again/i }));
   await line();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
   expect(fetchStub).toHaveBeenCalledTimes(2);
 });
 
@@ -599,7 +600,7 @@ test("a failed Check again says why instead of leaving a stale answer", async ()
   ]);
   await line();
   fireEvent.click(screen.getByRole("button", { name: /check again/i }));
-  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(await findSaid("alert")).toBeTruthy();
 });
 
 test("without a token to forget the API token section says marquee does not ask for one", async () => {

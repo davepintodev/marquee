@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Explore, Title, TitleSummary } from "./api/types";
-import { json, setupApp } from "./testkit";
+import { json, setupApp, findSaid, querySaid } from "./testkit";
 
 const summary = (
   tmdbId: number,
@@ -271,13 +271,13 @@ test("while Explore loads there are skeleton rows, and a failure shows the usual
   expect(document.querySelector("[aria-busy='true'] .sk")).toBeTruthy();
   expect(screen.getByText("Loading Explore")).toBeTruthy();
 
-  const alert = await screen.findByRole("alert");
+  const alert = await findSaid("alert");
   expect(alert.textContent).toMatch(/tmdb is down/i);
   expect(document.querySelector(".shelves[aria-busy='true']")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await row("Trending this week");
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
 });
 
 test("a service with nothing to show says so", async () => {

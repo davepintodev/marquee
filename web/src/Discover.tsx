@@ -154,6 +154,9 @@ export function Discover({
     <div className="discover" aria-busy={busy}>
       <FilterStrip filters={filters} onFilters={onFilters} />
       {busy && <Say>Loading titles</Say>}
+      <p className="sr" role="status">
+        {first ? "" : shown.length === 1 ? "1 title" : `${shown.length} titles`}
+      </p>
       {first && current.status === "error" ? (
         <ErrorState fit="area" action={{ label: "Try again", onClick: retry }}>
           {current.message}

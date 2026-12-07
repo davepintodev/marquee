@@ -8,7 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, TitleSummary } from "./api/types";
-import { FakeEventSource, json, setupApp } from "./testkit";
+import {
+  FakeEventSource,
+  json,
+  setupApp,
+  findSaid,
+  getSaid,
+  querySaid,
+} from "./testkit";
 
 const GB = 1024 ** 3;
 
@@ -491,7 +498,7 @@ test("Cancel all asks first, Esc keeps the downloads and the page, and confirmin
       body: undefined,
     },
   ]);
-  expect((await screen.findByRole("status")).textContent).toContain(
+  expect((await findSaid("status")).textContent).toContain(
     "Cancelled 24 downloads of Friends",
   );
 });
@@ -600,8 +607,8 @@ test("the global Pause all says downloads are paused and every running row reads
   fireEvent.click(screen.getByRole("button", { name: "Pause all downloads" }));
 
   await screen.findByRole("button", { name: "Resume all downloads" });
-  expect(screen.getByRole("status").textContent).toContain("Downloads paused");
-  expect(screen.getByRole("status").textContent).toContain(
+  expect(getSaid("status").textContent).toContain("Downloads paused");
+  expect(getSaid("status").textContent).toContain(
     "stays paused after Resume all",
   );
   expect(within(rowOf("S01E01")).getByText("Paused")).toBeTruthy();
@@ -647,7 +654,7 @@ test("a page that opens while downloads are paused says so, and the live event f
   setupApp(serve(world), "#/activity");
 
   await screen.findByRole("button", { name: "Resume all downloads" });
-  expect(screen.getByRole("status").textContent).toContain("Downloads paused");
+  expect(getSaid("status").textContent).toContain("Downloads paused");
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
 
   world.paused = false;
@@ -692,7 +699,7 @@ test("a pause the server refuses puts the row back and a toast says why with Try
     }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "this download has already finished",
   );
   expect(within(rowOf("S01E01")).getByText("Downloading")).toBeTruthy();
@@ -740,7 +747,7 @@ test("a refused pause restores only its own row: a live update to another row st
   await within(rowOf("S01E02")).findByText("95%");
   refuse();
 
-  await screen.findByRole("alert");
+  await findSaid("alert");
   expect(within(rowOf("S01E01")).getByText("Downloading")).toBeTruthy();
   expect(within(rowOf("S01E02")).getByText("95%")).toBeTruthy();
 });
@@ -773,7 +780,7 @@ test("a refused Cancel all brings the downloads back with a toast to try again; 
       name: "Yes, cancel all downloads of Friends",
     }),
   );
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "marquee did not answer",
   );
   await waitFor(() =>
@@ -787,9 +794,7 @@ test("a refused Cancel all brings the downloads back with a toast to try again; 
 
   fireEvent.click(screen.getByRole("button", { name: "Pause all downloads" }));
   await waitFor(() =>
-    expect(screen.getByRole("alert").textContent).toContain(
-      "the pause was refused",
-    ),
+    expect(getSaid("alert").textContent).toContain("the pause was refused"),
   );
   expect(screen.queryByText("Downloads paused")).toBeNull();
   expect(
@@ -828,7 +833,7 @@ test("Try again on a refused group pause asks for the group as it is now, not as
       name: "Pause all downloads of Friends",
     }),
   );
-  await screen.findByRole("alert");
+  await findSaid("alert");
   FakeEventSource.open()[0].emit("progress", {
     downloadId: "dl-1",
     titleId: "series-1",
@@ -1160,11 +1165,11 @@ test("Cancel all removes the group at once, before the server has answered", asy
     screen.queryByRole("heading", { level: 3, name: "Friends" }),
   ).toBeNull();
   expect(screen.getByRole("heading", { level: 3, name: "Dune" })).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(querySaid("status")).toBeNull();
   await waitFor(() => expect(writes).toHaveLength(1));
   world.downloads = [dune];
   answer(new Response(null, { status: 204 }));
-  expect((await screen.findByRole("status")).textContent).toContain(
+  expect((await findSaid("status")).textContent).toContain(
     "Cancelled 24 downloads of Friends",
   );
 });
@@ -1187,7 +1192,7 @@ test("the global Pause all shows at once, before the server has answered", async
 
   fireEvent.click(screen.getByRole("button", { name: "Pause all downloads" }));
 
-  expect(screen.getByRole("status").textContent).toContain("Downloads paused");
+  expect(getSaid("status").textContent).toContain("Downloads paused");
   expect(
     screen.getByRole("button", { name: "Resume all downloads" }),
   ).toBeTruthy();

@@ -13,13 +13,13 @@ test("a title added from its page downloads, imports and reads Downloaded in the
     .click();
   const title = page.getByRole("main");
   await title.getByRole("button", { name: "Add & monitor" }).click();
-  await expect(page.getByRole("status")).toContainText("Dune");
+  await expect(page.locator(".toast")).toContainText("Dune");
   await expect(
     title.getByRole("button", { name: "Search now", exact: true }),
   ).toBeVisible();
 
   await title.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("main")).toHaveCount(0);
+  await expect(page.locator(".ts")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   const dune = page.getByRole("button", { name: /^Dune \(2021\)/ }).first();
@@ -50,7 +50,7 @@ test("a release picked by hand on the title page is queued and shows in Activity
   await title
     .getByRole("button", { name: "Pick Arrival.2016.1080p.WEB-DL.mkv" })
     .click();
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.locator(".toast")).toContainText(
     "Queued Arrival.2016.1080p.WEB-DL.mkv",
   );
 
@@ -74,7 +74,7 @@ test("a title with no cached release is fetched by TorBox: Caching on the wall, 
     .click();
   const title = page.getByRole("main");
   await title.getByRole("button", { name: "Add & monitor" }).click();
-  await expect(page.getByRole("status")).toContainText("Heat");
+  await expect(page.locator(".toast")).toContainText("Heat");
 
   await title.getByRole("button", { name: "Back" }).click();
   await page.keyboard.press("Escape");
@@ -105,19 +105,19 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
   const profile = title.getByRole("combobox", { name: "Quality profile" });
   await expect(profile).toHaveValue("tv-safe");
   await profile.selectOption("any-1080p");
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.locator(".toast")).toContainText(
     "now uses the any-1080p profile",
   );
 
   await title.getByRole("button", { name: "Rescan", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Rescanned “Dune”");
+  await expect(page.locator(".toast")).toContainText("Rescanned “Dune”");
 
   await title.getByRole("button", { name: "Remove…" }).click();
   await title.getByLabel("Also delete files from disk").check();
   await title
     .getByRole("button", { name: /^Yes, remove “Dune” and delete its files/ })
     .click();
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.locator(".toast")).toContainText(
     "deleted its files from disk",
   );
 });

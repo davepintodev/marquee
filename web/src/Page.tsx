@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { usePageTitle } from "./pageTitle";
 
 interface Props {
   heading: string;
@@ -7,6 +8,7 @@ interface Props {
   wide?: boolean;
   className?: string;
   crumb?: ReactNode;
+  tabName?: string;
 }
 
 export function Page({
@@ -16,10 +18,23 @@ export function Page({
   wide,
   className,
   crumb,
+  tabName = heading,
 }: Props) {
   const id = useId();
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => close.current?.focus(), []);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+  usePageTitle(tabName);
+  const h1 = (
+    <h1
+      ref={title}
+      id={id}
+      className="page-title"
+      tabIndex={-1}
+      data-landing=""
+    >
+      {heading}
+    </h1>
+  );
   return (
     <div className="page-layer">
       <main
@@ -29,7 +44,6 @@ export function Page({
         aria-labelledby={id}
       >
         <button
-          ref={close}
           type="button"
           className="popup-close"
           aria-label="Close"
@@ -41,15 +55,11 @@ export function Page({
         </button>
         {crumb ? (
           <div className="page-head">
-            <h1 id={id} className="page-title">
-              {heading}
-            </h1>
+            {h1}
             {crumb}
           </div>
         ) : (
-          <h1 id={id} className="page-title">
-            {heading}
-          </h1>
+          h1
         )}
         {children}
       </main>

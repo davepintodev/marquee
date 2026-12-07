@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { expect, vi } from "vitest";
 import { App } from "./App";
 import { createApi } from "./api/client";
 import type { Title, TitleAbout } from "./api/types";
@@ -91,4 +91,32 @@ export function titleApi(
       return about ? json(about) : json({ error: "nope" }, 404);
     return json({ error: "nope" }, 404);
   };
+}
+
+type Spoken = "status" | "alert";
+
+// Live regions wait empty for their text, so the one that is saying something is the one with content.
+export function querySaid(role: Spoken, root?: HTMLElement) {
+  const all = (root ? within(root) : screen)
+    .queryAllByRole(role)
+    .filter((el) => el.textContent !== "");
+  if (all.length > 1)
+    throw new Error(
+      `${all.length} ${role} regions are speaking: ${all.map((el) => el.textContent).join(" | ")}`,
+    );
+  return all[0] ?? null;
+}
+
+export function getSaid(role: Spoken, root?: HTMLElement) {
+  const el = querySaid(role, root);
+  if (!el) throw new Error(`no ${role} region is saying anything`);
+  return el;
+}
+
+export function findSaid(role: Spoken, root?: HTMLElement) {
+  return waitFor(() => {
+    const el = querySaid(role, root);
+    expect(el).not.toBeNull();
+    return el!;
+  });
 }

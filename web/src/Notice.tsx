@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Alert } from "./Alert";
 import "./notice.css";
 
 export interface NoticeAction {
@@ -15,14 +16,11 @@ interface Props {
 }
 
 export function Notice({ tone, action, children }: Props) {
+  const Message = tone === "error" ? Alert : "p";
   return (
-    <div
-      className="notice"
-      data-tone={tone}
-      role={tone === "error" ? "alert" : undefined}
-    >
+    <div className="notice" data-tone={tone}>
       <i aria-hidden="true" />
-      <p>{children}</p>
+      <Message>{children}</Message>
       {action && (
         <button
           type="button"
