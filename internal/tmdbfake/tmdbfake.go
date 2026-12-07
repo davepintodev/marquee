@@ -38,6 +38,23 @@ type Person struct {
 	Profile   string
 }
 
+// PersonCredit is one title a person is cast in; the title itself must be added to the fake.
+type PersonCredit struct {
+	Kind      string
+	ID        int
+	Character string
+	Genres    []int
+	// Episodes is the series episode count TMDB gives; 0 leaves it out.
+	Episodes int
+}
+
+// PersonDetails is what /person/{id} answers; empty strings are TMDB's nulls.
+type PersonDetails struct {
+	ID                                                              int
+	Name, Biography, Profile, Department, Birthday, Deathday, Place string
+	Credits                                                         []PersonCredit
+}
+
 // Video is one entry of a title's /videos list.
 type Video struct {
 	Key, Site, Type string
@@ -106,6 +123,7 @@ type Fake struct {
 
 	mu         sync.Mutex
 	titles     []Title
+	people     []PersonDetails
 	trending   []int
 	discovers  []discoverList
 	rules      []*rule
@@ -152,6 +170,14 @@ func (f *Fake) Replace(t Title) {
 		}
 	}
 	f.titles = append(f.titles, t)
+}
+
+// AddPerson adds or replaces a person.
+func (f *Fake) AddPerson(p PersonDetails) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.people = slices.DeleteFunc(f.people, func(o PersonDetails) bool { return o.ID == p.ID })
+	f.people = append(f.people, p)
 }
 
 // SetTrending lists the TMDB ids, in order, that trending returns.
@@ -392,6 +418,8 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 		}
 		f.describe(s, t)
 		writeJSON(w, 200, s)
+	case len(parts) == 2 && parts[0] == "person":
+		f.person(w, r, parts[1])
 	case len(parts) == 4 && parts[0] == "tv" && parts[2] == "season":
 		t, ok := f.find("tv", parts[1])
 		n, _ := strconv.Atoi(parts[3])
@@ -411,6 +439,40 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, 404, map[string]any{"status_message": "no such route"})
 	}
+}
+
+func (f *Fake) person(w http.ResponseWriter, r *http.Request, id string) {
+	n, _ := strconv.Atoi(id)
+	i := slices.IndexFunc(f.people, func(p PersonDetails) bool { return p.ID == n })
+	if i < 0 {
+		writeJSON(w, 404, map[string]any{"status_message": "not found"})
+		return
+	}
+	p := f.people[i]
+	out := map[string]any{
+		"id": p.ID, "name": p.Name, "biography": p.Biography, "profile_path": nilIfEmpty(p.Profile),
+		"known_for_department": p.Department, "birthday": nilIfEmpty(p.Birthday), "deathday": nilIfEmpty(p.Deathday),
+		"place_of_birth": nilIfEmpty(p.Place),
+	}
+	if slices.Contains(strings.Split(r.URL.Query().Get("append_to_response"), ","), "combined_credits") {
+		cast := []map[string]any{}
+		for _, c := range p.Credits {
+			path := map[string]string{"movie": "movie", "series": "tv"}[c.Kind]
+			t, ok := f.find(path, strconv.Itoa(c.ID))
+			if !ok {
+				continue
+			}
+			m := f.summary(t, true)
+			m["character"], m["vote_average"], m["vote_count"] = c.Character, t.Score, t.Votes
+			m["genre_ids"] = append([]int{}, c.Genres...)
+			if c.Episodes > 0 {
+				m["episode_count"] = c.Episodes
+			}
+			cast = append(cast, m)
+		}
+		out["combined_credits"] = map[string]any{"cast": cast, "crew": []any{}}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (d discoverList) matches(q url.Values) bool {

@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "./api/client";
-import type { Badge, LiveEvent, Title, TitleSummary, Wall } from "./api/types";
+import type {
+  Badge,
+  CastMember,
+  LiveEvent,
+  Title,
+  TitleSummary,
+  Wall,
+} from "./api/types";
 import { Activity } from "./Activity";
 import { Explore } from "./Explore";
+import { PersonScreen } from "./PersonScreen";
 import { Front } from "./Front";
 import { Health } from "./Health";
 import { Library } from "./Library";
@@ -75,6 +83,11 @@ export function App({
     },
     [],
   );
+  const [selectedPerson, setSelectedPerson] = useState<CastMember | null>(null);
+  const openPerson = useCallback((p: CastMember) => {
+    setSelectedPerson(p);
+    pushTo({ name: "person", id: p.personId }, "page");
+  }, []);
   // Stepping replaces the entry, so Back leaves for the list the title was opened from, not for the title before.
   const stepTitle = useCallback((t: TitleSummary) => {
     setSelected(t);
@@ -106,7 +119,8 @@ export function App({
     route.name === "activity" ||
     route.name === "health" ||
     route.name === "settings" ||
-    route.name === "title";
+    route.name === "title" ||
+    route.name === "person";
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
   // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
@@ -285,10 +299,21 @@ export function App({
   }, [route]);
   const pageOf = useRef("");
   const onTitle = route.name === "title" ? route.id : "";
+  const onPerson = route.name === "person" ? route.id : 0;
   useEffect(() => {
     const left = pageOf.current;
     pageOf.current = onTitle;
     if (!left || onTitle || atFront) return;
+    if (onPerson) {
+      // Only a title opened from this filmography hands its poster focus; a cast member opened from the title starts at the top.
+      if (openedFrom.current !== `person-${onPerson}`) return;
+      const tile = document.querySelector<HTMLElement>(
+        `.ps [data-tid="${CSS.escape(left)}"]`,
+      );
+      tile?.focus({ preventScroll: true });
+      tile?.scrollIntoView?.({ block: "center" });
+      return;
+    }
     // The page hands focus back to its opener; that tile stays when it is the title last shown, but after stepping the last shown one takes it, scrolled into view.
     if (document.activeElement?.getAttribute("data-tid") === left) return;
     const shown = ":is(.stage, .search-panel):not([inert])";
@@ -301,7 +326,7 @@ export function App({
         )) ||
       gridScreen.current?.querySelector<HTMLElement>(`${shown} ${tid}`)
     )?.focus();
-  }, [onTitle, atFront]);
+  }, [onTitle, atFront, onPerson]);
 
   // The wall is the library first, so a title that joins it is fetched for once the wall is up.
   const wallIds = useRef<Set<string> | null>(null);
@@ -647,9 +672,22 @@ export function App({
           onToast={notify}
           onHidden={setNotInterested}
           onOpenTitle={openTitle}
+          onOpenPerson={openPerson}
           neighbours={neighbours}
           onStep={stepTitle}
           keys={keys}
+        />
+      )}
+      {route.name === "person" && (
+        <PersonScreen
+          key={route.id}
+          api={api}
+          id={route.id}
+          seed={
+            selectedPerson?.personId === route.id ? selectedPerson : undefined
+          }
+          onClose={closePage}
+          onOpenTitle={openTitle}
         />
       )}
       {route.name === "health" && (

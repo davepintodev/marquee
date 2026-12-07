@@ -32,6 +32,7 @@ type TMDB interface {
 	Details(ctx context.Context, kind string, id int) (metadata.Details, error)
 	About(ctx context.Context, kind string, id int) (metadata.About, error)
 	Names(ctx context.Context, kind string, id int, title string) (metadata.Names, error)
+	Person(ctx context.Context, id int) (metadata.Person, error)
 }
 
 // Transfers is the part of the download manager the API uses; an
@@ -201,6 +202,7 @@ func New(d Deps) *API {
 	mux.HandleFunc("GET /api/images/{kind}/{titleId}", a.image)
 	mux.HandleFunc("GET /api/titles/{id}/about", a.about)
 	mux.HandleFunc("GET /api/titles/{id}/subtitles", a.subtitles)
+	mux.HandleFunc("GET /api/people/{personId}", a.person)
 	mux.HandleFunc("GET /api/people/{personId}/image", a.personImage)
 	mux.HandleFunc("GET /api/events", a.events)
 	mux.HandleFunc("GET /api/files/identity", a.fileIdentity)

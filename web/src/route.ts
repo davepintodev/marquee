@@ -8,7 +8,8 @@ export type Route =
   | { name: "activity" }
   | { name: "health" }
   | { name: "settings"; profile?: ProfileTarget }
-  | { name: "title"; id: string };
+  | { name: "title"; id: string }
+  | { name: "person"; id: number };
 
 export type ProfileTarget = { kind: "new" } | { kind: "edit"; name: string };
 
@@ -33,6 +34,8 @@ export function parseRoute(hash: string): Route {
   }
   const m = /^#\/title\/((?:movie|series)-\d+)$/.exec(hash);
   if (m) return { name: "title", id: m[1] };
+  const person = /^#\/person\/([1-9]\d{0,9})$/.exec(hash);
+  if (person) return { name: "person", id: Number(person[1]) };
   return { name: "wall" };
 }
 
@@ -53,6 +56,8 @@ export function hrefOf(r: Route) {
         : `#/settings/profile/${encodeURIComponent(r.profile.name)}`;
     case "title":
       return `#/title/${r.id}`;
+    case "person":
+      return `#/person/${r.id}`;
     case "wall":
       return "#/";
   }
@@ -118,7 +123,7 @@ export function goHome() {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-// Where Back on a title screen goes: "library" is the grid, except that Explore, a screen of its own, gets its poster back; "origin" is whichever screen opened the title.
+// Where Back on a title screen goes: "library" is the grid, except that Explore, a screen of its own, and a person's filmography get their poster back; "origin" is whichever screen opened the title.
 export const BACK_FROM_TITLE: "library" | "origin" = "library";
 
 export function leaveTitle() {
@@ -130,7 +135,8 @@ export function leaveTitle() {
   if (
     BACK_FROM_TITLE === "origin" ||
     state.from === "grid" ||
-    state.from === "explore"
+    state.from === "explore" ||
+    state.from === "person"
   )
     return window.history.back();
   // Opened from the wall: the grid takes the title's place above the wall's entry, so the browser's back still reaches the wall.

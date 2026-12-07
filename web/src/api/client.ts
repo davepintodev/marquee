@@ -6,6 +6,7 @@ import type {
   DownloadsEvent,
   ExploreShelf,
   Health,
+  Person,
   HistoryEntry,
   LibraryRescan,
   LiveEvent,
@@ -95,6 +96,7 @@ export interface Api {
   // Scores, cast and similar titles: extras, so a caller treats any failure as "nothing to show".
   about(id: string, signal?: AbortSignal): Promise<TitleAbout>;
   subtitles(id: string, signal?: AbortSignal): Promise<TitleSubtitles>;
+  person(id: number, signal?: AbortSignal): Promise<Person>;
   library(signal?: AbortSignal): Promise<TitleSummary[]>;
   setMonitored(
     id: string,
@@ -479,6 +481,16 @@ export function createApi({
             signal,
           }),
         (d) => Array.isArray(d.cast) && Array.isArray(d.ratings),
+      );
+    },
+    person(id, signal) {
+      return call(
+        () =>
+          client.GET("/api/people/{personId}", {
+            params: { path: { personId: id } },
+            signal,
+          }),
+        (d) => typeof d.name === "string" && Array.isArray(d.credits),
       );
     },
     subtitles(id, signal) {

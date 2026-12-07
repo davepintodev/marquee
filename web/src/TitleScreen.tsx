@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Api } from "./api/client";
 import type {
+  CastMember,
   Episode,
   HistoryEntry,
   Season,
@@ -78,6 +79,7 @@ interface Props {
   onToast: ToastRaise;
   onHidden: (id: string, hidden: boolean) => void;
   onOpenTitle?: (title: TitleSummary, list: TitleSummary[]) => void;
+  onOpenPerson?: (person: CastMember) => void;
   neighbours?: Neighbours;
   onStep?: (title: TitleSummary) => void;
   // False while a screen over the app owns the keyboard.
@@ -118,6 +120,7 @@ export function TitleScreen({
   onToast,
   onHidden,
   onOpenTitle,
+  onOpenPerson,
   neighbours = {},
   onStep,
   keys = true,
@@ -719,7 +722,12 @@ export function TitleScreen({
           </section>
         )}
 
-        <AboutSections api={api} about={about} onOpen={onOpenTitle} />
+        <AboutSections
+          api={api}
+          about={about}
+          onOpen={onOpenTitle}
+          onPerson={onOpenPerson}
+        />
 
         {inLib && (
           <section className="ts-sec">

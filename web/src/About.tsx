@@ -104,14 +104,22 @@ function hueOf(name: string) {
   return h;
 }
 
-function Face({ api, person }: { api: Api; person: CastMember }) {
+export function Face({
+  api,
+  person,
+  eager,
+}: {
+  api: Api;
+  person: CastMember;
+  eager?: boolean;
+}) {
   const [broken, setBroken] = useState(false);
   if (person.profilePath && !broken) {
     return (
       <img
         src={api.imageUrl(person.profilePath)}
         alt=""
-        loading="lazy"
+        loading={eager ? "eager" : "lazy"}
         draggable={false}
         onError={() => setBroken(true)}
       />
@@ -132,10 +140,12 @@ export function AboutSections({
   api,
   about,
   onOpen,
+  onPerson,
 }: {
   api: Api;
   about: AboutLoad;
   onOpen?: (t: TitleSummary, list: TitleSummary[]) => void;
+  onPerson?: (p: CastMember) => void;
 }) {
   if (about.status !== "ok") return null;
   const a = about.about;
@@ -149,11 +159,17 @@ export function AboutSections({
           <ul className="ts-cast" tabIndex={0} aria-label="Cast">
             {a.cast.map((p) => (
               <li key={p.personId}>
-                <span className="ts-face">
-                  <Face api={api} person={p} />
-                </span>
-                <b>{p.name}</b>
-                {p.character && <small>{p.character}</small>}
+                <button
+                  type="button"
+                  className="ts-person"
+                  onClick={() => onPerson?.(p)}
+                >
+                  <span className="ts-face">
+                    <Face api={api} person={p} />
+                  </span>
+                  <b>{p.name}</b>
+                  {p.character && <small>{p.character}</small>}
+                </button>
               </li>
             ))}
           </ul>

@@ -8,10 +8,11 @@ interface Props {
   api: Api;
   title: TitleSummary;
   markOwned?: boolean;
+  note?: string;
   onSelect?: (title: TitleSummary) => void;
 }
 
-export function Cell({ api, title: t, markOwned, onSelect }: Props) {
+export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
   const label = tileName(t);
   return (
     <button
@@ -28,6 +29,7 @@ export function Cell({ api, title: t, markOwned, onSelect }: Props) {
       </span>
       <span className="cell-name">{t.title}</span>
       <span className="cell-meta">{metaOf(t)}</span>
+      {note && <span className="cell-note">{note}</span>}
       {markOwned && <StateLine title={t} />}
     </button>
   );

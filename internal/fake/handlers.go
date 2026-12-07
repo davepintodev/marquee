@@ -107,6 +107,7 @@ func (f *Fake) routes() http.Handler {
 	h("GET /api/titles/{id}/releases", f.listReleases)
 	h("GET /api/titles/{id}/about", f.about)
 	h("GET /api/titles/{id}/subtitles", f.titleSubtitles)
+	h("GET /api/people/{personId}", f.person)
 	h("POST /api/titles/{id}/releases/{releaseId}/grab", f.grab)
 	h("GET /api/downloads", f.listDownloads)
 	h("POST /api/downloads/pause", f.switchPauseAll(true))
