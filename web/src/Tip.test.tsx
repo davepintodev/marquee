@@ -308,6 +308,18 @@ test.each([
     "top",
   ],
   [
+    "lined up with a control near the left edge",
+    { left: 40, top: 300 },
+    { left: 40, top: 266 },
+    "top",
+  ],
+  [
+    "lined up with a control near the right edge",
+    { left: 340, top: 300 },
+    { left: 264, top: 266 },
+    "top",
+  ],
+  [
     "held off the right edge",
     { left: 356, top: 300 },
     { left: 272, top: 266 },
