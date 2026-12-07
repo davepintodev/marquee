@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Unlock, type UnlockPhase } from "./Unlock";
+import { findSaid, getSaid, querySaid } from "./testkit";
 
 interface Opts {
   rejected?: boolean;
@@ -78,7 +79,7 @@ test("the screen says it is locked and asks for the token in a labelled password
   ).toBeTruthy();
   expect(field().type).toBe("password");
   expect(field().placeholder).toBe("API token");
-  expect(screen.getByRole("status").textContent).toBe(
+  expect(getSaid("status").textContent).toBe(
     "Enter its API token. Once per device.",
   );
   expect(document.activeElement).toBe(field());
@@ -113,27 +114,27 @@ test("an empty field does not submit", () => {
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
-test("a refused token reads as an alert and the field has focus again", () => {
+test("a refused token reads as an alert and the field has focus again", async () => {
   const first = show({ attempt: 0 });
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
   (document.activeElement as HTMLElement).blur();
 
   first.rerender(view({ rejected: true, attempt: 1 }));
 
-  expect(screen.getByRole("alert").textContent).toBe(
+  expect((await findSaid("alert")).textContent).toBe(
     "That token was not accepted. Check it and try again.",
   );
   expect(document.activeElement).toBe(field());
 });
 
-test("a second refusal is announced and focused like the first", () => {
+test("a second refusal is announced and focused like the first", async () => {
   const first = show({ rejected: true, attempt: 1 });
-  const firstAlert = screen.getByRole("alert");
+  const firstAlert = await findSaid("alert");
   (document.activeElement as HTMLElement).blur();
 
   first.rerender(view({ rejected: true, attempt: 2 }));
 
-  expect(screen.getByRole("alert")).not.toBe(firstAlert);
+  expect(await findSaid("alert")).not.toBe(firstAlert);
   expect(document.activeElement).toBe(field());
 });
 
@@ -163,7 +164,7 @@ test("a click on the wall focuses the field and says what to do, in a calm line"
   field().blur();
   fireEvent.click(tiles()[0]);
   expect(document.activeElement).toBe(field());
-  expect(screen.getByRole("status").textContent).toBe("Unlock to continue.");
+  expect(getSaid("status").textContent).toBe("Unlock to continue.");
   expect(
     document.querySelector(".unlock")!.getAttribute("data-nudge"),
   ).not.toBeNull();
@@ -216,7 +217,7 @@ test("typing clears the line at once", () => {
   expect(nudgeLine()).toBeNull();
 });
 
-test("the line never hides a fresh refusal: sending a token puts it away", () => {
+test("the line never hides a fresh refusal: sending a token puts it away", async () => {
   const first = show();
   fireEvent.change(field(), { target: { value: "wrong" } });
   fireEvent.click(tiles()[0]);
@@ -224,7 +225,7 @@ test("the line never hides a fresh refusal: sending a token puts it away", () =>
   fireEvent.submit(field().form!);
   first.rerender(view({ phase: "checking" }));
   first.rerender(view({ rejected: true, attempt: 1 }));
-  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(await findSaid("alert")).toBeTruthy();
   expect(nudgeLine()).toBeNull();
 });
 
@@ -268,7 +269,7 @@ test("Esc does nothing here: still locked, what was typed stays", () => {
   fireEvent.keyDown(window, { key: "Escape" });
   expect(field().value).toBe("half");
   expect(nudgeLine()).toBeNull();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "This marquee is locked" }),
   ).toBeTruthy();

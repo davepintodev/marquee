@@ -72,6 +72,7 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
   return (
     <div
       className="pwall"
+      role="region"
       aria-label="Posters"
       aria-busy={items === null}
       style={{ left: -bleed, top: -bleed, width: w, height: h }}

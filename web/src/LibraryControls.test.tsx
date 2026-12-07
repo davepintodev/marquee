@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Health, LibraryRescan, Title } from "./api/types";
 import { aboutOf, dune, house, queued, rels } from "./fixtures";
-import { json, setupApp, titleApi, type Handler } from "./testkit";
+import { json, setupApp, titleApi, type Handler, findSaid } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -235,7 +235,7 @@ test("a failed library rescan says why in an error toast and the button comes ba
     await screen.findByRole("button", { name: "Rescan library" }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "the movies folder cannot be read",
   );
   expect(
@@ -255,7 +255,7 @@ test("Rescan on a title runs its own rescan, refreshes the screen and names what
 
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Rescanned “House”: 1 file found on disk.",
   );
   expect(writes).toEqual([
@@ -280,7 +280,7 @@ test("a movie rescan that finds its file gone says so", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”: its file is gone from disk.",
   );
 });
@@ -292,7 +292,7 @@ test("a rescan that changes nothing says nothing changed, for a movie with its f
       : undefined,
   );
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”. Nothing changed.",
   );
   cleanup();
@@ -303,7 +303,7 @@ test("a rescan that changes nothing says nothing changed, for a movie with its f
       : undefined,
   );
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”. Nothing changed.",
   );
 });
@@ -315,7 +315,7 @@ test("a failed title rescan is said in words", async () => {
       : undefined,
   );
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "the library folder cannot be read",
   );
 });
@@ -411,7 +411,7 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
       )
       ?.searchParams.get("deleteFiles"),
   ).toBe("true");
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Removed “House” from marquee and deleted its files from disk.",
   );
 });
@@ -450,9 +450,7 @@ test("a refused file deletion (dry-run) keeps the title and says why", async () 
     }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "dry-run is on",
-  );
+  expect((await findSaid("alert")).textContent).toContain("dry-run is on");
   expect(window.location.hash).toBe("#/title/series-2");
 });
 
@@ -511,7 +509,7 @@ test("'Search automatically' on a wrong movie file deletes it and searches for a
     within(ask).getByRole("button", { name: "Search automatically" }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Deleted the file for “Dune”. Searching for another release.",
   );
   expect(writes).toEqual([
@@ -539,7 +537,7 @@ test("'Pick another release' on a wrong movie file deletes it without a search a
   );
 
   expect(
-    await screen.findByRole("list", { name: "Releases for Dune" }),
+    await screen.findByRole("table", { name: "Releases for Dune" }),
   ).toBeTruthy();
   expect(writes).toEqual([
     {
@@ -572,9 +570,7 @@ test("a refused Wrong file (dry-run) says why and keeps the question open to try
     ),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "dry-run is on",
-  );
+  expect((await findSaid("alert")).textContent).toContain("dry-run is on");
   expect(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
       "button",
@@ -599,7 +595,7 @@ test("an episode that is not downloaded has no Wrong file", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: /^S04E02 Big Baby, Not found/ }),
   );
-  await screen.findByRole("list", { name: /Releases for/ });
+  await screen.findByRole("table", { name: /Releases for/ });
   expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
 });
 
@@ -617,7 +613,7 @@ test("Wrong file on an episode deletes that episode's file and says so", async (
     within(ask).getByRole("button", { name: "Search automatically" }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Deleted the file for S04E01 Alone. Searching for another release.",
   );
   expect(writes).toEqual([
@@ -649,7 +645,7 @@ test("'Pick another release' on an episode keeps its releases open for choosing"
     house(),
     wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
   );
-  await screen.findByRole("list", { name: /Releases for/ });
+  await screen.findByRole("table", { name: /Releases for/ });
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
@@ -673,7 +669,7 @@ test("'Pick another release' on an episode keeps its releases open for choosing"
     ),
   );
   expect(
-    await screen.findByRole("list", { name: /Releases for/ }),
+    await screen.findByRole("table", { name: /Releases for/ }),
   ).toBeTruthy();
 });
 
@@ -689,7 +685,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
       name: /^Choose (a release yourself|another release)$/,
     }),
   );
-  await screen.findByRole("list", { name: "Releases for Dune" });
+  await screen.findByRole("table", { name: "Releases for Dune" });
 
   expect(screen.queryByRole("button", { name: /^Pick / })).toBeNull();
   const button = screen.getByRole("button", {
@@ -707,7 +703,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
       },
     ]),
   );
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Queued Dune.2021.2160p.WEB-DL.",
   );
 });
@@ -719,7 +715,7 @@ test("a dropped release that can be overridden says Replace anyway when the movi
       name: /^Choose (a release yourself|another release)$/,
     }),
   );
-  await screen.findByRole("list", { name: "Releases for Dune" });
+  await screen.findByRole("table", { name: "Releases for Dune" });
   fireEvent.click(
     screen.getByRole("button", { name: "Show 3 dropped releases" }),
   );

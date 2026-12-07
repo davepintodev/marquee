@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Releases, Title } from "./api/types";
 import { aboutOf, dune, house, queued, release, rels } from "./fixtures";
-import { json, setupApp, titleApi } from "./testkit";
+import { json, setupApp, titleApi, findSaid, querySaid } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -53,11 +53,14 @@ async function openMovie(
   return world;
 }
 
-const table = () => screen.findByRole("list", { name: "Releases for Dune" });
+// The first row of a release table is its column headers.
+const releaseRows = (list: HTMLElement) =>
+  within(list).getAllByRole("row").slice(1);
+const table = () => screen.findByRole("table", { name: "Releases for Dune" });
 const namesOf = (list: HTMLElement) =>
-  within(list)
-    .getAllByRole("listitem")
-    .map((r) => r.querySelector(".rt-file")!.firstChild!.textContent);
+  releaseRows(list).map(
+    (r) => r.querySelector(".rt-file")!.firstChild!.textContent,
+  );
 
 test("a movie waits for a click before asking AIOStreams, and the click asks once and adds nothing", async () => {
   const { calls, writes } = setupApp(
@@ -85,7 +88,7 @@ test("the list is in marquee's order with a hint saying so, quality bold over it
   const list = await table();
 
   expect(screen.getByText("in marquee’s order")).toBeTruthy();
-  const rows = within(list).getAllByRole("listitem");
+  const rows = releaseRows(list);
   expect(namesOf(list)).toEqual([
     "Dune.2021.2160p.WEB-DL",
     "Dune.2021.1080p.BluRay.x264",
@@ -101,7 +104,7 @@ test("the list is in marquee's order with a hint saying so, quality bold over it
 
 test("only marquee's pick is the solid one; every other Pick is the plain word", async () => {
   await openMovie();
-  const rows = within(await table()).getAllByRole("listitem");
+  const rows = releaseRows(await table());
 
   expect(rows.map((r) => r.getAttribute("data-top"))).toEqual([
     "true",
@@ -138,15 +141,13 @@ test("the resolutions are filters without counts, and a filter lists everything 
       .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(
-    namesOf(screen.getByRole("list", { name: "Releases for Dune" })),
+    namesOf(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toEqual(["Dune.2021.720p.BluRay", "Dune.2021.720p.WEB"]);
   expect(screen.queryByText("in marquee’s order")).toBeNull();
   expect(screen.queryByRole("button", { name: /more releases/ })).toBeNull();
   fireEvent.click(within(group).getByRole("button", { name: "All" }));
   expect(
-    within(
-      screen.getByRole("list", { name: "Releases for Dune" }),
-    ).getAllByRole("listitem"),
+    releaseRows(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toHaveLength(3);
 });
 
@@ -187,11 +188,11 @@ test("the rest of the list sits under a chevron 'Show more' fold, which opens an
     "true",
   );
   expect(
-    namesOf(screen.getByRole("list", { name: "Releases for Dune" })),
+    namesOf(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toHaveLength(5);
   fireEvent.click(more);
   expect(
-    namesOf(screen.getByRole("list", { name: "Releases for Dune" })),
+    namesOf(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toHaveLength(3);
 });
 
@@ -207,24 +208,24 @@ test("Size sorts the list both ways and then shows everything, with no 'marquee'
 
   fireEvent.click(screen.getByRole("button", { name: /^Size/ }));
   expect(
-    namesOf(screen.getByRole("list", { name: "Releases for Dune" }))[0],
+    namesOf(screen.getByRole("table", { name: "Releases for Dune" }))[0],
   ).toBe("Dune.2021.2160p.WEB-DL");
   expect(
-    within(
-      screen.getByRole("list", { name: "Releases for Dune" }),
-    ).getAllByRole("listitem"),
+    releaseRows(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toHaveLength(5);
   expect(
-    screen.getByRole("button", { name: /^Size/ }).getAttribute("aria-sort"),
+    screen
+      .getByRole("columnheader", { name: /^Size/ })
+      .getAttribute("aria-sort"),
   ).toBe("descending");
   fireEvent.click(screen.getByRole("button", { name: /^Size/ }));
   expect(
-    namesOf(screen.getByRole("list", { name: "Releases for Dune" }))[0],
+    namesOf(screen.getByRole("table", { name: "Releases for Dune" }))[0],
   ).toBe("Dune.2021.720p.WEB");
   expect(screen.queryByText("in marquee’s order")).toBeNull();
   expect(
     screen
-      .queryAllByRole("listitem")
+      .queryAllByRole("row")
       .filter((r) => r.getAttribute("data-top") === "true"),
   ).toHaveLength(0);
 });
@@ -245,9 +246,9 @@ test("dropped releases sit behind their own quieter fold, with the reason, and o
   );
 
   expect(screen.getByText("marquee will not try these.")).toBeTruthy();
-  const rows = within(
-    screen.getByRole("list", { name: "Dropped releases" }),
-  ).getAllByRole("listitem");
+  const rows = releaseRows(
+    screen.getByRole("table", { name: "Dropped releases" }),
+  );
   expect(rows).toHaveLength(3);
   expect(rows.every((r) => r.getAttribute("data-dropped") === "true")).toBe(
     true,
@@ -267,7 +268,7 @@ test("dropped releases sit behind their own quieter fold, with the reason, and o
     }).textContent,
   ).toBe("Pick anyway");
   fireEvent.click(fold);
-  expect(screen.queryByRole("list", { name: "Dropped releases" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Dropped releases" })).toBeNull();
 });
 
 const tagged: Releases = {
@@ -321,7 +322,7 @@ const tagged: Releases = {
 
 test("format tags sit on the row in words, on candidates and dropped releases alike, and a row without tags has none", async () => {
   await openMovie(tagged);
-  const rows = within(await table()).getAllByRole("listitem");
+  const rows = releaseRows(await table());
 
   expect(
     [...rows[0].querySelectorAll(".rl-tag")].map((t) => t.textContent),
@@ -331,9 +332,9 @@ test("format tags sit on the row in words, on candidates and dropped releases al
   fireEvent.click(
     screen.getByRole("button", { name: "Show 2 dropped releases" }),
   );
-  const dropped = within(
-    screen.getByRole("list", { name: "Dropped releases" }),
-  ).getAllByRole("listitem");
+  const dropped = releaseRows(
+    screen.getByRole("table", { name: "Dropped releases" }),
+  );
   expect(
     [...dropped[0].querySelectorAll(".rl-tag")].map((t) => t.textContent),
   ).toEqual(["TrueHD", "DV P7"]);
@@ -349,9 +350,9 @@ test("a release the profile rejected says why in words and can be picked anyway,
   fireEvent.click(
     screen.getByRole("button", { name: "Show 2 dropped releases" }),
   );
-  const rows = within(
-    screen.getByRole("list", { name: "Dropped releases" }),
-  ).getAllByRole("listitem");
+  const rows = releaseRows(
+    screen.getByRole("table", { name: "Dropped releases" }),
+  );
 
   expect(
     within(rows[0]).getByText(
@@ -365,7 +366,7 @@ test("a release the profile rejected says why in words and can be picked anyway,
     }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Queued Dune.2021.2160p.Remux.",
   );
   expect(writes).toEqual([
@@ -425,9 +426,9 @@ test("a release dropped for its audio language says why and can be picked anyway
   fireEvent.click(
     screen.getByRole("button", { name: "Show 2 dropped releases" }),
   );
-  const rows = within(
-    screen.getByRole("list", { name: "Dropped releases" }),
-  ).getAllByRole("listitem");
+  const rows = releaseRows(
+    screen.getByRole("table", { name: "Dropped releases" }),
+  );
 
   expect(
     within(rows[0]).getByText(
@@ -445,7 +446,7 @@ test("a release dropped for its audio language says why and can be picked anyway
     }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Queued Dune.2021.LATINO.1080p.WEB-DL.",
   );
   expect(writes).toEqual([
@@ -473,7 +474,7 @@ test("picking a release grabs it, confirms with a toast and refreshes the title"
     screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Queued Dune.2021.2160p.WEB-DL.",
   );
   expect(writes).toEqual([
@@ -511,7 +512,7 @@ test("a blocklisted release picked by hand is grabbed", async () => {
       "/api/titles/movie-1/releases/rel-8/grab",
     ]),
   );
-  expect((await screen.findByRole("status")).textContent).toMatch(/Dune/);
+  expect((await findSaid("status")).textContent).toMatch(/Dune/);
 });
 
 test("a double click on a release grabs it once", async () => {
@@ -530,7 +531,7 @@ test("a double click on a release grabs it once", async () => {
   await waitFor(() => expect(release).toBeDefined());
   release(json(queued(), 202));
 
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toHaveLength(1);
 });
 
@@ -552,16 +553,14 @@ test("a refused grab shows the API's reason, keeps the list and can be tried aga
     await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "cannot be grabbed",
-  );
-  expect(screen.getByRole("list", { name: "Releases for Dune" })).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect((await findSaid("alert")).textContent).toContain("cannot be grabbed");
+  expect(screen.getByRole("table", { name: "Releases for Dune" })).toBeTruthy();
+  expect(querySaid("status")).toBeNull();
   refuse = false;
   fireEvent.click(
     screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
   );
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toHaveLength(2);
 });
 
@@ -573,7 +572,7 @@ test("when the source is down it says so and Try again asks again", async () => 
     ),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "AIOStreams did not answer",
   );
   up = true;
@@ -591,7 +590,7 @@ test("no candidates says so and offers to search again", async () => {
   const empty = await screen.findByText(/AIOStreams has nothing for/);
   expect(empty.textContent).toBe("AIOStreams has nothing for Dune right now.");
   expect(screen.queryByText(/was dropped/)).toBeNull();
-  expect(screen.queryByRole("list", { name: "Releases for Dune" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
   again = true;
   fireEvent.click(screen.getByRole("button", { name: "Search again" }));
   expect(await table()).toBeTruthy();
@@ -601,7 +600,7 @@ test("when every release was dropped it says that, and the dropped fold is still
   await openMovie({ candidates: [], dropped: [rels.dropped[2]] });
 
   expect(await screen.findByText(/was dropped/)).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Releases for Dune" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
   expect(
     screen.getByRole("button", { name: "Show 1 dropped releases" }),
   ).toBeTruthy();
@@ -640,7 +639,7 @@ test("a series lists the releases of the episode that was opened, asks for that 
   fireEvent.click(
     screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
   );
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toEqual([
     {
       method: "POST",
@@ -705,13 +704,13 @@ test("closing an episode collapses it in place and a second click opens it again
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
 
   fireEvent.click(row);
-  await screen.findByRole("list", { name: /^Releases for/ });
+  await screen.findByRole("table", { name: /^Releases for/ });
   fireEvent.click(row);
   await waitFor(() => expect(row.getAttribute("aria-expanded")).toBe("false"));
-  expect(screen.queryByRole("list", { name: /^Releases for/ })).toBeNull();
+  expect(screen.queryByRole("table", { name: /^Releases for/ })).toBeNull();
   fireEvent.click(row);
   expect(
-    await screen.findByRole("list", { name: /^Releases for/ }),
+    await screen.findByRole("table", { name: /^Releases for/ }),
   ).toBeTruthy();
 });
 
@@ -731,7 +730,7 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
     dropped: [],
   };
   const { writes } = await openMovie(uncached);
-  const rows = within(await table()).getAllByRole("listitem");
+  const rows = releaseRows(await table());
 
   expect(within(rows[0]).getByText("Cached")).toBeTruthy();
   expect(within(rows[1]).getByText("Uncached")).toBeTruthy();

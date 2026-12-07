@@ -19,21 +19,19 @@ export function BackBar({
   title,
   solid,
   onClose,
-  back,
   neighbours = {},
   onStep,
 }: {
   title?: string;
   solid: boolean;
   onClose: () => void;
-  back: React.Ref<HTMLButtonElement>;
   neighbours?: Neighbours;
   onStep?: (title: TitleSummary) => void;
 }) {
   return (
     <header className="ts-bar" data-solid={solid}>
       <div className="ts-bar-in">
-        <button ref={back} type="button" className="ts-back" onClick={onClose}>
+        <button type="button" className="ts-back" onClick={onClose}>
           <IconBack />
           Back
         </button>

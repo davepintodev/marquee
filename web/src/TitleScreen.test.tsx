@@ -11,7 +11,15 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleAbout } from "./api/types";
 import { aboutOf, dune, house, profiles } from "./fixtures";
 import { createApi } from "./api/client";
-import { BASE, FakeEventSource, json, setupApp, titleApi } from "./testkit";
+import {
+  BASE,
+  FakeEventSource,
+  json,
+  setupApp,
+  titleApi,
+  findSaid,
+  querySaid,
+} from "./testkit";
 import { TitleScreen } from "./TitleScreen";
 
 beforeEach(() => {
@@ -145,7 +153,7 @@ test("cast and 'More like this' come from the about, a similar title opens its o
   expect(screen.queryByRole("heading", { name: "Cast" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "More like this" })).toBeNull();
   expect(screen.queryByRole("list", { name: "Scores" })).toBeNull();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
   expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
 });
 
@@ -271,9 +279,7 @@ test("the season button monitors the whole season, says so, and sends one call w
   fireEvent.click(button);
   release(json(seasonOf(house(), 4, true)));
 
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "Season 4 monitored.",
-  );
+  expect((await findSaid("status")).textContent).toBe("Season 4 monitored.");
   expect(
     screen.getByRole("button", { name: "Monitoring season" }),
   ).toBeTruthy();
@@ -297,13 +303,11 @@ test("a monitored season is un-monitored from the same button, and a failure is 
 
   fireEvent.click(screen.getByRole("button", { name: "Monitoring season" }));
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "no such season",
-  );
+  expect((await findSaid("alert")).textContent).toContain("no such season");
   expect(
     screen.getByRole("button", { name: "Monitoring season" }),
   ).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(querySaid("status")).toBeNull();
   expect(writes).toEqual([
     {
       method: "PUT",
@@ -590,9 +594,7 @@ test("a series not in the library says its episodes come once it is added", asyn
 
 test("an unknown title says so and offers to try again", async () => {
   setupApp(() => json({ error: "no such title" }, 404), "#/title/series-9");
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "no such title",
-  );
+  expect((await findSaid("alert")).textContent).toContain("no such title");
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
@@ -757,16 +759,14 @@ test("a failure in History is a reason in bold, a dot and no pill, and a retryab
   ]);
 });
 
-test("opening a movie keeps focus on Back instead of jumping to the release choice", async () => {
+test("opening a movie keeps focus on the page instead of jumping to the release choice", async () => {
   await open(dune());
   expect(
     screen.getByRole("button", {
       name: /^Choose (a release yourself|another release)$/,
     }),
   ).toBeTruthy();
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Back" }),
-  );
+  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
 test("Season and History folds use the shared trailing rotating chevron", async () => {
@@ -885,7 +885,7 @@ test("confirming removes the title, goes back to the grid and says the files sta
   expect(writes).toEqual([
     { method: "DELETE", path: "/api/titles/series-2", body: undefined },
   ]);
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "Removed “House” from marquee. Its files are still on disk.",
   );
 });
@@ -902,7 +902,7 @@ test("a failed removal is said in words and the title stays", async () => {
     within(group).getByRole("button", { name: "Yes, remove “House”" }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "that title is not in the library",
   );
   expect(window.location.hash).toBe("#/title/series-2");
@@ -956,7 +956,7 @@ test("changing the profile saves it and says so", async () => {
 
   fireEvent.change(await profilePicker(), { target: { value: "everything" } });
 
-  expect((await screen.findByRole("status")).textContent).toBe(
+  expect((await findSaid("status")).textContent).toBe(
     "“Dune” now uses the everything profile.",
   );
   expect(writes).toEqual([
@@ -981,11 +981,9 @@ test("a refused profile change is said in words and the picker goes back to the 
 
   fireEvent.change(await profilePicker(), { target: { value: "tv-safe" } });
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "unknown profile",
-  );
+  expect((await findSaid("alert")).textContent).toContain("unknown profile");
   expect((await profilePicker()).value).toBe("everything");
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(querySaid("status")).toBeNull();
 });
 
 test("without profiles from the API the screen has no picker", async () => {
@@ -1071,7 +1069,7 @@ test("a title in the library opens its trailer in a modal from the Trailer butto
   expect(src.origin).toBe("https://www.youtube-nocookie.com");
   expect(src.pathname).toBe("/embed/abc123XYZ_-");
   expect(src.searchParams.get("autoplay")).toBe("1");
-  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(button.getAttribute("data-open")).toBe("true");
   expect(document.querySelector(".ts-hero iframe")).toBeNull();
   expect(window.location.hash).toBe("#/title/movie-1");
 });

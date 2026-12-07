@@ -22,6 +22,7 @@ import {
 import { DESCRIPTIONS, envName } from "./settingsInfo";
 import { Say, Sk } from "./Skeleton";
 import { ErrorState } from "./State";
+import { Alert } from "./Alert";
 import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
 import { ProfileList, ProfilePage } from "./ProfileEditor";
@@ -436,6 +437,9 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
   return (
     <Page
       heading="Settings"
+      tabName={
+        profile && (profile.kind === "new" ? "New profile" : profile.name)
+      }
       onClose={profile ? closeAll : requestClose}
       className="page-board page-settings"
       crumb={
@@ -726,9 +730,7 @@ function GroupBlock({
             {saving ? "Saving" : "Save"}
           </button>
           {error ? (
-            <p className="sg-err" role="alert">
-              {error}
-            </p>
+            <Alert className="sg-err">{error}</Alert>
           ) : (
             <p className="sg-hint">Unsaved changes</p>
           )}

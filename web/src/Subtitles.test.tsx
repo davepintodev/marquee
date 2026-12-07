@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SubtitleFile, Title } from "./api/types";
 import { aboutOf, dune, house } from "./fixtures";
-import { json, setupApp, titleApi } from "./testkit";
+import { json, setupApp, titleApi, querySaid } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -146,9 +146,8 @@ test.each([
     );
     await Promise.resolve();
     expect(document.querySelector(".sub")).toBeNull();
-    expect(
-      document.querySelector('[role="status"], [role="alert"]'),
-    ).toBeNull();
+    expect(querySaid("status")).toBeNull();
+    expect(querySaid("alert")).toBeNull();
     expect(episodeList()).toHaveLength(5);
   },
 );

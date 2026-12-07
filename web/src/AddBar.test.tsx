@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { profiles } from "./fixtures";
-import { json, setupApp } from "./testkit";
+import { json, setupApp, findSaid, querySaid } from "./testkit";
 
 const severance: TitleSummary = {
   id: "series-2",
@@ -122,7 +122,7 @@ test("the main button of a series adds it with every episode monitored, and the 
 
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(
+  expect((await findSaid("status")).textContent).toMatch(
     /added.*severance.*all episodes/i,
   );
   expect(writes).toEqual([
@@ -150,7 +150,7 @@ test.each(options)(
       within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
     );
 
-    const toast = await screen.findByRole("status");
+    const toast = await findSaid("status");
     expect(toast.textContent).toMatch(/added.*severance/i);
     expect(toast.textContent).toMatch(words);
     expect(writes).toEqual([
@@ -177,7 +177,7 @@ test("Select seasons and episodes adds the series with nothing monitored and sta
     }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toMatch(
+  expect((await findSaid("status")).textContent).toMatch(
     /added.*severance.*nothing monitored/i,
   );
   expect(writes).toEqual([
@@ -201,9 +201,7 @@ test("a movie keeps its single add button, which sends no monitor choice", async
   ).toBeNull();
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  expect((await screen.findByRole("status")).textContent).toMatch(
-    /added.*dune/i,
-  );
+  expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
   expect(writes).toEqual([
     { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
   ]);
@@ -250,7 +248,7 @@ test("Esc closes only the menu, returns focus to its button and leaves the page 
   expect(window.location.hash).toBe("#/title/series-2");
   expect(document.activeElement).toBe(toggle());
   fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("main")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
 });
 
 test("Esc with focus back on the toggle while the menu is open still closes only the menu", async () => {
@@ -293,10 +291,10 @@ test("a failed add shows the message, closes the menu and can be tried again", a
     }),
   );
 
-  expect((await page().findByRole("alert")).textContent).toContain(
-    "TMDB did not answer",
-  );
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    (await findSaid("alert", screen.getByRole("main"))).textContent,
+  ).toContain("TMDB did not answer");
+  expect(querySaid("status")).toBeNull();
   expect(screen.queryByRole("menu")).toBeNull();
   expect(toggle().getAttribute("aria-disabled")).not.toBe("true");
 
@@ -308,7 +306,7 @@ test("a failed add shows the message, closes the menu and can be tried again", a
     }),
   );
   await page().findByRole("button", { name: "Search now" });
-  expect(page().queryByRole("alert")).toBeNull();
+  expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
   expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
     "none",
     "first_season",
@@ -354,7 +352,7 @@ test.each([
     fireEvent.click(
       within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
     );
-    await page().findByRole("alert");
+    await findSaid("alert", screen.getByRole("main"));
 
     up = true;
     fireEvent.click(page().getByRole("button", { name: "Try again" }));
@@ -390,7 +388,7 @@ test("adding with the picker left alone sends no profile, so the title keeps fol
 
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toEqual([
     {
       method: "POST",
@@ -410,7 +408,7 @@ test("a profile chosen before adding is sent with the add, for the main button a
 
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toEqual([
     {
       method: "POST",
@@ -430,7 +428,7 @@ test("a profile chosen before adding is sent with the add, for the main button a
     }),
   );
 
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(series.writes).toEqual([
     {
       method: "POST",
@@ -451,6 +449,6 @@ test("when the profiles cannot be loaded the add still works and no picker shows
   expect(page().queryByRole("combobox")).toBeNull();
   fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
 
-  await screen.findByRole("status");
+  await findSaid("status");
   expect(writes).toHaveLength(1);
 });

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, HistoryEntry, TitleSummary } from "./api/types";
-import { FakeEventSource, json, setupApp } from "./testkit";
+import { FakeEventSource, json, setupApp, findSaid } from "./testkit";
 
 const dune: Download = {
   id: "dl-1",
@@ -476,7 +476,7 @@ test("Retry on a failed item pushes it back into the queue", async () => {
   expect(writes).toEqual([
     { method: "POST", path: "/api/history/h-stalled/retry", body: undefined },
   ]);
-  expect((await screen.findByRole("status")).textContent).toMatch(/Arrival/);
+  expect((await findSaid("status")).textContent).toMatch(/Arrival/);
 });
 
 test("a retry that fails raises an error toast whose action tries again", async () => {
@@ -502,12 +502,12 @@ test("a retry that fails raises an error toast whose action tries again", async 
     within(history).getByRole("button", { name: "Retry Arrival" }),
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "AIOStreams did not answer",
   );
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(attempts).toBe(2));
-  expect((await screen.findByRole("status")).textContent).toMatch(/Arrival/);
+  expect((await findSaid("status")).textContent).toMatch(/Arrival/);
 });
 
 test("the page shows a skeleton of the board while it loads, then the board", async () => {
@@ -524,9 +524,7 @@ test("the page shows a skeleton of the board while it loads, then the board", as
     "#/activity",
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "Loading activity",
-  );
+  expect((await findSaid("status")).textContent).toBe("Loading activity");
   expect(document.querySelectorAll(".sk").length).toBeGreaterThan(0);
 
   release(json({ downloads: [dune], paused: false }));
@@ -543,7 +541,7 @@ test("a page that failed to load says why with one way to try again", async () =
         : serve({ downloads: [dune], history: [], titles: [] })(url, init),
     "#/activity",
   );
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "marquee is starting",
   );
 
@@ -699,7 +697,7 @@ test("a retry that is refused says why and keeps the button", async () => {
   );
   fireEvent.click(await screen.findByRole("button", { name: "Retry Arrival" }));
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  expect((await findSaid("alert")).textContent).toContain(
     "only a failed item can be retried",
   );
   expect(screen.getByRole("button", { name: "Retry Arrival" })).toBeTruthy();
@@ -707,7 +705,7 @@ test("a retry that is refused says why and keeps the button", async () => {
 
 test("a failing API says so with a way to try again", async () => {
   setupApp(() => json({ error: "boom" }, 500), "#/activity");
-  expect((await screen.findByRole("alert")).textContent).toContain("boom");
+  expect((await findSaid("alert")).textContent).toContain("boom");
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 

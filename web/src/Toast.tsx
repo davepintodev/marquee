@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { canTakeFocus, focusScreen } from "./focus";
 import type { NoticeAction } from "./Notice";
 import "./toast.css";
 
@@ -29,6 +30,34 @@ function ToastItem({
   const [focus, setFocus] = useState(false);
   const held = pointer || focus;
   const [leaving, setLeaving] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const raisedBy = useRef<Element | null>(null);
+  const cameFrom = useRef<Element | null>(null);
+
+  // A passive effect: the control that raised the toast has already handed focus on to its replacement by now.
+  useEffect(() => {
+    raisedBy.current = document.activeElement;
+  }, []);
+
+  const giveFocusBack = () => {
+    if (!box.current?.contains(document.activeElement)) return;
+    const back = [raisedBy.current, cameFrom.current].find(
+      (el): el is HTMLElement => canTakeFocus(el) && !box.current?.contains(el),
+    );
+    if (back) back.focus({ preventScroll: true });
+    else focusScreen();
+  };
+  const latestGiveBack = useRef(giveFocusBack);
+  useEffect(() => {
+    latestGiveBack.current = giveFocusBack;
+  });
+  // A newer toast replaces this one even while it holds focus.
+  useLayoutEffect(() => () => latestGiveBack.current(), []);
+
+  const dismiss = () => {
+    giveFocusBack();
+    setLeaving(true);
+  };
 
   useEffect(() => {
     if (held) return;
@@ -47,20 +76,24 @@ function ToastItem({
 
   return (
     <div
+      ref={box}
       className="toast"
       data-kind={t.kind}
       data-leaving={leaving || undefined}
-      role={t.kind === "error" ? "alert" : "status"}
       onPointerEnter={() => setPointer(true)}
       onPointerLeave={() => setPointer(false)}
-      onFocus={() => setFocus(true)}
+      onFocus={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget))
+          cameFrom.current = e.relatedTarget;
+        setFocus(true);
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false);
       }}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
-        setLeaving(true);
+        dismiss();
       }}
     >
       <span className="toast-text">{t.text}</span>
@@ -70,7 +103,7 @@ function ToastItem({
           className="link-btn toast-act"
           onClick={() => {
             t.action?.onClick();
-            setLeaving(true);
+            dismiss();
           }}
         >
           {t.action.label}
@@ -81,7 +114,7 @@ function ToastItem({
         className="toast-x"
         aria-label="Dismiss"
         title="Dismiss"
-        onClick={() => setLeaving(true)}
+        onClick={dismiss}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 7l10 10M17 7L7 17" />
@@ -98,10 +131,18 @@ export function Toaster({
   toast: ToastMsg | null;
   onDismiss: () => void;
 }) {
-  if (!toast) return null;
+  const item = toast && (
+    <ToastItem key={toast.n} toast={toast} onDismiss={onDismiss} />
+  );
+  // Both regions stay in the document: one that arrives together with its text may never be announced.
   return (
     <div className="toast-dock">
-      <ToastItem key={toast.n} toast={toast} onDismiss={onDismiss} />
+      <div className="toast-live" role="status">
+        {toast?.kind !== "error" && item}
+      </div>
+      <div className="toast-live" role="alert">
+        {toast?.kind === "error" && item}
+      </div>
     </div>
   );
 }

@@ -92,6 +92,11 @@
   font-weight: 600;
 }
 
+.rl-queued:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .rl-tags {
   display: inline-flex;
   flex-wrap: wrap;
@@ -138,6 +143,7 @@
 
 .rt-head button {
   all: unset;
+  display: inline-block;
   cursor: pointer;
   padding: var(--space-1) 0;
   border-radius: 4px;
@@ -225,8 +231,14 @@
 }
 
 @media (max-width: 760px) {
+  /* Out of sight but still read out: the rows keep their column names. */
   .rt-head {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .rt-row {

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Setting } from "./api/types";
-import { json, setupApp } from "./testkit";
+import { json, setupApp, getSaid } from "./testkit";
 
 const base: Omit<
   Setting,
@@ -227,8 +227,9 @@ async function open(svc = service()) {
 
 const row = (label: string) =>
   screen.getByText(label, { selector: ".sg-label" }).closest(".sg-row")!;
+// The library behind the page is a region of its own, so the group is looked for on the page.
 const group = (name: string) =>
-  screen.getByRole("region", { name }) as HTMLElement;
+  within(screen.getByRole("main")).getByRole("region", { name });
 const go = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
 
@@ -822,9 +823,7 @@ test("search lists matching settings from every group by label, description and 
   expect(row("Rescan interval")).toBeTruthy();
 
   fireEvent.change(box, { target: { value: "no such thing" } });
-  expect(screen.getByRole("status").textContent).toContain(
-    "No setting matches",
-  );
+  expect(getSaid("status").textContent).toContain("No setting matches");
 
   fireEvent.change(box, { target: { value: "" } });
   expect(

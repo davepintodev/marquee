@@ -7,7 +7,9 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
+import { Alert } from "./Alert";
 import { calm } from "./motion";
+import { pageTitle } from "./pageTitle";
 import { mostColourful } from "./tint";
 import {
   EDGE_INSET,
@@ -40,6 +42,7 @@ const MODIFIERS = new Set(["Shift", "CapsLock", "Control", "Alt", "Meta"]);
 
 export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
   const fieldId = useId();
+  const errorId = useId();
   const input = useRef<HTMLInputElement>(null);
   const wall = useRef<HTMLDivElement>(null);
   const [token, setToken] = useState("");
@@ -49,6 +52,11 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
   const [nudges, setNudges] = useState(0);
   const asking = phase === "ask";
   const empty = token.trim() === "";
+  const refused = rejected && asking && !need;
+  // The app is not mounted while this asks, so nothing else would rename the tab.
+  useEffect(() => {
+    if (asking) document.title = pageTitle("Locked");
+  }, [asking]);
 
   const view = useViewport();
   const bleed = -EDGE_INSET;
@@ -210,7 +218,9 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
               id={fieldId}
               type="password"
               placeholder="API token"
-              autoComplete="off"
+              autoComplete="current-password"
+              aria-invalid={refused || undefined}
+              aria-describedby={refused ? errorId : undefined}
               autoCapitalize="off"
               spellCheck={false}
               autoFocus
@@ -231,10 +241,10 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
             </button>
           </div>
           <div className="unlock-note">
-            {rejected && asking && !need ? (
-              <p className="unlock-error" role="alert" key={attempt}>
+            {refused ? (
+              <Alert id={errorId} className="unlock-error" key={attempt}>
                 That token was not accepted. Check it and try again.
-              </p>
+              </Alert>
             ) : (
               <p className="unlock-hint" role="status" data-need={need}>
                 {need

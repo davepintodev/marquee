@@ -19,6 +19,7 @@ import {
 } from "./activity";
 import { GroupCard, PauseAll, type Ops } from "./Downloads";
 import { Page } from "./Page";
+import { useHeldFocus } from "./useHeldFocus";
 import { Timeline } from "./Timeline";
 import { useLive } from "./useLive";
 import { Notice } from "./Notice";
@@ -197,6 +198,8 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       return next;
     });
 
+  const hold = useHeldFocus();
+
   const edit = (change: (d: Data) => Data) =>
     setLoad((l) =>
       l.status === "ok" ? { status: "ok", data: change(l.data) } : l,
@@ -265,6 +268,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
 
   const ops: Ops = {
     pause: function pause(d) {
+      hold(d.titleId);
       const ids = new Set([d.id]);
       return void act(
         { ids },
@@ -274,6 +278,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       );
     },
     resume: function resume(d) {
+      hold(d.titleId);
       const ids = new Set([d.id]);
       return void act(
         { ids },
@@ -296,6 +301,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       );
     },
     pauseGroup: function pauseGroup(g) {
+      hold(g.id);
       const ids = new Set(
         g.downloads.filter((d) => !settling(d) && pausable(d)).map((d) => d.id),
       );
@@ -311,6 +317,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       );
     },
     resumeGroup: function resumeGroup(g) {
+      hold(g.id);
       const ids = new Set(
         g.downloads.filter((d) => d.state === "paused").map((d) => d.id),
       );

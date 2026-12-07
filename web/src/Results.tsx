@@ -19,14 +19,14 @@ interface Props {
   onSelect?: (title: TitleSummary) => void;
 }
 
+export const countOf = (n: number) => (n === 1 ? "1 result" : `${n} results`);
+
 export function Results({ api, results, onSelect }: Props) {
   const { width } = useViewport();
   const cols = panelCols(width);
   return (
     <div className="found">
-      <p className="found-count">
-        {results.length === 1 ? "1 result" : `${results.length} results`}
-      </p>
+      <p className="found-count">{countOf(results.length)}</p>
       <ul
         className="grid"
         aria-label="Results"

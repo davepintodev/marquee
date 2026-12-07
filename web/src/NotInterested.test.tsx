@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Explore, Title, TitleSummary } from "./api/types";
 import { aboutOf } from "./fixtures";
-import { json, setupApp } from "./testkit";
+import { json, setupApp, findSaid } from "./testkit";
 
 const summary = (
   tmdbId: number,
@@ -123,7 +123,7 @@ test("Not interested sends the mark, goes back to Explore with the title gone fr
     path: "/api/titles/series-2/not-interested",
     body: undefined,
   });
-  const toast = await screen.findByRole("status");
+  const toast = await findSaid("status");
   expect(toast.textContent).toContain("Severance");
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeTruthy();
   const trending = within(await row("Trending this week"));
@@ -142,7 +142,7 @@ test("Undo in the toast sends the removal and the title is back on every shelf",
   await waitFor(() => expect(window.location.hash).toBe("#/explore"));
 
   fireEvent.click(
-    within(await screen.findByRole("status")).getByRole("button", {
+    within(await findSaid("status")).getByRole("button", {
       name: "Undo",
     }),
   );
@@ -206,7 +206,7 @@ test("a refused mark says so on the page and leaves the title on the shelves", a
     await screen.findByRole("button", { name: "Not interested" }),
   );
 
-  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(await findSaid("alert")).toBeTruthy();
   expect(window.location.hash).toBe("#/title/series-2");
   expect(writes.some((w) => w.method === "PUT")).toBe(true);
   expect(screen.getByRole("button", { name: "Not interested" })).toBeTruthy();

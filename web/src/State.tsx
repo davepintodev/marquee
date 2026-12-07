@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Alert } from "./Alert";
 import type { NoticeAction } from "./Notice";
 import "./state.css";
 
@@ -85,19 +86,14 @@ function State({
   action,
   children,
 }: Props & { kind: "error" | "empty"; tone: "bad" | "mute" | "info" }) {
+  const Message = kind === "error" ? Alert : "p";
   return (
-    <div
-      className="state"
-      data-kind={kind}
-      data-tone={tone}
-      data-fit={fit}
-      role={kind === "error" ? "alert" : undefined}
-    >
+    <div className="state" data-kind={kind} data-tone={tone} data-fit={fit}>
       <Art torn={kind === "error"} />
-      <p className="state-msg">
+      <Message className="state-msg">
         <i aria-hidden="true" />
         {children}
-      </p>
+      </Message>
       {action && (
         <button
           type="button"

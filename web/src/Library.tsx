@@ -166,7 +166,12 @@ export function Library({
   });
 
   return (
-    <div className="library" aria-label="Library" aria-busy={items === null}>
+    <div
+      className="library"
+      role="region"
+      aria-label="Library"
+      aria-busy={items === null}
+    >
       {loaded && (
         <>
           <div className="chips-row">

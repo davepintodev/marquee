@@ -64,7 +64,8 @@
 }
 
 .ts-quiet:hover:not([aria-disabled="true"]),
-.ts-quiet[aria-expanded="true"] {
+.ts-quiet[aria-expanded="true"],
+.ts-quiet[data-open] {
   color: var(--fg);
 }
 

@@ -7,10 +7,14 @@
   right: max(var(--edge), env(safe-area-inset-right));
   z-index: 30;
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
   width: min(420px, calc(100vw - 2 * var(--edge)));
   pointer-events: none;
-  animation: toast-in var(--dur-med) var(--ease-out) both;
+}
+
+.toast-live {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .app[data-screen="front"] .toast-dock {
@@ -19,6 +23,7 @@
 
 .toast {
   --kind: var(--ok);
+  animation: toast-in var(--dur-med) var(--ease-out) both;
   pointer-events: auto;
   position: relative;
   display: grid;
@@ -74,7 +79,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast-dock {
+  .toast {
     animation-name: toast-fade;
   }
 

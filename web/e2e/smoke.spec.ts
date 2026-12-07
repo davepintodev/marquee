@@ -623,7 +623,7 @@ for (const s of screens.slice(0, 2)) {
     await expect(page.getByRole("button", { name: "Remove…" })).toHaveCount(0);
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/#\/explore$/);
-    await expect(page.getByRole("main")).toHaveCount(0);
+    await expect(page.locator(".ts")).toHaveCount(0);
     await expect(
       rows.first().getByRole("button", { name: name! }),
     ).toBeFocused();
@@ -788,7 +788,7 @@ for (const s of pageTitles) {
 
     await title.getByRole("button", { name: "Add & monitor" }).click();
 
-    await expect(page.getByRole("status")).toContainText(s.title);
+    await expect(page.locator(".toast")).toContainText(s.title);
     await expect(
       title.getByRole("button", { name: "Search now", exact: true }),
     ).toBeVisible();
@@ -796,7 +796,7 @@ for (const s of pageTitles) {
     await page.screenshot({ path: join(shots, `title-added-${s.name}.png`) });
 
     await page.keyboard.press("Escape");
-    await expect(title).toBeHidden();
+    await expect(page.locator(".ts")).toHaveCount(0);
     await expect(bar).toHaveValue(s.title.toLowerCase());
   });
 }
@@ -840,7 +840,7 @@ test("a wall poster opens the title page and a title already in the library read
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(shots, "title-library-laptop.png") });
   await title.getByRole("button", { name: "Back" }).click();
-  await expect(title).toBeHidden();
+  await expect(page.locator(".ts")).toHaveCount(0);
   await expect(page.locator(".app")).toHaveAttribute("data-screen", "grid");
 });
 
@@ -949,7 +949,7 @@ for (const w of waits) {
       .getByRole("button", { name: "Search now", exact: true });
     await expect(searchNow).toHaveCount(1);
     await searchNow.click();
-    await expect(page.getByRole("status")).toContainText(
+    await expect(page.locator(".toast")).toContainText(
       `Searching for “${w.name}” now.`,
     );
     await expect(line).toHaveAttribute("data-state", "searching");
@@ -1060,7 +1060,7 @@ for (const s of retries) {
         .filter({ hasText: s.queued })
         .getByText("Searching"),
     ).toBeVisible();
-    await expect(page.getByRole("status")).toContainText(s.queued);
+    await expect(page.locator(".toast")).toContainText(s.queued);
     await page.waitForTimeout(500);
     await page.screenshot({
       path: join(shots, `activity-retried-${s.name}.png`),
@@ -1168,7 +1168,7 @@ test("a library title opens its page and Back returns to the grid", async ({
   await page.locator(".cell").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("main")).toHaveCount(0);
+  await expect(page.locator(".ts")).toHaveCount(0);
   await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
 });
 
@@ -1508,8 +1508,8 @@ for (const s of screens.slice(0, 2)) {
     const title = await openReleases(page, "dune", /Dune[\s\S]*2021/);
 
     const rows = title
-      .getByRole("list", { name: /^Releases for/ })
-      .getByRole("listitem");
+      .getByRole("table", { name: /^Releases for/ })
+      .locator(".rt-row");
     await expect(rows).toHaveCount(3);
     await expect(title.getByText("in marquee’s order")).toBeVisible();
     await expect(rows.first()).toContainText(
@@ -1537,11 +1537,11 @@ for (const s of screens.slice(0, 2)) {
     await title
       .getByRole("button", { name: /^Show \d+ dropped releases$/ })
       .click();
-    const dropped = title.getByRole("list", { name: "Dropped releases" });
+    const dropped = title.getByRole("table", { name: "Dropped releases" });
     await expect(dropped.getByText("a .exe file, not a video")).toBeVisible();
     await expect(
       dropped
-        .getByRole("listitem")
+        .locator(".rt-row")
         .filter({ hasText: "a .exe file" })
         .getByRole("button"),
     ).toHaveCount(0);
@@ -1572,7 +1572,7 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
     .getByRole("button", { name: "Pick Blade.Runner.2049.2017.2160p.WEB-DL" })
     .click();
 
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.locator(".toast")).toContainText(
     "Queued Blade.Runner.2049.2017.2160p.WEB-DL",
   );
   await expect(title.getByText("Queued", { exact: true })).toBeVisible();
@@ -1623,8 +1623,8 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   const second = title.getByRole("button", { name: /^S01E02 / });
   await second.click();
   await expect(second).toHaveAttribute("aria-expanded", "true");
-  const list = title.getByRole("list", { name: /^Releases for/ });
-  await expect(list.getByRole("listitem").first()).toBeVisible();
+  const list = title.getByRole("table", { name: /^Releases for/ });
+  await expect(list.locator(".rt-row").first()).toBeVisible();
   await noSideScroll(page, screens[0].width);
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(shots, "releases-series-phone.png") });
@@ -1633,8 +1633,8 @@ test("a library series lists an episode's releases and a blocklisted one can be 
     .getByRole("button", { name: /^Show \d+ dropped releases$/ })
     .click();
   const blocked = title
-    .getByRole("list", { name: "Dropped releases" })
-    .getByRole("listitem")
+    .getByRole("table", { name: "Dropped releases" })
+    .locator(".rt-row")
     .filter({ hasText: "failed before" });
   await expect(blocked).toBeVisible();
   await blocked.scrollIntoViewIfNeeded();
@@ -1643,7 +1643,7 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   });
   await blocked.getByRole("button", { name: /^Pick anyway/ }).click();
 
-  await expect(page.getByRole("status")).toContainText(
+  await expect(page.locator(".toast")).toContainText(
     "Queued House.S01E02.480p.DVDRip.XviD",
   );
   await expect(blocked.getByText("Queued", { exact: true })).toBeVisible();

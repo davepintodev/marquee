@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Shell } from "./Shell";
+import { findSaid, getSaid, querySaid } from "./testkit";
 
 const BASE = "http://marquee.test";
 const TOKEN = "s3cret-token";
@@ -73,11 +74,11 @@ test("a token marquee refuses is forgotten and asked for again, with the reason"
   const m = marquee();
   render(<Shell baseUrl={BASE} fetch={m.fetch} path="/" />);
   await screen.findByLabelText(/api token/i);
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(querySaid("alert")).toBeNull();
 
   unlock("wrong");
 
-  expect(await screen.findByRole("alert")).toHaveProperty(
+  expect(await findSaid("alert")).toHaveProperty(
     "textContent",
     expect.stringMatching(/not accepted/i),
   );
@@ -249,7 +250,7 @@ test("a wrong token stays locked: no hand-over starts, the error reads, the fiel
     expect(screenEl()!.getAttribute("data-phase")).toBe("checking");
 
     m.release();
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await findSaid("alert")).toBeTruthy();
     expect(screenEl()!.getAttribute("data-phase")).toBe("ask");
     expect(document.activeElement).toBe(field());
     expect(field().readOnly).toBe(false);
@@ -257,7 +258,7 @@ test("a wrong token stays locked: no hand-over starts, the error reads, the fiel
 
     await pass(3000);
     expect(screenEl()).not.toBeNull();
-    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(getSaid("alert")).toBeTruthy();
   } finally {
     vi.useRealTimers();
   }

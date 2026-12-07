@@ -7,6 +7,7 @@ import { Cell } from "./Cell";
 import { Face } from "./About";
 import { Sk, Say } from "./Skeleton";
 import { ErrorState } from "./State";
+import { usePageTitle } from "./pageTitle";
 import { IconClose } from "./icons";
 import { BackBar } from "./TitleParts";
 import { useEscape } from "./useEscape";
@@ -69,7 +70,6 @@ export function PersonScreen({ api, id, seed, onClose, onOpenTitle }: Props) {
     return kept ? { status: "ok", person: kept } : { status: "loading" };
   });
   const [round, setRound] = useState(0);
-  const back = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -108,7 +108,7 @@ export function PersonScreen({ api, id, seed, onClose, onOpenTitle }: Props) {
   useEffect(() => {
     const opener = document.activeElement;
     toTitle = false;
-    back.current?.focus({ preventScroll: true });
+    root.current?.focus({ preventScroll: true });
     return () => {
       if (!toTitle && opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
@@ -132,21 +132,19 @@ export function PersonScreen({ api, id, seed, onClose, onOpenTitle }: Props) {
   const titles = person?.credits.map((c) => c.title) ?? [];
   const backdrop = person?.credits.find((c) => c.title.backdropPath)?.title;
   const scope = `person-${id}`;
+  usePageTitle(name);
 
   return (
     <div
       className="ts ps"
       ref={root}
       role="main"
+      tabIndex={-1}
+      data-landing=""
       aria-labelledby={name ? "ps-h1" : undefined}
       aria-label={name ? undefined : "Loading"}
     >
-      <BackBar
-        title={name}
-        solid={scrolled || !backdrop}
-        back={back}
-        onClose={onClose}
-      />
+      <BackBar title={name} solid={scrolled || !backdrop} onClose={onClose} />
       <div className="ts-hero">
         <div className="ts-backdrop" aria-hidden="true">
           {backdrop && (

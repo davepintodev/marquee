@@ -40,6 +40,7 @@ import {
 } from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
+import { usePageTitle } from "./pageTitle";
 import { MonitorMark } from "./MonitorMark";
 import { ProgressLine } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
@@ -159,7 +160,6 @@ export function TitleScreen({
   const [lists, setLists] = useState({ key: 0, pick: false });
   const root = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
   const fold = useRef<number>(0);
   const [releasesFor, setReleasesFor] = useState<string | null>(null);
   const releasesHead = useRef<HTMLHeadingElement>(null);
@@ -177,7 +177,7 @@ export function TitleScreen({
 
   useEffect(() => {
     const opener = document.activeElement;
-    back.current?.focus({ preventScroll: true });
+    root.current?.focus({ preventScroll: true });
     return () => {
       window.clearTimeout(fold.current);
       if (opener instanceof HTMLElement && opener.isConnected)
@@ -228,6 +228,10 @@ export function TitleScreen({
   const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
 
   const t = load.status === "ok" ? load.title : null;
+  usePageTitle(
+    t?.title ??
+      (load.status === "error" ? "Can't open this title" : seed?.title),
+  );
   const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(
     () =>
@@ -248,6 +252,8 @@ export function TitleScreen({
         data-enter={enter || undefined}
         ref={root}
         role="main"
+        tabIndex={-1}
+        data-landing=""
         aria-label={
           load.status === "error" ? "Can't open this title" : "Loading"
         }
@@ -255,7 +261,6 @@ export function TitleScreen({
       >
         <BackBar
           solid={!seed}
-          back={back}
           onClose={onClose}
           neighbours={neighbours}
           onStep={onStep}
@@ -377,7 +382,7 @@ export function TitleScreen({
       type="button"
       className="ts-act ts-quiet"
       aria-haspopup="dialog"
-      aria-expanded={modal}
+      data-open={modal || undefined}
       onClick={() => setModal(true)}
     >
       <IconPlay />
@@ -391,13 +396,14 @@ export function TitleScreen({
       data-enter={enter || undefined}
       ref={root}
       role="main"
+      tabIndex={-1}
+      data-landing=""
       aria-labelledby="ts-h1"
       {...swipe}
     >
       <BackBar
         title={t.title}
         solid={scrolled}
-        back={back}
         onClose={onClose}
         neighbours={neighbours}
         onStep={onStep}

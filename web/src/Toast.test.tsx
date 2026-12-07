@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Toaster, type ToastMsg } from "./Toast";
+import { getSaid, querySaid } from "./testkit";
 
 const msg = (over: Partial<ToastMsg> = {}): ToastMsg => ({
   n: 1,
@@ -32,7 +33,7 @@ test("a confirmation is a status that dismisses itself", async () => {
   const onDismiss = vi.fn();
   render(<Toaster toast={msg()} onDismiss={onDismiss} />);
 
-  expect(screen.getByRole("status").textContent).toContain("Added “Dune”.");
+  expect(getSaid("status").textContent).toContain("Added “Dune”.");
   await settle(4000);
   expect(onDismiss).not.toHaveBeenCalled();
   await settle(2000);
@@ -48,7 +49,7 @@ test("an error is an alert and stays longer than a confirmation", async () => {
     />,
   );
 
-  expect(screen.getByRole("alert").textContent).toContain("Could not add it.");
+  expect(getSaid("alert").textContent).toContain("Could not add it.");
   await settle(6000);
   expect(onDismiss).not.toHaveBeenCalled();
   await settle(2500);
@@ -106,11 +107,11 @@ test("hovering holds the timer; leaving lets it run", async () => {
   const onDismiss = vi.fn();
   render(<Toaster toast={msg()} onDismiss={onDismiss} />);
 
-  fireEvent.pointerEnter(screen.getByRole("status"));
+  fireEvent.pointerEnter(document.querySelector(".toast")!);
   await settle(20000);
   expect(onDismiss).not.toHaveBeenCalled();
 
-  fireEvent.pointerLeave(screen.getByRole("status"));
+  fireEvent.pointerLeave(document.querySelector(".toast")!);
   await settle(6000);
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
@@ -127,7 +128,7 @@ test("leaving with the pointer keeps the toast while keyboard focus is still ins
       onDismiss={onDismiss}
     />,
   );
-  const toast = screen.getByRole("alert");
+  const toast = getSaid("alert");
 
   fireEvent.pointerEnter(toast);
   act(() => screen.getByRole("button", { name: "Try again" }).focus());
@@ -150,11 +151,11 @@ test("a newer toast replaces the old one with its own timer", async () => {
   );
   await settle(4000);
 
-  expect(screen.getByRole("status").textContent).toContain("Queued.");
+  expect(getSaid("status").textContent).toContain("Queued.");
   expect(onDismiss).not.toHaveBeenCalled();
 });
 
-test("nothing renders without a toast", () => {
+test("nothing is said without a toast", () => {
   render(<Toaster toast={null} onDismiss={() => {}} />);
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(querySaid("status")).toBeNull();
 });
