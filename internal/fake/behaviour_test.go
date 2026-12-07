@@ -845,7 +845,15 @@ func TestSearchNowShowsSearchingThenNothingFoundWithTheNextTry(t *testing.T) {
 	if at, err := time.Parse(time.RFC3339, next); state(blade) != "not_found" || err != nil || time.Until(at) < 5*time.Hour {
 		t.Errorf("the search ends having found nothing, next try in hours: %v %v", blade["badge"], blade["nextSearchAt"])
 	}
-	after := episodes(exchange(t, srv, router, "GET", "/api/titles/series-226745", "", 200))
+	// The episode's search started after the movie's, so it can still be running when the movie's has ended.
+	var after []map[string]any
+	for {
+		after = episodes(exchange(t, srv, router, "GET", "/api/titles/series-226745", "", 200))
+		if after[1]["state"] != "searching" || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if after[1]["state"] != "not_found" {
 		t.Errorf("the episode's search ends having found nothing: %v", after[1])
 	}

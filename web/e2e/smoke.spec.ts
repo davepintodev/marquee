@@ -875,15 +875,17 @@ for (const s of screens.slice(0, 2)) {
     );
     expect(ob.x + ob.width).toBeLessThanOrEqual(s.width);
 
+    await page.getByRole("button", { name: "History" }).click();
     const tip = page.getByRole("tooltip");
-    await page.getByRole("button", { name: "About these attempts" }).click();
+    const about = page.getByRole("button", { name: "About these attempts" });
+    await about.click();
     await expect(tip).toHaveAttribute("data-open", "true");
     await expect(tip).toContainText(/Tried 3 releases/);
     await page.keyboard.press("Escape");
-    await expect(tip).not.toHaveAttribute("data-open", "true");
+    // A closed tip is hidden from the accessibility tree, so its trigger says whether it closed.
+    await expect(about).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("main")).toBeVisible();
 
-    await page.getByRole("button", { name: "History" }).click();
     await expect(
       page.getByRole("list", { name: "History" }).getByText("Stalled").first(),
     ).toBeVisible();
@@ -904,8 +906,8 @@ const waits = [
     id: "series-226745",
     name: "Camp Snoopy",
     tile: /^Camp Snoopy \(2024\), Wanted$/,
-    state: "wanted",
-    line: /Next search in [23]h/,
+    state: "dry_run",
+    line: "Dry run · nothing downloaded",
   },
   {
     ...screens[1],
@@ -917,8 +919,10 @@ const waits = [
   },
 ];
 
+// A series' workflow follows one episode, which the fake leaves on its earlier dry run after a search, so the episode rows say how a series' search ended.
+
 for (const w of waits) {
-  test(`a title waiting for its search says so beside its facts, and Search now shows Searching then Nothing found on ${w.name}`, async ({
+  test(`a title waiting for its search says where it stands in its workflow, and Search now shows Searching then Nothing found on ${w.name}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: w.width, height: w.height });
@@ -933,12 +937,12 @@ for (const w of waits) {
     await expect(
       page.getByRole("heading", { name: w.name, level: 1 }),
     ).toBeVisible();
-    const line = page.locator(".ts-facts .ts-wait");
-    await expect(line).toHaveAttribute("data-state", w.state);
-    await expect(line).toContainText(w.line);
-    await expect(page.locator(".ts-hist-head")).not.toContainText(
-      /next|Search now/i,
-    );
+    const line = page.getByRole("region", { name: /^Progress of / });
+    await expect(line).toHaveAttribute("data-phase", w.state);
+    await expect(line.locator(".wkf-head")).toHaveText(w.line);
+    const eps = page.getByRole("list", { name: /episodes$/ });
+    if (w.id.startsWith("series-"))
+      await expect(eps.getByText(/next search in [23]h/).first()).toBeVisible();
     await page.screenshot({
       path: join(shots, `title-${w.state}-${w.name}.png`),
     });
@@ -952,21 +956,28 @@ for (const w of waits) {
     await expect(page.locator(".toast")).toContainText(
       `Searching for “${w.name}” now.`,
     );
-    await expect(line).toHaveAttribute("data-state", "searching");
-    await expect(line).toContainText("Searching now");
+    await expect(line).toHaveAttribute("data-phase", "searching");
+    await expect(line.locator(".wkf-head")).toHaveText("Searching AIOStreams");
     await expect(searchNow).toHaveAttribute("aria-disabled", "true");
     if (w.id.startsWith("series-")) {
-      const eps = page.getByRole("list", { name: /episodes$/ });
       await expect(eps.getByText("Searching", { exact: true })).toHaveCount(1);
       await expect(eps.getByText("Wanted", { exact: true })).toHaveCount(1);
     }
     await page.screenshot({
       path: join(shots, `title-searching-${w.name}.png`),
     });
-    await expect(line).toHaveAttribute("data-state", "not_found", {
+    if (w.id.startsWith("series-")) {
+      await expect(eps.getByText("Not found", { exact: true })).toHaveCount(2, {
+        timeout: 15_000,
+      });
+      return;
+    }
+    await expect(line).toHaveAttribute("data-phase", "not_found", {
       timeout: 15_000,
     });
-    await expect(line).toContainText(/Nothing found · next try in 6h/);
+    await expect(line.locator(".wkf-head")).toHaveText(
+      "Nothing found · next try in 6h",
+    );
   });
 }
 
@@ -1041,14 +1052,16 @@ for (const s of retries) {
     ).toBeVisible();
     await noSideScroll(page, s.width);
 
-    const progress = page.getByRole("progressbar", {
-      name: "Dune: Part Two progress",
-    });
-    const first = await progress.getAttribute("aria-valuenow");
+    // Single movies finish within the run's first minutes; a season keeps downloading for much longer, and its bar averages every episode so it barely moves, while each running episode's percent moves every tick.
+    const progress = page
+      .getByRole("heading", { level: 3, name: "Friends" })
+      .locator("xpath=ancestor::li[1]")
+      .getByText(/^S01E\d\d \d+%/);
+    const first = await progress.textContent();
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(shots, `activity-${s.name}.png`) });
     await expect
-      .poll(() => progress.getAttribute("aria-valuenow"), { timeout: 15_000 })
+      .poll(() => progress.textContent(), { timeout: 15_000 })
       .not.toBe(first);
 
     await history.getByRole("button", { name: s.retry }).click();
@@ -1496,6 +1509,7 @@ async function openTitle(page: Page, query: string, name: RegExp) {
 
 async function openReleases(page: Page, query: string, name: RegExp) {
   const title = await openTitle(page, query, name);
+  await title.getByRole("button", { name: "More actions" }).click();
   await title.getByRole("button", { name: "Search releases" }).click();
   return title;
 }
