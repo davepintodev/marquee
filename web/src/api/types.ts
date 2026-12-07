@@ -1,4 +1,4 @@
-import type { components } from "./schema";
+import type { components, operations } from "./schema";
 
 type Schemas = components["schemas"];
 
@@ -10,6 +10,11 @@ export type MonitorChoice = Schemas["MonitorChoice"];
 export type Wall = Schemas["Wall"];
 export type Explore = Schemas["Explore"];
 export type ExploreShelf = Schemas["ExploreShelf"];
+export type DiscoverPage = Schemas["DiscoverPage"];
+export type DiscoverGenre = Schemas["DiscoverGenre"];
+export type DiscoverQuery = NonNullable<
+  operations["discoverTitles"]["parameters"]["query"]
+>;
 export type TitleAbout = Schemas["TitleAbout"];
 export type TitleSubtitles = Schemas["TitleSubtitles"];
 export type SubtitleFile = Schemas["SubtitleFile"];

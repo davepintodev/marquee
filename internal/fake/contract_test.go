@@ -46,6 +46,7 @@ type call struct {
 var calls = map[string]call{
 	"getWall":              {"GET", "/api/wall", "", 200},
 	"getExplore":           {"GET", "/api/explore", "", 200},
+	"discoverTitles":       {"GET", "/api/discover?kind=series&decade=2020&page=1", "", 200},
 	"searchTitles":         {"GET", "/api/search?q=dune", "", 200},
 	"listTitles":           {"GET", "/api/titles", "", 200},
 	"addTitle":             {"POST", "/api/titles", `{"kind":"series","tmdbId":83867,"monitor":"first_season"}`, 201},

@@ -10,6 +10,8 @@ import {
 import type { Api } from "./api/client";
 import type { ExploreShelf, TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
+import { Discover } from "./Discover";
+import { NO_FILTERS, type DiscoverFilters } from "./discover";
 import { calm } from "./motion";
 import { EmptyState, ErrorState } from "./State";
 import { ExploreSkeleton } from "./Skeleton";
@@ -27,12 +29,29 @@ interface Props {
   hidden: ReadonlySet<string>;
   undone: number;
   onSelect: (title: TitleSummary, list: TitleSummary[], scope: string) => void;
+  // Discover's filters while Discover is the view, absent on the shelves.
+  discover?: DiscoverFilters;
+  onView: (discover: DiscoverFilters | undefined) => void;
 }
 
 // A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
 const PAGE = 0.9;
 
-export function Explore({ api, owned, hidden, undone, onSelect }: Props) {
+export function Explore({
+  api,
+  owned,
+  hidden,
+  undone,
+  onSelect,
+  discover,
+  onView,
+}: Props) {
+  // The last filters are kept for the way back from the shelves.
+  const [lastFilters, setLastFilters] = useState<DiscoverFilters>(
+    discover ?? NO_FILTERS,
+  );
+  if (discover && discover !== lastFilters) setLastFilters(discover);
+
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [round, setRound] = useState(0);
 
@@ -67,32 +86,57 @@ export function Explore({ api, owned, hidden, undone, onSelect }: Props) {
   );
 
   return (
-    <div
-      className="explore"
-      aria-label="Explore"
-      aria-busy={load.status === "loading"}
-    >
-      {load.status === "loading" && <ExploreSkeleton />}
-      {load.status === "error" && (
-        <ErrorState
-          fit="area"
-          action={{
-            label: "Try again",
-            onClick: () => {
-              setLoad({ status: "loading" });
-              setRound((n) => n + 1);
-            },
-          }}
+    <div className="explore" aria-label="Explore">
+      <div className="kinds explore-views" role="group" aria-label="Explore by">
+        <button
+          type="button"
+          aria-pressed={!discover}
+          onClick={() => discover && onView(undefined)}
         >
-          {load.message}
-        </ErrorState>
+          Shelves
+        </button>
+        <button
+          type="button"
+          aria-pressed={!!discover}
+          onClick={() => !discover && onView(lastFilters)}
+        >
+          Discover
+        </button>
+      </div>
+      {discover ? (
+        <Discover
+          api={api}
+          filters={discover}
+          onFilters={onView}
+          owned={owned}
+          hidden={hidden}
+          onSelect={onSelect}
+        />
+      ) : (
+        <div className="shelves" aria-busy={load.status === "loading"}>
+          {load.status === "loading" && <ExploreSkeleton />}
+          {load.status === "error" && (
+            <ErrorState
+              fit="area"
+              action={{
+                label: "Try again",
+                onClick: () => {
+                  setLoad({ status: "loading" });
+                  setRound((n) => n + 1);
+                },
+              }}
+            >
+              {load.message}
+            </ErrorState>
+          )}
+          {load.status === "ok" && shelves.length === 0 && (
+            <EmptyState fit="area">Nothing to explore right now.</EmptyState>
+          )}
+          {shelves.map((s) => (
+            <Shelf key={s.id} api={api} shelf={s} onSelect={onSelect} />
+          ))}
+        </div>
       )}
-      {load.status === "ok" && shelves.length === 0 && (
-        <EmptyState fit="area">Nothing to explore right now.</EmptyState>
-      )}
-      {shelves.map((s) => (
-        <Shelf key={s.id} api={api} shelf={s} onSelect={onSelect} />
-      ))}
     </div>
   );
 }

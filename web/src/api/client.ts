@@ -4,6 +4,8 @@ import type {
   Download,
   DownloadQueue,
   DownloadsEvent,
+  DiscoverPage,
+  DiscoverQuery,
   ExploreShelf,
   Health,
   Person,
@@ -61,6 +63,7 @@ export class ProfileRefused extends ApiError {
 export interface Api {
   wall(signal?: AbortSignal): Promise<Wall["items"]>;
   explore(signal?: AbortSignal): Promise<ExploreShelf[]>;
+  discover(query: DiscoverQuery, signal?: AbortSignal): Promise<DiscoverPage>;
   search(q: string, signal?: AbortSignal): Promise<TitleSummary[]>;
   // Adding a title that is already in the library changes nothing and still answers with it.
   // A missing profile means the default of the title's kind.
@@ -385,6 +388,12 @@ export function createApi({
         (d) => Array.isArray(d.shelves),
       );
       return data.shelves;
+    },
+    discover(query, signal) {
+      return call(
+        () => client.GET("/api/discover", { params: { query }, signal }),
+        (d) => Array.isArray(d.results),
+      );
     },
     async search(q, signal) {
       const data = await call(

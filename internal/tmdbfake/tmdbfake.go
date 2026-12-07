@@ -110,6 +110,7 @@ type discoverList struct {
 	kind   string
 	query  url.Values
 	titles []int
+	pages  int
 }
 
 type rule struct {
@@ -192,13 +193,18 @@ func (f *Fake) SetTrending(ids ...int) {
 // query (an encoded fragment such as "with_release_type=4"). The first list
 // whose parameters all match answers; no match is an empty page.
 func (f *Fake) SetDiscover(kind, query string, ids ...int) {
+	f.SetDiscoverPages(kind, query, 1, ids...)
+}
+
+// SetDiscoverPages is SetDiscover for a list that says it has pages pages.
+func (f *Fake) SetDiscoverPages(kind, query string, pages int, ids ...int) {
 	q, err := url.ParseQuery(query)
 	if err != nil {
 		panic(err)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.discovers = append(f.discovers, discoverList{kind: kind, query: q, titles: ids})
+	f.discovers = append(f.discovers, discoverList{kind: kind, query: q, titles: ids, pages: pages})
 }
 
 // Script answers the next requests whose path starts with prefix with steps,
@@ -333,6 +339,7 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && parts[0] == "discover" && (parts[1] == "movie" || parts[1] == "tv"):
 		kind := map[string]string{"movie": "movie", "tv": "series"}[parts[1]]
 		var out []map[string]any
+		pages := 0
 		for _, d := range f.discovers {
 			if d.kind != kind || !d.matches(r.URL.Query()) {
 				continue
@@ -342,9 +349,14 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 					out = append(out, f.summary(t, false))
 				}
 			}
+			pages = d.pages
 			break
 		}
-		writeJSON(w, 200, map[string]any{"page": 1, "results": nonNil(out)})
+		page := 1
+		if p, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil {
+			page = p
+		}
+		writeJSON(w, 200, map[string]any{"page": page, "results": nonNil(out), "total_pages": pages})
 	case len(parts) == 3 && (parts[0] == "movie" || parts[0] == "tv") && parts[2] == "recommendations":
 		t, ok := f.find(parts[0], parts[1])
 		if !ok {

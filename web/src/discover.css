@@ -1,0 +1,164 @@
+.discover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+/* The ruled strip of the library: text controls on one hairline, the set ones underlined. */
+.dv-strip {
+  display: flex;
+  align-items: center;
+  gap: 0 var(--space-5);
+  margin: 0 calc(var(--edge) * -1);
+  padding: 0 var(--edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--line-subtle);
+}
+
+.dv-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.dv-kinds {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.dv-rule {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+
+.dv-chip,
+.dv-pick select {
+  position: relative;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.dv-chip {
+  flex: none;
+  padding: 0;
+}
+
+.dv-chip::after,
+.dv-pick::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--fg);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.dv-chip:hover,
+.dv-chip[aria-pressed="true"],
+.dv-pick:hover select,
+.dv-pick[data-set] select {
+  color: var(--fg);
+}
+
+.dv-chip[aria-pressed="true"]::after,
+.dv-pick[data-set]::after {
+  transform: scaleX(1);
+}
+
+.dv-chip:active {
+  transform: scale(0.97);
+}
+
+.dv-pick {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dv-pick select {
+  appearance: none;
+  field-sizing: content;
+  padding: 0 18px 0 0;
+}
+
+.dv-pick option {
+  color: var(--fg);
+  background: var(--bg);
+  font-weight: 400;
+}
+
+.dv-pick svg {
+  position: absolute;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--mute);
+  pointer-events: none;
+}
+
+.dv-chip:focus-visible,
+.dv-pick:has(select:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.dv-pick select:focus-visible {
+  outline: none;
+}
+
+.dv-clear {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.discover .tiles {
+  margin: 0;
+}
+
+.dv-end {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+}
+
+.dv-spin {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line-subtle);
+  border-top-color: var(--mute);
+  border-radius: 50%;
+  animation: dv-spin 0.8s linear infinite;
+}
+
+@keyframes dv-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-spin {
+    animation-duration: 2.4s;
+  }
+}

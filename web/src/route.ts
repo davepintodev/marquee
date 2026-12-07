@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { morphRoute } from "./morph";
+import { parseFilters, searchOf, type DiscoverFilters } from "./discover";
 
 export type Route =
   | { name: "wall" }
   | { name: "grid" }
-  | { name: "explore" }
+  | { name: "explore"; discover?: DiscoverFilters }
   | { name: "activity" }
   | { name: "health" }
   | { name: "settings"; profile?: ProfileTarget }
@@ -16,6 +17,8 @@ export type ProfileTarget = { kind: "new" } | { kind: "edit"; name: string };
 export function parseRoute(hash: string): Route {
   if (hash === "#/grid") return { name: "grid" };
   if (hash === "#/explore") return { name: "explore" };
+  const d = /^#\/explore\/discover(?:\?(.*))?$/.exec(hash);
+  if (d) return { name: "explore", discover: parseFilters(d[1] ?? "") };
   if (hash === "#/activity") return { name: "activity" };
   if (hash === "#/health") return { name: "health" };
   if (hash === "#/settings") return { name: "settings" };
@@ -43,8 +46,11 @@ export function hrefOf(r: Route) {
   switch (r.name) {
     case "grid":
       return "#/grid";
-    case "explore":
-      return "#/explore";
+    case "explore": {
+      if (!r.discover) return "#/explore";
+      const q = searchOf(r.discover);
+      return q ? `#/explore/discover?${q}` : "#/explore/discover";
+    }
     case "activity":
       return "#/activity";
     case "health":

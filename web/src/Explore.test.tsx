@@ -273,7 +273,7 @@ test("while Explore loads there are skeleton rows, and a failure shows the usual
 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toMatch(/tmdb is down/i);
-  expect(document.querySelector(".explore[aria-busy='true']")).toBeNull();
+  expect(document.querySelector(".shelves[aria-busy='true']")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await row("Trending this week");
