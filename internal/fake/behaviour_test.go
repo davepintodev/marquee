@@ -922,6 +922,70 @@ func TestSearchNowOnASeriesSearchesOneEpisodeAtATimeAndTheRestReadWanted(t *test
 	}
 }
 
+func searchedOut(t *testing.T) (srv *httptest.Server, end func()) {
+	t.Helper()
+	f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Millisecond, Step: 1})
+	srv = httptest.NewServer(f)
+	t.Cleanup(func() { f.Close(); srv.Close() })
+	return srv, func() {
+		time.Sleep(20 * time.Millisecond)
+		f.Advance()
+	}
+}
+
+func newestOf(title map[string]any, episode any) map[string]any {
+	for _, h := range title["history"].([]any) {
+		if m := h.(map[string]any); m["episode"] == episode {
+			return m
+		}
+	}
+	return nil
+}
+
+func TestASearchThatFindsNothingIsRecordedOnEachEpisodeItSearched(t *testing.T) {
+	_, router := loadSpec(t)
+	for _, monitored := range []string{"true", "false"} {
+		srv, end := searchedOut(t)
+		exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":`+monitored+`}`, 200)
+		exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
+		end()
+		camp := exchange(t, srv, router, "GET", "/api/titles/series-226745", "", 200)
+		for _, id := range []string{"s01e01", "s01e02"} {
+			if h := newestOf(camp, id); h["kind"] != "searched" || h["message"] != "Searched and found no releases." {
+				t.Errorf("monitored %s, %s: the newest entry says the search found nothing, not an older dry run: %v", monitored, id, h)
+			}
+		}
+	}
+}
+
+func TestAMovieSearchThatFindsNothingSaysSo(t *testing.T) {
+	_, router := loadSpec(t)
+	srv, end := searchedOut(t)
+	exchange(t, srv, router, "POST", "/api/titles/movie-335984/search", "", 200)
+	end()
+	blade := exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)
+	if h := newestOf(blade, nil); h["message"] != "Searched and found no releases." {
+		t.Errorf("the newest entry says the search found nothing: %v", h)
+	}
+}
+
+func TestASearchOvertakenByAGrabOrARemovalRecordsNoNothingFound(t *testing.T) {
+	_, router := loadSpec(t)
+	srv, end := searchedOut(t)
+	exchange(t, srv, router, "POST", "/api/titles/movie-335984/search", "", 200)
+	exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-1/grab", "", 202)
+	exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
+	exchange(t, srv, router, "DELETE", "/api/titles/series-226745", "", 204)
+	end()
+	for _, id := range []string{"movie-335984", "series-226745"} {
+		for _, h := range exchange(t, srv, router, "GET", "/api/history?titleId="+id, "", 200)["history"].([]any) {
+			if h.(map[string]any)["message"] == "Searched and found no releases." {
+				t.Errorf("%s: %v", id, h)
+			}
+		}
+	}
+}
+
 func TestStoppingAFinishedOrCancelledDownloadAnswers409(t *testing.T) {
 	_, router := loadSpec(t)
 	srv := startFake(t)

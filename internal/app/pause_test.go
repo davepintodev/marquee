@@ -91,7 +91,7 @@ func TestAResumedDownloadContinuesFromTheBytesOnDisk(t *testing.T) {
 	r, root := setup(t)
 	r.noStall()
 	data := debridfake.MKV(3 << 20)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, Pace: 8 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, Pace: 40 * time.Millisecond})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 	r.waitPercent(d.ID, 15)
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)

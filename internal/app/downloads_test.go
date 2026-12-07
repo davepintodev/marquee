@@ -707,7 +707,7 @@ func TestDryRunNeverDownloadsWritesOrCallsJellyfin(t *testing.T) {
 
 func TestTheDownloadQueueShowsProgressAndStateUntilTheImportCompletes(t *testing.T) {
 	r, _ := setup(t)
-	r.enqueue(movieJob(r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 10 * time.Millisecond}), "a.mkv"))
+	r.enqueue(movieJob(r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 100 * time.Millisecond}), "a.mkv"))
 	var seen map[string]any
 	waitFor(t, "a download in progress", 5*time.Second, func() bool {
 		d := r.downloads()
