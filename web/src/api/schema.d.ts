@@ -714,6 +714,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * A cast member's photo, bio and filmography, to fill the person view.
+         * @description The movies and series TMDB lists the person in as cast, best rated first: credits with at least 100 TMDB votes by score, then the rest by how many voted. A title without a poster, a talk, news or reality show, a series they are in for one episode only, an appearance as themselves or in archive footage are left out, and so is each repeat of a title. Titles in the library carry their badge. The answer is kept for a day; when TMDB cannot be reached, an older copy is served if there is one.
+         */
+        get: operations["getPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{personId}/image": {
         parameters: {
             query?: never;
@@ -982,6 +1004,33 @@ export interface components {
             character: string;
             /** @description Same-origin URL path of the photo. Absent when TMDB has none. */
             profilePath?: string;
+        };
+        Person: {
+            personId: number;
+            name: string;
+            /** @description Empty when TMDB has none in English. */
+            biography: string;
+            /** @description Same-origin URL path of the photo. Absent when TMDB has none. */
+            profilePath?: string;
+            /**
+             * @description TMDB's department for the person, for example "Acting".
+             * @example Acting
+             */
+            knownFor?: string;
+            /** Format: date */
+            birthday?: string;
+            /** Format: date */
+            deathday?: string;
+            placeOfBirth?: string;
+            /** @description Best rated first, at most 60. */
+            credits: components["schemas"]["PersonCredit"][];
+        };
+        PersonCredit: {
+            title: components["schemas"]["TitleSummary"];
+            /** @description Empty when TMDB lists none. */
+            character: string;
+            /** @description TMDB's score out of 10, one decimal. Absent when fewer than 100 voted. */
+            score?: number;
         };
         TitleAbout: {
             /** @description Whether the owner marked the title not interested, which hides it from Explore. Always false for a title in the library. */
@@ -2572,6 +2621,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is known about the person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getPersonImage: {

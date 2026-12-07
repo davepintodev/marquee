@@ -151,6 +151,7 @@ type Fake struct {
 	lastSeq        int
 	releases       map[string][]release
 	aboutBy        map[string]aboutEntry
+	bios           map[string]personBio
 	exploreShelves struct {
 		Shelves []exploreShelf `json:"shelves"`
 	}
@@ -199,6 +200,7 @@ func New(opts Options) *Fake {
 	load("history.json", &f.history)
 	load("releases.json", &f.releases)
 	load("about.json", &f.aboutBy)
+	load("people.json", &f.bios)
 	load("explore.json", &f.exploreShelves)
 	load("subtitles.json", &f.subtitles)
 	f.health = mustRaw("health.json")

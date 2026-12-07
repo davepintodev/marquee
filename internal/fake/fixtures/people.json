@@ -1,0 +1,26 @@
+{
+ "Ryan Gosling": {
+  "biography": "Ryan Thomas Gosling is a Canadian actor. Prominent in both independent film and major studio features of varying genres, his films have accrued a worldwide box office gross of over $1.9 billion.\n\nHe began his career as a child star on the Disney Channel's The Mickey Mouse Club, and went on to appear in other family entertainment programs before his first starring film role as a Jewish neo-Nazi in The Believer.",
+  "knownFor": "Acting",
+  "birthday": "1980-11-12",
+  "placeOfBirth": "London, Ontario, Canada"
+ },
+ "Timothée Chalamet": {
+  "biography": "Timothée Hal Chalamet is an American and French actor. He has received various accolades, including nominations for three Academy Awards, five Golden Globe Awards and four BAFTA Film Awards.",
+  "knownFor": "Acting",
+  "birthday": "1995-12-27",
+  "placeOfBirth": "Manhattan, New York City, New York, USA"
+ },
+ "Jessica Chastain": {
+  "biography": "Jessica Michelle Chastain is an American actress and producer. Known for her roles in films with feminist themes, she has received various accolades, including an Academy Award and a Golden Globe Award.",
+  "knownFor": "Acting",
+  "birthday": "1977-03-24",
+  "placeOfBirth": "Sacramento, California, USA"
+ },
+ "Rebecca Ferguson": {
+  "biography": "",
+  "knownFor": "Acting",
+  "birthday": "1983-10-19",
+  "placeOfBirth": "Stockholm, Sweden"
+ }
+}

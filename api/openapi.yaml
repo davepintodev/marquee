@@ -974,6 +974,36 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /api/people/{personId}:
+    parameters:
+      - name: personId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [discovery]
+      operationId: getPerson
+      summary: A cast member's photo, bio and filmography, to fill the person view.
+      description: >-
+        The movies and series TMDB lists the person in as cast, best rated
+        first: credits with at least 100 TMDB votes by score, then the rest
+        by how many voted. A title without a poster, a talk, news or reality
+        show, a series they are in for one episode only, an
+        appearance as themselves or in archive footage are left out, and so
+        is each repeat of a title. Titles in the library carry their badge. The
+        answer is kept for a day; when TMDB cannot be reached, an older copy
+        is served if there is one.
+      responses:
+        "200":
+          description: What is known about the person.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Person" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /api/people/{personId}/image:
     parameters:
       - name: personId
@@ -1407,6 +1437,29 @@ components:
         name: { type: string }
         character: { type: string, description: Empty when TMDB lists none. }
         profilePath: { type: string, description: Same-origin URL path of the photo. Absent when TMDB has none. }
+    Person:
+      type: object
+      required: [personId, name, biography, credits]
+      properties:
+        personId: { type: integer, minimum: 1 }
+        name: { type: string }
+        biography: { type: string, description: Empty when TMDB has none in English. }
+        profilePath: { type: string, description: Same-origin URL path of the photo. Absent when TMDB has none. }
+        knownFor: { type: string, description: 'TMDB''s department for the person, for example "Acting".', examples: [Acting] }
+        birthday: { type: string, format: date }
+        deathday: { type: string, format: date }
+        placeOfBirth: { type: string }
+        credits:
+          type: array
+          description: Best rated first, at most 60.
+          items: { $ref: "#/components/schemas/PersonCredit" }
+    PersonCredit:
+      type: object
+      required: [title, character]
+      properties:
+        title: { $ref: "#/components/schemas/TitleSummary" }
+        character: { type: string, description: Empty when TMDB lists none. }
+        score: { type: number, minimum: 0, maximum: 10, description: "TMDB's score out of 10, one decimal. Absent when fewer than 100 voted." }
     TitleAbout:
       type: object
       required: [ratings, genres, cast, similar, notInterested]

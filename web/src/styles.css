@@ -401,6 +401,15 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.cell-note {
+  margin-top: 1px;
+  color: var(--mute);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.2;

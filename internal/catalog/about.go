@@ -65,3 +65,14 @@ func (s *Store) PersonPhotoPath(ctx context.Context, personID int) (path string,
 	}
 	return path, err == nil, err
 }
+
+// RememberPeople stores the photos of people shown outside a title's cast.
+func (s *Store) RememberPeople(ctx context.Context, people []PersonPhoto) error {
+	for _, p := range people {
+		if _, err := s.w.ExecContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
+			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`, p.ID, p.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
