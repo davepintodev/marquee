@@ -35,6 +35,7 @@ import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
 import { useViewport } from "./useViewport";
 import { Wordmark } from "./Wordmark";
+import { Tip } from "./Tip";
 
 // Waiting this long after the last keystroke keeps one TMDB search per
 // pause instead of one per letter.
@@ -594,18 +595,21 @@ export function App({
             >
               Activity
             </a>
-            <a
-              className="nav-link"
-              href="#/health"
-              onClick={openPage("health")}
-              aria-label={
-                attention ? "Health: something needs attention" : "Health"
-              }
-              title={attention ? "Health: something needs attention" : "Health"}
+            <Tip
+              text={attention ? "Health: something needs attention" : undefined}
             >
-              {attention && <i aria-hidden="true" />}
-              Health
-            </a>
+              <a
+                className="nav-link"
+                href="#/health"
+                onClick={openPage("health")}
+                aria-label={
+                  attention ? "Health: something needs attention" : "Health"
+                }
+              >
+                {attention && <i aria-hidden="true" />}
+                Health
+              </a>
+            </Tip>
             <a
               className="nav-link"
               href="#/settings"

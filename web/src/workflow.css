@@ -290,76 +290,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Tooltips: the name of a glyph-only action, or what happened at a step behind the title. They fade
-   rather than hide, so the text stays the accessible name. */
 .wkf-tip {
-  position: relative;
   width: 44px;
   min-height: 44px;
   padding: 0;
-}
-
-.wkf-tt {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 2;
-  width: max-content;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: left;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(3px);
-  transition:
-    opacity 120ms var(--ease-out),
-    transform 120ms var(--ease-out);
-}
-
-.wkf-tip .wkf-tt {
-  white-space: nowrap;
-}
-
-.wkf-line-acts .wkf-tt {
-  right: 0;
-  left: auto;
-}
-
-/* A step's tip starts at its dot and stops at the page edge. */
-.wkf-dot-btn .wkf-tt {
-  bottom: calc(100% + 8px);
-  max-width: min(
-    360px,
-    calc(100vw - 2 * var(--space-4) - var(--i) * (var(--dot) + var(--gap)))
-  );
-}
-
-@media (hover: hover) {
-  .wkf-tip:hover .wkf-tt {
-    opacity: 1;
-    transform: none;
-    transition-delay: 350ms;
-  }
-
-  .wkf-dot-btn:hover .wkf-tt {
-    opacity: 1;
-    transform: none;
-    transition-delay: 120ms;
-  }
-}
-
-.wkf-tip:focus-visible .wkf-tt,
-.wkf-dot-btn:focus-visible .wkf-tt,
-.wkf-dot-btn[data-open] .wkf-tt {
-  opacity: 1;
-  transform: none;
 }
 
 .wkf-line .wkf-head {
@@ -426,13 +360,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wkf-step:not(:last-child)::after,
   .wkf-dot svg,
-  .wkf-bar i,
-  .wkf-tt {
+  .wkf-bar i {
     transition: none;
-  }
-
-  .wkf-tt {
-    transform: none;
   }
 
   .wkf-step[data-status="live"] .wkf-dot::before {

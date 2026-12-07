@@ -69,13 +69,14 @@ test("each step behind a title is a button named for what happened there, and a 
     "Library, done · in the library",
   ]);
 
+  const pill = () => document.querySelector(".tip")?.textContent ?? null;
   fireEvent.click(dots[1]);
-  expect(dots[1].getAttribute("data-open")).toBe("true");
+  expect(pill()).toBe("Release · Dune.2021.1080p.BluRay-GRP");
   fireEvent.keyDown(dots[1], { key: "Escape" });
-  expect(dots[1].getAttribute("data-open")).toBeNull();
+  expect(pill()).toBeNull();
   fireEvent.click(dots[1]);
   fireEvent.blur(dots[1]);
-  expect(dots[1].getAttribute("data-open")).toBeNull();
+  expect(pill()).toBeNull();
 });
 
 test("a title in the library keeps its file behind Details and offers another release as an icon", async () => {
@@ -96,7 +97,7 @@ test("a title in the library keeps its file behind Details and offers another re
 
   fireEvent.click(more);
   expect(more.getAttribute("aria-expanded")).toBe("true");
-  expect(more.textContent).toBe("Hide details");
+  expect(more.getAttribute("aria-label")).toBe("Hide details");
   const disk = within(flow()).getByRole("group", { name: "File on disk" });
   expect(document.getElementById(more.getAttribute("aria-controls")!)).toBe(
     disk.parentElement,

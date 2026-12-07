@@ -159,6 +159,9 @@ function serve(
 
 const section = (name: string) => screen.getByRole("region", { name });
 
+const described = (el: HTMLElement) =>
+  document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
+
 test("Activity is a board of Downloading, Waiting and History, each with its hint", async () => {
   setupApp(
     serve({ downloads: [dune], history: [imported], titles: [] }),
@@ -598,7 +601,7 @@ test("retrying a series episode puts that episode in the queue, though the title
 
   const queue = await screen.findByRole("region", { name: "Waiting" });
   const link = within(queue).getByRole("link", { name: /^House/ });
-  expect(link.getAttribute("title")).toContain("S04E02");
+  expect(described(link)).toContain("S04E02");
 });
 
 test("a series waiting on episodes shows under Waiting on a fresh load, whatever its badge says", async () => {
@@ -615,7 +618,7 @@ test("a series waiting on episodes shows under Waiting on a fresh load, whatever
   const queue = await screen.findByRole("region", { name: "Waiting" });
   const items = within(queue).getAllByRole("link");
   expect(items).toHaveLength(1);
-  expect(items[0].getAttribute("title")).toContain("S04E02, S04E03");
+  expect(described(items[0])).toContain("S04E02, S04E03");
   expect(items[0].closest("[data-state]")?.getAttribute("data-state")).toBe(
     "wanted",
   );
@@ -636,14 +639,10 @@ test("a series whose badge is searching names its episodes when the list has the
 
   const queue = await screen.findByRole("region", { name: "Waiting" });
   expect(
-    within(queue)
-      .getByRole("link", { name: /^House/ })
-      .getAttribute("title"),
+    described(within(queue).getByRole("link", { name: /^House/ })),
   ).toContain("S04E01");
   expect(
-    within(queue)
-      .getByRole("link", { name: /^Fargo/ })
-      .getAttribute("title"),
+    described(within(queue).getByRole("link", { name: /^Fargo/ })),
   ).toContain("Waiting for a release to appear.");
 });
 

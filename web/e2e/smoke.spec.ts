@@ -519,7 +519,7 @@ for (const s of screens.slice(0, 2)) {
     expect(t!.x + t!.width).toBeLessThanOrEqual(s.width);
     await page.screenshot({
       path: join(shots, `legend-${s.name}.png`),
-      clip: { x: 0, y: 70, width: s.width, height: 260 },
+      clip: { x: 0, y: 0, width: s.width, height: 260 },
     });
     await page.keyboard.press("Escape");
     await expect(tip).toHaveCount(0);
@@ -547,7 +547,7 @@ for (const s of screens.slice(0, 2)) {
     );
     await tp.screenshot({
       path: join(shots, `legend-tap-${s.name}.png`),
-      clip: { x: 0, y: 70, width: s.width, height: 260 },
+      clip: { x: 0, y: 0, width: s.width, height: 260 },
     });
     await tp.touchscreen.tap(s.width / 2, s.height - 40);
     await expect(tp.locator("[role=tooltip]:not([hidden])")).toHaveCount(0);
@@ -1203,7 +1203,7 @@ test("retrying a failed series episode puts it in the queue", async ({
       .getByRole("listitem")
       .filter({ hasText: "House" })
       .getByRole("link"),
-  ).toHaveAttribute("title", /S04E02/);
+  ).toHaveAccessibleDescription(/S04E02/);
 });
 
 test("the title page and Activity read well in the light theme", async ({

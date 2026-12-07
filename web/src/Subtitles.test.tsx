@@ -79,9 +79,10 @@ test("each downloaded episode wears the state subfit gave its file, and one subf
   expect(badge(rows[0])!.getAttribute("data-sub")).toBe("synced");
   expect(badge(rows[1])).toBeNull();
   expect(badge(rows[2])!.textContent).toBe("SubsFlagged");
-  expect(badge(rows[2])!.getAttribute("title")).toBe(
-    "The best subtitles drift by two seconds.",
-  );
+  expect(
+    document.getElementById(badge(rows[2])!.getAttribute("aria-describedby")!)!
+      .textContent,
+  ).toBe("The best subtitles drift by two seconds.");
   expect(badge(rows[3])!.textContent).toBe("SubsPending");
   expect(
     within(rows[0]).getByRole("button", {

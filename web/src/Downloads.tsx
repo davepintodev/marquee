@@ -16,6 +16,7 @@ import { hrefOf } from "./route";
 import { useEscape } from "./useEscape";
 import { leftOf, rateOf, sizeOf } from "./words";
 import "./downloads.css";
+import { Tip } from "./Tip";
 
 const stateWords: Record<Download["state"], string> = {
   queued: "Queued",
@@ -248,12 +249,9 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
         </span>
         <div className="grp-main">
           <h3 className="grp-name">
-            <a
-              href={hrefOf({ name: "title", id: g.id })}
-              title={g.wait ? waitNote(g) : undefined}
-            >
-              {g.name}
-            </a>
+            <Tip text={g.wait ? waitNote(g) : undefined} detail>
+              <a href={hrefOf({ name: "title", id: g.id })}>{g.name}</a>
+            </Tip>
           </h3>
           {!alone && <p className="grp-sum">{groupSummary(g)}</p>}
           {running.length > 0 && (
