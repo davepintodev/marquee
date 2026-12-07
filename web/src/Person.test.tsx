@@ -137,8 +137,11 @@ test("a cast member opens their person view, and Back and Esc return to the titl
   await waitFor(() => expect(window.location.hash).toBe("#/title/movie-1"));
   await heading("Alien");
 
+  // Opened again from the cast, the view starts at the top: the title's poster in the filmography does not take focus.
   fireEvent.click(await screen.findByRole("button", { name: /Hugh Laurie/ }));
   await heading("Hugh Laurie");
+  await new Promise((r) => setTimeout(r, 0));
+  expect(document.activeElement?.closest(".ps-grid")).toBeNull();
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(window.location.hash).toBe("#/title/movie-1"));
 });

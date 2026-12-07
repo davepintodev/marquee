@@ -299,12 +299,14 @@ export function App({
   }, [route]);
   const pageOf = useRef("");
   const onTitle = route.name === "title" ? route.id : "";
-  const onPerson = route.name === "person";
+  const onPerson = route.name === "person" ? route.id : 0;
   useEffect(() => {
     const left = pageOf.current;
     pageOf.current = onTitle;
     if (!left || onTitle || atFront) return;
     if (onPerson) {
+      // Only a title opened from this filmography hands its poster focus; a cast member opened from the title starts at the top.
+      if (openedFrom.current !== `person-${onPerson}`) return;
       const tile = document.querySelector<HTMLElement>(
         `.ps [data-tid="${CSS.escape(left)}"]`,
       );

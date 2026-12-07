@@ -172,7 +172,6 @@ func (f *Fake) Replace(t Title) {
 	f.titles = append(f.titles, t)
 }
 
-// SetTrending lists the TMDB ids, in order, that trending returns.
 // AddPerson adds or replaces a person.
 func (f *Fake) AddPerson(p PersonDetails) {
 	f.mu.Lock()
@@ -181,6 +180,7 @@ func (f *Fake) AddPerson(p PersonDetails) {
 	f.people = append(f.people, p)
 }
 
+// SetTrending lists the TMDB ids, in order, that trending returns.
 func (f *Fake) SetTrending(ids ...int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
