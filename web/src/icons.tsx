@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Tip } from "./Tip";
 
 const base = {
   viewBox: "0 0 24 24",
@@ -107,16 +108,17 @@ export function IconButton({
   ...rest
 }: IbProps) {
   return (
-    <button
-      type="button"
-      className={`ib${quiet ? " quiet" : ""} ${className}`}
-      aria-label={name ?? label}
-      title={label}
-      aria-pressed={pressed}
-      {...rest}
-    >
-      {children}
-    </button>
+    <Tip text={label}>
+      <button
+        type="button"
+        className={`ib${quiet ? " quiet" : ""} ${className}`}
+        aria-label={name ?? label}
+        aria-pressed={pressed}
+        {...rest}
+      >
+        {children}
+      </button>
+    </Tip>
   );
 }
 export const IconLock = () => (

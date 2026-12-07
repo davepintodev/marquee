@@ -20,6 +20,7 @@ import {
 } from "./flow";
 import { IconCheck, IconChevron, IconList } from "./icons";
 import { subtitleLabel, SubtitleNote } from "./Subtitles";
+import { Tip } from "./Tip";
 import { ago, bytesOf, inHours, tagWord } from "./words";
 import "./workflow.css";
 
@@ -361,11 +362,7 @@ function FileFacts({
         {subtitle && (
           <div>
             <dt>Subtitles</dt>
-            <dd
-              className="wkf-sub"
-              data-sub={subtitle.state}
-              title={subtitle.reason || undefined}
-            >
+            <dd className="wkf-sub" data-sub={subtitle.state}>
               {subtitleLabel(subtitle)}
             </dd>
           </div>
@@ -407,38 +404,37 @@ function TipButton({
   "aria-controls"?: string;
 }) {
   return (
-    <button
-      type="button"
-      className="ts-act ts-quiet wkf-tip"
-      onClick={onClick}
-      {...rest}
-    >
-      {icon}
-      <span className="ts-act-label wkf-tt">{label}</span>
-    </button>
+    <Tip text={label}>
+      <button
+        type="button"
+        className="ts-act ts-quiet wkf-tip"
+        onClick={onClick}
+        {...rest}
+      >
+        {icon}
+      </button>
+    </Tip>
   );
 }
 
-// Steps already behind the title explain themselves on hover, keyboard focus or a tap.
-function TipDot({ text, status }: { text: ReactNode; status: StepStatus }) {
-  const [open, setOpen] = useState(false);
+// Steps already behind the title explain themselves in their tip.
+function TipDot({
+  step,
+  said,
+  status,
+}: {
+  step: string;
+  said: string;
+  status: StepStatus;
+}) {
+  const name = `${step}, ${WORD[status]} · ${said}`;
   return (
-    <button
-      type="button"
-      className="wkf-dot-btn"
-      data-open={open || undefined}
-      onClick={() => setOpen((o) => !o)}
-      onBlur={() => setOpen(false)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          e.stopPropagation();
-          setOpen(false);
-        }
-      }}
-    >
-      <Dot status={status} />
-      <span className="wkf-label wkf-tt">{text}</span>
-    </button>
+    <Tip text={`${step} · ${said}`} glyph>
+      <button type="button" className="wkf-dot-btn" aria-label={name}>
+        <Dot status={status} />
+        <span className="wkf-label sr">{name}</span>
+      </button>
+    </Tip>
   );
 }
 
@@ -476,12 +472,9 @@ function Track({
           >
             {sum ? (
               <TipDot
+                step={s.label}
                 status={s.status}
-                text={
-                  <>
-                    {label} · {s.key === "release" ? sum : lower(sum)}
-                  </>
-                }
+                said={s.key === "release" ? sum : lower(sum)}
               />
             ) : (
               <>

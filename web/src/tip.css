@@ -1,0 +1,67 @@
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  animation: tip-in 120ms var(--ease-out);
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+/* Bridges the gap to the control, so the pointer can cross onto the tip. */
+.tip::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -6px;
+  left: 0;
+  height: 6px;
+}
+
+.tip[data-side="bottom"]::after {
+  top: -6px;
+  bottom: auto;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    translate: 0 2px;
+  }
+}
+
+@keyframes tip-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation-name: tip-fade;
+  }
+}
+
+/* A long press is how touch asks for the tip, so the browser's own callout and selection stay out of it. */
+[data-tipped] {
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  [data-tipped] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

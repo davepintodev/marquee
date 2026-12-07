@@ -12,6 +12,7 @@ import { IconClose } from "./icons";
 import { BackBar } from "./TitleParts";
 import { useEscape } from "./useEscape";
 import "./person.css";
+import { Tip } from "./Tip";
 
 type Load =
   | { status: "loading" }
@@ -368,16 +369,17 @@ function BioModal({
       >
         <div className="ps-bio-head">
           <h2 id="ps-bio-h">About {name}</h2>
-          <button
-            ref={close}
-            type="button"
-            className="ib"
-            aria-label="Close biography"
-            title="Close biography"
-            onClick={onClose}
-          >
-            <IconClose />
-          </button>
+          <Tip text="Close biography">
+            <button
+              ref={close}
+              type="button"
+              className="ib"
+              aria-label="Close biography"
+              onClick={onClose}
+            >
+              <IconClose />
+            </button>
+          </Tip>
         </div>
         <div className="ps-bio-full" tabIndex={0}>
           {paragraphs(text).map((para, i) => (

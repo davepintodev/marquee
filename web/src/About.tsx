@@ -3,6 +3,7 @@ import type { Api } from "./api/client";
 import type { CastMember, Rating, TitleAbout, TitleSummary } from "./api/types";
 import { Art } from "./Art";
 import { LogoImdb, LogoRottenTomatoes, LogoTmdb } from "./logos";
+import { Tip } from "./Tip";
 
 type AboutLoad =
   | { status: "loading" }
@@ -53,15 +54,12 @@ export function Ratings({ about }: { about: AboutLoad }) {
             ? `${fullNames[r.source]} rating: ${Math.round(r.score)} percent`
             : `${fullNames[r.source]} rating: ${valueOf(r)} out of 10${r.votes ? `, ${r.votes.toLocaleString()} votes` : ""}`;
         return (
-          <li
-            key={r.source}
-            data-source={r.source}
-            title={detail}
-            aria-label={detail}
-          >
-            {logos[r.source]()}
-            <b aria-hidden="true">{valueOf(r)}</b>
-          </li>
+          <Tip key={r.source} text={detail} glyph>
+            <li data-source={r.source} aria-label={detail}>
+              {logos[r.source]()}
+              <b aria-hidden="true">{valueOf(r)}</b>
+            </li>
+          </Tip>
         );
       })}
     </ul>

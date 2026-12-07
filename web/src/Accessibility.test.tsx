@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -208,7 +209,11 @@ function Raised({ gone }: { gone?: boolean }) {
 test("a toast whose trigger is gone hands focus to the page, on Esc too", () => {
   render(<Raised gone />);
   const dismiss = screen.getByRole("button", { name: "Dismiss" });
-  dismiss.focus();
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  act(() => dismiss.focus());
+  // The first Esc only puts the button's tip away.
+  fireEvent.keyDown(dismiss, { key: "Escape" });
+  expect(document.activeElement).toBe(dismiss);
   fireEvent.keyDown(dismiss, { key: "Escape" });
 
   expect(document.activeElement).toBe(screen.getByRole("main"));

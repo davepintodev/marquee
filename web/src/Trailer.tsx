@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { IconClose } from "./icons";
 import { useEscape } from "./useEscape";
+import { Tip } from "./Tip";
 
 const embedUrl = (key: string) =>
   `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&rel=0`;
@@ -55,16 +56,17 @@ export function TrailerModal({
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="ts-modal-box">
-        <button
-          ref={close}
-          type="button"
-          className="ib ts-modal-close"
-          aria-label="Close trailer"
-          title="Close trailer"
-          onClick={onClose}
-        >
-          <IconClose />
-        </button>
+        <Tip text="Close trailer">
+          <button
+            ref={close}
+            type="button"
+            className="ib ts-modal-close"
+            aria-label="Close trailer"
+            onClick={onClose}
+          >
+            <IconClose />
+          </button>
+        </Tip>
         <div className="ts-modal-frame">
           <Player title={title} videoKey={videoKey} />
         </div>

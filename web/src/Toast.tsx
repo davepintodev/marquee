@@ -8,6 +8,7 @@ import {
 import { canTakeFocus, focusScreen } from "./focus";
 import type { NoticeAction } from "./Notice";
 import "./toast.css";
+import { Tip } from "./Tip";
 
 export interface ToastMsg {
   n: number;
@@ -111,17 +112,18 @@ function ToastItem({
           {t.action.label}
         </button>
       )}
-      <button
-        type="button"
-        className="toast-x"
-        aria-label="Dismiss"
-        title="Dismiss"
-        onClick={dismiss}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 7l10 10M17 7L7 17" />
-        </svg>
-      </button>
+      <Tip text="Dismiss">
+        <button
+          type="button"
+          className="toast-x"
+          aria-label="Dismiss"
+          onClick={dismiss}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 7l10 10M17 7L7 17" />
+          </svg>
+        </button>
+      </Tip>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -161,7 +162,7 @@ test("each square is announced with its name and described by its explanation", 
 const tip = () =>
   document.querySelector<HTMLElement>("[role=tooltip]:not([hidden])");
 
-test("hovering a square shows its tooltip and leaving hides it", async () => {
+test("hovering a square shows its tooltip after a rest and leaving hides it", async () => {
   open(true);
   await waitFor(async () =>
     expect((await legend()).getAllByRole("button")).toHaveLength(5),
@@ -169,9 +170,9 @@ test("hovering a square shows its tooltip and leaving hides it", async () => {
   const wanted = (await legend()).getByRole("button", { name: "Wanted" });
   expect(tip()).toBeNull();
   fireEvent.pointerEnter(wanted, { pointerType: "mouse" });
-  expect(tip()?.textContent).toContain(LEGEND[0].says);
+  await waitFor(() => expect(tip()?.textContent).toContain(LEGEND[0].says));
   fireEvent.pointerLeave(wanted, { pointerType: "mouse" });
-  expect(tip()).toBeNull();
+  await waitFor(() => expect(tip()).toBeNull());
 });
 
 test("keyboard focus shows the tooltip, blur and Esc hide it, and Esc does not leave the grid", async () => {
@@ -180,14 +181,17 @@ test("keyboard focus shows the tooltip, blur and Esc hide it, and Esc does not l
     expect((await legend()).getAllByRole("button")).toHaveLength(5),
   );
   const missing = (await legend()).getByRole("button", { name: "Missing" });
-  fireEvent.focus(missing);
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  act(() => missing.focus());
   expect(tip()?.textContent).toContain("Missing");
   fireEvent.keyDown(missing, { key: "Escape" });
   expect(tip()).toBeNull();
   expect(window.location.hash).toBe("#/grid");
-  fireEvent.focus(missing);
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  act(() => missing.blur());
+  act(() => missing.focus());
   expect(tip()).not.toBeNull();
-  fireEvent.blur(missing);
+  act(() => missing.blur());
   expect(tip()).toBeNull();
 });
 
@@ -197,11 +201,14 @@ test("a tap shows the tooltip, a second square replaces it, and a tap elsewhere 
     expect((await legend()).getAllByRole("button")).toHaveLength(5),
   );
   const squares = (await legend()).getAllByRole("button");
-  fireEvent.pointerEnter(squares[0], { pointerType: "touch" });
-  fireEvent.pointerLeave(squares[0], { pointerType: "touch" });
-  fireEvent.click(squares[0]);
+  const tap = (el: HTMLElement) => {
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    fireEvent.pointerUp(el, { pointerType: "touch" });
+    fireEvent.click(el);
+  };
+  tap(squares[0]);
   expect(tip()?.textContent).toContain(LEGEND[0].says);
-  fireEvent.click(squares[1]);
+  tap(squares[1]);
   expect(
     document.querySelectorAll("[role=tooltip]:not([hidden])"),
   ).toHaveLength(1);

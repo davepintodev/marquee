@@ -20,7 +20,6 @@ export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
       className="cell"
       data-tid={t.id}
       aria-label={label}
-      title={label}
       onClick={() => onSelect?.(t)}
     >
       <span className="cell-art">
