@@ -91,6 +91,15 @@ const onePage: Pages = () => ({
 const grid = () => screen.findByRole("list", { name: "Discover results" });
 const filters = () =>
   within(screen.getByRole("group", { name: "Discover filters" }));
+const pick = (name: string) => filters().getByRole("combobox", { name });
+const choose = (filter: string, option: string) => {
+  fireEvent.click(pick(filter));
+  fireEvent.click(
+    within(screen.getByRole("listbox", { name: filter })).getByRole("option", {
+      name: option,
+    }),
+  );
+};
 const posters = async () =>
   within(await grid())
     .getAllByRole("button")
@@ -107,7 +116,7 @@ test("Discover opens from the shelves with its filter strip and a poster grid", 
       .getByRole("button", { name: "Movies" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
-  expect(filters().getByLabelText("Genre")).toBeTruthy();
+  expect(pick("Genre").textContent).toBe("Any genre");
 });
 
 test("a changed filter asks again and lives in the hash, through reload and a title's Back", async () => {
@@ -125,9 +134,9 @@ test("a changed filter asks again and lives in the hash, through reload and a ti
   );
   await grid();
 
-  fireEvent.change(filters().getByLabelText("Genre"), {
-    target: { value: "comedy" },
-  });
+  choose("Genre", "Comedy");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(pick("Genre"));
   await waitFor(async () => expect(await posters()).toEqual(["Ran (2022)"]));
   expect(window.location.hash).toBe("#/explore/discover?genre=comedy");
   expect(asked.at(-1)?.get("genre")).toBe("comedy");
@@ -140,9 +149,7 @@ test("a changed filter asks again and lives in the hash, through reload and a ti
   await waitFor(() =>
     expect(window.location.hash).toBe("#/explore/discover?genre=comedy"),
   );
-  expect((filters().getByLabelText("Genre") as HTMLSelectElement).value).toBe(
-    "comedy",
-  );
+  expect(pick("Genre").textContent).toBe("Comedy");
 
   cleanup();
   asked.length = 0;
@@ -200,11 +207,45 @@ test("series drop the movie-only genre and out to stream", async () => {
     expect(window.location.hash).toBe("#/explore/discover?kind=series"),
   );
   expect(filters().queryByRole("button", { name: "Out to stream" })).toBeNull();
-  expect(
-    within(filters().getByLabelText("Genre")).queryByRole("option", {
-      name: "Horror",
-    }),
-  ).toBeNull();
+  fireEvent.click(pick("Genre"));
+  const genres = within(screen.getByRole("listbox", { name: "Genre" }));
+  expect(genres.getByRole("option", { name: "Comedy" })).toBeTruthy();
+  expect(genres.queryByRole("option", { name: "Horror" })).toBeNull();
+});
+
+test("a filter's list answers the keyboard, and Esc closes only the list", async () => {
+  const asked: URLSearchParams[] = [];
+  setupApp(serve(onePage, asked), "#/explore/discover?minScore=7");
+  await grid();
+  const score = pick("Score");
+  expect(score.textContent).toBe("Score 7+");
+
+  score.focus();
+  fireEvent.keyDown(score, { key: "ArrowDown" });
+  const list = screen.getByRole("listbox", { name: "Score" });
+  const selected = within(list).getByRole("option", { selected: true });
+  expect(selected.textContent).toBe("Score 7+");
+  expect(score.getAttribute("aria-activedescendant")).toBe(selected.id);
+
+  fireEvent.keyDown(score, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(window.location.hash).toBe("#/explore/discover?minScore=7");
+  expect(document.activeElement).toBe(score);
+
+  fireEvent.keyDown(score, { key: "Enter" });
+  fireEvent.keyDown(score, { key: "ArrowDown" });
+  fireEvent.keyDown(score, { key: "Enter" });
+  await waitFor(() => expect(asked.at(-1)?.get("minScore")).toBe("8"));
+  expect(window.location.hash).toBe("#/explore/discover?minScore=8");
+  expect(pick("Score").textContent).toBe("Score 8+");
+
+  fireEvent.keyDown(pick("Score"), { key: "a" });
+  fireEvent.keyDown(pick("Score"), { key: "Enter" });
+  await waitFor(() => expect(window.location.hash).toBe("#/explore/discover"));
+
+  fireEvent.click(pick("Language"));
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("listbox")).toBeNull();
 });
 
 test("filters too narrow say so and offer to clear them", async () => {
