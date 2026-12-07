@@ -357,6 +357,13 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 			page = p
 		}
 		writeJSON(w, 200, map[string]any{"page": page, "results": nonNil(out), "total_pages": pages})
+	case len(parts) == 3 && parts[0] == "movie" && parts[2] == "release_dates":
+		t, ok := f.find(parts[0], parts[1])
+		if !ok {
+			writeJSON(w, 404, map[string]any{"status_message": "not found"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"id": t.ID, "results": releaseDates(t)})
 	case len(parts) == 3 && (parts[0] == "movie" || parts[0] == "tv") && parts[2] == "recommendations":
 		t, ok := f.find(parts[0], parts[1])
 		if !ok {

@@ -62,3 +62,30 @@ func (c *Client) listOfKind(ctx context.Context, kind, path string, q url.Values
 	}
 	return out, v.TotalPages, nil
 }
+
+// StreamDate returns the day a movie first came out to stream: its earliest
+// digital, physical or TV release in any country, or "" while it has none.
+func (c *Client) StreamDate(ctx context.Context, id int) (string, error) {
+	var v struct {
+		Results []struct {
+			Dates []struct {
+				Type int    `json:"type"`
+				Date string `json:"release_date"`
+			} `json:"release_dates"`
+		} `json:"results"`
+	}
+	if err := c.getJSON(ctx, "/movie/"+strconv.Itoa(id)+"/release_dates", nil, &v); err != nil {
+		return "", err
+	}
+	first := ""
+	for _, country := range v.Results {
+		for _, d := range country.Dates {
+			// TMDB numbers digital, physical and TV releases 4, 5 and 6, after the cinema ones.
+			day := dayOf(d.Date)
+			if d.Type >= digitalRelease && day != "" && (first == "" || day < first) {
+				first = day
+			}
+		}
+	}
+	return first, nil
+}

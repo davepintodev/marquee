@@ -1639,7 +1639,7 @@ export interface operations {
                 minScore?: number;
                 /** @description The original language, as an ISO 639-1 code. */
                 language?: string;
-                /** @description `out` (the default) keeps titles out to stream: a movie with a digital, physical or TV release in any country by today, a series whose first episode has aired. `upcoming` keeps titles still to come: a movie released nowhere yet, a series whose first episode is still to air. A movie in cinemas with no digital release yet is in neither. With a decade that is over, `upcoming` matches nothing and TMDB is not asked. */
+                /** @description Splits the titles in two with no gap. `out` (the default) keeps titles out to stream: a movie with a digital, physical or TV release in any country by today, or first released more than a year ago (TMDB often lists no such release for older films); a series whose first episode has aired. `upcoming` keeps every other title with a date: a movie in cinemas with no such release yet, or not released at all, and a series whose first episode is still to air. A title TMDB has no date for is in neither. A recent movie's releases are asked of TMDB one by one and kept for a day. With a decade that is over, `upcoming` matches nothing and TMDB is not asked. */
                 release?: "out" | "upcoming";
                 page?: number;
             };

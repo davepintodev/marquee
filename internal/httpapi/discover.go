@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/metadata"
@@ -48,13 +50,24 @@ const (
 var languageRe = regexp.MustCompile(`^[a-z]{2}$`)
 
 // A movie is out to stream once it has a digital, physical or TV release
-// anywhere; release groups rip whichever comes first.
-const outToStream = "4|5|6"
+// anywhere (release groups rip whichever comes first), or once its first
+// release is this old: TMDB often lists no such release for older films.
+const (
+	streamAge   = 1 // year
+	streamFresh = 24 * time.Hour
+	// streamLookups is how many movies' releases are asked of TMDB at once.
+	streamLookups = 6
+)
 
 type discoverQuery struct {
 	kind string
 	tmdb url.Values
 	page int
+	// upcoming keeps the movies not out to stream, and otherwise the ones out.
+	upcoming bool
+	today    string
+	// before is the first release day that makes a movie out without asking.
+	before string
 	// none is set when the filters leave no day to come out on, so nothing
 	// can match and TMDB is not asked.
 	none bool
@@ -99,18 +112,20 @@ func (a *api) parseDiscover(in url.Values) (discoverQuery, string) {
 		}
 		from, to = strconv.Itoa(n)+"-01-01", strconv.Itoa(n+9)+"-12-31"
 	}
-	today := a.Now().UTC()
+	now := a.Now().UTC()
+	q.today = now.Format(time.DateOnly)
+	q.before = now.AddDate(-streamAge, 0, 0).Format(time.DateOnly)
 	switch in.Get("release") {
 	case "", "out":
-		if series {
-			to = earliest(to, today.Format(time.DateOnly))
-		} else {
-			q.tmdb.Set("with_release_type", outToStream)
-			q.tmdb.Set("release_date.lte", today.Format(time.DateOnly))
-		}
+		to = earliest(to, q.today)
 	case "upcoming":
-		// A movie still to come has no release of any kind yet, so its first one is ahead.
-		from = max(from, today.AddDate(0, 0, 1).Format(time.DateOnly))
+		q.upcoming = true
+		// A series is still to come until its first episode airs; a recent movie can be in cinemas and not out yet.
+		ahead := now.AddDate(0, 0, 1).Format(time.DateOnly)
+		if !series {
+			ahead = q.before
+		}
+		from = max(from, ahead)
 	default:
 		return q, "release is out or upcoming"
 	}
@@ -186,6 +201,9 @@ func (a *api) discover(w http.ResponseWriter, r *http.Request) {
 	key := "discover/" + q.kind + "?" + q.tmdb.Encode() + "&page=" + strconv.Itoa(q.page)
 	got, err := cached(a, r, key, discoverFresh, func(ctx context.Context) (metadata.DiscoverPage, error) {
 		p, err := a.TMDB.DiscoverAt(ctx, q.kind, q.tmdb, q.page)
+		if err == nil && q.kind == "movie" {
+			p.Items, err = a.splitByStream(r, q, p.Items)
+		}
 		if err == nil {
 			a.rememberImages(r, p.Items)
 		}
@@ -208,4 +226,41 @@ func earliest(a, b string) string {
 		return b
 	}
 	return a
+}
+
+// splitByStream keeps the movies on the side of out to stream the query asks
+// for. TMDB's discover cannot ask for a movie without a kind of release, so
+// each recent movie's releases are asked one by one and kept for a day.
+func (a *api) splitByStream(r *http.Request, q discoverQuery, items []metadata.Summary) ([]metadata.Summary, error) {
+	out := make([]bool, len(items))
+	errs := make([]error, len(items))
+	slots := make(chan struct{}, streamLookups)
+	var wg sync.WaitGroup
+	for i, m := range items {
+		if m.Date != "" && m.Date < q.before {
+			out[i] = true
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			day, err := cached(a, r, "stream/movie/"+strconv.Itoa(m.TMDBID), streamFresh, func(ctx context.Context) (string, error) {
+				return a.TMDB.StreamDate(ctx, m.TMDBID)
+			})
+			out[i], errs[i] = day != "" && day <= q.today, err
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	kept := []metadata.Summary{}
+	for i, m := range items {
+		if out[i] != q.upcoming {
+			kept = append(kept, m)
+		}
+	}
+	return kept, nil
 }

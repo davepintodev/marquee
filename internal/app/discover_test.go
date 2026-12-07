@@ -1,9 +1,12 @@
 package app_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/davepintodev/marquee/internal/tmdbfake"
 )
 
 func resultIDs(v map[string]any) string {
@@ -20,7 +23,7 @@ func resultIDs(v map[string]any) string {
 
 func TestDiscoverAsksTMDBWithTheFiltersAndLeavesOutLibraryAndHiddenTitles(t *testing.T) {
 	s := startExplore(t)
-	s.tmdb.SetDiscoverPages("movie", "with_genres=35&primary_release_date.gte=2020-01-01&primary_release_date.lte=2029-12-31"+
+	s.tmdb.SetDiscoverPages("movie", "with_genres=35&primary_release_date.gte=2020-01-01&primary_release_date.lte="+today.Format(time.DateOnly)+
 		"&with_runtime.gte=1&with_runtime.lte=120&vote_average.gte=7.5&vote_count.gte=100&with_original_language=en"+
 		"&sort_by=popularity.desc&include_adult=false&page=1", 3, 201, 438631, 202, 203)
 	s.mustCall("PUT", "/api/titles/movie-202/not-interested", "", 204)
@@ -46,19 +49,45 @@ func TestDiscoverServesTheAskedPage(t *testing.T) {
 	}
 }
 
-func TestDiscoverIsOutToStreamUnlessUpcomingIsAsked(t *testing.T) {
+func TestDiscoverSplitsMoviesIntoOutToStreamAndUpcomingWithNoGap(t *testing.T) {
+	tmdb := exploreTMDB(t)
+	day := func(d int) string { return today.AddDate(0, 0, d).Format(time.DateOnly) }
+	movie := func(id int, date string, theatrical, digital []string) {
+		tmdb.Add(tmdbfake.Title{Kind: "movie", ID: id, Name: fmt.Sprint("M", id), Date: date, Poster: "/p.jpg", Theatrical: theatrical, Digital: digital})
+	}
+	movie(601, "2010-06-01", nil, nil)                           // long out, no digital date on TMDB
+	movie(602, day(-90), []string{day(-90)}, []string{day(-20)}) // in cinemas, then out on digital
+	movie(603, day(-14), []string{day(-14)}, nil)                // in cinemas now
+	movie(604, day(-30), []string{day(-30)}, []string{day(15)})  // in cinemas, digital date ahead
+	movie(605, day(40), []string{day(40)}, nil)                  // still to come
+	cutoff := today.AddDate(-1, 0, 0).Format(time.DateOnly)
+	tmdb.SetDiscover("movie", "primary_release_date.lte="+day(0), 601, 602, 603, 604)
+	tmdb.SetDiscover("movie", "primary_release_date.gte="+cutoff, 602, 603, 604, 605)
+	s := startReal(t, tmdb)
+
+	if got := resultIDs(s.mustCall("GET", "/api/discover", "", 200)); got != "movie-601,movie-602" {
+		t.Errorf("out to stream = %s", got)
+	}
+	if got := resultIDs(s.mustCall("GET", "/api/discover?release=upcoming", "", 200)); got != "movie-603,movie-604,movie-605" {
+		t.Errorf("upcoming = %s", got)
+	}
+	if n := tmdb.Hits("/3/movie/601/release_dates"); n != 0 {
+		t.Errorf("a movie out for over a year had its releases asked %d times", n)
+	}
+	if n := tmdb.Hits("/3/movie/603/release_dates"); n != 1 {
+		t.Errorf("a movie's releases were asked %d times for two lists, want 1", n)
+	}
+}
+
+func TestDiscoverSplitsSeriesByTheirFirstEpisode(t *testing.T) {
 	s := startExplore(t)
 	now, next := today.Format(time.DateOnly), today.AddDate(0, 0, 1).Format(time.DateOnly)
-	s.tmdb.SetDiscover("movie", "primary_release_date.gte="+next, 204)
-	s.tmdb.SetDiscover("movie", "with_release_type=4|5|6&release_date.lte="+now, 203)
 	s.tmdb.SetDiscover("series", "first_air_date.gte="+next, 304)
 	s.tmdb.SetDiscover("series", "first_air_date.lte="+now, 303)
 
 	for q, want := range map[string]string{
-		"":                             "movie-203",
-		"release=out":                  "movie-203",
-		"release=upcoming":             "movie-204",
 		"kind=series":                  "series-303",
+		"kind=series&release=out":      "series-303",
 		"kind=series&release=upcoming": "series-304",
 	} {
 		if got := resultIDs(s.mustCall("GET", "/api/discover?"+q, "", 200)); got != want {

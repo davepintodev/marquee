@@ -29,6 +29,7 @@ type TMDB interface {
 	Recommendations(ctx context.Context, kind string, id int) ([]metadata.Summary, error)
 	Discover(ctx context.Context, kind string, q url.Values) ([]metadata.Summary, error)
 	DiscoverAt(ctx context.Context, kind string, q url.Values, page int) (metadata.DiscoverPage, error)
+	StreamDate(ctx context.Context, id int) (string, error)
 	Summary(ctx context.Context, kind string, id int) (metadata.Summary, error)
 	Details(ctx context.Context, kind string, id int) (metadata.Details, error)
 	About(ctx context.Context, kind string, id int) (metadata.About, error)
