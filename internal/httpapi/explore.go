@@ -221,39 +221,53 @@ func interleave(lists [][]metadata.Summary, excluded map[string]bool) []metadata
 	return out
 }
 
-// The per-list lock makes two page loads that need the same list ask TMDB once.
 func (a *api) cachedList(r *http.Request, l listSpec) ([]metadata.Summary, error) {
-	defer a.lists.Lock(l.key)()
+	items, err := cached(a, r, l.key, l.fresh, func(ctx context.Context) ([]metadata.Summary, error) {
+		items, err := l.fetch(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if items == nil {
+			items = []metadata.Summary{}
+		}
+		a.rememberImages(r, items)
+		return items, nil
+	})
+	return items, err
+}
+
+// cached serves what TMDB last answered under key while it is fresh, asks
+// again once it is not, and falls back to the old answer when TMDB fails.
+// The per-key lock makes two page loads that need the same answer ask TMDB
+// once.
+func cached[T any](a *api, r *http.Request, key string, fresh time.Duration, fetch func(ctx context.Context) (T, error)) (T, error) {
+	defer a.lists.Lock(key)()
 	ctx := r.Context()
-	body, at, found, err := a.Catalog.CachedList(ctx, l.key)
+	var kept T
+	body, at, found, err := a.Catalog.CachedList(ctx, key)
 	if err != nil {
-		return nil, err
+		return kept, err
 	}
-	var kept []metadata.Summary
 	if found && json.Unmarshal(body, &kept) != nil {
 		found = false
 	}
-	if found && a.Now().Sub(at) < l.fresh {
+	if found && a.Now().Sub(at) < fresh {
 		return kept, nil
 	}
-	items, err := l.fetch(ctx)
+	got, err := fetch(ctx)
 	if err != nil {
 		if found {
 			return kept, nil
 		}
-		return nil, err
+		return got, err
 	}
-	if items == nil {
-		items = []metadata.Summary{}
-	}
-	if body, err := json.Marshal(items); err == nil {
-		err = a.Catalog.RememberList(ctx, l.key, body)
+	if body, err := json.Marshal(got); err == nil {
+		err = a.Catalog.RememberList(ctx, key, body)
 		if err != nil {
-			a.Log.Warn("could not keep an explore list", "list", l.key, "err", err)
+			a.Log.Warn("could not keep a TMDB list", "list", key, "err", err)
 		}
 	}
-	a.rememberImages(r, items)
-	return items, nil
+	return got, nil
 }
 
 func (a *api) markNotInterested(w http.ResponseWriter, r *http.Request) {

@@ -100,7 +100,8 @@ type Summary struct {
 	Kind         string // "movie" or "series"
 	TMDBID       int
 	Title        string
-	Year         int // 0 when TMDB has no date
+	Year         int    // 0 when TMDB has no date
+	Date         string // YYYY-MM-DD of the first release or episode; empty when TMDB has none
 	Overview     string
 	PosterPath   string // TMDB file path, empty when none
 	BackdropPath string
@@ -177,6 +178,7 @@ func (r rawTitle) summary(kind string) Summary {
 	if len(date) >= 4 {
 		s.Year, _ = strconv.Atoi(date[:4])
 	}
+	s.Date = dayOf(date)
 	if r.PosterPath != nil {
 		s.PosterPath = *r.PosterPath
 	}

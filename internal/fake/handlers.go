@@ -82,6 +82,7 @@ func (f *Fake) routes() http.Handler {
 	}
 	h("GET /api/wall", f.wall)
 	h("GET /api/explore", f.explore)
+	h("GET /api/discover", f.discover)
 	h("PUT /api/titles/{id}/not-interested", f.markNotInterested)
 	h("DELETE /api/titles/{id}/not-interested", f.unmarkNotInterested)
 	h("GET /api/search", f.search)

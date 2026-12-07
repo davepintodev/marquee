@@ -43,6 +43,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of TMDB's movies or series that match the filters, most popular first.
+         * @description Titles in the library and titles marked not interested are left out, so a page can hold fewer than 20 titles, or none while later pages still hold some; keep asking while `page` is below `totalPages`. TMDB can reorder its list between two pages, so a title already shown may come again on a later page.
+         *
+         *     Each page TMDB answers is kept in marquee's database for 6 hours. A page TMDB cannot answer is served from an older copy when there is one. No indexer is asked.
+         */
+        get: operations["discoverTitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -678,7 +700,7 @@ export interface paths {
         get?: never;
         /**
          * Hide a title that is not in the library from Explore.
-         * @description The title leaves every Explore shelf (and Discover, once it exists) until the mark is removed; it is kept in marquee's database, so it stays hidden across restarts. Marking a title already marked changes nothing. A title in the library cannot be marked and answers 409; the title is not asked of TMDB, so any well-formed id is accepted. Adding a marked title to the library forgets the mark.
+         * @description The title leaves every Explore shelf and Discover until the mark is removed; it is kept in marquee's database, so it stays hidden across restarts. Marking a title already marked changes nothing. A title in the library cannot be marked and answers 409; the title is not asked of TMDB, so any well-formed id is accepted. Adding a marked title to the library forgets the mark.
          */
         put: operations["markNotInterested"];
         post?: never;
@@ -1085,6 +1107,18 @@ export interface components {
             reason: string;
             /** @description Never empty; none is in the library, so `inLibrary` is false. */
             items: components["schemas"]["TitleSummary"][];
+        };
+        /**
+         * @description A genre of TMDB's. `history`, `horror`, `music`, `romance` and `thriller` are movie genres only: asking for one with `kind=series` answers 400.
+         * @enum {string}
+         */
+        DiscoverGenre: "action" | "adventure" | "animation" | "comedy" | "crime" | "documentary" | "drama" | "family" | "fantasy" | "history" | "horror" | "music" | "mystery" | "romance" | "science_fiction" | "thriller" | "war" | "western";
+        DiscoverPage: {
+            /** @description At most 20, none in the library, so `inLibrary` is false. */
+            results: components["schemas"]["TitleSummary"][];
+            page: number;
+            /** @description How many pages TMDB has for these filters, at most 500. 0 when nothing matches. */
+            totalPages: number;
         };
         SearchResults: {
             results: components["schemas"]["TitleSummary"][];
@@ -1589,6 +1623,46 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    discoverTitles: {
+        parameters: {
+            query?: {
+                /** @description Movies or series; movies when left out. */
+                kind?: components["schemas"]["Kind"];
+                genre?: components["schemas"]["DiscoverGenre"];
+                /** @description The first year of the decade the title came out in (a series by its first episode). */
+                decade?: number;
+                /** @description The longest runtime in minutes; an episode's for a series. */
+                maxRuntime?: number;
+                /** @description TMDB's lowest score out of 10. Titles with too few votes for the score to mean much (100 for a movie, 50 for a series) are left out too. */
+                minScore?: number;
+                /** @description The original language, as an ISO 639-1 code. */
+                language?: string;
+                /** @description Splits the titles in two with no gap. `out` (the default) keeps titles out to stream: a movie with a digital, physical or TV release in any country by today, or first released more than a year ago (TMDB often lists no such release for older films); a series whose first episode has aired. `upcoming` keeps every other title with a date: a movie in cinemas with no such release yet, or not released at all, and a series whose first episode is still to air. A title TMDB has no date for is in neither. A recent movie's releases are asked of TMDB one by one and kept for a day. With a decade that is over, `upcoming` matches nothing and TMDB is not asked. */
+                release?: "out" | "upcoming";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page asked for. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     searchTitles: {

@@ -3,6 +3,7 @@ package fake
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -87,4 +88,60 @@ func (f *Fake) unmarkNotInterested(w http.ResponseWriter, r *http.Request) {
 	}
 	t.hidden = false
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// discoverPage is small so a handful of fixture titles still page.
+const discoverPage = 4
+
+var seriesLacks = map[string]bool{"history": true, "horror": true, "music": true, "romance": true, "thriller": true}
+
+// discover answers from the fixture titles not in the library, filtered by
+// kind and decade only; the other filters are checked and ignored.
+func (f *Fake) discover(w http.ResponseWriter, r *http.Request) {
+	in := r.URL.Query()
+	kind := in.Get("kind")
+	if kind == "" {
+		kind = "movie"
+	}
+	if kind != "movie" && kind != "series" {
+		fail(w, http.StatusBadRequest, "kind is movie or series")
+		return
+	}
+	if kind == "series" && seriesLacks[in.Get("genre")] {
+		fail(w, http.StatusBadRequest, "series have no genre "+in.Get("genre"))
+		return
+	}
+	if r := in.Get("release"); r != "" && r != "out" && r != "upcoming" {
+		fail(w, http.StatusBadRequest, "release is out or upcoming")
+		return
+	}
+	decade, page := 0, 1
+	if d := in.Get("decade"); d != "" {
+		n, err := strconv.Atoi(d)
+		if err != nil || n%10 != 0 {
+			fail(w, http.StatusBadRequest, "decade is a year ending in 0, from 1900 to 2090")
+			return
+		}
+		decade = n
+	}
+	if p := in.Get("page"); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 500 {
+			fail(w, http.StatusBadRequest, "page is from 1 to 500")
+			return
+		}
+		page = n
+	}
+	var all []*entry
+	for _, t := range f.titles {
+		if t.Kind == kind && !t.InLibrary && !t.hidden && (decade == 0 || t.Year/10*10 == decade) {
+			all = append(all, t)
+		}
+	}
+	results := []summary{}
+	for _, t := range all[min(len(all), (page-1)*discoverPage):min(len(all), page*discoverPage)] {
+		results = append(results, f.summary(t))
+	}
+	pages := (len(all) + discoverPage - 1) / discoverPage
+	write(w, http.StatusOK, map[string]any{"results": results, "page": page, "totalPages": pages})
 }

@@ -2,9 +2,15 @@
   --shelf-w: clamp(180px, 20vw, 280px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--space-6) * 1.5);
+  gap: var(--space-5);
   padding-top: var(--space-4);
   transition: opacity 0.55s var(--ease-out) 450ms;
+}
+
+.shelves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--space-6) * 1.5);
 }
 
 .shelf {

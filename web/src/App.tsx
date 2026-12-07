@@ -11,6 +11,7 @@ import type {
 import { Activity } from "./Activity";
 import { Explore } from "./Explore";
 import { PersonScreen } from "./PersonScreen";
+import type { DiscoverFilters } from "./discover";
 import { Front } from "./Front";
 import { Health } from "./Health";
 import { Library } from "./Library";
@@ -115,6 +116,12 @@ export function App({
     route.name !== base
   )
     setBase(route.name);
+  // Explore's view stays as it was under a title opened from it, and the strip's Explore chip comes back to it.
+  const [exploreView, setExploreView] = useState<DiscoverFilters | undefined>(
+    route.name === "explore" ? route.discover : undefined,
+  );
+  if (route.name === "explore" && route.discover !== exploreView)
+    setExploreView(route.discover);
   const onPage =
     route.name === "activity" ||
     route.name === "health" ||
@@ -156,8 +163,14 @@ export function App({
     };
   const openExplore = useCallback(() => {
     if (parseRoute(window.location.hash).name !== "explore")
-      pushTo({ name: "explore" }, "grid");
-  }, []);
+      pushTo({ name: "explore", discover: exploreView }, "grid");
+  }, [exploreView]);
+  // Switching view or filters replaces the entry, so Back leaves Explore instead of undoing filters one by one.
+  const viewExplore = useCallback(
+    (discover: DiscoverFilters | undefined) =>
+      replaceWith({ name: "explore", discover }),
+    [],
+  );
   const leaveExplore = useCallback(() => leaveTo({ name: "grid" }, "grid"), []);
 
   const home = (e: React.MouseEvent) => {
@@ -589,6 +602,8 @@ export function App({
                   hidden={offExplore.ids}
                   undone={offExplore.undone}
                   onSelect={openTitle}
+                  discover={exploreView}
+                  onView={viewExplore}
                 />
               }
               notice={
