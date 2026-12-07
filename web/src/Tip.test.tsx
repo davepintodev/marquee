@@ -337,3 +337,22 @@ test("on the title page, Esc on a focused step dot hides only its tip, and a sec
   fireEvent.keyDown(dot, { key: "Escape" });
   await waitFor(() => expect(window.location.hash).not.toContain("title"));
 });
+
+test("a tip whose text goes away and comes back stays closed", () => {
+  fake();
+  const view = (text?: string) => (
+    <Tip text={text}>
+      <button type="button" aria-label="Health">
+        h
+      </button>
+    </Tip>
+  );
+  const { rerender } = render(view("Health · needs attention"));
+  fireEvent.pointerEnter(button("Health"), mouse);
+  wait(400);
+  expect(pills()).toEqual(["Health · needs attention"]);
+  rerender(view(undefined));
+  rerender(view("Health · needs attention"));
+  wait(1000);
+  expect(pills()).toEqual([]);
+});

@@ -50,7 +50,7 @@ export const subtitleWord = (f: SubtitleFile) => subtitleLabel(f).toLowerCase();
 // The tip shows subfit's reason; the reason is also in words where a tap or a screen reader can reach it (see SubtitleNote).
 export function SubBadge({ file }: { file: SubtitleFile }) {
   return (
-    <Tip text={file.reason || undefined} detail>
+    <Tip text={file.reason || undefined} detail glyph>
       <span className="sub" data-sub={file.state}>
         <span className="sub-k">Subs</span>
         {WORD[file.state]}

@@ -38,6 +38,9 @@ export function Tip({ text, lead, detail, glyph = false, children }: Props) {
 
   useEscape(shown, tip.close);
   useEffect(() => tip.dispose, [tip]);
+  useEffect(() => {
+    if (!text) tip.close();
+  }, [text, tip]);
 
   useLayoutEffect(() => {
     const el = pill.current;
