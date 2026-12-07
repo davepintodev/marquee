@@ -1,10 +1,12 @@
 package app_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/aiostreamsfake"
+	"github.com/davepintodev/marquee/internal/debridfake"
 )
 
 func wantBadge(t *testing.T, when string, v map[string]any, state, label string) {
@@ -238,4 +240,42 @@ func TestSearchNowOnASeriesSaysSearchingOnlyForTheEpisodeInFlight(t *testing.T) 
 		t.Errorf("the first search: one episode searching, the other wanted: %v %v", e["s01e01"], e["s01e02"])
 	}
 	wantBadge(t, "after both", r.mustCall("GET", "/api/titles/series-1408", "", 200), "not_found", "Not found")
+}
+
+func TestSearchNowThatFindsNothingRecordsItOnEachEpisodeOverAnOlderDryRun(t *testing.T) {
+	r := newSchedRig(t, true)
+	url := r.cdn.Add("pilot.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Show.S01E01.1080p.WEB-DL.mkv", size: 300 << 20, url: url, season: 1, ep: 1}))
+	r.mustCall("POST", "/api/titles", seriesBody, 201)
+	search := func() {
+		for range 2 {
+			r.step()
+			r.advance(10 * time.Second)
+		}
+	}
+	search()
+	if got := r.entries("would_grab"); len(got) != 1 || got[0]["episode"] != "s01e01" {
+		t.Fatalf("the older dry run: %v", r.history())
+	}
+
+	r.aio.Answer("series", "tvdb:403000:1:1", results())
+	r.advance(time.Minute)
+	r.mustCall("POST", "/api/titles/series-1408/search", "", 200)
+	search()
+	v := r.mustCall("GET", "/api/titles/series-1408", "", 200)
+	for _, id := range []string{"s01e01", "s01e02"} {
+		if e := episodes(t, v)[id]; e["state"] != "not_found" {
+			t.Errorf("%s: %v", id, e)
+		}
+		var newest map[string]any
+		for _, h := range v["history"].([]any) {
+			if m := h.(map[string]any); m["episode"] == id {
+				newest = m
+				break
+			}
+		}
+		if msg, _ := newest["message"].(string); newest["kind"] != "searched" || !strings.HasPrefix(msg, "Searched and found no releases.") {
+			t.Errorf("%s: the newest entry says the search found nothing: %v", id, newest)
+		}
+	}
 }

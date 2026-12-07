@@ -448,16 +448,26 @@ func (f *Fake) endSearches() {
 	now := time.Now()
 	for _, t := range f.titles {
 		ended := endSearch(&t.searchUntil, now)
+		if ended {
+			f.foundNothing(t, "", t.State)
+		}
 		for _, s := range t.Seasons {
 			for _, e := range s.Episodes {
 				if endSearch(&e.searchUntil, now) {
 					e.searchAt, ended = time.Time{}, true
+					f.foundNothing(t, epID(s, e), e.State)
 				}
 			}
 		}
 		if ended {
 			f.emitTitle(t)
 		}
+	}
+}
+
+func (f *Fake) foundNothing(t *entry, ep, state string) {
+	if state != "downloaded" && f.activeDownload(t.id(), ep) == nil {
+		f.addHistory("searched", t, ep, "Searched and found no releases.", "", false)
 	}
 }
 
