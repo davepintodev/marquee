@@ -877,11 +877,13 @@ for (const s of screens.slice(0, 2)) {
 
     await page.getByRole("button", { name: "History" }).click();
     const tip = page.getByRole("tooltip");
-    await page.getByRole("button", { name: "About these attempts" }).click();
+    const about = page.getByRole("button", { name: "About these attempts" });
+    await about.click();
     await expect(tip).toHaveAttribute("data-open", "true");
     await expect(tip).toContainText(/Tried 3 releases/);
     await page.keyboard.press("Escape");
-    await expect(tip).not.toHaveAttribute("data-open", "true");
+    // A closed tip is hidden from the accessibility tree, so its trigger says whether it closed.
+    await expect(about).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("main")).toBeVisible();
 
     await expect(
