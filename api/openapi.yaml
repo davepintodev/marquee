@@ -108,12 +108,17 @@ paths:
           in: query
           description: The original language, as an ISO 639-1 code.
           schema: { type: string, pattern: "^[a-z]{2}$" }
-        - name: streaming
+        - name: release
           in: query
           description: >-
-            Only movies whose digital release has happened. Ignored for
-            series.
-          schema: { type: boolean }
+            `out` (the default) keeps titles out to stream: a movie with a
+            digital, physical or TV release in any country by today, a series
+            whose first episode has aired. `upcoming` keeps titles still to
+            come: a movie released nowhere yet, a series whose first episode
+            is still to air. A movie in cinemas with no digital release yet is
+            in neither. With a decade that is over, `upcoming` matches nothing
+            and TMDB is not asked.
+          schema: { type: string, enum: [out, upcoming], default: out }
         - name: page
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 1 }

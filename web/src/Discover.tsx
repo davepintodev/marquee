@@ -16,12 +16,14 @@ import {
   GENRES,
   LANGUAGES,
   NO_FILTERS,
+  RELEASES,
   RUNTIMES,
   SCORES,
   fitKind,
   isFiltered,
   queryOf,
   searchOf,
+  switchKind,
   type DiscoverFilters,
 } from "./discover";
 import { colsOf } from "./Library";
@@ -222,22 +224,37 @@ function FilterStrip({
     onFilters(fitKind({ ...f, ...patch }));
   const num = (v: string) => (v === "" ? undefined : Number(v));
 
+  // Switching straight back gives back the filters the other kind had to drop, while nothing else changed in between.
+  const back = useRef<{ from: DiscoverFilters; to: string }>(undefined);
+  const toKind = (k: DiscoverFilters["kind"]) => {
+    if (k === f.kind) return;
+    const b = back.current;
+    const next =
+      b && b.from.kind === k && b.to === searchOf(f)
+        ? b.from
+        : switchKind(f, k);
+    back.current = { from: f, to: searchOf(next) };
+    onFilters(next);
+  };
+
   return (
     <div className="dv-strip" role="group" aria-label="Discover filters">
-      <div className="dv-kinds" role="group" aria-label="Movies or series">
+      <div
+        className="kinds dv-kinds"
+        role="group"
+        aria-label="Movies or series"
+      >
         {(["movie", "series"] as const).map((k) => (
           <button
             key={k}
             type="button"
-            className="dv-chip"
             aria-pressed={f.kind === k}
-            onClick={() => set({ kind: k })}
+            onClick={() => toKind(k)}
           >
             {k === "movie" ? "Movies" : "Series"}
           </button>
         ))}
       </div>
-      <i className="dv-rule" aria-hidden="true" />
       <Pick
         label="Genre"
         value={f.genre ?? ""}
@@ -278,16 +295,15 @@ function FilterStrip({
         options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
         onChange={(v) => set({ language: v || undefined })}
       />
-      {f.kind === "movie" && (
-        <button
-          type="button"
-          className="dv-chip"
-          aria-pressed={f.streaming === true}
-          onClick={() => set({ streaming: f.streaming ? undefined : true })}
-        >
-          Out to stream
-        </button>
-      )}
+      <Pick
+        label="Release"
+        none={RELEASES.out}
+        value={f.release ?? ""}
+        options={[{ value: "upcoming", label: RELEASES.upcoming }]}
+        onChange={(v) =>
+          set({ release: (v || undefined) as DiscoverFilters["release"] })
+        }
+      />
       {isFiltered(f) && (
         <button
           type="button"
@@ -308,16 +324,19 @@ interface Option {
 
 // The list hangs off the body: the strip scrolls sideways, so anything inside it would be clipped.
 // Its left edge sits this far left of the trigger so the option text lines up with the trigger's text.
-const INSET = 21;
+const INSET = 9;
 const GAP = 12;
 
+// none names the empty value; without it the list starts with an "Any" row set apart from the options.
 function Pick({
   label,
+  none,
   value,
   options,
   onChange,
 }: {
   label: string;
+  none?: string;
   value: string;
   options: Option[];
   onChange: (v: string) => void;
@@ -329,7 +348,10 @@ function Pick({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  const all = [{ value: "", label: `Any ${label.toLowerCase()}` }, ...options];
+  const all = [
+    { value: "", label: none ?? `Any ${label.toLowerCase()}` },
+    ...options,
+  ];
   const chosen = Math.max(
     0,
     all.findIndex((o) => o.value === value),
@@ -503,6 +525,7 @@ function Pick({
             ref={list}
             id={`${id}-list`}
             className="dv-menu"
+            data-any={none === undefined || undefined}
             role="listbox"
             aria-label={label}
             // Focus stays on the trigger, which names the active option, so a press here must not take it.

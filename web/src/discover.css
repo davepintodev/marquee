@@ -4,13 +4,13 @@
   gap: var(--space-2);
 }
 
-/* The ruled strip of the library: text controls on one hairline, the set ones underlined. */
+/* The ruled strip of the library: the kind as a segmented switch, then the filters, a set one filled. */
 .dv-strip {
   display: flex;
   align-items: center;
-  gap: 0 var(--space-5);
+  gap: 0 var(--space-1);
   margin: 0 calc(var(--edge) * -1);
-  padding: 0 var(--edge);
+  padding: var(--space-2) var(--edge) var(--space-3);
   overflow-x: auto;
   scrollbar-width: none;
   box-shadow: inset 0 -1px 0 var(--line-subtle);
@@ -22,24 +22,23 @@
 
 .dv-kinds {
   flex: none;
-  display: flex;
-  gap: var(--space-4);
+  margin-right: var(--space-2);
 }
 
-.dv-rule {
-  flex: none;
-  width: 1px;
-  height: 18px;
-  background: var(--line);
+.dv-kinds button {
+  min-height: 32px;
+  padding: 0 var(--space-3);
 }
 
-.dv-chip,
 .dv-pick {
   position: relative;
   flex: none;
-  min-height: 44px;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 30px 0 12px;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--mute);
   font: inherit;
@@ -47,50 +46,29 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
-.dv-chip::after,
-.dv-pick::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--fg);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.dv-chip:hover,
-.dv-chip[aria-pressed="true"],
 .dv-pick:hover,
-.dv-pick[data-set],
 .dv-pick[aria-expanded="true"] {
   color: var(--fg);
 }
 
-.dv-chip[aria-pressed="true"]::after,
-.dv-pick[data-set]::after {
-  transform: scaleX(1);
+/* A set filter is filled, so it reads as chosen at a glance and from the side of a phone's scrolled strip. */
+.dv-pick[data-set] {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  color: var(--fg);
 }
 
-.dv-chip:active {
-  transform: scale(0.97);
-}
-
-.dv-pick {
-  display: inline-flex;
-  align-items: center;
-  padding-right: 18px;
+.dv-pick[data-set]:hover {
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
 }
 
 .dv-pick svg {
   position: absolute;
-  right: 0;
+  right: 10px;
   width: 16px;
   height: 16px;
   fill: none;
@@ -98,7 +76,7 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--mute);
+  opacity: 0.7;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
@@ -106,7 +84,6 @@
   transform: rotate(180deg);
 }
 
-.dv-chip:focus-visible,
 .dv-pick:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
@@ -146,12 +123,12 @@
   background: var(--hover);
 }
 
-.dv-menu li:first-child {
+.dv-menu[data-any] li:first-child {
   margin-bottom: 7px;
   color: var(--mute);
 }
 
-.dv-menu li:first-child::after {
+.dv-menu[data-any] li:first-child::after {
   content: "";
   position: absolute;
   left: 8px;

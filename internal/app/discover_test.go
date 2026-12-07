@@ -46,23 +46,48 @@ func TestDiscoverServesTheAskedPage(t *testing.T) {
 	}
 }
 
-func TestDiscoverOutToStreamAsksForAPastDigitalReleaseOfMoviesOnly(t *testing.T) {
+func TestDiscoverIsOutToStreamUnlessUpcomingIsAsked(t *testing.T) {
 	s := startExplore(t)
-	s.tmdb.SetDiscover("movie", "with_release_type=4&region=US&release_date.lte="+today.Format(time.DateOnly), 203)
-	s.tmdb.SetDiscover("movie", "sort_by=popularity.desc", 204)
-	s.tmdb.SetDiscover("series", "sort_by=popularity.desc", 303)
+	now, next := today.Format(time.DateOnly), today.AddDate(0, 0, 1).Format(time.DateOnly)
+	s.tmdb.SetDiscover("movie", "primary_release_date.gte="+next, 204)
+	s.tmdb.SetDiscover("movie", "with_release_type=4|5|6&release_date.lte="+now, 203)
+	s.tmdb.SetDiscover("series", "first_air_date.gte="+next, 304)
+	s.tmdb.SetDiscover("series", "first_air_date.lte="+now, 303)
 
-	if got := resultIDs(s.mustCall("GET", "/api/discover?streaming=true", "", 200)); got != "movie-203" {
-		t.Errorf("streaming movies = %s", got)
+	for q, want := range map[string]string{
+		"":                             "movie-203",
+		"release=out":                  "movie-203",
+		"release=upcoming":             "movie-204",
+		"kind=series":                  "series-303",
+		"kind=series&release=upcoming": "series-304",
+	} {
+		if got := resultIDs(s.mustCall("GET", "/api/discover?"+q, "", 200)); got != want {
+			t.Errorf("%q: %s, want %s", q, got, want)
+		}
 	}
-	if got := resultIDs(s.mustCall("GET", "/api/discover?kind=series&streaming=true", "", 200)); got != "series-303" {
-		t.Errorf("series ignore streaming: %s", got)
+}
+
+func TestDiscoverKeepsADecadeInsideTheReleaseWindow(t *testing.T) {
+	s := startExplore(t)
+	now := today.Format(time.DateOnly)
+	s.tmdb.SetDiscover("series", "first_air_date.gte=2020-01-01&first_air_date.lte="+now, 305)
+	if got := resultIDs(s.mustCall("GET", "/api/discover?kind=series&decade=2020", "", 200)); got != "series-305" {
+		t.Errorf("series out in the 2020s = %s", got)
+	}
+
+	before := s.tmdb.Hits("/3/discover")
+	v := s.mustCall("GET", "/api/discover?kind=series&decade=1990&release=upcoming", "", 200)
+	if got := resultIDs(v); got != "" || v["totalPages"] != 0.0 {
+		t.Errorf("upcoming in the 1990s = %q of %v pages, want nothing", got, v["totalPages"])
+	}
+	if n := s.tmdb.Hits("/3/discover") - before; n != 0 {
+		t.Errorf("an empty window asked TMDB %d times", n)
 	}
 }
 
 func TestDiscoverRefusesFiltersItCannotAsk(t *testing.T) {
 	s := startExplore(t)
-	for _, q := range []string{"kind=series&genre=horror", "genre=noir", "decade=1995", "maxRuntime=0", "minScore=11", "language=eng", "streaming=maybe", "page=501", "kind=person"} {
+	for _, q := range []string{"kind=series&genre=horror", "genre=noir", "decade=1995", "maxRuntime=0", "minScore=11", "language=eng", "release=soon", "page=501", "kind=person"} {
 		if r := s.bad("GET", "/api/discover?"+q, ""); r.status != 400 {
 			t.Errorf("%s: %d, want 400: %s", q, r.status, r.body)
 		}

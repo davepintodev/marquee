@@ -7,7 +7,8 @@ export interface DiscoverFilters {
   maxRuntime?: number;
   minScore?: number;
   language?: string;
-  streaming?: boolean;
+  // Out to stream when absent.
+  release?: "upcoming";
 }
 
 export const NO_FILTERS: DiscoverFilters = { kind: "movie" };
@@ -52,6 +53,8 @@ export const RUNTIMES: Record<
 
 export const SCORES = [6, 7, 8];
 
+export const RELEASES = { out: "Out to stream", upcoming: "Upcoming" };
+
 export const LANGUAGES: { code: string; label: string }[] = [
   { code: "en", label: "English" },
   { code: "es", label: "Spanish" },
@@ -68,19 +71,32 @@ export const LANGUAGES: { code: string; label: string }[] = [
   { code: "pt", label: "Portuguese" },
 ];
 
-// A filter the kind cannot ask for is dropped, so a switch from movies to series never ends on a page the service refuses.
+// A filter the kind cannot ask for is dropped, so a typed address never ends on a page the service refuses.
 export function fitKind(f: DiscoverFilters): DiscoverFilters {
   const out = { ...f };
-  if (out.kind === "series") {
-    if (GENRES.find((g) => g.key === out.genre)?.movieOnly) delete out.genre;
-    delete out.streaming;
-  }
+  if (
+    out.kind === "series" &&
+    GENRES.find((g) => g.key === out.genre)?.movieOnly
+  )
+    delete out.genre;
   if (
     out.maxRuntime !== undefined &&
     !RUNTIMES[out.kind].some((r) => r.minutes === out.maxRuntime)
   )
     delete out.maxRuntime;
   return out;
+}
+
+// The other kind keeps every filter it has a counterpart for: a genre by its name, a runtime by its place in the list.
+export function switchKind(
+  f: DiscoverFilters,
+  kind: DiscoverFilters["kind"],
+): DiscoverFilters {
+  if (f.kind === kind) return f;
+  const out = { ...f, kind };
+  const i = RUNTIMES[f.kind].findIndex((r) => r.minutes === f.maxRuntime);
+  if (i >= 0) out.maxRuntime = RUNTIMES[kind][i].minutes;
+  return fitKind(out);
 }
 
 export function isFiltered(f: DiscoverFilters) {
@@ -90,7 +106,7 @@ export function isFiltered(f: DiscoverFilters) {
     f.maxRuntime !== undefined ||
     f.minScore !== undefined ||
     f.language !== undefined ||
-    f.streaming === true
+    f.release !== undefined
   );
 }
 
@@ -111,7 +127,7 @@ export function parseFilters(search: string): DiscoverFilters {
   if (SCORES.includes(score)) f.minScore = score;
   const lang = p.get("language");
   if (lang && LANGUAGES.some((l) => l.code === lang)) f.language = lang;
-  if (p.get("streaming") === "true") f.streaming = true;
+  if (p.get("release") === "upcoming") f.release = "upcoming";
   return fitKind(f);
 }
 
@@ -123,7 +139,7 @@ export function searchOf(f: DiscoverFilters): string {
   if (f.maxRuntime !== undefined) p.set("maxRuntime", String(f.maxRuntime));
   if (f.minScore !== undefined) p.set("minScore", String(f.minScore));
   if (f.language) p.set("language", f.language);
-  if (f.streaming) p.set("streaming", "true");
+  if (f.release) p.set("release", f.release);
   return p.toString();
 }
 
@@ -135,7 +151,7 @@ export function queryOf(f: DiscoverFilters, page: number): DiscoverQuery {
     maxRuntime: f.maxRuntime,
     minScore: f.minScore,
     language: f.language,
-    streaming: f.streaming || undefined,
+    release: f.release,
     page,
   };
 }

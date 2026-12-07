@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { DiscoverPage, TitleSummary } from "./api/types";
-import { parseFilters, searchOf } from "./discover";
+import { parseFilters, searchOf, switchKind } from "./discover";
 import { json, setupApp } from "./testkit";
 
 const summary = (tmdbId: number, title: string): TitleSummary => ({
@@ -188,29 +188,66 @@ test("the end of the grid loads the next page, and a title on two pages shows on
   expect(asked).toHaveLength(2);
 });
 
-test("out to stream asks the service for movies with a past digital release", async () => {
+test("release is a list that starts out to stream and keeps that out of the hash", async () => {
   const asked: URLSearchParams[] = [];
   setupApp(serve(onePage, asked), "#/explore/discover");
   await grid();
+  expect(pick("Release").textContent).toBe("Out to stream");
+  expect(asked[0]?.get("release")).toBeNull();
+  expect(pick("Release").hasAttribute("data-set")).toBe(false);
 
-  fireEvent.click(filters().getByRole("button", { name: "Out to stream" }));
-  await waitFor(() => expect(asked.at(-1)?.get("streaming")).toBe("true"));
-  expect(window.location.hash).toBe("#/explore/discover?streaming=true");
+  fireEvent.click(pick("Release"));
+  const options = within(screen.getByRole("listbox", { name: "Release" }))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(options).toEqual(["Out to stream", "Upcoming"]);
+  fireEvent.click(screen.getByRole("option", { name: "Upcoming" }));
+  await waitFor(() => expect(asked.at(-1)?.get("release")).toBe("upcoming"));
+  expect(window.location.hash).toBe("#/explore/discover?release=upcoming");
+  expect(pick("Release").hasAttribute("data-set")).toBe(true);
+
+  choose("Release", "Out to stream");
+  await waitFor(() => expect(window.location.hash).toBe("#/explore/discover"));
 });
 
-test("series drop the movie-only genre and out to stream", async () => {
-  setupApp(serve(onePage), "#/explore/discover?genre=horror&streaming=true");
+test("switching kind keeps the filters, matching runtime and genre, and back again restores a dropped one", async () => {
+  const asked: URLSearchParams[] = [];
+  setupApp(
+    serve(onePage, asked),
+    "#/explore/discover?genre=horror&decade=2010&maxRuntime=90&minScore=7&language=ja&release=upcoming",
+  );
   await grid();
 
   fireEvent.click(filters().getByRole("button", { name: "Series" }));
   await waitFor(() =>
-    expect(window.location.hash).toBe("#/explore/discover?kind=series"),
+    expect(window.location.hash).toBe(
+      "#/explore/discover?kind=series&decade=2010&maxRuntime=30&minScore=7&language=ja&release=upcoming",
+    ),
   );
-  expect(filters().queryByRole("button", { name: "Out to stream" })).toBeNull();
+  expect(pick("Runtime").textContent).toBe("Under 30 min");
+  expect(pick("Release").textContent).toBe("Upcoming");
+  await waitFor(() => expect(asked.at(-1)?.get("kind")).toBe("series"));
   fireEvent.click(pick("Genre"));
   const genres = within(screen.getByRole("listbox", { name: "Genre" }));
   expect(genres.getByRole("option", { name: "Comedy" })).toBeTruthy();
   expect(genres.queryByRole("option", { name: "Horror" })).toBeNull();
+  fireEvent.keyDown(pick("Genre"), { key: "Escape" });
+
+  fireEvent.click(filters().getByRole("button", { name: "Movies" }));
+  await waitFor(() =>
+    expect(window.location.hash).toBe(
+      "#/explore/discover?genre=horror&decade=2010&maxRuntime=90&minScore=7&language=ja&release=upcoming",
+    ),
+  );
+
+  fireEvent.click(filters().getByRole("button", { name: "Series" }));
+  choose("Score", "Score 8+");
+  fireEvent.click(filters().getByRole("button", { name: "Movies" }));
+  await waitFor(() =>
+    expect(window.location.hash).toBe(
+      "#/explore/discover?decade=2010&maxRuntime=90&minScore=8&language=ja&release=upcoming",
+    ),
+  );
 });
 
 test("a filter's list answers the keyboard, and Esc closes only the list", async () => {
@@ -308,19 +345,41 @@ test("a failed first page shows the error with a way to retry", async () => {
 test.each([
   ["", "", "movie"],
   ["kind=series&genre=comedy", "kind=series&genre=comedy", "series"],
-  ["genre=noir&decade=1995&minScore=11&language=xx", "", "movie"],
+  ["genre=noir&decade=1995&minScore=11&language=xx&release=soon", "", "movie"],
+  ["release=out", "", "movie"],
   [
-    "kind=series&genre=horror&streaming=true&maxRuntime=120",
-    "kind=series",
+    "kind=series&genre=horror&release=upcoming&maxRuntime=120",
+    "kind=series&release=upcoming",
     "series",
   ],
   [
-    "maxRuntime=120&minScore=7&language=ja&streaming=true",
-    "maxRuntime=120&minScore=7&language=ja&streaming=true",
+    "maxRuntime=120&minScore=7&language=ja&release=upcoming",
+    "maxRuntime=120&minScore=7&language=ja&release=upcoming",
     "movie",
   ],
 ])("the hash %j reads back as %j", (hash, canonical, kind) => {
   const f = parseFilters(hash);
   expect(f.kind).toBe(kind);
   expect(searchOf(f)).toBe(canonical);
+});
+
+test.each([
+  ["genre=action&maxRuntime=120", "kind=series&genre=action&maxRuntime=60"],
+  [
+    "genre=science_fiction&maxRuntime=90",
+    "kind=series&genre=science_fiction&maxRuntime=30",
+  ],
+  [
+    "genre=thriller&decade=1990&minScore=8",
+    "kind=series&decade=1990&minScore=8",
+  ],
+  [
+    "kind=series&genre=war&maxRuntime=60&release=upcoming",
+    "genre=war&maxRuntime=120&release=upcoming",
+  ],
+])("switching %j to the other kind gives %j", (from, to) => {
+  const f = parseFilters(from);
+  expect(searchOf(switchKind(f, f.kind === "movie" ? "series" : "movie"))).toBe(
+    to,
+  );
 });

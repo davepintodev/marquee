@@ -1639,8 +1639,8 @@ export interface operations {
                 minScore?: number;
                 /** @description The original language, as an ISO 639-1 code. */
                 language?: string;
-                /** @description Only movies whose digital release has happened. Ignored for series. */
-                streaming?: boolean;
+                /** @description `out` (the default) keeps titles out to stream: a movie with a digital, physical or TV release in any country by today, a series whose first episode has aired. `upcoming` keeps titles still to come: a movie released nowhere yet, a series whose first episode is still to air. A movie in cinemas with no digital release yet is in neither. With a decade that is over, `upcoming` matches nothing and TMDB is not asked. */
+                release?: "out" | "upcoming";
                 page?: number;
             };
             header?: never;

@@ -47,10 +47,17 @@ const (
 
 var languageRe = regexp.MustCompile(`^[a-z]{2}$`)
 
+// A movie is out to stream once it has a digital, physical or TV release
+// anywhere; release groups rip whichever comes first.
+const outToStream = "4|5|6"
+
 type discoverQuery struct {
 	kind string
 	tmdb url.Values
 	page int
+	// none is set when the filters leave no day to come out on, so nothing
+	// can match and TMDB is not asked.
+	none bool
 }
 
 func (a *api) parseDiscover(in url.Values) (discoverQuery, string) {
@@ -83,14 +90,37 @@ func (a *api) parseDiscover(in url.Values) (discoverQuery, string) {
 		}
 		q.tmdb.Set("with_genres", strconv.Itoa(id))
 	}
+	// The first release's window, as dates that sort as text; empty is open.
+	var from, to string
 	if d := in.Get("decade"); d != "" {
 		n, err := strconv.Atoi(d)
 		if err != nil || n < 1900 || n > 2090 || n%10 != 0 {
 			return q, "decade is a year ending in 0, from 1900 to 2090"
 		}
-		q.tmdb.Set(dateField+".gte", strconv.Itoa(n)+"-01-01")
-		q.tmdb.Set(dateField+".lte", strconv.Itoa(n+9)+"-12-31")
+		from, to = strconv.Itoa(n)+"-01-01", strconv.Itoa(n+9)+"-12-31"
 	}
+	today := a.Now().UTC()
+	switch in.Get("release") {
+	case "", "out":
+		if series {
+			to = earliest(to, today.Format(time.DateOnly))
+		} else {
+			q.tmdb.Set("with_release_type", outToStream)
+			q.tmdb.Set("release_date.lte", today.Format(time.DateOnly))
+		}
+	case "upcoming":
+		// A movie still to come has no release of any kind yet, so its first one is ahead.
+		from = max(from, today.AddDate(0, 0, 1).Format(time.DateOnly))
+	default:
+		return q, "release is out or upcoming"
+	}
+	if from != "" {
+		q.tmdb.Set(dateField+".gte", from)
+	}
+	if to != "" {
+		q.tmdb.Set(dateField+".lte", to)
+	}
+	q.none = from != "" && to != "" && from > to
 	if m := in.Get("maxRuntime"); m != "" {
 		n, err := strconv.Atoi(m)
 		if err != nil || n < 1 || n > 600 {
@@ -117,17 +147,6 @@ func (a *api) parseDiscover(in url.Values) (discoverQuery, string) {
 			return q, "language is a two-letter ISO 639-1 code"
 		}
 		q.tmdb.Set("with_original_language", l)
-	}
-	if s := in.Get("streaming"); s != "" {
-		on, err := strconv.ParseBool(s)
-		if err != nil {
-			return q, "streaming is true or false"
-		}
-		if on && !series {
-			q.tmdb.Set("with_release_type", digitalRelease)
-			q.tmdb.Set("region", releaseRegion)
-			q.tmdb.Set("release_date.lte", a.Now().UTC().Format(time.DateOnly))
-		}
 	}
 	if p := in.Get("page"); p != "" {
 		n, err := strconv.Atoi(p)
@@ -159,6 +178,11 @@ func (a *api) discover(w http.ResponseWriter, r *http.Request) {
 		excluded[t.ID] = true
 	}
 
+	if q.none {
+		writeJSON(w, http.StatusOK, map[string]any{"results": []summaryJSON{}, "page": q.page, "totalPages": 0})
+		return
+	}
+
 	key := "discover/" + q.kind + "?" + q.tmdb.Encode() + "&page=" + strconv.Itoa(q.page)
 	got, err := cached(a, r, key, discoverFresh, func(ctx context.Context) (metadata.DiscoverPage, error) {
 		p, err := a.TMDB.DiscoverAt(ctx, q.kind, q.tmdb, q.page)
@@ -177,4 +201,11 @@ func (a *api) discover(w http.ResponseWriter, r *http.Request) {
 		results = append(results, fromTMDB(m, nil))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": results, "page": q.page, "totalPages": got.TotalPages})
+}
+
+func earliest(a, b string) string {
+	if a == "" || b < a {
+		return b
+	}
+	return a
 }

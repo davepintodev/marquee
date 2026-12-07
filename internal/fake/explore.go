@@ -96,7 +96,7 @@ const discoverPage = 4
 var seriesLacks = map[string]bool{"history": true, "horror": true, "music": true, "romance": true, "thriller": true}
 
 // discover answers from the fixture titles not in the library, filtered by
-// kind and decade only; the other filters are accepted and ignored.
+// kind and decade only; the other filters are checked and ignored.
 func (f *Fake) discover(w http.ResponseWriter, r *http.Request) {
 	in := r.URL.Query()
 	kind := in.Get("kind")
@@ -109,6 +109,10 @@ func (f *Fake) discover(w http.ResponseWriter, r *http.Request) {
 	}
 	if kind == "series" && seriesLacks[in.Get("genre")] {
 		fail(w, http.StatusBadRequest, "series have no genre "+in.Get("genre"))
+		return
+	}
+	if r := in.Get("release"); r != "" && r != "out" && r != "upcoming" {
+		fail(w, http.StatusBadRequest, "release is out or upcoming")
 		return
 	}
 	decade, page := 0, 1
