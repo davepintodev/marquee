@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { canTakeFocus, focusScreen } from "./focus";
 import type { NoticeAction } from "./Notice";
 import "./toast.css";
@@ -39,20 +45,16 @@ function ToastItem({
     raisedBy.current = document.activeElement;
   }, []);
 
-  const giveFocusBack = () => {
+  const giveFocusBack = useCallback(() => {
     if (!box.current?.contains(document.activeElement)) return;
     const back = [raisedBy.current, cameFrom.current].find(
       (el): el is HTMLElement => canTakeFocus(el) && !box.current?.contains(el),
     );
     if (back) back.focus({ preventScroll: true });
     else focusScreen();
-  };
-  const latestGiveBack = useRef(giveFocusBack);
-  useEffect(() => {
-    latestGiveBack.current = giveFocusBack;
-  });
+  }, []);
   // A newer toast replaces this one even while it holds focus.
-  useLayoutEffect(() => () => latestGiveBack.current(), []);
+  useLayoutEffect(() => giveFocusBack, [giveFocusBack]);
 
   const dismiss = () => {
     giveFocusBack();

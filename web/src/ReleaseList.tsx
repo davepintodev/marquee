@@ -83,8 +83,7 @@ export function ReleaseList({
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(false);
   const stacked = useViewport().width <= STACKED_PX;
-  // The release whose button held focus when it was queued: its Queued mark takes the focus over.
-  const picked = useRef<string | null>(null);
+  const focusQueued = useRef<string | null>(null);
 
   const go = started === key || !manual;
   const askKey = `${key}/${attempt}`;
@@ -142,7 +141,7 @@ export function ReleaseList({
     setError(null);
     try {
       await api.grab(titleId, r.id, episodeId, hasFile);
-      if (document.activeElement === button) picked.current = r.id;
+      if (document.activeElement === button) focusQueued.current = r.id;
       setQueued((q) => new Set(q).add(`${key}/${r.id}`));
       onToast(`Queued ${r.name}.`);
       api.title(titleId).then(onChanged, () => {});
@@ -167,8 +166,8 @@ export function ReleaseList({
         className="rl-queued"
         tabIndex={-1}
         ref={(mark) => {
-          if (!mark || picked.current !== r.id) return;
-          picked.current = null;
+          if (!mark || focusQueued.current !== r.id) return;
+          focusQueued.current = null;
           mark.focus({ preventScroll: true });
         }}
       >
