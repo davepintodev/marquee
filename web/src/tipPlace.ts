@@ -17,7 +17,7 @@ export function place(
   const centred = anchor.left + anchor.width / 2 - tip.width / 2;
   return {
     left: Math.max(EDGE, Math.min(centred, view.width - tip.width - EDGE)),
-    top: flip ? below : above,
+    top: Math.max(EDGE, flip ? below : above),
     side: flip ? "bottom" : "top",
   };
 }

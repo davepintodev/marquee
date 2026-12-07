@@ -49,8 +49,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The app-wide reduced-motion rule cuts every animation short; the tip keeps its fade and drops only the rise. */
   .tip {
     animation-name: tip-fade;
+    animation-duration: 120ms !important;
   }
 }
 

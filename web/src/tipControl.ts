@@ -44,6 +44,7 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
   let opening: number | undefined;
   let closing: number | undefined;
   let pressing: number | undefined;
+  let unholding: number | undefined;
   let press = { pointer: "", x: 0, y: 0, held: false };
 
   const clear = () => {
@@ -75,7 +76,8 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
     window.clearTimeout(pressing);
     // The click that ends a long press follows at once; a later one is somebody's own.
     const done = press;
-    if (done.held) window.setTimeout(() => (done.held = false), 500);
+    if (done.held)
+      unholding = window.setTimeout(() => (done.held = false), 500);
   };
 
   return {
@@ -84,6 +86,7 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
     leaveSoon,
     dispose() {
       clear();
+      window.clearTimeout(unholding);
       if (isOpen()) group.close = null;
     },
     pointerEnter(e: PointerEvent) {
@@ -95,8 +98,9 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
       else opening = window.setTimeout(() => show(el), OPEN_MS);
     },
     pointerLeave(e: PointerEvent) {
-      if (e.pointerType !== "touch" && !focusVisible(e.currentTarget))
-        leaveSoon();
+      if (e.pointerType === "touch") return;
+      window.clearTimeout(opening);
+      if (!focusVisible(e.currentTarget)) leaveSoon();
     },
     pointerDown(e: PointerEvent, glyph: boolean) {
       const el = e.currentTarget;
@@ -130,6 +134,8 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
         e.stopPropagation();
         return true;
       }
+      // A glyph can sit inside a bigger control, which a tap on the glyph must not press.
+      if (glyph) e.stopPropagation();
       if (!glyph || (isOpen() && press.pointer !== "mouse")) close();
       else show(e.currentTarget);
       return false;

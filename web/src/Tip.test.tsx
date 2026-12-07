@@ -356,3 +356,37 @@ test("a tip whose text goes away and comes back stays closed", () => {
   wait(1000);
   expect(pills()).toEqual([]);
 });
+
+test("a pointer that sweeps over a focused control after Esc opens no tip", () => {
+  fake();
+  const { first } = pair();
+  act(() => first.focus());
+  fireEvent.keyDown(first, { key: "Escape" });
+  expect(pills()).toEqual([]);
+  fireEvent.pointerEnter(first, mouse);
+  fireEvent.pointerLeave(first, mouse);
+  wait(1000);
+  expect(pills()).toEqual([]);
+});
+
+test("a tap on a glyph inside a bigger control shows the tip and leaves the control alone", () => {
+  const onClick = vi.fn();
+  render(
+    <button type="button" onClick={onClick}>
+      <Tip text="Subtitles fetched" glyph detail>
+        <span>s</span>
+      </Tip>
+    </button>,
+  );
+  const glyph = screen.getByText("s");
+  fireEvent.pointerDown(glyph, touch);
+  fireEvent.pointerUp(glyph, touch);
+  fireEvent.click(glyph);
+  expect(pills()).toEqual(["Subtitles fetched"]);
+  expect(onClick).not.toHaveBeenCalled();
+});
+
+test("a tip with no room above or below stays on screen", () => {
+  const anchor = { left: 200, top: 10, width: 44, bottom: 790 };
+  expect(place(anchor, size, view)).toEqual({ left: 162, top: 8, side: "top" });
+});
