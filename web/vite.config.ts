@@ -7,6 +7,7 @@ export default defineConfig({
   // e2e/ is the Playwright smoke run, started by `make smoke`.
   test: {
     exclude: [...configDefaults.exclude, "e2e/**"],
+    setupFiles: ["./src/test-setup.ts"],
     css: { include: [/\.css\?raw$/] },
   },
 });

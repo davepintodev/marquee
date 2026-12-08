@@ -1345,8 +1345,7 @@ a.btn-secondary {
 }
 
 [data-screen="front"] .top,
-[data-screen="front"] .chips-row,
-[data-screen="front"] .kinds,
+[data-screen="front"] .libstrip,
 [data-screen="front"] .sk-chips,
 [data-screen="front"] .explore {
   opacity: 0;

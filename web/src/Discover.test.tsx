@@ -91,6 +91,8 @@ const onePage: Pages = () => ({
 const grid = () => screen.findByRole("list", { name: "Discover results" });
 const filters = () =>
   within(screen.getByRole("group", { name: "Discover filters" }));
+const kinds = () =>
+  within(screen.getByRole("group", { name: "Movies or series" }));
 const pick = (name: string) => filters().getByRole("combobox", { name });
 const choose = (filter: string, option: string) => {
   fireEvent.click(pick(filter));
@@ -112,7 +114,7 @@ test("Discover opens from the shelves with its filter strip and a poster grid", 
   expect(await posters()).toEqual(["Alien (2022)", "Heat (2022)"]);
   expect(window.location.hash).toBe("#/explore/discover");
   expect(
-    filters()
+    kinds()
       .getByRole("button", { name: "Movies" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
@@ -218,7 +220,7 @@ test("switching kind keeps the filters, matching runtime and genre, and back aga
   );
   await grid();
 
-  fireEvent.click(filters().getByRole("button", { name: "Series" }));
+  fireEvent.click(kinds().getByRole("button", { name: "Series" }));
   await waitFor(() =>
     expect(window.location.hash).toBe(
       "#/explore/discover?kind=series&decade=2010&maxRuntime=30&minScore=7&language=ja&release=upcoming",
@@ -233,16 +235,16 @@ test("switching kind keeps the filters, matching runtime and genre, and back aga
   expect(genres.queryByRole("option", { name: "Horror" })).toBeNull();
   fireEvent.keyDown(pick("Genre"), { key: "Escape" });
 
-  fireEvent.click(filters().getByRole("button", { name: "Movies" }));
+  fireEvent.click(kinds().getByRole("button", { name: "Movies" }));
   await waitFor(() =>
     expect(window.location.hash).toBe(
       "#/explore/discover?genre=horror&decade=2010&maxRuntime=90&minScore=7&language=ja&release=upcoming",
     ),
   );
 
-  fireEvent.click(filters().getByRole("button", { name: "Series" }));
+  fireEvent.click(kinds().getByRole("button", { name: "Series" }));
   choose("Score", "Score 8+");
-  fireEvent.click(filters().getByRole("button", { name: "Movies" }));
+  fireEvent.click(kinds().getByRole("button", { name: "Movies" }));
   await waitFor(() =>
     expect(window.location.hash).toBe(
       "#/explore/discover?decade=2010&maxRuntime=90&minScore=8&language=ja&release=upcoming",

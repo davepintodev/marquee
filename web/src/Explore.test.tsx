@@ -100,61 +100,84 @@ const withHouse = (url: URL) =>
     ? json({ items: [{ source: "library", title: house }] })
     : undefined;
 
-const strip = () =>
-  within(screen.getByRole("group", { name: /filter the library/i }));
+const places = () => within(screen.getByRole("group", { name: "Show" }));
+const place = (name: RegExp) => places().getByRole("button", { name });
+const current = () =>
+  places()
+    .getAllByRole("button")
+    .filter((b) => b.getAttribute("aria-current") === "page")
+    .map((b) => b.textContent);
+const filtering = () =>
+  screen.queryByRole("group", { name: /filter the library/i });
 
-test("Explore is the second chip of the library strip, with no count, and the header has no Explore link", async () => {
+test("Explore is the second half of the library switch, with no count, and the header has no Explore link", async () => {
   setupApp(serve(withHouse), "#/grid");
 
-  await screen.findByRole("group", { name: /filter the library/i });
+  await screen.findByRole("group", { name: "Show" });
   expect(
-    strip()
+    places()
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["Library1", "Explore", "Downloading0", "Missing0"]);
+  ).toEqual(["Library 1", "Explore"]);
+  expect(current()).toEqual(["Library 1"]);
   const nav = within(screen.getByRole("navigation", { name: "Pages" }));
   expect(
     nav.getAllByRole("link").map((a) => a.getAttribute("aria-label")),
   ).toEqual(["Activity", "Health", "Settings"]);
 });
 
-test("the Explore chip opens the shelves, hides the All, Movies, Series choice, and Library brings both back", async () => {
+test("Explore's controls take the library filters' place, and Library brings the filters back", async () => {
   setupApp(serve(withHouse), "#/grid");
   await screen.findByRole("group", { name: /filter the library/i });
-  expect(
-    screen.getByRole("group", { name: /movies and series/i }),
-  ).toBeTruthy();
 
-  fireEvent.click(strip().getByRole("button", { name: "Explore" }));
+  fireEvent.click(place(/^explore/i));
 
   await row("Trending this week");
   expect(window.location.hash).toBe("#/explore");
+  expect(current()).toEqual(["Explore"]);
+  expect(filtering()).toBeNull();
+  const strip = within(document.querySelector<HTMLElement>(".libstrip")!);
   expect(
-    strip()
-      .getByRole("button", { name: "Explore" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
-  expect(
-    screen.queryByRole("group", { name: /movies and series/i }),
-  ).toBeNull();
+    ["Shelves", "Discover", "Movies", "Series"].map((name) =>
+      strip.getByRole("button", { name }).getAttribute("aria-pressed"),
+    ),
+  ).toEqual(["true", "false", "false", "false"]);
 
-  fireEvent.click(strip().getByRole("button", { name: /^library/i }));
+  fireEvent.click(place(/^library/i));
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  expect(
-    screen.getByRole("group", { name: /movies and series/i }),
-  ).toBeTruthy();
+  expect(filtering()).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Explore by" })).toBeNull();
   expect(screen.queryByRole("list", { name: "Trending this week" })).toBeNull();
 });
 
-test("a typed #/explore opens Explore with its chip pressed, even before the library has a title", async () => {
+test("a typed #/explore opens Explore as the current place, even before the library has a title", async () => {
   setupApp(serve(), "#/explore");
 
   await row("Trending this week");
+  expect(current()).toEqual(["Explore"]);
+});
+
+test("Movies or Series narrows the shelves, a second press brings both back, and Discover opens on that kind", async () => {
+  setupApp(serve(), "#/explore");
+  await row("Trending this week");
+  const posters = () =>
+    within(screen.getByRole("list", { name: "Trending this week" }))
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Movies" }));
+  expect(posters()).toEqual(["Dune (2022)"]);
   expect(
-    strip()
-      .getByRole("button", { name: "Explore" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
+    screen.queryByRole("list", { name: "Acclaimed you don't have" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Movies" }));
+  expect(await row("Acclaimed you don't have")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Series" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discover" }));
+  await waitFor(() =>
+    expect(window.location.hash).toBe("#/explore/discover?kind=series"),
+  );
 });
 
 test("each shelf is a row under its label and its reason line", async () => {
@@ -287,4 +310,41 @@ test("a service with nothing to show says so", async () => {
   );
 
   expect(await screen.findByText(/nothing to explore/i)).toBeTruthy();
+});
+
+const intoTheApp = async () => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: /what are we watching/i }),
+  );
+};
+
+test("Library from an Explore entered from the front wall shows the library, not the wall", async () => {
+  setupApp(serve(withHouse), "#/grid");
+  await screen.findByRole("group", { name: "Show" });
+  fireEvent.click(place(/^explore/i));
+  await row("Trending this week");
+  fireEvent.click(screen.getByRole("link", { name: /marquee/i }));
+  await waitFor(() => expect(window.location.hash).toBe("#/"));
+  await intoTheApp();
+  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+
+  fireEvent.click(place(/^library/i));
+
+  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(window.location.hash).toBe("#/grid");
+  expect(current()).toEqual(["Library 1"]);
+});
+
+test("Library from an Explore reached from the grid steps back, so browser Back does not return to Explore", async () => {
+  setupApp(serve(withHouse), "#/grid");
+  await screen.findByRole("group", { name: "Show" });
+  const back = vi.spyOn(window.history, "back");
+  fireEvent.click(place(/^explore/i));
+  await row("Trending this week");
+
+  fireEvent.click(place(/^library/i));
+
+  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
+  expect(back).toHaveBeenCalledTimes(1);
 });

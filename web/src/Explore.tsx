@@ -11,7 +11,8 @@ import type { Api } from "./api/client";
 import type { ExploreShelf, TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
 import { Discover } from "./Discover";
-import { NO_FILTERS, type DiscoverFilters } from "./discover";
+import type { DiscoverFilters } from "./discover";
+import type { Kind } from "./useStored";
 import { calm } from "./motion";
 import { EmptyState, ErrorState } from "./State";
 import { ExploreSkeleton } from "./Skeleton";
@@ -32,6 +33,8 @@ interface Props {
   // Discover's filters while Discover is the view, absent on the shelves.
   discover?: DiscoverFilters;
   onView: (discover: DiscoverFilters | undefined) => void;
+  // The one kind the shelves are narrowed to, absent for both.
+  kind: Kind | null;
 }
 
 // A page of a row is a little less than its width, so the poster that was last in view is still in view after the step.
@@ -45,13 +48,8 @@ export function Explore({
   onSelect,
   discover,
   onView,
+  kind,
 }: Props) {
-  // The last filters are kept for the way back from the shelves.
-  const [lastFilters, setLastFilters] = useState<DiscoverFilters>(
-    discover ?? NO_FILTERS,
-  );
-  if (discover && discover !== lastFilters) setLastFilters(discover);
-
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [round, setRound] = useState(0);
 
@@ -77,32 +75,20 @@ export function Explore({
             .map((s) => ({
               ...s,
               items: s.items.filter(
-                (t) => !t.inLibrary && !owned.has(t.id) && !hidden.has(t.id),
+                (t) =>
+                  !t.inLibrary &&
+                  !owned.has(t.id) &&
+                  !hidden.has(t.id) &&
+                  (!kind || t.kind === kind),
               ),
             }))
             .filter((s) => s.items.length > 0)
         : [],
-    [load, owned, hidden],
+    [load, owned, hidden, kind],
   );
 
   return (
     <div className="explore" aria-label="Explore">
-      <div className="kinds explore-views" role="group" aria-label="Explore by">
-        <button
-          type="button"
-          aria-pressed={!discover}
-          onClick={() => discover && onView(undefined)}
-        >
-          Shelves
-        </button>
-        <button
-          type="button"
-          aria-pressed={!!discover}
-          onClick={() => !discover && onView(lastFilters)}
-        >
-          Discover
-        </button>
-      </div>
       {discover ? (
         <Discover
           api={api}
@@ -130,7 +116,13 @@ export function Explore({
             </ErrorState>
           )}
           {load.status === "ok" && shelves.length === 0 && (
-            <EmptyState fit="area">Nothing to explore right now.</EmptyState>
+            <EmptyState fit="area">
+              {kind === "movie"
+                ? "No movies to explore right now."
+                : kind === "series"
+                  ? "No series to explore right now."
+                  : "Nothing to explore right now."}
+            </EmptyState>
           )}
           {shelves.map((s) => (
             <Shelf key={s.id} api={api} shelf={s} onSelect={onSelect} />

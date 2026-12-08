@@ -88,7 +88,9 @@ for (const s of screens) {
     await expect(
       page
         .locator(".front")
-        .locator(".nav, .nav-link, .badge, .meter, .chips, .state-line, input"),
+        .locator(
+          ".nav, .nav-link, .badge, .meter, .libstrip, .state-line, input",
+        ),
     ).toHaveCount(0);
     await expect(page.locator(".top")).toHaveCSS("opacity", "0");
     await page.screenshot({ path: join(shots, `wall-${s.name}.png`) });
@@ -363,8 +365,6 @@ test("every control on the front and in the app is reachable by keyboard", async
     "Settings",
     "Library",
     "Explore",
-    "Downloading",
-    "Missing",
     "All",
     "Movies",
     "Series",
@@ -402,16 +402,25 @@ for (const s of screens.slice(0, 2)) {
       ),
     ).toBeLessThanOrEqual(0);
 
-    const chips = page
-      .getByRole("group", { name: "Filter the library" })
+    const places = page
+      .getByRole("group", { name: "Show" })
       .getByRole("button");
-    await expect(chips).toHaveText([
-      /^Library\d+$/,
-      /^Explore$/,
-      /^Downloading\d+$/,
-      /^Missing\d+$/,
-    ]);
-    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(places).toHaveText([/^Library \d+$/, /^Explore$/]);
+    await expect(places.first()).toHaveAttribute("aria-current", "page");
+    const filters = page.getByRole("group", { name: "Filter the library" });
+    const states = filters.getByRole("combobox", { name: "State" });
+    await states.click();
+    await expect(
+      page.getByRole("listbox", { name: "State" }).getByRole("option"),
+    ).toHaveCount(6);
+    await page.keyboard.press("Escape");
+    await expect(states).toBeFocused();
+    const chips = filters.getByRole("button");
+    await expect(chips).toHaveCount(2);
+    for (const [i, word] of ["Movies", "Series"].entries())
+      await expect(chips.nth(i)).toHaveAccessibleName(
+        new RegExp(`^${word}, \\d+$`),
+      );
     await expect(page.locator(".cell-dot").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Activity" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Health" })).toBeVisible();
@@ -422,37 +431,22 @@ for (const s of screens.slice(0, 2)) {
     await page.waitForTimeout(900);
     await page.screenshot({ path: join(shots, `grid-${s.name}.png`) });
 
-    const kinds = page
-      .getByRole("group", { name: "Movies and series" })
-      .getByRole("button");
-    await expect(kinds).toHaveText([/^All\d+$/, /^Movies\d+$/, /^Series\d+$/]);
-    await expect(kinds.first()).toHaveAttribute("aria-pressed", "true");
-    await kinds.nth(1).click();
-    await expect(kinds.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await chips.first().click();
+    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
     for (const label of await page
       .locator(".cell")
       .evaluateAll((els) =>
         els.map((el) => el.getAttribute("aria-label") ?? ""),
       ))
       expect(label).toMatch(/\(\d{4}\)/);
+    await page.reload();
+    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
 
-    for (const edge of [chips.last(), kinds.last()]) {
-      const box = await edge.boundingBox();
-      expect(
-        box!.x + box!.width,
-        "the last control stays on screen",
-      ).toBeLessThanOrEqual(s.width);
-    }
-    const strip = await page
-      .getByRole("group", { name: "Filter the library" })
-      .evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(strip, "the four chips fit without scrolling").toBeLessThanOrEqual(
-      0,
-    );
-    await chips.nth(2).click();
-    await expect(
-      page.getByRole("group", { name: "Movies and series" }),
-    ).toHaveCount(0);
+    const box = await chips.last().boundingBox();
+    expect(
+      box!.x + box!.width,
+      "the last control stays on screen",
+    ).toBeLessThanOrEqual(s.width);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - innerWidth,
@@ -527,23 +521,20 @@ for (const s of screens.slice(0, 2)) {
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await openApp(page);
-    await expect(
-      page
-        .getByRole("group", { name: "Filter the library" })
-        .getByRole("button", {
-          name: /^Trending/,
-        }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Trending/ })).toHaveCount(
+      0,
+    );
 
-    const strip = page.getByRole("group", { name: "Filter the library" });
-    await strip.getByRole("button", { name: "Explore" }).click();
+    const places = page.getByRole("group", { name: "Show" });
+    await places.getByRole("button", { name: "Explore" }).click();
     await expect(page).toHaveURL(/#\/explore$/);
     await expect(
-      strip.getByRole("button", { name: "Explore" }),
-    ).toHaveAttribute("aria-pressed", "true");
+      places.getByRole("button", { name: "Explore" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(
-      page.getByRole("group", { name: "Movies and series" }),
+      page.getByRole("group", { name: "Filter the library" }),
     ).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Explore by" })).toBeVisible();
     const pages = page.getByRole("navigation", { name: "Pages" });
     await expect(pages.getByRole("link")).toHaveCount(3);
     await expect(pages.getByRole("link", { name: "Explore" })).toHaveCount(0);

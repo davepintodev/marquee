@@ -1,13 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
@@ -23,14 +14,13 @@ import {
   isFiltered,
   queryOf,
   searchOf,
-  switchKind,
   type DiscoverFilters,
 } from "./discover";
 import { colsOf } from "./Library";
 import { Notice } from "./Notice";
+import { Pick } from "./Pick";
 import { Say } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
-import { useEscape } from "./useEscape";
 import { useViewport } from "./useViewport";
 import "./discover.css";
 
@@ -227,37 +217,8 @@ function FilterStrip({
     onFilters(fitKind({ ...f, ...patch }));
   const num = (v: string) => (v === "" ? undefined : Number(v));
 
-  // Switching straight back gives back the filters the other kind had to drop, while nothing else changed in between.
-  const back = useRef<{ from: DiscoverFilters; to: string }>(undefined);
-  const toKind = (k: DiscoverFilters["kind"]) => {
-    if (k === f.kind) return;
-    const b = back.current;
-    const next =
-      b && b.from.kind === k && b.to === searchOf(f)
-        ? b.from
-        : switchKind(f, k);
-    back.current = { from: f, to: searchOf(next) };
-    onFilters(next);
-  };
-
   return (
     <div className="dv-strip" role="group" aria-label="Discover filters">
-      <div
-        className="kinds dv-kinds"
-        role="group"
-        aria-label="Movies or series"
-      >
-        {(["movie", "series"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={f.kind === k}
-            onClick={() => toKind(k)}
-          >
-            {k === "movie" ? "Movies" : "Series"}
-          </button>
-        ))}
-      </div>
       <Pick
         label="Genre"
         value={f.genre ?? ""}
@@ -317,244 +278,5 @@ function FilterStrip({
         </button>
       )}
     </div>
-  );
-}
-
-interface Option {
-  value: string;
-  label: string;
-}
-
-// The list hangs off the body: the strip scrolls sideways, so anything inside it would be clipped.
-// Its left edge sits this far left of the trigger so the option text lines up with the trigger's text.
-const INSET = 9;
-const GAP = 12;
-
-// none names the empty value; without it the list starts with an "Any" row set apart from the options.
-function Pick({
-  label,
-  none,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  none?: string;
-  value: string;
-  options: Option[];
-  onChange: (v: string) => void;
-}) {
-  const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const typed = useRef({ text: "", at: 0 });
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-
-  const all = [
-    { value: "", label: none ?? `Any ${label.toLowerCase()}` },
-    ...options,
-  ];
-  const chosen = Math.max(
-    0,
-    all.findIndex((o) => o.value === value),
-  );
-
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  useEscape(open, close);
-
-  const show = (at = chosen) => {
-    setActive(at);
-    setOpen(true);
-  };
-
-  const choose = (i: number) => {
-    close();
-    if (all[i].value !== value) onChange(all[i].value);
-  };
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const t = trigger.current;
-      const l = list.current;
-      if (!t || !l) return;
-      const r = t.getBoundingClientRect();
-      const top = r.bottom + 6;
-      const room = document.documentElement.clientWidth - l.offsetWidth - GAP;
-      l.style.top = `${top}px`;
-      l.style.left = `${Math.max(GAP, Math.min(r.left - INSET, room))}px`;
-      l.style.maxHeight = `${Math.max(160, Math.min(360, window.innerHeight - top - GAP))}px`;
-    };
-    // A scroll moves the list with its trigger: opening one that sits past the strip's edge scrolls the strip itself.
-    const follow = (e: Event) => {
-      if (e.target instanceof Node && list.current?.contains(e.target)) return;
-      const r = trigger.current?.getBoundingClientRect();
-      if (
-        !r ||
-        r.bottom < 0 ||
-        r.top > window.innerHeight ||
-        r.right < 0 ||
-        r.left > document.documentElement.clientWidth
-      )
-        setOpen(false);
-      else place();
-    };
-    place();
-    window.addEventListener("resize", place);
-    document.addEventListener("scroll", follow, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      document.removeEventListener("scroll", follow, true);
-    };
-  }, [open]);
-
-  useLayoutEffect(() => {
-    const l = list.current;
-    const el = l?.children[active] as HTMLElement | undefined;
-    if (!open || !l || !el) return;
-    if (el.offsetTop < l.scrollTop) l.scrollTop = el.offsetTop - 6;
-    else if (el.offsetTop + el.offsetHeight > l.scrollTop + l.clientHeight)
-      l.scrollTop = el.offsetTop + el.offsetHeight - l.clientHeight + 6;
-  }, [open, active]);
-
-  useEffect(() => {
-    if (!open) return;
-    const inside = (t: EventTarget | null) =>
-      t instanceof Node &&
-      (trigger.current?.contains(t) || list.current?.contains(t));
-    const away = (e: Event) => !inside(e.target) && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
-
-  const seek = (ch: string) => {
-    const now = Date.now();
-    const t = typed.current;
-    t.text = now - t.at > 700 ? ch : t.text + ch;
-    t.at = now;
-    const q = t.text.toLowerCase();
-    // Pressing one letter again walks through the options that start with it.
-    const again = [...q].every((c) => c === q[0]);
-    const want = again ? q[0] : q;
-    const from = (open ? active : chosen) + (again ? 1 : 0);
-    for (let k = 0; k < all.length; k++) {
-      const i = (from + k) % all.length;
-      if (all[i].label.toLowerCase().startsWith(want)) return i;
-    }
-    return -1;
-  };
-
-  const onKey = (e: KeyboardEvent) => {
-    const last = all.length - 1;
-    if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) show();
-      else if (e.key === "Home") show(0);
-      else if (e.key === "End") show(last);
-      else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const i = seek(e.key);
-        if (i >= 0) show(i);
-      } else return;
-      e.preventDefault();
-      return;
-    }
-    switch (e.key) {
-      case "ArrowDown":
-        setActive(Math.min(active + 1, last));
-        break;
-      case "ArrowUp":
-        if (e.altKey) choose(active);
-        else setActive(Math.max(active - 1, 0));
-        break;
-      case "Home":
-      case "PageUp":
-        setActive(0);
-        break;
-      case "End":
-      case "PageDown":
-        setActive(last);
-        break;
-      case "Enter":
-      case " ":
-        choose(active);
-        break;
-      case "Tab":
-        setOpen(false);
-        return;
-      default: {
-        if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
-        const i = seek(e.key);
-        if (i >= 0) setActive(i);
-      }
-    }
-    e.preventDefault();
-  };
-
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        role="combobox"
-        className="dv-pick"
-        data-set={value !== "" || undefined}
-        aria-label={label}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-list` : undefined}
-        aria-activedescendant={open ? `${id}-${active}` : undefined}
-        onClick={() => (open ? setOpen(false) : show())}
-        onKeyDown={onKey}
-        onBlur={(e) => {
-          if (
-            open &&
-            e.relatedTarget instanceof Node &&
-            !list.current?.contains(e.relatedTarget)
-          )
-            setOpen(false);
-        }}
-      >
-        {all[chosen].label}
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 10l5 5 5-5" />
-        </svg>
-      </button>
-      {open &&
-        createPortal(
-          <ul
-            ref={list}
-            id={`${id}-list`}
-            className="dv-menu"
-            data-any={none === undefined || undefined}
-            role="listbox"
-            aria-label={label}
-            // Focus stays on the trigger, which names the active option, so a press here must not take it.
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            {all.map((o, i) => (
-              <li
-                key={o.value}
-                id={`${id}-${i}`}
-                role="option"
-                aria-selected={i === chosen}
-                data-active={i === active || undefined}
-                onPointerMove={() => i !== active && setActive(i)}
-                onClick={() => choose(i)}
-              >
-                {o.label}
-                {i === chosen && (
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
-              </li>
-            ))}
-          </ul>,
-          document.body,
-        )}
-    </>
   );
 }

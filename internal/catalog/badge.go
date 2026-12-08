@@ -30,7 +30,7 @@ func downloadingBadge(percent int) *Badge {
 }
 
 var badgeLabels = map[string]string{
-	"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Missing", "stalled": "Stalled",
+	"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Not monitored", "stalled": "Stalled",
 }
 
 func simpleBadge(state string) *Badge { return &Badge{State: state, Label: badgeLabels[state]} }

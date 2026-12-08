@@ -134,7 +134,7 @@ func TestMissingStillMeansNotMonitored(t *testing.T) {
 	r := newSchedRig(t, false)
 	r.addMovie()
 	v := r.mustCall("PATCH", "/api/titles/movie-438631", `{"monitored":false}`, 200)
-	wantBadge(t, "unmonitored", v, "missing", "Missing")
+	wantBadge(t, "unmonitored", v, "missing", "Not monitored")
 	if v["nextSearchAt"] != nil {
 		t.Errorf("an unmonitored title is not searched: %v", v["nextSearchAt"])
 	}
@@ -181,7 +181,7 @@ func TestSearchNowThatTheSourceFailsStopsSayingSearching(t *testing.T) {
 	r.advance(time.Minute)
 	r.step()
 	r.wantSearches(2, "the request is not lost")
-	wantBadge(t, "once it ran", r.mustCall("GET", "/api/titles/movie-438631", "", 200), "missing", "Missing")
+	wantBadge(t, "once it ran", r.mustCall("GET", "/api/titles/movie-438631", "", 200), "missing", "Not monitored")
 }
 
 func TestAnUnmonitoredSeriesWhoseSearchNowWaitsOnTheSourceSaysWanted(t *testing.T) {

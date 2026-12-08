@@ -6,9 +6,11 @@ import { useLive } from "./useLive";
 
 const BURST_MS = 500;
 
-// How many downloads are moving. A failed read keeps the last answer.
+// count is how many downloads are under way, for the header; titles are the ones whose bytes are arriving
+// right now, null until the first answer. A failed read keeps the last answer.
 export function useDownloading(api: Api, active: boolean) {
   const [count, setCount] = useState(0);
+  const [titles, setTitles] = useState<ReadonlySet<string> | null>(null);
   const [stale, setStale] = useState(0);
   const states = useRef(new Map<string, DownloadState>());
   const timer = useRef<number>(undefined);
@@ -21,6 +23,13 @@ export function useDownloading(api: Api, active: boolean) {
         if (ctl.signal.aborted) return;
         states.current = new Map(downloads.map((d) => [d.id, d.state]));
         setCount(downloads.filter(moving).length);
+        setTitles(
+          new Set(
+            downloads
+              .filter((d) => d.state === "downloading" && !d.stalled)
+              .map((d) => d.titleId),
+          ),
+        );
       },
       () => {},
     );
@@ -49,5 +58,5 @@ export function useDownloading(api: Api, active: boolean) {
     [active],
   );
 
-  return count;
+  return { count, titles };
 }
