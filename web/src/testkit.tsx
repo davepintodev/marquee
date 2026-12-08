@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { expect, vi } from "vitest";
 import { App } from "./App";
 import { createApi } from "./api/client";
@@ -91,6 +97,28 @@ export function titleApi(
       return about ? json(about) : json({ error: "nope" }, 404);
     return json({ error: "nope" }, 404);
   };
+}
+
+export async function showDetails() {
+  const toggle = await screen.findByRole("button", {
+    name: /^(Show|Hide) details$/,
+  });
+  if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+}
+
+export async function chooseRelease() {
+  await showDetails();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /^Choose (a release yourself|another release)$/,
+    }),
+  );
+}
+
+export function askToRemove() {
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
+  return screen.getByRole("alertdialog");
 }
 
 type Spoken = "status" | "alert";

@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Explore, Title, TitleSummary } from "./api/types";
 import { aboutOf } from "./fixtures";
-import { json, setupApp, findSaid } from "./testkit";
+import { json, setupApp, findSaid, askToRemove } from "./testkit";
 
 const summary = (
   tmdbId: number,
@@ -133,6 +133,16 @@ test("Not interested sends the mark, goes back to Explore with the title gone fr
   ).toBeNull();
 });
 
+test("Not interested chosen from the open More menu still goes back to Explore", async () => {
+  setupApp(serve(), "#/explore");
+  await openSeveranceFromExplore();
+
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Not interested" }));
+
+  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+});
+
 test("Undo in the toast sends the removal and the title is back on every shelf", async () => {
   const { writes } = setupApp(serve(), "#/explore");
   await openSeveranceFromExplore();
@@ -191,7 +201,7 @@ test("a title marked earlier says so on its page when opened by its address, and
 test("a title in the library has no Not interested action", async () => {
   setupApp(serve(), "#/title/series-9");
   await screen.findByRole("heading", { name: "House", level: 1 });
-  await screen.findByRole("button", { name: "Search now" });
+  await screen.findByRole("button", { name: "Recheck files" });
   expect(screen.queryByRole("button", { name: "Not interested" })).toBeNull();
 });
 
@@ -253,13 +263,12 @@ test("a marked title that is added and then removed is on the shelves again", as
   await waitFor(() => expect(window.location.hash).toBe("#/explore"));
 
   window.location.hash = "#/title/series-2";
-  fireEvent.click(await screen.findByRole("button", { name: "Add & monitor" }));
-  const group = await screen.findByRole("group", {
-    name: "Remove from marquee",
-  });
-  fireEvent.click(within(group).getByRole("button", { name: "Remove…" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await screen.findByRole("button", { name: "More actions" });
   fireEvent.click(
-    within(group).getByRole("button", { name: "Yes, remove “Severance”" }),
+    within(askToRemove()).getByRole("button", {
+      name: "Yes, remove “Severance”",
+    }),
   );
   await waitFor(() => expect(window.location.hash).not.toContain("title"));
   window.location.hash = "#/explore";

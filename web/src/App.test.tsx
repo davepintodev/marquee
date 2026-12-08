@@ -14,7 +14,7 @@ import { createApi } from "./api/client";
 import type { Badge, Explore, TitleSummary, Wall } from "./api/types";
 import stylesCss from "./styles.css?raw";
 import exploreCss from "./explore.css?raw";
-import { findSaid, getSaid, querySaid } from "./testkit";
+import { findSaid, getSaid, querySaid, askToRemove } from "./testkit";
 
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 const BASE = "http://marquee.test";
@@ -590,9 +590,7 @@ test("clicking a wall tile opens the title's page with poster, year, kind and su
       .querySelector(".ts-poster img")!
       .getAttribute("src"),
   ).toBe(`${BASE}/api/images/poster/movie-1`);
-  expect(
-    await page().findByRole("button", { name: "Add & monitor" }),
-  ).toBeTruthy();
+  expect(await page().findByRole("button", { name: "Add" })).toBeTruthy();
   expect(page().getByRole("button", { name: "Search releases" })).toBeTruthy();
   expect(writes).toEqual([]);
 });
@@ -608,12 +606,9 @@ test("a library title removed in this session leaves the library grid and the st
   fireEvent.click(
     await grid().findByRole("button", { name: /^House \(2004\)/ }),
   );
-  const group = await screen.findByRole("group", {
-    name: "Remove from marquee",
-  });
-  fireEvent.click(within(group).getByRole("button", { name: "Remove…" }));
+  await screen.findByRole("button", { name: "More actions" });
   fireEvent.click(
-    within(group).getByRole("button", { name: "Yes, remove “House”" }),
+    within(askToRemove()).getByRole("button", { name: "Yes, remove “House”" }),
   );
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 
@@ -639,24 +634,25 @@ test("clicking a search result opens the title's page and adds nothing", async (
   expect(writes).toEqual([]);
 });
 
-test("Add & monitor adds the title, confirms with a toast and the page becomes the library title's", async () => {
+test("Add adds the title, confirms with a toast and the page becomes the library title's", async () => {
   const { writes } = setup(pageApi(addAnswering(() => json(duneAdded, 201))));
   await openTile(/^Dune \(2021\)/);
 
-  fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(await page().findByRole("button", { name: "Add" }));
 
   expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
   expect(writes).toEqual([
     { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
   ]);
-  expect(page().getByRole("button", { name: "Search now" })).toBeTruthy();
-  expect(page().queryByRole("button", { name: "Add & monitor" })).toBeNull();
+  expect(page().getByRole("button", { name: "Searching…" })).toBeTruthy();
+  expect(page().queryByRole("button", { name: "Add" })).toBeNull();
+  expect(page().getByRole("button", { name: "Remove…" })).toBeTruthy();
   expect(
-    page().getByRole("group", { name: "Remove from marquee" }),
-  ).toBeTruthy();
+    screen.queryByRole("group", { name: "Remove from marquee" }),
+  ).toBeNull();
 });
 
-test("pressing Add & monitor twice quickly sends one request", async () => {
+test("pressing Add twice quickly sends one request", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));
   const { writes } = setup(
@@ -668,13 +664,13 @@ test("pressing Add & monitor twice quickly sends one request", async () => {
     ),
   );
   await openTile(/^Dune \(2021\)/);
-  const add = await page().findByRole("button", { name: "Add & monitor" });
+  const add = await page().findByRole("button", { name: "Add" });
 
   fireEvent.click(add);
   fireEvent.click(add);
   release();
 
-  await page().findByRole("button", { name: "Search now" });
+  await page().findByRole("button", { name: "Searching…" });
   expect(writes).toHaveLength(1);
 });
 
@@ -693,7 +689,7 @@ test("a title already in the library opens with Search now, which searches it", 
 
   await openTile(/^House \(2004\)/);
   await screen.findByRole("heading", { name: "House", level: 1 });
-  expect(page().queryByRole("button", { name: "Add & monitor" })).toBeNull();
+  expect(page().queryByRole("button", { name: "Add" })).toBeNull();
   fireEvent.click(page().getByRole("button", { name: "Search now" }));
 
   expect((await findSaid("status")).textContent).toMatch(/searching.*house/i);
@@ -702,20 +698,20 @@ test("a title already in the library opens with Search now, which searches it", 
   ]);
 });
 
-test("Search now on a Missing library title moves its tile badge to Searching once the page is left", async () => {
-  const missing = {
+test("Search now on a Wanted library title moves its tile badge to Searching once the page is left", async () => {
+  const wanted = {
     ...house,
-    badge: { state: "missing" as const, label: "Missing" },
+    badge: { state: "wanted" as const, label: "Wanted" },
   };
   const searching = {
-    ...missing,
+    ...wanted,
     badge: { state: "searching" as const, label: "Searching" },
     seasons: [],
     historySummary: "Nothing tried yet.",
   };
   setup((url, init) => {
     if (url.pathname === "/api/wall")
-      return json({ items: [{ source: "library", title: missing }] });
+      return json({ items: [{ source: "library", title: wanted }] });
     if (
       init.method === "POST" &&
       url.pathname === "/api/titles/series-2/search"
@@ -723,13 +719,13 @@ test("Search now on a Missing library title moves its tile badge to Searching on
       return json(searching);
     if (url.pathname === "/api/titles/series-2")
       return json({
-        ...missing,
+        ...wanted,
         seasons: [],
         historySummary: "Nothing tried yet.",
       });
     return notFound();
   });
-  await openTile(/^House \(2004\), Not monitored/);
+  await openTile(/^House \(2004\), Wanted/);
   await screen.findByRole("heading", { name: "House", level: 1 });
 
   fireEvent.click(page().getByRole("button", { name: "Search now" }));
@@ -758,15 +754,15 @@ test("a failed add shows the API's message on the page and can be tried again", 
   );
   await openTile(/^Dune \(2021\)/);
 
-  fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(await page().findByRole("button", { name: "Add" }));
 
   expect(
     (await findSaid("alert", screen.getByRole("main"))).textContent,
   ).toContain("TMDB did not answer");
   expect(querySaid("status")).toBeNull();
   up = true;
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
-  await page().findByRole("button", { name: "Search now" });
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
+  await page().findByRole("button", { name: "Searching…" });
   expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
 });
 
@@ -784,8 +780,8 @@ test("an added title reads as in the library on its tile and when its page is re
     }),
   );
   await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
-  await page().findByRole("button", { name: "Search now" });
+  fireEvent.click(await page().findByRole("button", { name: "Add" }));
+  await page().findByRole("button", { name: "Searching…" });
 
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
@@ -795,7 +791,7 @@ test("an added title reads as in the library on its tile and when its page is re
   })[0];
   fireEvent.click(tile);
   expect(
-    await page().findByRole("button", { name: "Search now" }),
+    await page().findByRole("button", { name: "Searching…" }),
   ).toBeTruthy();
 });
 
@@ -836,9 +832,7 @@ test("the toast goes away by itself", async () => {
   try {
     setup(pageApi(addAnswering(() => json(duneAdded, 201))));
     await openTile(/^Dune \(2021\)/);
-    fireEvent.click(
-      await page().findByRole("button", { name: "Add & monitor" }),
-    );
+    fireEvent.click(await page().findByRole("button", { name: "Add" }));
     await findSaid("status");
 
     await vi.advanceTimersByTimeAsync(6000);
@@ -852,7 +846,7 @@ test("the toast goes away by itself", async () => {
 test("Esc on a focused toast dismisses the toast and leaves the page open", async () => {
   setup(pageApi(addAnswering(() => json(duneAdded, 201))));
   await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(await page().findByRole("button", { name: "Add" }));
   await findSaid("status");
 
   fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), {
@@ -867,7 +861,7 @@ test("Esc on a focused toast dismisses the toast and leaves the page open", asyn
 test("the toast's X dismisses it", async () => {
   setup(pageApi(addAnswering(() => json(duneAdded, 201))));
   await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(await page().findByRole("button", { name: "Add" }));
   await findSaid("status");
 
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));

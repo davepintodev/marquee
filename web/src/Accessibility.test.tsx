@@ -14,7 +14,14 @@ import { aboutOf, dune, queued, rels } from "./fixtures";
 import { Notice } from "./Notice";
 import releaseCss from "./release.css?raw";
 import { ErrorState } from "./State";
-import { findSaid, json, setupApp, titleApi, type Handler } from "./testkit";
+import {
+  findSaid,
+  json,
+  setupApp,
+  titleApi,
+  type Handler,
+  chooseRelease,
+} from "./testkit";
 import { Toaster } from "./Toast";
 import { Unlock } from "./Unlock";
 
@@ -118,11 +125,7 @@ const releaseApi = titleApi(
 
 async function openReleases() {
   setupApp(releaseApi, "#/title/movie-1");
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   return screen.findByRole("table", { name: "Releases for Dune" });
 }
 

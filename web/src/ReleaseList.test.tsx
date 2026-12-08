@@ -9,7 +9,15 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Releases, Title } from "./api/types";
 import { aboutOf, dune, house, queued, release, rels } from "./fixtures";
-import { json, setupApp, titleApi, findSaid, querySaid } from "./testkit";
+import {
+  json,
+  setupApp,
+  titleApi,
+  findSaid,
+  querySaid,
+  chooseRelease,
+  showDetails,
+} from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -45,11 +53,7 @@ async function openMovie(
     `#/title/${movie.id}`,
   );
   await screen.findByRole("heading", { name: movie.title, level: 1 });
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   return world;
 }
 
@@ -70,11 +74,7 @@ test("a movie waits for a click before asking AIOStreams, and the click asks onc
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   await table();
 
   expect(
@@ -750,9 +750,6 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
 const onDisk = (file: Title["file"]) =>
   dune({ badge: { state: "downloaded", label: "Downloaded" }, file });
 
-const showDetails = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-
 const fileFacts = () =>
   Object.fromEntries(
     within(screen.getByRole("group", { name: "File on disk" }))
@@ -792,21 +789,19 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
   expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   const list = await table();
   expect(
     within(list).getAllByRole("button", { name: /^Replace file / }).length,
   ).toBeGreaterThan(0);
   expect(screen.getByRole("group", { name: "File on disk" })).toBeTruthy();
-  expect(
-    screen.queryByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  ).toBeNull();
+
+  (document.activeElement as HTMLElement).blur();
+  await chooseRelease();
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Releases" }),
+  );
+  expect(calls.filter((u) => u.pathname.endsWith("/releases"))).toHaveLength(1);
 });
 
 test("an adopted file shows only its name and size", async () => {
@@ -840,6 +835,7 @@ test("subfit's status for the movie's file shows beside the file", async () => {
 test("a movie with no file offers to choose a release and has no file panel", async () => {
   setupApp(titleApi(dune(), serve(rels), aboutOf()), "#/title/movie-1");
   await screen.findByRole("heading", { name: "Dune", level: 1 });
+  await showDetails();
 
   expect(
     screen.getByRole("button", {

@@ -115,11 +115,6 @@ export const IconForward = () => (
     <path d="M9 5l7 7-7 7" />
   </svg>
 );
-export const IconPlay = () => (
-  <svg {...base} fill="currentColor" strokeWidth={1.6}>
-    <path d="M8 5.5v13l11-6.5z" />
-  </svg>
-);
 export const IconRescan = () => (
   <svg {...base}>
     <path d="M19.5 12a7.5 7.5 0 0 1-13.1 5M4.5 12a7.5 7.5 0 0 1 13.1-5" />
@@ -142,6 +137,29 @@ export const IconMore = () => (
 export const IconList = () => (
   <svg {...base}>
     <path d="M9 7h10M9 12h10M9 17h10M5 7h.01M5 12h.01M5 17h.01" />
+  </svg>
+);
+export const IconClapper = () => (
+  <svg {...base}>
+    <path d="M4 11h16v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+    <path d="M4 11 3.4 8.1a1 1 0 0 1 .8-1.2l13.7-2.8a1 1 0 0 1 1.2.8l.5 2.3z" />
+    <path d="m8.2 6.1 3 3.8M13.4 5 16.4 8.8" />
+  </svg>
+);
+export const IconFileX = () => (
+  <svg {...base}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5M10 12.5l4 4M14 12.5l-4 4" />
+  </svg>
+);
+export const IconPause = () => (
+  <svg {...base}>
+    <path d="M9 6v12M15 6v12" />
+  </svg>
+);
+export const IconSwap = () => (
+  <svg {...base}>
+    <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
   </svg>
 );
 export const IconClose = () => (

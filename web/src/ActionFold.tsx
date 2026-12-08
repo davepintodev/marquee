@@ -1,17 +1,35 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { IconMore } from "./icons";
+import { Tip } from "./Tip";
 import { useEscape } from "./useEscape";
+import { useHoldBack } from "./useHoldBack";
 
-export function ActionFold({ children }: { children: ReactNode }) {
+export function ActionFold({
+  children,
+  toggleRef,
+}: {
+  children: ReactNode | ((close: () => void) => ReactNode);
+  toggleRef?: RefObject<HTMLButtonElement | null>;
+}) {
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const toggle = toggleRef ?? own;
   const [open, setOpen] = useState(false);
 
-  useEscape(open, () => {
+  const shut = () => {
     setOpen(false);
     toggle.current?.focus();
-  });
+  };
+  useEscape(open, shut);
+  useHoldBack(open, shut);
 
   useEffect(() => {
     if (!open) return;
@@ -37,19 +55,30 @@ export function ActionFold({ children }: { children: ReactNode }) {
           setOpen(false);
       }}
     >
-      <button
-        ref={toggle}
-        type="button"
-        className="ts-act ts-quiet ts-fold-toggle"
-        aria-label="More actions"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
+      <Tip text="More">
+        <button
+          ref={toggle}
+          type="button"
+          className="ts-act ts-quiet ts-fold-toggle"
+          aria-label="More actions"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <IconMore />
+        </button>
+      </Tip>
+      <div
+        id={panelId}
+        className="ts-fold-panel"
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest(".ts-act"))
+            shut();
+        }}
       >
-        <IconMore />
-      </button>
-      <div id={panelId} className="ts-fold-panel">
-        {children}
+        {typeof children === "function"
+          ? children(() => setOpen(false))
+          : children}
       </div>
     </div>
   );

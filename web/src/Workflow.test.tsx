@@ -84,10 +84,9 @@ test("a title in the library keeps its file behind Details and offers another re
   expect(
     within(flow()).getByText("In the library", { selector: ".wkf-head" }),
   ).toBeTruthy();
-  const choose = within(flow()).getByRole("button", {
-    name: "Choose another release",
-  });
-  expect(choose.querySelector("svg")).toBeTruthy();
+  expect(
+    within(flow()).queryByRole("button", { name: "Choose another release" }),
+  ).toBeNull();
 
   const more = within(flow()).getByRole("button", { name: "Show details" });
   expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -99,10 +98,13 @@ test("a title in the library keeps its file behind Details and offers another re
   expect(more.getAttribute("aria-expanded")).toBe("true");
   expect(more.getAttribute("aria-label")).toBe("Hide details");
   const disk = within(flow()).getByRole("group", { name: "File on disk" });
-  expect(document.getElementById(more.getAttribute("aria-controls")!)).toBe(
-    disk.parentElement,
-  );
+  const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
+  expect(panel).toBe(disk.parentElement);
   expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
+  const choose = within(panel).getByRole("button", {
+    name: "Choose another release",
+  });
+  expect(choose.querySelector("svg")).toBeTruthy();
 });
 
 test("a series shows the active episode's line under its code and name, with no count line", async () => {

@@ -4,7 +4,7 @@ import type { Neighbours } from "./sequence";
 
 // Where arrow keys and swipes belong to the control itself: a field's cursor, a season tab strip, the release list.
 const OWN_ARROWS =
-  "input, textarea, select, [contenteditable], [role=tablist], [role=listbox], [role=menu], .rl, .ts-cast";
+  "input, textarea, select, [contenteditable], [role=tablist], [role=listbox], [role=menu], [role=alertdialog], .ts-fold[data-open], .rl, .ts-cast";
 
 const SWIPE_PX = 60;
 

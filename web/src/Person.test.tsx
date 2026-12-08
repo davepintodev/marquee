@@ -187,6 +187,45 @@ test("a poster in the filmography opens its title, steps through the filmography
   );
 });
 
+test("arrow keys inside the Remove question do not step to the next title", async () => {
+  await openHugh();
+  fireEvent.click(
+    within(
+      screen.getByRole("heading", { name: "Known for" }).closest("section")!,
+    ).getByRole("button", { name: "Alien (2020), Downloaded" }),
+  );
+  await heading("Alien");
+  const here = window.location.hash;
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
+  const keep = await screen.findByRole("button", { name: "Keep it" });
+
+  fireEvent.keyDown(keep, { key: "ArrowRight" });
+
+  expect(window.location.hash).toBe(here);
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+test("arrow keys inside the More menu do not step to the next title", async () => {
+  await openHugh();
+  fireEvent.click(
+    within(
+      screen.getByRole("heading", { name: "Known for" }).closest("section")!,
+    ).getByRole("button", { name: "Alien (2020), Downloaded" }),
+  );
+  await heading("Alien");
+  const here = window.location.hash;
+  const more = screen.getByRole("button", { name: "More actions" });
+  fireEvent.click(more);
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Remove…" }), {
+    key: "ArrowRight",
+  });
+
+  expect(window.location.hash).toBe(here);
+  expect(more.getAttribute("aria-expanded")).toBe("true");
+});
+
 test("when TMDB fails the person view shows the usual error, and Try again asks again", async () => {
   // Another person than the other tests', whose last answer the screen keeps.
   let fail = true;

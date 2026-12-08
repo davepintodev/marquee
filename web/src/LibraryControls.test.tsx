@@ -9,7 +9,16 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Health, LibraryRescan, Title } from "./api/types";
 import { aboutOf, dune, house, queued, rels } from "./fixtures";
-import { json, setupApp, titleApi, type Handler, findSaid } from "./testkit";
+import {
+  json,
+  setupApp,
+  titleApi,
+  type Handler,
+  findSaid,
+  chooseRelease,
+  showDetails,
+  askToRemove,
+} from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -204,14 +213,7 @@ test("a title removed with its files kept comes back on the wall when the rescan
   );
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   fireEvent.click(
-    within(
-      screen.getByRole("group", { name: "Remove from marquee" }),
-    ).getByRole("button", { name: "Remove…" }),
-  );
-  fireEvent.click(
-    within(
-      screen.getByRole("group", { name: "Remove from marquee" }),
-    ).getByRole("button", { name: "Yes, remove “Dune”" }),
+    within(askToRemove()).getByRole("button", { name: "Yes, remove “Dune”" }),
   );
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 
@@ -250,7 +252,7 @@ test("a failed library rescan says why in an error toast and the button comes ba
   ).not.toBe("true");
 });
 
-test("Rescan on a title runs its own rescan, refreshes the screen and names what changed", async () => {
+test("Recheck files on a title runs its own rescan, refreshes the screen and names what changed", async () => {
   const after = sharing();
   const { writes } = await open(house(), (url, init) =>
     url.pathname === "/api/titles/series-2/rescan" && init.method === "POST"
@@ -258,7 +260,7 @@ test("Rescan on a title runs its own rescan, refreshes the screen and names what
       : undefined,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Recheck files" }));
 
   expect((await findSaid("status")).textContent).toBe(
     "Rescanned “House”: 1 file found on disk.",
@@ -283,7 +285,7 @@ test("a movie rescan that finds its file gone says so", async () => {
       : undefined,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
 
   expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”: its file is gone from disk.",
@@ -296,7 +298,7 @@ test("a rescan that changes nothing says nothing changed, for a movie with its f
       ? json(downloadedMovie())
       : undefined,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
   expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”. Nothing changed.",
   );
@@ -307,7 +309,7 @@ test("a rescan that changes nothing says nothing changed, for a movie with its f
       ? json(dune())
       : undefined,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
   expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”. Nothing changed.",
   );
@@ -319,27 +321,27 @@ test("a failed title rescan is said in words", async () => {
       ? json({ error: "the library folder cannot be read" }, 503)
       : undefined,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Recheck files" }));
   expect((await findSaid("alert")).textContent).toContain(
     "the library folder cannot be read",
   );
 });
 
-test("a title that is not in the library has no Rescan", async () => {
+test("a title that is not in the library has no Recheck", async () => {
   await open(house({ inLibrary: false, monitored: undefined, seasons: [] }));
-  expect(screen.queryByRole("button", { name: "Rescan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Recheck/ })).toBeNull();
 });
 
 const del = (url: URL, init: Request) =>
   init.method === "DELETE" && url.pathname === "/api/titles/series-2"
     ? new Response(null, { status: 204 })
     : undefined;
-const group = () => screen.getByRole("group", { name: "Remove from marquee" });
+const group = () => screen.getByRole("alertdialog");
 
 test("the remove question offers 'Also delete files from disk', unchecked, and the warning follows it", async () => {
   const { writes } = await open(house(), del);
-  expect(within(group()).queryByRole("checkbox")).toBeNull();
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  askToRemove();
 
   const box = within(group()).getByRole("checkbox", {
     name: "Also delete files from disk",
@@ -371,14 +373,14 @@ test("the remove question offers 'Also delete files from disk', unchecked, and t
 
 test("Keep it forgets a ticked box, so the next question starts unchecked", async () => {
   await open(house(), del);
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  askToRemove();
   fireEvent.click(
     within(group()).getByRole("checkbox", {
       name: "Also delete files from disk",
     }),
   );
   fireEvent.click(within(group()).getByRole("button", { name: "Keep it" }));
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  askToRemove();
 
   expect(
     (
@@ -391,7 +393,7 @@ test("Keep it forgets a ticked box, so the next question starts unchecked", asyn
 
 test("removing with the box ticked sends deleteFiles=true and the toast says the files went", async () => {
   const { writes, calls } = await open(house(), del);
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  askToRemove();
   fireEvent.click(
     within(group()).getByRole("checkbox", {
       name: "Also delete files from disk",
@@ -423,7 +425,7 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
 
 test("removing with the box unticked never mentions deleteFiles", async () => {
   const { calls } = await open(house(), del);
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  askToRemove();
   fireEvent.click(
     within(group()).getByRole("button", { name: "Yes, remove “House”" }),
   );
@@ -443,7 +445,7 @@ test("a refused file deletion (dry-run) keeps the title and says why", async () 
         )
       : undefined,
   );
-  fireEvent.click(within(group()).getByRole("button", { name: "Remove…" }));
+  askToRemove();
   fireEvent.click(
     within(group()).getByRole("checkbox", {
       name: "Also delete files from disk",
@@ -469,9 +471,11 @@ const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
 
 test("a downloaded movie has Wrong file; a missing one does not", async () => {
   await open(dune());
+  await showDetails();
   expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
   cleanup();
   await open(downloadedMovie());
+  await showDetails();
   expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
 });
 
@@ -480,6 +484,7 @@ test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves ever
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
+  await showDetails();
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
 
   const ask = screen.getByRole("group", { name: "Wrong file" });
@@ -508,6 +513,7 @@ test("'Search automatically' on a wrong movie file deletes it and searches for a
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
+  await showDetails();
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   const ask = screen.getByRole("group", { name: "Wrong file" });
   fireEvent.click(
@@ -533,6 +539,7 @@ test("'Pick another release' on a wrong movie file deletes it without a search a
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
+  await showDetails();
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
@@ -567,6 +574,7 @@ test("a refused Wrong file (dry-run) says why and keeps the question open to try
         )
       : undefined,
   );
+  await showDetails();
   fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
@@ -685,11 +693,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
       ? json(queued(), 202)
       : releasesAnswer(url, init),
   );
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   await screen.findByRole("table", { name: "Releases for Dune" });
 
   expect(screen.queryByRole("button", { name: /^Pick / })).toBeNull();
@@ -715,11 +719,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
 
 test("a dropped release that can be overridden says Replace anyway when the movie has a file", async () => {
   await open(downloadedMovie(), releasesAnswer);
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   await screen.findByRole("table", { name: "Releases for Dune" });
   fireEvent.click(
     screen.getByRole("button", { name: "Show 3 dropped releases" }),
@@ -759,11 +759,7 @@ test("a missing movie still says Pick and does not ask to replace", async () => 
   const { writes } = await open(dune(), (url, init) =>
     init.method === "POST" ? json(queued(), 202) : releasesAnswer(url, init),
   );
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   fireEvent.click(
     await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
   );
