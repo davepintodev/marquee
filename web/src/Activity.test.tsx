@@ -838,10 +838,11 @@ test("a live refetch that does not reach the older pages starts over instead of 
 });
 
 function counted() {
-  const asked = { downloads: 0 };
+  const asked = { downloads: 0, history: 0 };
   const world: World = { downloads: [], history: [], titles: [] };
   const handler = serve(world, (url) => {
     if (url.pathname === "/api/downloads") asked.downloads++;
+    if (url.pathname === "/api/history") asked.history++;
     return undefined;
   });
   return { asked, handler };
@@ -872,7 +873,8 @@ test("leaving Activity cancels a refetch still waiting for its burst to end", as
   setupApp(handler, "#/activity");
   await screen.findByText(/Nothing is happening yet/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
-  const before = asked.downloads;
+  // The header reads the queue again on the way back, so Activity's own refetch is told apart by its history.
+  const before = asked.history;
 
   FakeEventSource.open()[0].emit("title", {
     titleId: "movie-2",
@@ -881,7 +883,7 @@ test("leaving Activity cancels a refetch still waiting for its burst to end", as
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await later(500);
 
-  expect(asked.downloads).toBe(before);
+  expect(asked.history).toBe(before);
 });
 
 test("a caching download says Caching with its percent and a bar of its own, not Downloading", async () => {

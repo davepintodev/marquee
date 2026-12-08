@@ -9,6 +9,7 @@ import type {
 } from "./api/types";
 import {
   groupsOf,
+  moving,
   pausable,
   runningOf,
   settling,
@@ -475,9 +476,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     );
   }
   const summary = summaryOf({
-    downloading: downloads.filter(
-      (d) => d.state !== "queued" && d.state !== "paused",
-    ).length,
+    downloading: downloads.filter(moving).length,
     paused: downloads.filter((d) => d.state === "paused").length,
     allPaused: paused,
     waiting: groups.reduce((n, g) => n + g.waiting, 0),

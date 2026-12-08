@@ -113,11 +113,9 @@ test("Explore is the second chip of the library strip, with no count, and the he
       .map((b) => b.textContent),
   ).toEqual(["Library1", "Explore", "Downloading0", "Missing0"]);
   const nav = within(screen.getByRole("navigation", { name: "Pages" }));
-  expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual([
-    "Activity",
-    "Health",
-    "Settings",
-  ]);
+  expect(
+    nav.getAllByRole("link").map((a) => a.getAttribute("aria-label")),
+  ).toEqual(["Activity", "Health", "Settings"]);
 });
 
 test("the Explore chip opens the shelves, hides the All, Movies, Series choice, and Library brings both back", async () => {

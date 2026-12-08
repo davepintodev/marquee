@@ -695,12 +695,13 @@ test("posters whose colour cannot be read leave the words in their default colou
   ).toBe("");
 });
 
-const logo = () => screen.getByRole("link", { name: "marquee", hidden: true });
+const logo = () =>
+  screen.getByRole("link", { name: "marquee, home", hidden: true });
 
 test("the logo link shows the outlined wordmark and keeps its name", async () => {
   await wallUp();
 
-  const link = screen.getByRole("link", { name: "marquee" });
+  const link = screen.getByRole("link", { name: "marquee, home" });
   expect(link.querySelector("svg path")).not.toBeNull();
 });
 
@@ -709,7 +710,7 @@ test("the logo is a link by its name on the grid, so Enter on it works", async (
   fireEvent.click(words());
 
   expect(
-    screen.getByRole("link", { name: "marquee" }).getAttribute("href"),
+    screen.getByRole("link", { name: "marquee, home" }).getAttribute("href"),
   ).toBe("#/");
 });
 
@@ -739,7 +740,7 @@ test("a modified click on the logo is left to the browser", async () => {
   await wallUp();
   fireEvent.click(words());
 
-  fireEvent.click(screen.getByRole("link", { name: "marquee" }), {
+  fireEvent.click(screen.getByRole("link", { name: "marquee, home" }), {
     ctrlKey: true,
   });
 

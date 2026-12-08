@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import wordmarkFile from "../public/wordmark.svg?raw";
-import { Wordmark } from "./Wordmark";
+import { QMark, Wordmark } from "./Wordmark";
 
 afterEach(cleanup);
 
@@ -36,8 +36,25 @@ test("the inline wordmark is the same drawing as the standalone SVG", () => {
   );
 });
 
-test("the wordmark is named marquee", () => {
-  const { getByRole } = render(<Wordmark />);
+test("both marks are hidden from screen readers, so the home link alone names marquee", () => {
+  for (const mark of [<Wordmark key="w" />, <QMark key="q" />]) {
+    const { container } = render(mark);
+    expect(container.querySelector("svg")!.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    cleanup();
+  }
+});
 
-  expect(getByRole("img", { name: "marquee" })).toBeTruthy();
+test("the Q mark is cut from the wordmark, dot and all", () => {
+  const { container } = render(<QMark />);
+  const circle = container.querySelector("circle")!;
+
+  expect(outline(wordmarkFile)).toContain(
+    container.querySelector("path")!.getAttribute("d"),
+  );
+  expect(circle.getAttribute("class")).toBe("mark-dot");
+  for (const name of ["cx", "cy", "r"]) {
+    expect(circle.getAttribute(name)).toBe(attr(dot(wordmarkFile), name));
+  }
 });
