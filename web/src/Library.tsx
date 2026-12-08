@@ -10,7 +10,6 @@ import {
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
-import { Legend } from "./Legend";
 import { useViewport } from "./useViewport";
 import { EmptyState } from "./State";
 import { Say, Sk } from "./Skeleton";
@@ -78,7 +77,6 @@ interface Props {
   onSelect?: (title: TitleSummary, list: TitleSummary[], scope: string) => void;
   notice?: ReactNode;
   active?: boolean;
-  torbox?: boolean;
   // Explore is a place of its own with an address, so the strip shows it from outside and hands over the content.
   exploring?: boolean;
   explore?: ReactNode;
@@ -92,7 +90,6 @@ export function Library({
   onSelect,
   notice,
   active = true,
-  torbox = false,
   exploring = false,
   explore,
   onExplore,
@@ -210,7 +207,6 @@ export function Library({
               ))}
               <i className="chips-bar" aria-hidden="true" />
             </div>
-            <Legend torbox={torbox} />
           </div>
           {browsable && (
             <div className="kinds" role="group" aria-label="Movies and series">

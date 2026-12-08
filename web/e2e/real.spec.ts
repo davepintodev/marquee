@@ -23,7 +23,7 @@ test("a title added from its page downloads, imports and reads Downloaded in the
   await page.keyboard.press("Escape");
 
   const dune = page.getByRole("button", { name: /^Dune \(2021\)/ }).first();
-  await expect(dune).toHaveAccessibleName(/Downloading \d+%/, {
+  await expect(dune).toHaveAccessibleName(/Downloading · \d+%/, {
     timeout: 30_000,
   });
   await expect(dune).toHaveAccessibleName("Dune (2021), Downloaded", {
@@ -81,7 +81,9 @@ test("a title with no cached release is fetched by TorBox: Caching on the wall, 
   await page.keyboard.press("Escape");
 
   const heat = page.getByRole("button", { name: /^Heat \(1995\)/ }).first();
-  await expect(heat).toHaveAccessibleName(/Caching \d+%/, { timeout: 30_000 });
+  await expect(heat).toHaveAccessibleName(/Caching on TorBox · \d+%/, {
+    timeout: 30_000,
+  });
   await expect(heat).toHaveAccessibleName("Heat (1995), Downloaded", {
     timeout: 90_000,
   });

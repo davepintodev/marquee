@@ -126,6 +126,19 @@ export const IconCheck = () => (
   </svg>
 );
 
+export const IconAlert = () => (
+  <svg {...base} strokeWidth={4.8}>
+    <path d="M12 3.9v8" />
+    <circle cx="12" cy="19.9" r="2.4" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconCloud = () => (
+  <svg {...base}>
+    <path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 0 8.5Z" />
+  </svg>
+);
+
 interface IbProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "children" | "title"

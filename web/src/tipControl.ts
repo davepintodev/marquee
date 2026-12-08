@@ -1,9 +1,4 @@
-import type {
-  FocusEvent,
-  KeyboardEvent,
-  MouseEvent,
-  PointerEvent,
-} from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 
 const OPEN_MS = 400;
 const SKIP_MS = 300;
@@ -127,22 +122,28 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
       if (press.pointer === "touch") e.preventDefault();
     },
     // True when the click ended a long press and so must not reach the control.
-    click(e: MouseEvent, glyph: boolean) {
+    click(e: MouseEvent, glyph: boolean, hosted = false) {
       if (press.held) {
         press.held = false;
         e.preventDefault();
         e.stopPropagation();
         return true;
       }
+      // A mouse already sees a hosted glyph's tip on hover, so its click belongs to the host.
+      if (hosted && press.pointer === "mouse") return false;
       // A glyph can sit inside a bigger control, which a tap on the glyph must not press.
       if (glyph) e.stopPropagation();
       if (!glyph || (isOpen() && press.pointer !== "mouse")) close();
       else show(e.currentTarget);
       return false;
     },
-    focus(e: FocusEvent) {
-      if (e.target !== e.currentTarget || placedFocus) return;
-      if (focusVisible(e.target)) show(e.target);
+    focus(
+      e: { target: EventTarget | null; currentTarget: EventTarget | null },
+      at?: Element,
+    ) {
+      const el = e.target as Element;
+      if (el !== e.currentTarget || placedFocus) return;
+      if (focusVisible(el)) show(at ?? el);
     },
     // Before any Esc handling around the control, so the first Esc hides the tip and nothing else.
     keyDown(e: KeyboardEvent) {

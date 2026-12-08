@@ -136,7 +136,7 @@ const withSeverance: Wall = {
   items: [...wall.items, { source: "trending", title: severance }],
 };
 
-test("the library grid lists only the library's titles, each with its state as a bar and no pill", async () => {
+test("the library grid lists only the library's titles, each with its state as a glyph and no pill", async () => {
   setup((url) =>
     url.pathname === "/api/wall" ? json(wall) : json({ error: "nope" }, 404),
   );
@@ -148,10 +148,11 @@ test("the library grid lists only the library's titles, each with its state as a
     "House (2004), Season 4 · 3 missing",
     "Project Hail Mary (2026), Downloaded",
   ]);
-  expect(tiles[0].querySelector<HTMLElement>(".meter")?.dataset.state).toBe(
+  expect(tiles[0].querySelector<HTMLElement>(".cell-dot")?.dataset.state).toBe(
     "partial_season",
   );
-  expect(tiles[1].querySelector(".meter")).toBeNull();
+  expect(tiles[0].querySelector(".meter")).toBeNull();
+  expect(tiles[1].querySelector(".cell-dot")).toBeNull();
   expect(tiles[0].querySelector(".badge")).toBeNull();
   expect(within(tiles[0]).getByText("House")).toBeTruthy();
   expect(within(tiles[0]).getByText("2004 · Series")).toBeTruthy();
@@ -286,7 +287,7 @@ test("typing opens the results in a floating panel over the dimmed library, with
   expect(within(items[0]).queryByText(/downloaded|missing/i)).toBeNull();
   expect(within(items[1]).getByText("2004 · Series")).toBeTruthy();
   expect(within(items[1]).getByText("Season 4 · 3 missing")).toBeTruthy();
-  expect(items[1].querySelector<HTMLElement>(".meter")?.dataset.state).toBe(
+  expect(items[1].querySelector<HTMLElement>(".cell-dot")?.dataset.state).toBe(
     "partial_season",
   );
   expect(items[0].querySelector("img")!.getAttribute("src")).toBe(
@@ -835,7 +836,7 @@ test("Search now on a Missing library title moves its tile badge to Searching on
       });
     return notFound();
   });
-  await openTile(/^House \(2004\), Missing/);
+  await openTile(/^House \(2004\), Not monitored/);
   await screen.findByRole("heading", { name: "House", level: 1 });
 
   fireEvent.click(page().getByRole("button", { name: "Search now" }));
@@ -849,7 +850,7 @@ test("Search now on a Missing library title moves its tile badge to Searching on
     ).toBeGreaterThan(0),
   );
   expect(
-    screen.queryByRole("button", { name: /^House \(2004\), Missing/ }),
+    screen.queryByRole("button", { name: /^House \(2004\), Not monitored/ }),
   ).toBeNull();
 });
 

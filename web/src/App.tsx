@@ -153,8 +153,6 @@ export function App({
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
   const downloading = useDownloading(api, !onPage && !atFront);
-  // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
-  const [torbox, setTorbox] = useState(false);
   const enter = useCallback(
     (seed = "") => {
       setQuery(seed);
@@ -240,7 +238,6 @@ export function App({
       (h) => {
         if (ctl.signal.aborted) return;
         setAttention(h.checks.some((c) => c.status === "error"));
-        setTorbox(h.checks.some((c) => c.id === "torbox"));
       },
       () => !ctl.signal.aborted && setAttention(false),
     );
@@ -650,7 +647,6 @@ export function App({
                 items={wallTitles}
                 onSelect={openTitle}
                 active={!atFront && !onPage}
-                torbox={torbox}
                 exploring={base === "explore"}
                 onExplore={openExplore}
                 onLeaveExplore={leaveExplore}

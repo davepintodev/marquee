@@ -1,4 +1,5 @@
 import type { TitleSummary } from "./api/types";
+import { said } from "./cellState";
 
 type Dated = Pick<TitleSummary, "kind" | "year">;
 
@@ -14,5 +15,5 @@ export const metaOf = (t: Dated) =>
 
 export function tileName(t: Pick<TitleSummary, "title" | "year" | "badge">) {
   const named = t.year > 0 ? `${t.title} (${t.year})` : t.title;
-  return t.badge ? `${named}, ${t.badge.label}` : named;
+  return t.badge ? `${named}, ${said(t.badge)}` : named;
 }
