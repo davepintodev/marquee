@@ -119,7 +119,7 @@ export function Tip({
     onPointerCancel: also("onPointerCancel", tip.released),
     onContextMenu: also("onContextMenu", tip.contextMenu),
     onClickCapture: (e: MouseEvent) => {
-      if (!tip.click(e, glyph)) child.onClickCapture?.(e as never);
+      if (!tip.click(e, glyph, !!host)) child.onClickCapture?.(e as never);
     },
     onFocus: also("onFocus", tip.focus),
     onBlur: also("onBlur", tip.close),
@@ -136,7 +136,8 @@ export function Tip({
         ? cloneElement(children, {
             ...handlers,
             ...(host ? { ref: setOwn } : {}),
-            "aria-label": child["aria-label"] ?? (detail ? undefined : text),
+            "aria-label":
+              child["aria-label"] ?? (detail || host ? undefined : text),
             "aria-describedby": describedBy || undefined,
           })
         : children}

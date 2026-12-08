@@ -122,13 +122,15 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
       if (press.pointer === "touch") e.preventDefault();
     },
     // True when the click ended a long press and so must not reach the control.
-    click(e: MouseEvent, glyph: boolean) {
+    click(e: MouseEvent, glyph: boolean, hosted = false) {
       if (press.held) {
         press.held = false;
         e.preventDefault();
         e.stopPropagation();
         return true;
       }
+      // A mouse already sees a hosted glyph's tip on hover, so its click belongs to the host.
+      if (hosted && press.pointer === "mouse") return false;
       // A glyph can sit inside a bigger control, which a tap on the glyph must not press.
       if (glyph) e.stopPropagation();
       if (!glyph || (isOpen() && press.pointer !== "mouse")) close();

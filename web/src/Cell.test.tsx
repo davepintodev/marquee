@@ -181,6 +181,23 @@ test("a tap on the poster away from the glyph still opens the title", () => {
   expect(pills()).toEqual([]);
 });
 
+test("a mouse click on the glyph opens the title like the rest of the poster", () => {
+  const { disc, onSelect } = draw(BADGES.not_found);
+  fireEvent.pointerDown(disc!, mouse);
+  fireEvent.pointerUp(disc!, mouse);
+  fireEvent.click(disc!);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+});
+
+test("a short tap on the glyph shows its tip instead of opening the title", () => {
+  const { disc, onSelect } = draw(BADGES.not_found);
+  fireEvent.pointerDown(disc!, touch);
+  fireEvent.pointerUp(disc!, touch);
+  fireEvent.click(disc!);
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(pills()).toEqual(["Not found · will search again"]);
+});
+
 test("the tip words name the state with its detail", () => {
   expect(said(BADGES.not_found)).toBe("Not found · will search again");
   expect(said({ state: "downloading", label: "Downloading" })).toBe(
