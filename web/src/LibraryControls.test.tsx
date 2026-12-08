@@ -197,7 +197,9 @@ test("a title removed with its files kept comes back on the wall when the rescan
 
   fireEvent.click(
     (
-      await screen.findAllByRole("button", { name: /^Dune \(2021\), Missing/ })
+      await screen.findAllByRole("button", {
+        name: /^Dune \(2021\), Not monitored/,
+      })
     )[0],
   );
   await screen.findByRole("heading", { name: "Dune", level: 1 });
@@ -224,8 +226,11 @@ test("a title removed with its files kept comes back on the wall when the rescan
   window.location.hash = "#/grid";
 
   expect(
-    (await screen.findAllByRole("button", { name: /^Dune \(2021\), Missing/ }))
-      .length,
+    (
+      await screen.findAllByRole("button", {
+        name: /^Dune \(2021\), Not monitored/,
+      })
+    ).length,
   ).toBeGreaterThan(0);
 });
 

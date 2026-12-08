@@ -1,0 +1,82 @@
+@property --p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.state-dot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--dot-line, var(--line-strong));
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--bg);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.state-dot svg {
+  width: 12px;
+  height: 12px;
+}
+
+.state-dot[data-shape="dashed"] {
+  border-style: dashed;
+}
+
+.state-dot[data-shape="fill"] {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* Two opposite arcs, so no amount of a filling ring can look like it. */
+.state-dot[data-shape="arc"] {
+  border-color: currentColor transparent;
+  animation: state-dot-spin 1.1s linear infinite;
+}
+
+@keyframes state-dot-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.state-dot[data-shape="fill"]::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--p) * 1%), transparent 0);
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.5px)
+  );
+  transition: --p 0.6s linear;
+}
+
+/* The cloud is wider than a ring, so it takes a box of its own rather than spilling out of the ring's. */
+.state-dot[data-shape="cloud"] {
+  width: calc(var(--dot) + 4px);
+  height: calc(var(--dot) + 4px);
+  border: 0;
+}
+
+.state-dot[data-shape="cloud"] svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-dot[data-shape="arc"] {
+    animation: none;
+  }
+  .state-dot[data-shape="fill"]::before {
+    transition: none;
+  }
+}

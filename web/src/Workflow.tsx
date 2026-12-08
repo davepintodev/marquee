@@ -18,7 +18,8 @@ import {
   type StepKey,
   type StepStatus,
 } from "./flow";
-import { IconCheck, IconChevron, IconList } from "./icons";
+import { Dot, type Shape } from "./Dot";
+import { IconChevron, IconList } from "./icons";
 import { subtitleLabel, SubtitleNote } from "./Subtitles";
 import { Tip } from "./Tip";
 import { ago, bytesOf, inHours, tagWord } from "./words";
@@ -98,14 +99,18 @@ function focusOf(flow: Flow) {
   return i >= 0 ? i : flow.phase === "done" ? flow.steps.length - 1 : 0;
 }
 
-function Dot({ status }: { status: StepStatus }) {
-  return (
-    <span className="wkf-dot" aria-hidden="true">
-      {status === "done" && <IconCheck />}
-      {status === "failed" && <b>!</b>}
-    </span>
-  );
-}
+const SHAPE: Record<StepStatus, Shape> = {
+  done: "check",
+  now: "core",
+  live: "core",
+  todo: "ring",
+  failed: "alert",
+  skipped: "dashed",
+};
+
+const StepDot = ({ status }: { status: StepStatus }) => (
+  <Dot shape={SHAPE[status]} />
+);
 
 function nextTry(next: string | null | undefined, now: Date) {
   if (!next) return null;
@@ -431,7 +436,7 @@ function TipDot({
   return (
     <Tip text={`${step} · ${said}`} glyph>
       <button type="button" className="wkf-dot-btn" aria-label={name}>
-        <Dot status={status} />
+        <StepDot status={status} />
         <span className="wkf-label sr">{name}</span>
       </button>
     </Tip>
@@ -478,7 +483,7 @@ function Track({
               />
             ) : (
               <>
-                <Dot status={s.status} />
+                <StepDot status={s.status} />
                 <span className="wkf-label sr">{label}</span>
               </>
             )}

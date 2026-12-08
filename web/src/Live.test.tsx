@@ -72,7 +72,7 @@ test("a wall tile follows the live badge of its title without a reload", async (
       bytesTotal: 100,
     }),
   );
-  await tile(/^Dune \(2021\), Downloading 43%$/);
+  await tile(/^Dune \(2021\), Downloading · 43%$/);
 
   act(() =>
     live().emit("progress", {
@@ -84,7 +84,7 @@ test("a wall tile follows the live badge of its title without a reload", async (
       bytesTotal: 0,
     }),
   );
-  await tile(/^Dune \(2021\), Caching 42%$/);
+  await tile(/^Dune \(2021\), Caching on TorBox · 42%$/);
 
   act(() =>
     live().emit("title", {
@@ -117,7 +117,7 @@ test("after the stream reconnects the wall is fetched again, since events were l
       badge: { state: "stalled", label: "Stalled" },
     }),
   );
-  await tile(/^Dune \(2021\), Stalled$/);
+  await tile(/^Dune \(2021\), Stalled · no data for a while$/);
 });
 
 test("a title the wall does not show yet brings the wall back for it, once", async () => {

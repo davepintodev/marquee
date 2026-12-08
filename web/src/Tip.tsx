@@ -3,6 +3,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactElement,
+  type RefObject,
   type SyntheticEvent,
   useEffect,
   useId,
@@ -26,11 +27,21 @@ interface Props {
   detail?: boolean;
   // Nothing happens on a tap but the tip itself.
   glyph?: boolean;
+  // The control a glyph sits in: keyboard focus there shows the glyph's tip.
+  host?: RefObject<HTMLElement | null>;
   children: ReactElement<Record<string, unknown>>;
 }
 
-export function Tip({ text, lead, detail, glyph = false, children }: Props) {
+export function Tip({
+  text,
+  lead,
+  detail,
+  glyph = false,
+  host,
+  children,
+}: Props) {
   const id = useId();
+  const [own, setOwn] = useState<Element | null>(null);
   const [anchor, setAnchor] = useState<Element | null>(null);
   const [tip] = useState(() => tipControl(setAnchor));
   const shown = !!text && anchor !== null;
@@ -41,6 +52,18 @@ export function Tip({ text, lead, detail, glyph = false, children }: Props) {
   useEffect(() => {
     if (!text) tip.close();
   }, [text, tip]);
+
+  useEffect(() => {
+    const el = host?.current;
+    if (!el || !text) return;
+    const focus = (e: FocusEvent) => own && tip.focus(e, own);
+    el.addEventListener("focus", focus);
+    el.addEventListener("blur", tip.close);
+    return () => {
+      el.removeEventListener("focus", focus);
+      el.removeEventListener("blur", tip.close);
+    };
+  }, [host, own, text, tip]);
 
   useLayoutEffect(() => {
     const el = pill.current;
@@ -112,6 +135,7 @@ export function Tip({ text, lead, detail, glyph = false, children }: Props) {
       {text
         ? cloneElement(children, {
             ...handlers,
+            ...(host ? { ref: setOwn } : {}),
             "aria-label": child["aria-label"] ?? (detail ? undefined : text),
             "aria-describedby": describedBy || undefined,
           })

@@ -2,14 +2,10 @@ import type { TitleSummary } from "./api/types";
 
 export function Meter({ title }: { title: TitleSummary }) {
   const b = title.inLibrary ? title.badge : undefined;
-  if (!b || b.state === "downloaded") return null;
-  const width =
-    b.state === "downloading" || b.state === "caching"
-      ? `${b.percent ?? 0}%`
-      : "100%";
+  if (b?.state !== "downloading") return null;
   return (
     <span className="meter" data-state={b.state} aria-hidden="true">
-      <i style={{ width }} />
+      <i style={{ width: `${b.percent ?? 0}%` }} />
     </span>
   );
 }

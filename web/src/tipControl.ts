@@ -1,9 +1,4 @@
-import type {
-  FocusEvent,
-  KeyboardEvent,
-  MouseEvent,
-  PointerEvent,
-} from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 
 const OPEN_MS = 400;
 const SKIP_MS = 300;
@@ -140,9 +135,13 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
       else show(e.currentTarget);
       return false;
     },
-    focus(e: FocusEvent) {
-      if (e.target !== e.currentTarget || placedFocus) return;
-      if (focusVisible(e.target)) show(e.target);
+    focus(
+      e: { target: EventTarget | null; currentTarget: EventTarget | null },
+      at?: Element,
+    ) {
+      const el = e.target as Element;
+      if (el !== e.currentTarget || placedFocus) return;
+      if (focusVisible(el)) show(at ?? el);
     },
     // Before any Esc handling around the control, so the first Esc hides the tip and nothing else.
     keyDown(e: KeyboardEvent) {

@@ -146,7 +146,7 @@ test("poster tiles are named by title and year, portrait ones show the poster an
   expect(names).toEqual(
     new Set([
       "House (2004), Season 4 · 3 missing",
-      "Project Hail Mary (2026), Downloading 40%",
+      "Project Hail Mary (2026), Downloading · 40%",
       "Dune (2021)",
     ]),
   );
@@ -179,7 +179,7 @@ test("a wall tile whose title has no release year is named by the title alone", 
   );
 
   const names = new Set(posters().map((t) => t.getAttribute("aria-label")));
-  expect(names).toEqual(new Set(["Marley, Downloading 40%", "Bare"]));
+  expect(names).toEqual(new Set(["Marley, Downloading · 40%", "Bare"]));
 });
 
 test("no poster sits next to its own twin when the titles repeat", async () => {
