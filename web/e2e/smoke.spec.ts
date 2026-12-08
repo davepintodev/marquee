@@ -462,7 +462,7 @@ for (const s of screens.slice(0, 2)) {
 }
 
 for (const s of screens.slice(0, 2)) {
-  test(`each waiting cell wears its state glyph in the poster's corner, names it on focus, hover and long press, and has no legend on ${s.name}`, async ({
+  test(`each waiting cell wears its state glyph in the poster's corner, names it on focus, hover and tap, and has no legend on ${s.name}`, async ({
     page,
     browser,
   }) => {
