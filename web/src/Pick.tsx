@@ -25,6 +25,7 @@ const GAP = 12;
 // none names the empty value; without it the list starts with an "Any" row set apart from the options.
 export function Pick({
   label,
+  name = label,
   none,
   value,
   options,
@@ -33,8 +34,11 @@ export function Pick({
   tip,
   face,
   row,
+  rowName,
 }: {
   label: string;
+  // The closed control's accessible name, when it has to say more than the list's.
+  name?: string;
   none?: string;
   value: string;
   options: Option[];
@@ -44,6 +48,7 @@ export function Pick({
   // What the closed control and each row show, when it is more than the words.
   face?: ReactNode;
   row?: (option: Option) => ReactNode;
+  rowName?: (option: Option) => string;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -130,8 +135,16 @@ export function Pick({
       t instanceof Node &&
       (trigger.current?.contains(t) || list.current?.contains(t));
     const away = (e: Event) => !inside(e.target) && setOpen(false);
+    // Back and Forward leave the screen without a press or a blur, and the list hangs off the body.
+    const left = () => setOpen(false);
     document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
+    window.addEventListener("popstate", left);
+    window.addEventListener("hashchange", left);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("popstate", left);
+      window.removeEventListener("hashchange", left);
+    };
   }, [open]);
 
   const seek = (ch: string) => {
@@ -206,7 +219,7 @@ export function Pick({
           role="combobox"
           className={className}
           data-set={value !== "" || undefined}
-          aria-label={label}
+          aria-label={name}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? `${id}-list` : undefined}
@@ -250,6 +263,7 @@ export function Pick({
                 key={o.value}
                 id={`${id}-${i}`}
                 role="option"
+                aria-label={rowName?.(o)}
                 aria-selected={i === chosen}
                 data-active={i === active || undefined}
                 onPointerMove={() => {

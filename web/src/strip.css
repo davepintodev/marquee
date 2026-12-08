@@ -255,7 +255,7 @@
   .fchip {
     flex: 1 1 0;
     gap: 4px;
-    min-width: 30px;
+    min-width: min-content;
     max-width: 56px;
     height: 44px;
     padding: 0;
@@ -283,6 +283,7 @@
 
   .views button {
     min-width: 28px;
+    padding: 0;
   }
 
   /* Too narrow for a glyph and a three-figure count side by side. */

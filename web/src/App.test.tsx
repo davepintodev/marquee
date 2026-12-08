@@ -619,9 +619,9 @@ test("a library title removed in this session leaves the library grid and the st
 
   expect(grid().getByRole("button", { name: "Library 0" })).toBeTruthy();
   expect(stripNames()).toEqual(["Movies, 0", "Series, 0"]);
-  expect(strip().getByRole("combobox", { name: "State" }).textContent).toBe(
-    "All, 0",
-  );
+  expect(
+    strip().getByRole("combobox", { name: "State: All, 0" }).textContent,
+  ).toBe("All, 0");
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
 });
 

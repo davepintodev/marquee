@@ -7,12 +7,13 @@ import { useLive } from "./useLive";
 const BURST_MS = 500;
 
 // count is how many downloads are under way, for the header; titles are the ones whose bytes are arriving
-// right now, null until the first answer. A failed read keeps the last answer.
+// right now, null while the first read is pending. A failed read keeps the last answer, or none if there is
+// none: the library hides a grid it cannot yet filter.
 export function useDownloading(api: Api, active: boolean) {
   const [count, setCount] = useState(0);
   const [titles, setTitles] = useState<ReadonlySet<string> | null>(null);
   const [stale, setStale] = useState(0);
-  const states = useRef(new Map<string, DownloadState>());
+  const states = useRef(new Map<string, DownloadState | "stalled">());
   const timer = useRef<number>(undefined);
 
   useEffect(() => {
@@ -21,7 +22,10 @@ export function useDownloading(api: Api, active: boolean) {
     api.downloads(ctl.signal).then(
       ({ downloads }) => {
         if (ctl.signal.aborted) return;
-        states.current = new Map(downloads.map((d) => [d.id, d.state]));
+        // A progress event never says "stalled", so the first one after a stall reads the queue again.
+        states.current = new Map(
+          downloads.map((d) => [d.id, d.stalled ? "stalled" : d.state]),
+        );
         setCount(downloads.filter(moving).length);
         setTitles(
           new Set(
@@ -31,7 +35,9 @@ export function useDownloading(api: Api, active: boolean) {
           ),
         );
       },
-      () => {},
+      () => {
+        if (!ctl.signal.aborted) setTitles((last) => last ?? new Set());
+      },
     );
     return () => ctl.abort();
   }, [api, active, stale]);

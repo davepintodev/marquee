@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -8,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Badge, TitleSummary } from "./api/types";
-import { json, setupApp } from "./testkit";
+import { FakeEventSource, json, setupApp } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -82,7 +83,7 @@ const serve = (url: URL) => {
 const filters = () =>
   within(screen.getByRole("group", { name: "Filter the library" }));
 const chip = (name: RegExp) => filters().getByRole("button", { name });
-const control = () => filters().getByRole("combobox", { name: "State" });
+const control = () => filters().getByRole("combobox", { name: /^State: / });
 const open = () => {
   fireEvent.click(control());
   return within(screen.getByRole("listbox", { name: "State" }));
@@ -99,7 +100,7 @@ const rows = () =>
     );
 const choose = (word: string) =>
   fireEvent.click(
-    open().getByRole("option", { name: new RegExp(`^${word} ?\\d+$`) }),
+    open().getByRole("option", { name: new RegExp(`^${word}, \\d+$`) }),
   );
 const kindNames = () =>
   filters()
@@ -115,7 +116,7 @@ const ready = async () => {
   fireEvent.click(control());
   await screen.findByRole(
     "option",
-    { name: /^Downloading ?2$/ },
+    { name: "Downloading, 2" },
     { timeout: 3000 },
   );
   fireEvent.click(control());
@@ -131,7 +132,7 @@ test("Movies and Series come first, then the state filter with its five states a
     [...group.querySelectorAll("button")].map((b) =>
       b.getAttribute("aria-label")!,
     ),
-  ).toEqual(["Movies, 4", "Series, 3", "State"]);
+  ).toEqual(["Movies, 4", "Series, 3", "State: All, 7"]);
   expect(control().textContent).toBe("All, 7");
   expect(rows()).toEqual([
     "All 7",
@@ -160,6 +161,7 @@ test("Downloading shows only the titles whose bytes are arriving, and All shows 
   choose("Downloading");
   expect(shown()).toEqual(["Moving", "Alsomoving"]);
   expect(control().textContent).toBe("2Downloading, 2");
+  expect(control().getAttribute("aria-label")).toBe("State: Downloading, 2");
   choose("All");
   expect(shown()).toHaveLength(7);
 });
@@ -209,3 +211,96 @@ test("a reload keeps the chosen state and kind", async () => {
   expect(control().textContent).toBe("1Downloading, 1");
   expect(chip(/^movies/i).getAttribute("aria-pressed")).toBe("true");
 });
+
+test("each option is named by its word and count, set apart", async () => {
+  setupApp(serve, "#/grid");
+  await ready();
+
+  const list = open();
+  for (const [word, n] of [
+    ["All", 7],
+    ["Downloading", 2],
+    ["Needs attention", 2],
+  ] as const)
+    expect(list.getByRole("option", { name: `${word}, ${n}` })).toBeTruthy();
+});
+
+test.each([
+  ["wanted", ["Moving", "Alsomoving", "Queued", "Looking"]],
+  ["downloading", []],
+])(
+  "a failed downloads read still shows the grid filtered by %s",
+  async (state, names) => {
+    sessionStorage.setItem("marquee.library.state", state);
+    setupApp(
+      (url) =>
+        url.pathname === "/api/downloads"
+          ? json({ error: "boom" }, 500)
+          : serve(url),
+      "#/grid",
+    );
+
+    if (names.length === 0)
+      expect(
+        await screen.findByText("Nothing is downloading right now."),
+      ).toBeTruthy();
+    else {
+      await screen.findByRole("list", { name: "Library titles" });
+      expect(shown()).toEqual(names);
+    }
+  },
+);
+
+test("a stalled download whose bytes resume moves to Downloading", async () => {
+  let stalled = true;
+  setupApp(
+    (url) =>
+      url.pathname === "/api/downloads"
+        ? json({
+            paused: false,
+            downloads: [download("movie-3", "downloading", stalled)],
+          })
+        : serve(url),
+    "#/grid",
+  );
+  await screen.findByRole("list", { name: "Library titles" });
+  // Four wanted only once the queue has been read.
+  fireEvent.click(control());
+  await screen.findByRole("option", { name: "Wanted, 4" });
+  expect(screen.getByRole("option", { name: "Downloading, 0" })).toBeTruthy();
+  fireEvent.click(control());
+
+  stalled = false;
+  act(() =>
+    FakeEventSource.open()[0].emit("progress", {
+      downloadId: "d-movie-3",
+      titleId: "movie-3",
+      state: "downloading",
+      percent: 20,
+      bytesDone: 2,
+      bytesTotal: 10,
+      bytesPerSecond: 1,
+    }),
+  );
+
+  fireEvent.click(control());
+  await screen.findByRole(
+    "option",
+    { name: "Downloading, 1" },
+    { timeout: 3000 },
+  );
+});
+
+test.each(["popstate", "hashchange"])(
+  "the open menu closes on %s, as when the browser goes back",
+  async (type) => {
+    setupApp(serve, "#/grid");
+    await ready();
+    open();
+
+    act(() => void window.dispatchEvent(new Event(type)));
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(control().getAttribute("aria-expanded")).toBe("false");
+  },
+);

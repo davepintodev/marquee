@@ -36,9 +36,11 @@ interface Props {
 export function StateFilter({ value, total, counts, onChange }: Props) {
   const word = value ? STATE_WORD[value] : "All";
   const count = value ? counts[value] : total;
+  const countOf = (v: string) => (v ? counts[v as State] : total);
   return (
     <Pick
       label="State"
+      name={`State: ${word}, ${count}`}
       none="All"
       className="fchip state-pick"
       tip={value ? word : "Filter by state"}
@@ -54,14 +56,14 @@ export function StateFilter({ value, total, counts, onChange }: Props) {
           </span>
         </>
       }
+      rowName={(o) => `${o.label}, ${countOf(o.value)}`}
       row={(o) => {
         const state = o.value as State | "";
-        const n = state ? counts[state] : total;
         return (
           <span className="state-row">
             {state ? <Glyph state={state} /> : <IconFilter />}
             <span>{o.label}</span>
-            <span className="state-count">{n}</span>
+            <span className="state-count">{countOf(o.value)}</span>
           </span>
         );
       }}
