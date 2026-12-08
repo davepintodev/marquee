@@ -68,7 +68,14 @@ export function ActionFold({
           <IconMore />
         </button>
       </Tip>
-      <div id={panelId} className="ts-fold-panel">
+      <div
+        id={panelId}
+        className="ts-fold-panel"
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest(".ts-act"))
+            shut();
+        }}
+      >
         {typeof children === "function"
           ? children(() => setOpen(false))
           : children}

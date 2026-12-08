@@ -551,7 +551,7 @@ export function Workflow({
   if (!fetched) return null;
   const input = {
     ...fetched,
-    paused: paused || fetched.download?.state === "paused",
+    paused: paused ?? fetched.download?.state === "paused",
   };
   const now = new Date();
   const flow = flowOf(input);

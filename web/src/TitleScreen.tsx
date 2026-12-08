@@ -10,8 +10,10 @@ import {
 import type { Api } from "./api/client";
 import type {
   CastMember,
+  Download,
   Episode,
   HistoryEntry,
+  LiveEvent,
   Season,
   Title,
   TitleSummary,
@@ -56,6 +58,7 @@ import { BackBar, Collapse, RemoveDialog } from "./TitleParts";
 import { Tip } from "./Tip";
 import { TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
+import { useLive } from "./useLive";
 import { useStepping } from "./useStepping";
 import type { Neighbours } from "./sequence";
 import {
@@ -123,6 +126,15 @@ type Primary =
   | "another"
   | "replace"
   | "recheck";
+
+// A series reads as paused only when nothing of it is still moving.
+const pausedOf = (downloads: Download[], id: string) => {
+  const mine = downloads.filter((d) => d.titleId === id);
+  return (
+    mine.some((d) => d.state === "paused") &&
+    !mine.some((d) => d.state === "downloading" || d.state === "caching")
+  );
+};
 
 const PRIMARY: Record<
   Primary,
@@ -210,6 +222,8 @@ export function TitleScreen({
   const trailerButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const [pausedFor, setPausedFor] = useState<string | null>(null);
+  const notePaused = (downloads: Download[]) =>
+    setPausedFor(pausedOf(downloads, id) ? id : null);
   const [removing, setRemoving] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -285,7 +299,11 @@ export function TitleScreen({
     );
   });
 
-  const swipe = useStepping(neighbours, (to) => onStep?.(to), keys && !modal);
+  const swipe = useStepping(
+    neighbours,
+    (to) => onStep?.(to),
+    keys && !modal && !removing,
+  );
   const trailerKey = about.status === "ok" ? about.about.trailerKey : undefined;
 
   const t = load.status === "ok" ? load.title : null;
@@ -307,22 +325,27 @@ export function TitleScreen({
     ordered.find((s) => s.number === season) ?? defaultSeason(t, ordered);
   const badgeState = t?.inLibrary ? t.badge?.state : undefined;
   const inFlight = badgeState === "downloading" || badgeState === "caching";
+  const [queueReads, setQueueReads] = useState(0);
+  useLive(api, (e: LiveEvent) => {
+    if (
+      e.type === "reconnected" ||
+      e.type === "downloads" ||
+      (e.type === "title" && e.data.titleId === id)
+    )
+      setQueueReads((n) => n + 1);
+  });
   useEffect(() => {
     if (!inFlight) return;
     const ctl = new AbortController();
     api.downloads(ctl.signal).then(
       ({ downloads }) =>
         !ctl.signal.aborted &&
-        setPausedFor(
-          downloads.some((d) => d.titleId === id && d.state === "paused")
-            ? id
-            : null,
-        ),
-      () => {},
+        setPausedFor(pausedOf(downloads, id) ? id : null),
+      () => !ctl.signal.aborted && setPausedFor(null),
     );
     return () => ctl.abort();
-  }, [api, id, inFlight]);
-  const paused = pausedFor === id;
+  }, [api, id, inFlight, queueReads]);
+  const paused = inFlight && pausedFor === id;
 
   if (!t) {
     return (
@@ -500,8 +523,9 @@ export function TitleScreen({
     run(
       key,
       async () => {
-        await call();
-        setPausedFor(key === "pause" ? t.id : null);
+        const after = await call();
+        if (Array.isArray(after)) notePaused(after);
+        else setPausedFor(null);
         return api.title(t.id);
       },
       said,
@@ -603,6 +627,7 @@ export function TitleScreen({
                           className="ts-act ts-quiet"
                           aria-disabled={busy === "cancel"}
                           onClick={() => {
+                            if (busy === "cancel") return;
                             close();
                             transfer(
                               "cancel",
@@ -657,7 +682,9 @@ export function TitleScreen({
                         type="button"
                         className="ts-act ts-quiet ts-act-danger"
                         aria-haspopup="dialog"
+                        aria-disabled={busy === "remove"}
                         onClick={() => {
+                          if (busy === "remove") return;
                           close();
                           setRemoving(true);
                         }}

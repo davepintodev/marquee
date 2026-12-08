@@ -133,6 +133,16 @@ test("Not interested sends the mark, goes back to Explore with the title gone fr
   ).toBeNull();
 });
 
+test("Not interested chosen from the open More menu still goes back to Explore", async () => {
+  setupApp(serve(), "#/explore");
+  await openSeveranceFromExplore();
+
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Not interested" }));
+
+  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+});
+
 test("Undo in the toast sends the removal and the title is back on every shelf", async () => {
   const { writes } = setupApp(serve(), "#/explore");
   await openSeveranceFromExplore();

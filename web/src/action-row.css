@@ -1,5 +1,5 @@
-/* The title page's action row: one solid primary, then glyph-only actions (icon and words, never
-   a box), with everything else folded behind More. */
+/* The title page's action row: one solid primary, then icon-only actions with tips, and
+   everything else folded behind More, where each item keeps its icon and word. */
 
 .ts-actions {
   position: relative;

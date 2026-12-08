@@ -1408,6 +1408,76 @@ test("a downloading title leads with Pause, then Resume, and the workflow says i
   ]);
 });
 
+test("a Resume the server leaves paused (Pause all is on) keeps Resume and the strip's Paused in step", async () => {
+  await open(
+    downloading(),
+    transfers(() => "paused"),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Resume" }).getAttribute("aria-busy"),
+    ).toBe("false"),
+  );
+  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  expect(
+    within(flow()).getByText("Paused · 40%", { selector: ".wkf-head" }),
+  ).toBeTruthy();
+});
+
+test("a download paused elsewhere turns Pause into Resume when the title's live event arrives", async () => {
+  let state: "downloading" | "paused" = "downloading";
+  await open(
+    downloading(),
+    transfers(() => state),
+  );
+  await screen.findByRole("button", { name: "Pause" });
+
+  state = "paused";
+  FakeEventSource.open()[0].emit("title", { titleId: "movie-1" });
+
+  await screen.findByRole("button", { name: "Resume" });
+  expect(
+    within(flow()).getByText("Paused · 40%", { selector: ".wkf-head" }),
+  ).toBeTruthy();
+});
+
+test("a paused title whose queue can no longer be read falls back to Pause, not a stale Resume", async () => {
+  let fail = false;
+  const answer = transfers(() => "paused")!;
+  await open(downloading(), (url, init) =>
+    fail && url.pathname === "/api/downloads"
+      ? json({ error: "down" }, 500)
+      : answer(url, init),
+  );
+  await screen.findByRole("button", { name: "Resume" });
+
+  fail = true;
+  FakeEventSource.open()[0].emit("title", { titleId: "movie-1" });
+
+  await screen.findByRole("button", { name: "Pause" });
+});
+
+test("a title with one download paused and another still moving leads with Pause", async () => {
+  await open(downloading(), (url) =>
+    url.pathname === "/api/downloads"
+      ? json({
+          paused: false,
+          downloads: [
+            queued({ id: "d1", state: "paused", percent: 40 }),
+            queued({ id: "d2", state: "downloading", percent: 10 }),
+          ],
+        })
+      : undefined,
+  );
+
+  await screen.findByRole("button", { name: "Pause" });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+});
+
 test("a title opened while its download is paused leads with Resume and reads Paused", async () => {
   await open(
     downloading(),
