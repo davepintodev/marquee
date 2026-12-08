@@ -355,7 +355,9 @@ func TestDownloadsReportTheirRealState(t *testing.T) {
 
 func TestOneLongSeasonIsMostlyQueuedAndNeverAllStartsAtOnce(t *testing.T) {
 	_, router := loadSpec(t)
-	srv := startFakeTick(t, 5*time.Millisecond)
+	f := fake.New(fake.Options{Tick: time.Hour, Step: 10})
+	srv := httptest.NewServer(f)
+	t.Cleanup(func() { f.Close(); srv.Close() })
 	season := func() map[string]int {
 		counts := map[string]int{}
 		for _, d := range downloadsByID(exchange(t, srv, router, "GET", "/api/downloads", "", 200)) {
@@ -368,17 +370,19 @@ func TestOneLongSeasonIsMostlyQueuedAndNeverAllStartsAtOnce(t *testing.T) {
 	if c := season(); c["downloading"] != 2 || c["paused"] != 1 || c["queued"] != 21 {
 		t.Fatalf("the season starts as %v, want 2 downloading, 1 paused and 21 queued", c)
 	}
-	deadline := time.Now().Add(3 * time.Second)
+	f.Advance()
 	c := season()
-	for c["queued"] == 21 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-		c = season()
+	if c["downloading"] != 3 || c["paused"] != 1 || c["queued"] != 20 {
+		t.Fatalf("one tick leaves %v, want 3 downloading, 1 paused and 20 queued", c)
 	}
-	if c["queued"] == 21 {
-		t.Fatalf("no queued episode started within the deadline: %v", c)
-	}
-	if c["downloading"] > 3 || c["queued"] < 10 || c["paused"] != 1 {
-		t.Errorf("a queued season does not wait its turn: %v, want at most 3 downloading, 1 paused and at least 10 queued", c)
+	for ticks := 1; c["queued"] > 15; ticks++ {
+		if ticks == 50 {
+			t.Fatalf("freed slots are never refilled: %v after %d ticks", c, ticks)
+		}
+		f.Advance()
+		if c = season(); c["downloading"] > 3 || c["paused"] != 1 {
+			t.Fatalf("tick %d: %v, want at most 3 downloading and 1 paused", ticks+1, c)
+		}
 	}
 }
 
