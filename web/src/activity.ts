@@ -36,6 +36,9 @@ export function byDay(entries: HistoryEntry[], now = new Date()): Day[] {
   return days;
 }
 
+export const moving = (d: Download) =>
+  d.state !== "queued" && d.state !== "paused";
+
 export function summaryOf(c: {
   downloading: number;
   paused: number;

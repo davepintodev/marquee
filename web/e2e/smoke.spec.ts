@@ -413,12 +413,8 @@ for (const s of screens.slice(0, 2)) {
     ]);
     await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".meter").first()).toBeVisible();
-    await expect(
-      page.locator(".nav-link", { hasText: "Activity" }),
-    ).toBeVisible();
-    await expect(
-      page.locator(".nav-link", { hasText: "Health" }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Activity" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Health" })).toBeVisible();
     await expect(page.locator(".nav-link").first()).toHaveCSS(
       "background-color",
       "rgba(0, 0, 0, 0)",
@@ -484,7 +480,7 @@ for (const s of screens.slice(0, 2)) {
     );
     const tabs = page.getByRole("group", { name: "Filter the library" });
     const lastLink = await page
-      .locator(".nav-link", { hasText: "Settings" })
+      .getByRole("link", { name: "Settings" })
       .boundingBox();
     const box = await legend.boundingBox();
     const row = await tabs.boundingBox();
@@ -581,11 +577,9 @@ for (const s of screens.slice(0, 2)) {
     await expect(
       page.getByRole("group", { name: "Movies and series" }),
     ).toHaveCount(0);
-    await expect(page.locator(".nav-link")).toHaveText([
-      "Activity",
-      "Health",
-      "Settings",
-    ]);
+    const pages = page.getByRole("navigation", { name: "Pages" });
+    await expect(pages.getByRole("link")).toHaveCount(3);
+    await expect(pages.getByRole("link", { name: "Explore" })).toHaveCount(0);
     const rows = page.locator(".shelf-row");
     await expect(rows.first()).toBeVisible();
     expect(await rows.count()).toBeGreaterThan(1);
@@ -715,6 +709,41 @@ test("scrolling a search panel taller than its room moves only the panel", async
     ]);
   expect(await ancestors()).toEqual([0, 0]);
 });
+
+for (const width of [320, 360, 375, 390, 420]) {
+  test(`the header is one row with nothing overlapping at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openApp(page);
+    const narrow = width < 420;
+    await expect(page.locator(".mark-q")).toBeVisible({ visible: narrow });
+    await expect(page.locator(".mark-word")).toBeVisible({ visible: !narrow });
+    await expect(
+      page.getByRole("link", { name: "marquee, home" }),
+    ).toBeVisible();
+
+    const boxes = await page
+      .locator(".mark, .search, .nav-link")
+      .evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { l: r.left, r: r.right, t: r.top, b: r.bottom };
+        }),
+      );
+    expect(boxes).toHaveLength(5);
+    const mid = (b: (typeof boxes)[number]) => (b.t + b.b) / 2;
+    for (const b of boxes) {
+      expect(Math.abs(mid(b) - mid(boxes[0])), "one row").toBeLessThan(8);
+      expect(b.r).toBeLessThanOrEqual(width);
+    }
+    const byLeft = [...boxes].sort((a, b) => a.l - b.l);
+    for (let i = 1; i < byLeft.length; i++)
+      expect(byLeft[i].l, "no overlap").toBeGreaterThanOrEqual(
+        byLeft[i - 1].r - 0.5,
+      );
+  });
+}
 
 test("a search that finds nothing says so", async ({ page }) => {
   await openApp(page);
@@ -1247,7 +1276,7 @@ for (const s of screens.slice(0, 2)) {
     page,
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
-    const pill = page.locator(".nav-link", { hasText: "Health" });
+    const pill = page.getByRole("link", { name: "Health" });
     const dot = pill.locator("i");
     const header = { x: s.width - 320, y: 0, width: 320, height: 80 };
 
@@ -1263,7 +1292,7 @@ for (const s of screens.slice(0, 2)) {
 
     await page.unroute("**/api/health");
     await openApp(page);
-    await expect(pill).toHaveAccessibleName(/needs attention/);
+    await expect(pill).toHaveAccessibleDescription(/needs attention/);
     await expect(dot).toBeVisible();
     // The problem colour is the Missing badge's token, not a new one.
     const bad = await page.evaluate(() => {
@@ -1298,7 +1327,7 @@ for (const s of screens.slice(0, 2)) {
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await openApp(page);
-    await page.locator(".nav-link", { hasText: "Settings" }).click();
+    await page.getByRole("link", { name: "Settings" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "Settings" }),
     ).toBeVisible();
@@ -1377,7 +1406,7 @@ for (const s of screens.slice(0, 2)) {
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await openApp(page);
-    await page.locator(".nav-link", { hasText: "Settings" }).click();
+    await page.getByRole("link", { name: "Settings" }).click();
     await page
       .getByRole("navigation", { name: "Settings sections" })
       .getByRole("button", { name: "Profiles" })

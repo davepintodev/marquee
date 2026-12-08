@@ -34,7 +34,10 @@ import { TitleScreen } from "./TitleScreen";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
 import { useViewport } from "./useViewport";
-import { Wordmark } from "./Wordmark";
+import { QMark, Wordmark } from "./Wordmark";
+import { IconDownloads, IconHealth, IconSettings } from "./icons";
+import { NavLink } from "./NavLink";
+import { useDownloading } from "./useDownloading";
 import { Tip } from "./Tip";
 
 // Waiting this long after the last keystroke keeps one TMDB search per
@@ -149,6 +152,7 @@ export function App({
   };
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
+  const downloading = useDownloading(api, !onPage && !atFront);
   // Health lists a TorBox check only when marquee has a TorBox key; a Health that cannot be read leaves the last answer.
   const [torbox, setTorbox] = useState(false);
   const enter = useCallback(
@@ -553,8 +557,14 @@ export function App({
             e.target === e.currentTarget && searching && dismiss()
           }
         >
-          <a className="mark" href="#/" onClick={home}>
+          <a
+            className="mark"
+            href="#/"
+            aria-label="marquee, home"
+            onClick={home}
+          >
             <Wordmark />
+            <QMark />
           </a>
           <div className="search">
             <svg className="search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -566,7 +576,7 @@ export function App({
               role="searchbox"
               type="text"
               aria-label="Search movies and series"
-              placeholder="search"
+              placeholder="Title or year"
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
@@ -575,48 +585,50 @@ export function App({
               onChange={(e) => setQuery(e.target.value)}
             />
             {query && (
-              <button
-                type="button"
-                className="search-clear"
-                aria-label="Clear search"
-                onClick={clear}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 7l10 10M17 7L7 17" />
-                </svg>
-              </button>
+              <Tip text="Clear search">
+                <button type="button" className="search-clear" onClick={clear}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 7l10 10M17 7L7 17" />
+                  </svg>
+                </button>
+              </Tip>
             )}
           </div>
           <nav className="nav" aria-label="Pages">
-            <a
-              className="nav-link"
-              href="#/activity"
-              onClick={openPage("activity")}
+            <NavLink
+              page="activity"
+              name="Activity"
+              detail={
+                downloading > 0 ? `${downloading} downloading` : undefined
+              }
+              current={route.name === "activity"}
+              onOpen={openPage("activity")}
             >
-              Activity
-            </a>
-            <Tip
-              text={attention ? "Health: something needs attention" : undefined}
+              <IconDownloads />
+              {downloading > 0 && (
+                <b aria-hidden="true">
+                  {downloading > 99 ? "99+" : downloading}
+                </b>
+              )}
+            </NavLink>
+            <NavLink
+              page="health"
+              name="Health"
+              detail={attention ? "something needs attention" : undefined}
+              current={route.name === "health"}
+              onOpen={openPage("health")}
             >
-              <a
-                className="nav-link"
-                href="#/health"
-                onClick={openPage("health")}
-                aria-label={
-                  attention ? "Health: something needs attention" : "Health"
-                }
-              >
-                {attention && <i aria-hidden="true" />}
-                Health
-              </a>
-            </Tip>
-            <a
-              className="nav-link"
-              href="#/settings"
-              onClick={openPage("settings")}
+              <IconHealth />
+              {attention && <i aria-hidden="true" />}
+            </NavLink>
+            <NavLink
+              page="settings"
+              name="Settings"
+              current={route.name === "settings"}
+              onOpen={openPage("settings")}
             >
-              Settings
-            </a>
+              <IconSettings />
+            </NavLink>
           </nav>
         </header>
 

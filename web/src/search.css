@@ -285,6 +285,12 @@
 @media (max-width: 640px) {
   .search input {
     height: 44px;
+    padding-left: 26px;
+  }
+
+  /* Room for the clear button only while there is one, so the placeholder fits at 320px. */
+  .search input:placeholder-shown {
+    padding-right: 0;
   }
 
   .chips {
