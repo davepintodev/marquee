@@ -4,11 +4,11 @@
   gap: var(--space-2);
 }
 
-/* The ruled strip of the library: the kind as a segmented switch, then the filters, a set one filled. */
+/* The ruled strip of Discover's filters, quiet as the library's: hover only changes the ink. */
 .dv-strip {
   display: flex;
   align-items: center;
-  gap: 0 var(--space-1);
+  gap: 0 var(--space-2);
   margin: 0 calc(var(--edge) * -1);
   padding: var(--space-2) var(--edge) var(--space-3);
   overflow-x: auto;
@@ -20,34 +20,25 @@
   display: none;
 }
 
-.dv-kinds {
-  flex: none;
-  margin-right: var(--space-2);
-}
-
-.dv-kinds button {
-  min-height: 32px;
-  padding: 0 var(--space-3);
-}
-
 .dv-pick {
   position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  padding: 0 30px 0 12px;
-  border: 0;
+  padding: 0 32px 0 14px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--mute);
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
     color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
 
@@ -56,14 +47,10 @@
   color: var(--fg);
 }
 
-/* A set filter is filled, so it reads as chosen at a glance and from the side of a phone's scrolled strip. */
 .dv-pick[data-set] {
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  border-color: transparent;
+  background: var(--set-fill);
   color: var(--fg);
-}
-
-.dv-pick[data-set]:hover {
-  background: color-mix(in srgb, var(--fg) 16%, transparent);
 }
 
 .dv-pick svg {
@@ -119,13 +106,22 @@
   cursor: pointer;
 }
 
-.dv-menu li[data-active] {
-  background: var(--hover);
+/* Rows light by their ink, and the keyboard's row by a ring, never by a fill. */
+.dv-menu li {
+  color: var(--mute);
+}
+
+.dv-menu li:is([data-active], [aria-selected="true"]) {
+  color: var(--fg);
+}
+
+.dv-menu[data-keys] li[data-active] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .dv-menu[data-any] li:first-child {
   margin-bottom: 7px;
-  color: var(--mute);
 }
 
 .dv-menu[data-any] li:first-child::after {
@@ -142,7 +138,7 @@
   font-weight: 600;
 }
 
-.dv-menu svg {
+.dv-menu .pick-tick {
   position: absolute;
   right: 14px;
   top: 50%;

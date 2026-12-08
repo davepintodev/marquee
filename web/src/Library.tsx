@@ -1,66 +1,29 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
+import { IconFilm, IconTv } from "./icons";
+import { FilterChip } from "./FilterChip";
+import { StateFilter } from "./StateFilter";
+import { countStates, STATES, STATE_WORD, stateOf, type State } from "./states";
+import { KINDS, useStored, type Kind } from "./useStored";
 import { useViewport } from "./useViewport";
 import { EmptyState } from "./State";
 import { Say, Sk } from "./Skeleton";
 import "./skeleton.css";
+import "./strip.css";
 
-type Kind = "all" | "movies" | "series";
-type Pool = "library" | "downloading" | "missing";
-type Section = Pool | "explore";
+function noneLine(state: State | null, kind: Kind | null) {
+  const noun = kind ? NOUN[kind] : "titles";
+  if (state === "downloading")
+    return kind
+      ? `No ${noun} are downloading right now.`
+      : "Nothing is downloading right now.";
+  if (state) return `No “${STATE_WORD[state]}” ${noun}.`;
+  return kind ? `No ${noun} yet.` : "Nothing here yet.";
+}
 
-const ON = new Set([
-  "downloading",
-  "caching",
-  "wanted",
-  "searching",
-  "not_found",
-  "stalled",
-]);
-const isOn = (t: TitleSummary) => ON.has(t.badge?.state ?? "");
-const isMissing = (t: TitleSummary) =>
-  t.badge?.state === "missing" || t.badge?.state === "partial_season";
-
-const KINDS: {
-  key: Kind;
-  label: string;
-  test: (t: TitleSummary) => boolean;
-}[] = [
-  { key: "all", label: "All", test: () => true },
-  { key: "movies", label: "Movies", test: (t) => t.kind === "movie" },
-  { key: "series", label: "Series", test: (t) => t.kind === "series" },
-];
-
-const SECTIONS: { key: Section; label: string }[] = [
-  { key: "library", label: "Library" },
-  { key: "explore", label: "Explore" },
-  { key: "downloading", label: "Downloading" },
-  { key: "missing", label: "Missing" },
-];
-
-const NONE: Record<Pool, Record<Kind, string>> = {
-  library: {
-    all: "Nothing here yet.",
-    movies: "No movies yet.",
-    series: "No series yet.",
-  },
-  downloading: {
-    all: "Nothing is downloading right now.",
-    movies: "",
-    series: "",
-  },
-  missing: { all: "Nothing is missing.", movies: "", series: "" },
-};
+const NOUN: Record<Kind, string> = { movie: "movies", series: "series" };
 
 // Rows below the first screenful share one delay, so a long library never leaves its lower rows blank for seconds.
 const STAGGER_ROWS = 4;
@@ -77,9 +40,13 @@ interface Props {
   onSelect?: (title: TitleSummary, list: TitleSummary[], scope: string) => void;
   notice?: ReactNode;
   active?: boolean;
+  // The titles whose bytes are arriving right now, null while that is not yet known.
+  moving?: ReadonlySet<string> | null;
   // Explore is a place of its own with an address, so the strip shows it from outside and hands over the content.
   exploring?: boolean;
   explore?: ReactNode;
+  // Explore's own controls, which take the filters' place in the strip.
+  exploreControls?: ReactNode;
   onExplore?: () => void;
   onLeaveExplore?: () => void;
 }
@@ -90,72 +57,28 @@ export function Library({
   onSelect,
   notice,
   active = true,
+  moving = null,
   exploring = false,
   explore,
+  exploreControls,
   onExplore,
   onLeaveExplore,
 }: Props) {
-  const [pooled, setPooled] = useState<Pool>("library");
-  const section: Section = exploring ? "explore" : pooled;
-  const [chosen, setChosen] = useState<Kind>("all");
-  const strip = useRef<HTMLDivElement>(null);
-  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
-  const [slide, setSlide] = useState(false);
+  const [state, setState] = useStored("marquee.library.state", STATES);
+  const [kind, setKind] = useStored("marquee.library.kind", KINDS);
   const { width } = useViewport();
   const cols = colsOf(width);
   const owned = useMemo(
     () => (items ?? []).filter((t) => t.inLibrary),
     [items],
   );
-  const downloading = useMemo(() => owned.filter(isOn), [owned]);
-  const missing = useMemo(() => owned.filter(isMissing), [owned]);
-  const pools: Record<Pool, TitleSummary[]> = {
-    library: owned,
-    downloading,
-    missing,
-  };
-  const pool = pools[pooled];
-  const browsable = section === "library";
-  const kind = browsable ? chosen : "all";
-  const kindCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        KINDS.map((k) => [k.key, pool.filter(k.test).length]),
-      ) as Record<Kind, number>,
-    [pool],
-  );
-  const shown = useMemo(
-    () => pool.filter(KINDS.find((k) => k.key === kind)!.test),
-    [pool, kind],
-  );
-  const none = NONE[pooled][kind];
+  // Each control counts what choosing it would show, given the other's choice.
+  const ofKind = owned.filter((t) => !kind || t.kind === kind);
+  const ofState = owned.filter((t) => !state || stateOf(t, moving) === state);
+  const shown = ofState.filter((t) => !kind || t.kind === kind);
+  const unknown =
+    (state === "downloading" || state === "wanted") && moving === null;
   const loaded = items !== null && (items.length > 0 || exploring);
-
-  useLayoutEffect(() => {
-    const row = strip.current;
-    const on = row?.querySelector<HTMLElement>(".chip[data-bar-on]");
-    if (row && on) setBar({ x: on.offsetLeft, w: on.offsetWidth });
-  }, [section, loaded, owned]);
-
-  // The first placement is not an animation.
-  useEffect(() => {
-    if (!bar || slide) return;
-    const id = requestAnimationFrame(() => setSlide(true));
-    return () => cancelAnimationFrame(id);
-  }, [bar, slide]);
-
-  useEffect(() => {
-    const row = strip.current;
-    if (!row || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const on = row.querySelector<HTMLElement>(".chip[data-bar-on]");
-      if (on) setBar({ x: on.offsetLeft, w: on.offsetWidth });
-    };
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    row.querySelectorAll("button").forEach((b) => ro.observe(b));
-    return () => ro.disconnect();
-  }, [loaded]);
 
   const slot = (i: number) => ({
     ["--d" as string]:
@@ -171,58 +94,57 @@ export function Library({
     >
       {loaded && (
         <>
-          <div className="chips-row">
-            <div
-              ref={strip}
-              className="chips"
-              role="group"
-              aria-label="Filter the library"
-              style={
-                bar
-                  ? ({
-                      "--bar-x": `${bar.x}px`,
-                      "--bar-w": `${bar.w}px`,
-                    } as CSSProperties)
-                  : undefined
-              }
-              data-bar={bar ? "" : undefined}
-              data-slide={slide || undefined}
-            >
-              {SECTIONS.map((c) => (
-                <button
-                  key={c.key}
-                  type="button"
-                  className="chip"
-                  aria-pressed={section === c.key}
-                  data-bar-on={section === c.key || undefined}
-                  onClick={() => {
-                    if (c.key === "explore") return onExplore?.();
-                    setPooled(c.key);
-                    if (exploring) onLeaveExplore?.();
-                  }}
-                >
-                  {c.label}
-                  {c.key !== "explore" && <span>{pools[c.key].length}</span>}
-                </button>
-              ))}
-              <i className="chips-bar" aria-hidden="true" />
+          <div className="libstrip">
+            <div className="seg places" role="group" aria-label="Show">
+              <button
+                type="button"
+                aria-current={exploring ? undefined : "page"}
+                onClick={() => exploring && onLeaveExplore?.()}
+              >
+                Library <span>{owned.length}</span>
+              </button>
+              <button
+                type="button"
+                aria-current={exploring ? "page" : undefined}
+                onClick={() => onExplore?.()}
+              >
+                Explore
+              </button>
             </div>
+            <i className="strip-sep" aria-hidden="true" />
+            {exploring ? (
+              exploreControls
+            ) : (
+              <div
+                className="strip-chips"
+                role="group"
+                aria-label="Filter the library"
+              >
+                <FilterChip
+                  word="Movies"
+                  count={ofState.filter((t) => t.kind === "movie").length}
+                  pressed={kind === "movie"}
+                  onToggle={(on) => setKind(on ? "movie" : null)}
+                >
+                  <IconFilm />
+                </FilterChip>
+                <FilterChip
+                  word="Series"
+                  count={ofState.filter((t) => t.kind === "series").length}
+                  pressed={kind === "series"}
+                  onToggle={(on) => setKind(on ? "series" : null)}
+                >
+                  <IconTv />
+                </FilterChip>
+                <StateFilter
+                  value={state}
+                  total={ofKind.length}
+                  counts={countStates(ofKind, moving)}
+                  onChange={setState}
+                />
+              </div>
+            )}
           </div>
-          {browsable && (
-            <div className="kinds" role="group" aria-label="Movies and series">
-              {KINDS.map((k) => (
-                <button
-                  key={k.key}
-                  type="button"
-                  aria-pressed={kind === k.key}
-                  onClick={() => setChosen(k.key)}
-                >
-                  {k.label}
-                  <span>{kindCounts[k.key]}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
       {exploring ? (
@@ -237,8 +159,8 @@ export function Library({
           {explore}
         </>
       ) : loaded ? (
-        shown.length === 0 ? (
-          <EmptyState fit="area">{none}</EmptyState>
+        unknown ? null : shown.length === 0 ? (
+          <EmptyState fit="area">{noneLine(state, kind)}</EmptyState>
         ) : (
           <ul
             className="tiles"
@@ -247,7 +169,7 @@ export function Library({
             style={{ ["--cols" as string]: cols }}
           >
             {shown.map((t, i) => (
-              <li key={`${section}-${kind}-${t.id}`} style={slot(i)}>
+              <li key={`${state}-${kind}-${t.id}`} style={slot(i)}>
                 <Cell
                   api={api}
                   title={t}

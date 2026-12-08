@@ -10,6 +10,7 @@ import type {
 } from "./api/types";
 import { Activity } from "./Activity";
 import { Explore } from "./Explore";
+import { ExploreControls } from "./ExploreControls";
 import { PersonScreen } from "./PersonScreen";
 import type { DiscoverFilters } from "./discover";
 import { Front } from "./Front";
@@ -22,6 +23,7 @@ import { pageTitle } from "./pageTitle";
 import {
   goHome,
   hrefOf,
+  leaveExplore,
   leaveTitle,
   leaveTo,
   parseRoute,
@@ -38,6 +40,7 @@ import { QMark, Wordmark } from "./Wordmark";
 import { IconDownloads, IconHealth, IconSettings } from "./icons";
 import { NavLink } from "./NavLink";
 import { useDownloading } from "./useDownloading";
+import { KINDS, useStored } from "./useStored";
 import { Tip } from "./Tip";
 
 // Waiting this long after the last keystroke keeps one TMDB search per
@@ -124,7 +127,7 @@ export function App({
     route.name !== base
   )
     setBase(route.name);
-  // Explore's view stays as it was under a title opened from it, and the strip's Explore chip comes back to it.
+  // Explore's view stays as it was under a title opened from it, and the switch's Explore half comes back to it.
   const [exploreView, setExploreView] = useState<DiscoverFilters | undefined>(
     route.name === "explore" ? route.discover : undefined,
   );
@@ -152,7 +155,11 @@ export function App({
   };
   // Failure here is quiet by design: the Health link shows no dot when Health cannot be read.
   const [attention, setAttention] = useState(false);
-  const downloading = useDownloading(api, !onPage && !atFront);
+  const { count: downloading, titles: movingTitles } = useDownloading(
+    api,
+    !onPage && !atFront,
+  );
+  const [shelfKind, setShelfKind] = useStored("marquee.explore.kind", KINDS);
   const enter = useCallback(
     (seed = "") => {
       setQuery(seed);
@@ -192,7 +199,6 @@ export function App({
       replaceWith({ name: "explore", discover }),
     [],
   );
-  const leaveExplore = useCallback(() => leaveTo({ name: "grid" }, "grid"), []);
 
   const home = (e: React.MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
@@ -647,7 +653,16 @@ export function App({
                 items={wallTitles}
                 onSelect={openTitle}
                 active={!atFront && !onPage}
+                moving={movingTitles}
                 exploring={base === "explore"}
+                exploreControls={
+                  <ExploreControls
+                    discover={exploreView}
+                    onView={viewExplore}
+                    kind={shelfKind}
+                    onKind={setShelfKind}
+                  />
+                }
                 onExplore={openExplore}
                 onLeaveExplore={leaveExplore}
                 explore={
@@ -659,6 +674,7 @@ export function App({
                     onSelect={openTitle}
                     discover={exploreView}
                     onView={viewExplore}
+                    kind={shelfKind}
                   />
                 }
                 notice={

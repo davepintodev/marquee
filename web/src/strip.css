@@ -1,0 +1,308 @@
+/* The fill of a set filter, here and on Discover's row. */
+:root {
+  --set-fill: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+
+/* One ruled row: the place as a switch, then what narrows that place. */
+.libstrip {
+  position: sticky;
+  top: calc(var(--space-1) * -1);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 calc(var(--edge) * -1);
+  padding: var(--space-2) var(--edge) var(--space-3);
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--line-subtle);
+  transition: opacity 0.4s var(--ease-out) 0.5s;
+}
+
+.strip-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+
+/* Two equal halves, so the thumb slides between them without being measured. */
+.seg {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--line-subtle);
+}
+
+.seg::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-pill);
+  background: var(--fg);
+  transition: translate var(--dur-med) var(--ease-out);
+}
+
+.seg:has(> :last-child:is([aria-current], [aria-pressed="true"]))::before {
+  translate: 100% 0;
+}
+
+.seg button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.seg button span {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.seg button:is([aria-current], [aria-pressed="true"]) {
+  color: var(--bg);
+}
+
+.strip-chips {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.fchip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    transform 0.08s var(--ease-out);
+}
+
+.fchip svg,
+.seg button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.fchip[aria-pressed="true"],
+.fchip[data-set] {
+  border-color: transparent;
+  background: var(--set-fill);
+  color: var(--fg);
+}
+
+/* Hover changes the ink only: no tint, no border. */
+@media (hover: hover) {
+  .seg button:not([aria-current], [aria-pressed="true"]):hover,
+  .fchip:not([aria-pressed="true"], [data-set]):hover {
+    color: var(--fg);
+  }
+}
+
+.fchip:active {
+  transform: scale(0.96);
+}
+
+.seg button:focus-visible,
+.fchip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.state-pick .pick-chev {
+  width: 14px;
+  height: 14px;
+  margin: 0 -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.state-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+/* Each glyph keeps its poster colour on dark. Those all but vanish on light, which takes the light theme's shade. */
+.state-glyph[data-state="downloading"] {
+  --on-dark: #6bb5ff;
+  --on-light: #1565c0;
+}
+
+.state-glyph[data-state="wanted"] {
+  --on-dark: #a3a3ae;
+  --on-light: #5f5f6b;
+}
+
+.state-glyph[data-state="attention"] {
+  --on-dark: #ffb547;
+  --on-light: #a86400;
+}
+
+.state-glyph[data-state="missing"] {
+  --on-dark: #ff6b6b;
+  --on-light: #c62828;
+}
+
+.state-glyph {
+  color: var(--on-dark, currentColor);
+}
+
+@media (prefers-color-scheme: light) {
+  .state-glyph {
+    color: var(--on-light, currentColor);
+  }
+}
+
+.state-glyph .state-dot {
+  --dot: 16px;
+  --dot-line: currentColor;
+  background: none;
+  color: inherit;
+}
+
+.state-glyph .state-dot svg {
+  width: 11px;
+  height: 11px;
+}
+
+.state-glyph > svg,
+.state-row > svg {
+  width: 17px;
+  height: 17px;
+}
+
+.state-row {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.state-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A phone: the three controls share what the switch leaves. */
+@media (max-width: 520px) {
+  .libstrip {
+    column-gap: 6px;
+  }
+
+  .seg button {
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .seg button span {
+    font-size: var(--text-xs);
+  }
+
+  .views button {
+    min-width: 32px;
+    padding: 0;
+  }
+
+  .strip-chips {
+    flex: 1 1 0;
+    gap: 4px;
+    min-width: min-content;
+  }
+
+  .fchip {
+    flex: 1 1 0;
+    gap: 4px;
+    min-width: min-content;
+    max-width: 56px;
+    height: 44px;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  .state-pick[data-set] .pick-chev {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .libstrip {
+    column-gap: 4px;
+  }
+
+  .strip-sep {
+    display: none;
+  }
+
+  .seg button {
+    padding: 0 5px;
+    font-size: var(--text-xs);
+  }
+
+  .views button {
+    min-width: 28px;
+    padding: 0;
+  }
+
+  /* Too narrow for a glyph and a three-figure count side by side. */
+  .fchip {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 26px;
+    border-radius: var(--radius-control);
+    font-size: var(--text-xs);
+  }
+
+  .state-pick {
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg::before,
+  .fchip {
+    transition: none;
+  }
+}

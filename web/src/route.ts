@@ -160,6 +160,14 @@ export function leaveTo(r: Route, marker: "grid" | "page") {
   else goTo(r);
 }
 
+// The Library half of the switch. Only an Explore opened from the grid has the grid under it: one entered from
+// the front wall or by its address would step back to somewhere else, so the grid takes its place instead.
+export function leaveExplore() {
+  if ((window.history.state as { from?: string } | null)?.from === "grid")
+    window.history.back();
+  else replaceWith({ name: "grid" });
+}
+
 // A profile page opened from the list steps back to it, so Back and the breadcrumb agree; one reached by its address replaces itself with the list.
 export function leaveProfile() {
   if (

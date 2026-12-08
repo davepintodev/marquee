@@ -12,8 +12,9 @@ const base = {
 } as const;
 
 /*! @license
- * IconDownloads, IconHealth and IconSettings are Lucide's arrow-down-to-line,
- * heart-pulse and settings.
+ * IconDownloads, IconHealth, IconSettings, IconFilm, IconTv, IconShelves,
+ * IconDiscover and IconFilter are Lucide's arrow-down-to-line, heart-pulse, settings, film, tv,
+ * gallery-horizontal, sliders-horizontal and list-filter.
  *
  * ISC License
  *
@@ -48,6 +49,34 @@ export const IconSettings = () => (
   <svg {...base}>
     <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
     <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+export const IconFilm = () => (
+  <svg {...base}>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4" />
+  </svg>
+);
+export const IconTv = () => (
+  <svg {...base}>
+    <path d="m17 2-5 5-5-5" />
+    <rect width="20" height="15" x="2" y="7" rx="2" />
+  </svg>
+);
+export const IconShelves = () => (
+  <svg {...base}>
+    <path d="M2 3v18M22 3v18" />
+    <rect width="12" height="18" x="6" y="3" rx="2" />
+  </svg>
+);
+export const IconDiscover = () => (
+  <svg {...base}>
+    <path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3" />
+  </svg>
+);
+export const IconFilter = () => (
+  <svg {...base}>
+    <path d="M2 5h20M6 12h12M9 19h6" />
   </svg>
 );
 export const IconSearch = () => (

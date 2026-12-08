@@ -118,23 +118,17 @@ const libraryGrid = () =>
   within(grid().getByRole("list", { name: "Library titles" }));
 const strip = () =>
   within(grid().getByRole("group", { name: /filter the library/i }));
-const chip = (name: RegExp) => strip().getByRole("button", { name });
-const pressed = () =>
+const stripNames = () =>
   strip()
     .getAllByRole("button")
-    .filter((b) => b.getAttribute("aria-pressed") === "true")
-    .map((b) => b.textContent);
-const labels = (list: { getAllByRole: (role: "button") => HTMLElement[] }) =>
-  list.getAllByRole("button").map((t) => t.getAttribute("aria-label"));
+    .map((c) => c.getAttribute("aria-label"));
+
 const severance = title({
   tmdbId: 9,
   kind: "series",
   title: "Severance",
   year: 2022,
 });
-const withSeverance: Wall = {
-  items: [...wall.items, { source: "trending", title: severance }],
-};
 
 test("the library grid lists only the library's titles, each with its state as a glyph and no pill", async () => {
   setup((url) =>
@@ -158,107 +152,6 @@ test("the library grid lists only the library's titles, each with its state as a
   expect(within(tiles[0]).getByText("2004 · Series")).toBeTruthy();
   expect(grid().queryByRole("button", { name: /dune/i })).toBeNull();
   expect(root().dataset.mode).toBe("library");
-});
-
-const kinds = () =>
-  within(grid().getByRole("group", { name: /movies and series/i }));
-const kind = (name: RegExp) => kinds().getByRole("button", { name });
-const pressedKinds = () =>
-  kinds()
-    .getAllByRole("button")
-    .filter((b) => b.getAttribute("aria-pressed") === "true")
-    .map((b) => b.textContent);
-
-test("the strip is exactly Library, Explore, Downloading and Missing, with counts on all but Explore, and no Trending, Movies or Series chip", async () => {
-  setup(() => json(withSeverance));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  expect(
-    strip()
-      .getAllByRole("button")
-      .map((c) => c.textContent),
-  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
-  expect(pressed()).toEqual(["Library2"]);
-  expect(grid().queryByRole("button", { name: /trending/i })).toBeNull();
-});
-
-test("Library carries an All, Movies, Series choice; Downloading and Missing carry none", async () => {
-  setup(() => json(withSeverance));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  expect(
-    kinds()
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["All2", "Movies1", "Series1"]);
-  expect(pressedKinds()).toEqual(["All2"]);
-  fireEvent.click(chip(/^downloading/i));
-  expect(
-    grid().queryByRole("group", { name: /movies and series/i }),
-  ).toBeNull();
-  fireEvent.click(chip(/^missing/i));
-  expect(
-    grid().queryByRole("group", { name: /movies and series/i }),
-  ).toBeNull();
-  fireEvent.click(chip(/^library/i));
-  expect(
-    grid().getByRole("group", { name: /movies and series/i }),
-  ).toBeTruthy();
-});
-
-test("Movies narrows Library to movies, Series to series, and All shows both", async () => {
-  setup(() => json(wall));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(kind(/^movies/i));
-  expect(pressedKinds()).toEqual(["Movies1"]);
-  expect(labels(libraryGrid())).toEqual([
-    "Project Hail Mary (2026), Downloaded",
-  ]);
-  fireEvent.click(kind(/^series/i));
-  expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-  fireEvent.click(kind(/^all/i));
-  expect(labels(libraryGrid())).toHaveLength(2);
-  expect(pressed()).toEqual(["Library2"]);
-});
-
-test("Downloading and Missing filter the library with their own empty lines, and Library brings the library back", async () => {
-  setup(() => json(wall));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(chip(/^missing/i));
-  expect(pressed()).toEqual(["Missing1"]);
-  expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-  fireEvent.click(chip(/^downloading/i));
-  expect(grid().getByText("Nothing is downloading right now.")).toBeTruthy();
-  fireEvent.click(chip(/^library/i));
-  expect(pressed()).toEqual(["Library2"]);
-  expect(labels(libraryGrid())).toHaveLength(2);
-});
-
-test("the Movies, Series or All choice of the library is kept while you look at Downloading or Missing", async () => {
-  setup(() => json(withSeverance));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(kind(/^series/i));
-  expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-  fireEvent.click(chip(/^missing/i));
-  fireEvent.click(chip(/^library/i));
-  expect(pressedKinds()).toEqual(["Series1"]);
-  expect(labels(libraryGrid())).toEqual(["House (2004), Season 4 · 3 missing"]);
-});
-
-test("the chip counts stay the section totals whichever kind is chosen", async () => {
-  setup(() => json(withSeverance));
-  await grid().findByRole("list", { name: "Library titles" });
-
-  fireEvent.click(kind(/^movies/i));
-
-  expect(
-    strip()
-      .getAllByRole("button")
-      .map((c) => c.textContent),
-  ).toEqual(["Library2", "Explore", "Downloading0", "Missing1"]);
 });
 
 test("typing opens the results in a floating panel over the dimmed library, with year, kind and state", async () => {
@@ -724,11 +617,11 @@ test("a library title removed in this session leaves the library grid and the st
   );
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 
+  expect(grid().getByRole("button", { name: "Library 0" })).toBeTruthy();
+  expect(stripNames()).toEqual(["Movies, 0", "Series, 0"]);
   expect(
-    strip()
-      .getAllByRole("button")
-      .map((c) => c.textContent),
-  ).toEqual(["Library0", "Explore", "Downloading0", "Missing0"]);
+    strip().getByRole("combobox", { name: "State: All, 0" }).textContent,
+  ).toBe("All, 0");
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
 });
 
@@ -995,15 +888,6 @@ test("the clear button empties the search and brings the library back", async ()
   expect((bar() as HTMLInputElement).value).toBe("");
   await waitFor(() => expect(root().dataset.mode).toBe("library"));
   expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
-});
-
-test("clicking a section moves the pressed state to it", async () => {
-  setup(() => json(wall));
-  await grid().findAllByRole("button", { name: /house/i });
-
-  expect(pressed()).toEqual(["Library2"]);
-  fireEvent.click(chip(/^missing/i));
-  expect(pressed()).toEqual(["Missing1"]);
 });
 
 test("the library shows a skeleton while the wall loads, then the titles", async () => {

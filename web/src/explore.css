@@ -7,6 +7,11 @@
   transition: opacity 0.55s var(--ease-out) 450ms;
 }
 
+/* Discover's own filter row has its padding already. */
+.explore:has(> .discover) {
+  padding-top: 0;
+}
+
 .shelves {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

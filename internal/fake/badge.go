@@ -101,7 +101,7 @@ func unmonitoredBadge(t *entry) *badge {
 }
 
 func simple(state string) *badge {
-	labels := map[string]string{"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Missing"}
+	labels := map[string]string{"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Not monitored"}
 	return &badge{State: state, Label: labels[state]}
 }
 
