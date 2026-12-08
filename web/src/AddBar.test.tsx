@@ -120,7 +120,7 @@ test("a series offers an add button with a menu of six ways to monitor, closed u
 test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async () => {
   const { writes } = await open(/^Severance \(2022\)/);
 
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
 
   expect((await findSaid("status")).textContent).toMatch(
     /added.*severance.*all episodes/i,
@@ -133,7 +133,7 @@ test("the main button of a series adds it with every episode monitored, and the 
     },
   ]);
   expect(
-    await page().findByRole("button", { name: "Search now" }),
+    await page().findByRole("button", { name: "Searching…" }),
   ).toBeTruthy();
   expect(
     page().queryByRole("button", { name: "Choose what to monitor" }),
@@ -162,7 +162,7 @@ test.each(options)(
     ]);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
-      await page().findByRole("button", { name: "Search now" }),
+      await page().findByRole("button", { name: "Searching…" }),
     ).toBeTruthy();
   },
 );
@@ -199,7 +199,7 @@ test("a movie keeps its single add button, which sends no monitor choice", async
   expect(
     page().queryByRole("button", { name: "Choose what to monitor" }),
   ).toBeNull();
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
 
   expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
   expect(writes).toEqual([
@@ -305,7 +305,7 @@ test("a failed add shows the message, closes the menu and can be tried again", a
       name: "First season",
     }),
   );
-  await page().findByRole("button", { name: "Search now" });
+  await page().findByRole("button", { name: "Searching…" });
   expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
   expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
     "none",
@@ -327,12 +327,12 @@ test("while an add is in flight the menu cannot start a second one", async () =>
 
   fireEvent.click(first);
   fireEvent.click(first);
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
   fireEvent.click(toggle());
   expect(screen.queryByRole("menu")).toBeNull();
   release();
 
-  await page().findByRole("button", { name: "Search now" });
+  await page().findByRole("button", { name: "Searching…" });
   expect(writes).toHaveLength(1);
 });
 
@@ -357,7 +357,7 @@ test.each([
     up = true;
     fireEvent.click(page().getByRole("button", { name: "Try again" }));
 
-    await page().findByRole("button", { name: "Search now" });
+    await page().findByRole("button", { name: "Searching…" });
     expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
       monitor,
       monitor,
@@ -386,7 +386,7 @@ test("adding with the picker left alone sends no profile, so the title keeps fol
   const { writes } = await open(/^Severance \(2022\)/, undefined, true);
   await picker();
 
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
 
   await findSaid("status");
   expect(writes).toEqual([
@@ -406,7 +406,7 @@ test("a profile chosen before adding is sent with the add, for the main button a
   );
   fireEvent.change(await picker(), { target: { value: "everything" } });
 
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
 
   await findSaid("status");
   expect(writes).toEqual([
@@ -447,7 +447,7 @@ test("when the profiles cannot be loaded the add still works and no picker shows
   const { writes } = await open(/^Severance \(2022\)/);
 
   expect(page().queryByRole("combobox")).toBeNull();
-  fireEvent.click(page().getByRole("button", { name: "Add & monitor" }));
+  fireEvent.click(page().getByRole("button", { name: "Add" }));
 
   await findSaid("status");
   expect(writes).toHaveLength(1);

@@ -1,10 +1,12 @@
 import {
-  type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { Title, TitleSummary } from "./api/types";
 import type { Neighbours } from "./sequence";
 import {
@@ -14,6 +16,8 @@ import {
   IconForward,
   IconTrash,
 } from "./icons";
+import { useEscape } from "./useEscape";
+import { useHoldBack } from "./useHoldBack";
 
 export function BackBar({
   title,
@@ -67,102 +71,87 @@ export function BackBar({
   );
 }
 
-// Keep takes focus when the question opens, so a stray Enter cannot remove anything.
-export function RemoveBlock({
+// Over the page, which is inert meanwhile. Keep takes focus, so a stray Enter cannot remove anything; Esc, Keep it,
+// a press outside and browser Back all close it without acting.
+export function RemoveDialog({
   title,
   busy,
+  page,
+  opener,
   onRemove,
+  onClose,
 }: {
   title: Title;
   busy: boolean;
+  page: RefObject<HTMLElement | null>;
+  opener: RefObject<HTMLElement | null>;
   onRemove: (deleteFiles: boolean) => void;
+  onClose: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
-  const open = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const moved = useRef(false);
-
+  const headId = useId();
+  const subId = useId();
+  useEscape(true, onClose);
+  useHoldBack(true, onClose);
   useEffect(() => {
-    if (!moved.current) return;
-    (confirming ? keep : open).current?.focus({ preventScroll: true });
-  }, [confirming]);
+    const el = page.current;
+    const back = opener.current;
+    el?.setAttribute("inert", "");
+    keep.current?.focus();
+    return () => {
+      el?.removeAttribute("inert");
+      back?.focus({ preventScroll: true });
+    };
+  }, [page, opener]);
 
-  const ask = (on: boolean) => {
-    moved.current = true;
-    setConfirming(on);
-    setDeleteFiles(false);
-  };
-
-  return (
+  return createPortal(
     <div
-      className="rm"
-      role="group"
-      aria-label="Remove from marquee"
-      data-asking={confirming || undefined}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (e.key === "Escape" && confirming) {
-          e.stopPropagation();
-          ask(false);
-        }
-      }}
+      className="ts-modal rm-modal"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="rm-text">
-        <p className="rm-title">
-          {confirming ? `Remove “${title.title}”?` : "Remove from marquee"}
+      <div
+        className="rm-box"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={headId}
+        aria-describedby={subId}
+      >
+        <p id={headId} className="rm-title">
+          Remove “{title.title}”?
         </p>
-        <p className="rm-sub">
-          {confirming && deleteFiles
+        <p id={subId} className="rm-sub">
+          {deleteFiles
             ? "marquee stops searching for it and deletes every file it has on disk, with the subtitles beside them. This cannot be undone."
             : "marquee stops searching for it. The files on disk stay."}
         </p>
-        {confirming && (
-          <label className="rm-check">
-            <input
-              type="checkbox"
-              checked={deleteFiles}
-              onChange={(e) => setDeleteFiles(e.target.checked)}
-            />
-            Also delete files from disk
-          </label>
-        )}
-      </div>
-      <div className="rm-act" aria-live="polite">
-        {!confirming ? (
+        <label className="rm-check">
+          <input
+            type="checkbox"
+            checked={deleteFiles}
+            onChange={(e) => setDeleteFiles(e.target.checked)}
+          />
+          Also delete files from disk
+        </label>
+        <div className="rm-act">
+          <button ref={keep} type="button" className="rm-btn" onClick={onClose}>
+            Keep it
+          </button>
           <button
-            ref={open}
             type="button"
             className="rm-btn"
-            onClick={() => ask(true)}
+            data-danger="true"
+            aria-label={`Yes, remove “${title.title}”${deleteFiles ? " and delete its files" : ""}`}
+            aria-disabled={busy}
+            onClick={() => !busy && onRemove(deleteFiles)}
           >
             <IconTrash />
-            Remove…
+            Remove
           </button>
-        ) : (
-          <>
-            <button
-              ref={keep}
-              type="button"
-              className="rm-btn"
-              onClick={() => ask(false)}
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              className="rm-btn"
-              data-danger="true"
-              aria-label={`Yes, remove “${title.title}”${deleteFiles ? " and delete its files" : ""}`}
-              aria-disabled={busy}
-              onClick={() => onRemove(deleteFiles)}
-            >
-              <IconTrash />
-              Remove
-            </button>
-          </>
-        )}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

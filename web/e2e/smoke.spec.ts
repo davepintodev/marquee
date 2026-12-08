@@ -570,7 +570,7 @@ for (const s of screens.slice(0, 2)) {
     await last.click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add & monitor" }),
+      page.getByRole("button", { name: "Add", exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove…" })).toHaveCount(0);
     await page.getByRole("button", { name: "Back" }).click();
@@ -745,7 +745,7 @@ async function noSideScroll(page: Page, width: number) {
 }
 
 for (const s of pageTitles) {
-  test(`a result opens the title page on ${s.name}, adds on Add & monitor and then reads Search now`, async ({
+  test(`a result opens the title page on ${s.name}, adds on Add and then reads Monitored`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
@@ -764,7 +764,7 @@ for (const s of pageTitles) {
     await expect(title.getByText(/2022 · Series/)).toBeVisible();
     await expect(title.locator(".ts-poster img")).toBeVisible();
     await expect(
-      title.getByRole("button", { name: "Add & monitor" }),
+      title.getByRole("button", { name: "Add", exact: true }),
     ).toBeVisible();
     await expect(
       title.getByText("Seasons and episodes show up once the series is added."),
@@ -773,11 +773,11 @@ for (const s of pageTitles) {
     await noSideScroll(page, s.width);
     await page.screenshot({ path: join(shots, `title-${s.name}.png`) });
 
-    await title.getByRole("button", { name: "Add & monitor" }).click();
+    await title.getByRole("button", { name: "Add", exact: true }).click();
 
     await expect(page.locator(".toast")).toContainText(s.title);
     await expect(
-      title.getByRole("button", { name: "Search now", exact: true }),
+      title.getByRole("button", { name: "Monitored", exact: true }),
     ).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(shots, `title-added-${s.name}.png`) });
@@ -806,7 +806,7 @@ async function tileOnScreen(page: Page, name: RegExp) {
   throw new Error(`no poster named ${name} is fully on screen`);
 }
 
-test("a wall poster opens the title page and a title already in the library reads Search now", async ({
+test("a wall poster opens the title page and a title already in the library reads Monitored", async ({
   page,
 }) => {
   await page.setViewportSize({
@@ -819,10 +819,10 @@ test("a wall poster opens the title page and a title already in the library read
 
   const title = page.getByRole("main");
   await expect(
-    title.getByRole("button", { name: "Search now", exact: true }),
+    title.getByRole("button", { name: "Monitored", exact: true }),
   ).toBeVisible();
   await expect(
-    title.getByRole("button", { name: "Add & monitor" }),
+    title.getByRole("button", { name: "Add", exact: true }),
   ).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(shots, "title-library-laptop.png") });
@@ -945,7 +945,9 @@ for (const w of waits) {
     );
     await expect(line).toHaveAttribute("data-phase", "searching");
     await expect(line.locator(".wkf-head")).toHaveText("Searching AIOStreams");
-    await expect(searchNow).toHaveAttribute("aria-disabled", "true");
+    await expect(
+      page.getByRole("main").getByRole("button", { name: "Searching…" }),
+    ).toHaveAttribute("aria-disabled", "true");
     if (w.id.startsWith("series-")) {
       await expect(eps.getByText("Searching", { exact: true })).toHaveCount(1);
       await expect(eps.getByText("Wanted", { exact: true })).toHaveCount(1);
@@ -997,15 +999,18 @@ test("a series page: Search automatically and Unmonitor on an episode change it 
     big.getByRole("button", { name: /^Monitored\. Stop monitoring Big Baby/ }),
   ).toBeVisible();
 
-  const remove = page.getByRole("group", { name: "Remove from marquee" });
-  await remove.getByRole("button", { name: /^Remove/ }).click();
-  await expect(remove.getByText(/^Remove “House”\?$/)).toBeVisible();
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.click();
+  await page.getByRole("button", { name: "Remove…" }).click();
+  const remove = page.getByRole("alertdialog", { name: "Remove “House”?" });
+  await expect(remove).toBeVisible();
   const keep = remove.getByRole("button", { name: "Keep it" });
   await expect(keep).toBeFocused();
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(shots, "title-remove-laptop.png") });
   await page.keyboard.press("Escape");
-  await expect(remove.getByRole("button", { name: /^Remove…/ })).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await expect(more).toBeFocused();
   await expect(page.getByRole("main")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
@@ -1608,7 +1613,7 @@ test("a series not in the library says to add it first and offers no episodes", 
     path: join(shots, "title-series-add-first-phone.png"),
   });
   await expect(
-    title.getByRole("button", { name: "Add & monitor" }),
+    title.getByRole("button", { name: "Add", exact: true }),
   ).toBeVisible();
 });
 

@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { aboutOf, rels } from "./fixtures";
-import { json, setupApp, type Handler } from "./testkit";
+import { json, setupApp, type Handler, chooseRelease } from "./testkit";
 
 const summary = (
   tmdbId: number,
@@ -283,11 +283,7 @@ test("arrow keys in a text field or the real release list move its cursor and th
   const page = screen.getByRole("main");
   const field = document.createElement("textarea");
   page.append(field);
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  await chooseRelease();
   const control = await waitFor(() => {
     const c = document.querySelector<HTMLElement>(".rl button");
     if (!c) throw new Error("the release list is not open yet");

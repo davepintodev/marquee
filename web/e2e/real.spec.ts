@@ -12,10 +12,10 @@ test("a title added from its page downloads, imports and reads Downloaded in the
     .getByRole("button", { name: /Dune/ })
     .click();
   const title = page.getByRole("main");
-  await title.getByRole("button", { name: "Add & monitor" }).click();
+  await title.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator(".toast")).toContainText("Dune");
   await expect(
-    title.getByRole("button", { name: "Search now", exact: true }),
+    title.getByRole("button", { name: "Monitored", exact: true }),
   ).toBeVisible();
 
   await title.getByRole("button", { name: "Back" }).click();
@@ -74,7 +74,7 @@ test("a title with no cached release is fetched by TorBox: Caching on the wall, 
     .getByRole("button", { name: /Heat/ })
     .click();
   const title = page.getByRole("main");
-  await title.getByRole("button", { name: "Add & monitor" }).click();
+  await title.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator(".toast")).toContainText("Heat");
 
   await title.getByRole("button", { name: "Back" }).click();
@@ -117,12 +117,15 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
     "now uses the any-1080p profile",
   );
 
-  await title.getByRole("button", { name: "Rescan", exact: true }).click();
+  await title
+    .getByRole("button", { name: "Recheck file", exact: true })
+    .click();
   await expect(page.locator(".toast")).toContainText("Rescanned “Dune”");
 
   await title.getByRole("button", { name: "Remove…" }).click();
-  await title.getByLabel("Also delete files from disk").check();
-  await title
+  const remove = page.getByRole("alertdialog");
+  await remove.getByLabel("Also delete files from disk").check();
+  await remove
     .getByRole("button", { name: /^Yes, remove “Dune” and delete its files/ })
     .click();
   await expect(page.locator(".toast")).toContainText(

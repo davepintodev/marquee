@@ -151,7 +151,7 @@ function summaryOf(
       return null;
     case "download":
       if (status === "live")
-        return `${flow.phase === "caching" ? "Caching" : "Downloading"} ${percent}%`;
+        return `${flow.phase === "caching" ? "Caching" : input.paused ? "Paused" : "Downloading"} ${percent}%`;
       if (status === "failed") return "Stalled";
       if (status === "skipped") return "Skipped: dry run";
       if (status === "done")
@@ -263,7 +263,7 @@ function detailOf(
     case "downloading": {
       const left = dl && timeLeft(dl);
       return {
-        head: `Downloading · ${percent}%`,
+        head: `${input.paused ? "Paused" : "Downloading"} · ${percent}%`,
         lead: (
           <>
             {name}
@@ -523,8 +523,8 @@ interface Props {
   subtitle?: SubtitleFile;
   // Opens the releases to pick one by hand; for a series, the episode's row.
   onChoose: (episodeId?: string) => void;
-  choosing: boolean;
   wrongFile?: ReactNode;
+  paused?: boolean;
 }
 
 export function Workflow({
@@ -532,8 +532,8 @@ export function Workflow({
   title: t,
   subtitle,
   onChoose,
-  choosing,
   wrongFile,
+  paused,
 }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -547,14 +547,19 @@ export function Workflow({
       : focus
         ? episodeInput(t, focus.episode)
         : null;
-  const input = useInput(api, t, base, episode?.id);
-  if (!input) return null;
+  const fetched = useInput(api, t, base, episode?.id);
+  if (!fetched) return null;
+  const input = {
+    ...fetched,
+    paused: paused || fetched.download?.state === "paused",
+  };
   const now = new Date();
   const flow = flowOf(input);
   const code = focus && episode ? codeOf(focus.season, episode.number) : "";
   const what = episode ? `${code} ${episode.name}` : t.title;
   const detail = detailOf(flow, input, subtitle, now);
-  const more = !!detail.lead || !!detail.facts;
+  const acts = actsOf(flow, () => onChoose(episode?.id), wrongFile);
+  const more = !!detail.lead || !!detail.facts || !!acts;
 
   return (
     <section
@@ -569,7 +574,9 @@ export function Workflow({
         </p>
       )}
       <p className="sr" aria-live="polite">
-        {SAID[flow.phase]}
+        {flow.phase === "downloading" && input.paused
+          ? "Paused"
+          : SAID[flow.phase]}
       </p>
       <div className="wkf-line">
         <Track flow={flow} input={input} now={now} />
@@ -577,11 +584,6 @@ export function Workflow({
           {detail.head}
         </p>
         <span className="wkf-line-acts">
-          {actsOf(
-            flow,
-            choosing ? undefined : () => onChoose(episode?.id),
-            wrongFile,
-          )}
           {more && (
             <TipButton
               label={open ? "Hide details" : "Show details"}
@@ -597,6 +599,7 @@ export function Workflow({
         <div className="wkf-detail" id={id} key={flow.phase}>
           {detail.lead}
           {detail.facts}
+          {acts}
         </div>
       )}
     </section>

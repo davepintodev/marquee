@@ -15,6 +15,7 @@ export interface FlowInput {
   history: HistoryEntry[];
   file?: MovieFile;
   download?: Download | null;
+  paused?: boolean;
 }
 
 export type StepKey = "search" | "release" | "download" | "library";

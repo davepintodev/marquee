@@ -694,10 +694,6 @@
   color: var(--mute);
 }
 
-.ts-remove {
-  margin-top: var(--space-5);
-}
-
 @media (max-width: 760px) {
   .ts-hero {
     min-height: 0;

@@ -1,4 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { IconFileX } from "./icons";
+import { Tip } from "./Tip";
 
 interface Props {
   what: string;
@@ -26,15 +28,17 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
 
   if (!asking) {
     return (
-      <button
-        ref={open}
-        type="button"
-        className="ul-link wf-open"
-        data-tone="bad"
-        onClick={() => ask(true)}
-      >
-        Wrong file
-      </button>
+      <Tip text="Wrong file">
+        <button
+          ref={open}
+          type="button"
+          className="ts-act ts-quiet wkf-tip wf-open"
+          aria-label="Wrong file"
+          onClick={() => ask(true)}
+        >
+          <IconFileX />
+        </button>
+      </Tip>
     );
   }
   return (

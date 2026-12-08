@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -34,9 +35,15 @@ import {
   IconButton,
   IconChevron,
   IconNotInterested,
-  IconPlay,
   IconRescan,
+  IconClapper,
+  IconClose,
+  IconDownloads,
+  IconForward,
+  IconPause,
   IconSearch,
+  IconSwap,
+  IconTrash,
 } from "./icons";
 import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
@@ -45,7 +52,8 @@ import { MonitorMark } from "./MonitorMark";
 import { ProgressLine } from "./Progress";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
 import { ReleaseList } from "./ReleaseList";
-import { BackBar, Collapse, RemoveBlock } from "./TitleParts";
+import { BackBar, Collapse, RemoveDialog } from "./TitleParts";
+import { Tip } from "./Tip";
 import { TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
 import { useStepping } from "./useStepping";
@@ -106,6 +114,52 @@ const filesKey = (t: Title) =>
       )
     : (t.badge?.state ?? "");
 
+type Primary =
+  | "search"
+  | "searching"
+  | "monitor"
+  | "pause"
+  | "resume"
+  | "another"
+  | "replace"
+  | "recheck";
+
+const PRIMARY: Record<
+  Primary,
+  { label: string; icon: ReactNode; busy: string }
+> = {
+  search: { label: "Search now", icon: <IconSearch />, busy: "search" },
+  searching: { label: "Searching…", icon: <IconSearch />, busy: "search" },
+  monitor: {
+    label: "Monitor",
+    icon: <IconBookmark on={false} />,
+    busy: "monitor",
+  },
+  pause: { label: "Pause", icon: <IconPause />, busy: "pause" },
+  resume: { label: "Resume", icon: <IconDownloads />, busy: "resume" },
+  another: { label: "Try another", icon: <IconForward />, busy: "cancel" },
+  replace: { label: "Replace file", icon: <IconSwap />, busy: "replace" },
+  recheck: { label: "Recheck files", icon: <IconRescan />, busy: "rescan" },
+};
+
+function primaryOf(t: Title, paused: boolean): Primary {
+  switch (t.badge?.state) {
+    case "searching":
+      return "searching";
+    case "downloading":
+    case "caching":
+      return paused ? "resume" : "pause";
+    case "stalled":
+      return "another";
+    case "missing":
+      return t.monitored === false ? "monitor" : "search";
+    case "downloaded":
+      return t.kind === "movie" ? "replace" : "recheck";
+    default:
+      return "search";
+  }
+}
+
 const FOLD_MS = 200;
 const reduced = () =>
   typeof window.matchMedia === "function" &&
@@ -154,6 +208,9 @@ export function TitleScreen({
   const [closing, setClosing] = useState(false);
   const [modal, setModal] = useState(false);
   const trailerButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const [pausedFor, setPausedFor] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A new key remounts the release lists, so none keeps offering a release that was just blocklisted; `pick` starts a movie's list at once.
@@ -165,15 +222,19 @@ export function TitleScreen({
   const releasesHead = useRef<HTMLHeadingElement>(null);
   const jumpToReleases = useRef(false);
 
-  useEffect(() => {
-    if (releasesFor === null || !jumpToReleases.current) return;
-    jumpToReleases.current = false;
+  const jumpNow = useCallback(() => {
     releasesHead.current?.focus({ preventScroll: true });
     releasesHead.current?.scrollIntoView?.({
       behavior: reduced() ? "auto" : "smooth",
       block: "start",
     });
-  }, [releasesFor]);
+  }, []);
+
+  useEffect(() => {
+    if (releasesFor === null || !jumpToReleases.current) return;
+    jumpToReleases.current = false;
+    jumpNow();
+  }, [releasesFor, jumpNow]);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -244,6 +305,24 @@ export function TitleScreen({
   );
   const chosen =
     ordered.find((s) => s.number === season) ?? defaultSeason(t, ordered);
+  const badgeState = t?.inLibrary ? t.badge?.state : undefined;
+  const inFlight = badgeState === "downloading" || badgeState === "caching";
+  useEffect(() => {
+    if (!inFlight) return;
+    const ctl = new AbortController();
+    api.downloads(ctl.signal).then(
+      ({ downloads }) =>
+        !ctl.signal.aborted &&
+        setPausedFor(
+          downloads.some((d) => d.titleId === id && d.state === "paused")
+            ? id
+            : null,
+        ),
+      () => {},
+    );
+    return () => ctl.abort();
+  }, [api, id, inFlight]);
+  const paused = pausedFor === id;
 
   if (!t) {
     return (
@@ -361,6 +440,7 @@ export function TitleScreen({
 
   const releasesShown = releasesFor === t.id || lists.pick || isSeries;
   const showReleases = () => {
+    if (releasesShown && !isSeries) return jumpNow();
     jumpToReleases.current = true;
     setReleasesFor(t.id);
   };
@@ -377,18 +457,100 @@ export function TitleScreen({
   );
 
   const trailer = trailerKey && (
+    <Tip text="Trailer">
+      <button
+        ref={trailerButton}
+        type="button"
+        className="ts-act ts-quiet ts-act-icon"
+        aria-label="Trailer"
+        aria-haspopup="dialog"
+        data-open={modal || undefined}
+        onClick={() => setModal(true)}
+      >
+        <IconClapper />
+      </button>
+    </Tip>
+  );
+
+  const monitorWord = monitored ? "Monitored" : "Monitor";
+  const monitor = (
+    <Tip text={monitored ? "Monitored · stop monitoring" : "Monitor"}>
+      <button
+        type="button"
+        className="ts-act ts-quiet ts-act-icon ts-act-mon"
+        aria-label={monitorWord}
+        aria-pressed={monitored}
+        aria-disabled={busy === "monitor"}
+        onClick={() =>
+          busy !== "monitor" &&
+          run("monitor", () => api.setMonitored(t.id, !monitored))
+        }
+      >
+        <IconBookmark on={monitored} />
+      </button>
+    </Tip>
+  );
+
+  const kind = inLib ? primaryOf(t, paused) : null;
+  const transfer = (
+    key: "pause" | "resume" | "cancel",
+    call: () => Promise<unknown>,
+    said?: string,
+  ) =>
+    run(
+      key,
+      async () => {
+        await call();
+        setPausedFor(key === "pause" ? t.id : null);
+        return api.title(t.id);
+      },
+      said,
+    );
+  const actPrimary = (k: Primary) => {
+    switch (k) {
+      case "search":
+        return !searching && searchNow();
+      case "monitor":
+        return run("monitor", () => api.setMonitored(t.id, true));
+      case "pause":
+        return transfer("pause", () => api.pauseTitleDownloads(t.id));
+      case "resume":
+        return transfer("resume", () => api.resumeTitleDownloads(t.id));
+      case "another":
+        return transfer(
+          "cancel",
+          () => api.cancelTitleDownloads(t.id),
+          "Dropped the stalled release. Looking for another.",
+        );
+      case "replace":
+        return showReleases();
+      case "recheck":
+        return run(
+          "rescan",
+          () => api.rescanTitle(t.id),
+          (after) => titleRescanSummary(t, after),
+        );
+    }
+  };
+  const p = kind && PRIMARY[kind];
+  const working =
+    !!p &&
+    (busy === p.busy ||
+      kind === "searching" ||
+      (kind === "search" && searching));
+  const primary = kind && p && (
     <button
-      ref={trailerButton}
       type="button"
-      className="ts-act ts-quiet"
-      aria-haspopup="dialog"
-      data-open={modal || undefined}
-      onClick={() => setModal(true)}
+      className="btn-primary ts-act ts-act-primary"
+      aria-disabled={working}
+      aria-busy={working}
+      onClick={() => !working && actPrimary(kind)}
     >
-      <IconPlay />
-      <span className="ts-act-label">Trailer</span>
+      {working ? <Sk shape="dot" /> : p.icon}
+      <span className="ts-act-label">{p.label}</span>
     </button>
   );
+  const moving = kind === "pause" || kind === "resume";
 
   return (
     <div
@@ -429,65 +591,81 @@ export function TitleScreen({
             {error && <Notice tone="error">{error}</Notice>}
             {inLib ? (
               <div className="ts-actions">
-                <button
-                  type="button"
-                  className="btn-primary ts-act ts-act-primary"
-                  aria-disabled={busy === "search" || searching}
-                  aria-busy={busy === "search"}
-                  onClick={() => busy !== "search" && !searching && searchNow()}
-                >
-                  {busy === "search" ? <Sk shape="dot" /> : <IconSearch />}
-                  <span className="ts-act-label">Search now</span>
-                </button>
+                {primary}
                 {trailer}
-                <ActionFold>
-                  <button
-                    type="button"
-                    className="ts-act ts-quiet ts-act-mon"
-                    aria-label={
-                      monitored
-                        ? "Monitored. Stop monitoring this title"
-                        : "Not monitored. Start monitoring this title"
-                    }
-                    aria-pressed={monitored}
-                    aria-disabled={busy === "monitor"}
-                    onClick={() =>
-                      run("monitor", () => api.setMonitored(t.id, !monitored))
-                    }
-                  >
-                    <IconBookmark on={monitored} />
-                    <span className="ts-act-label">
-                      {monitored ? "Monitored" : "Monitor"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ts-act ts-quiet"
-                    aria-disabled={busy === "rescan"}
-                    aria-busy={busy === "rescan"}
-                    onClick={() =>
-                      run(
-                        "rescan",
-                        () => api.rescanTitle(t.id),
-                        (after) => titleRescanSummary(t, after),
-                      )
-                    }
-                  >
-                    {busy === "rescan" ? <Sk shape="dot" /> : <IconRescan />}
-                    <span className="ts-act-label">Rescan</span>
-                  </button>
-                  {profiles && (
-                    <ProfilePicker
-                      profiles={profiles}
-                      value={t.profile ?? defaultProfile(profiles, t.kind)}
-                      onChange={(name) =>
-                        run(
-                          "profile",
-                          () => api.setProfile(t.id, name),
-                          `“${t.title}” now uses the ${name} profile.`,
-                        )
-                      }
-                    />
+                {kind !== "monitor" && monitor}
+                <ActionFold toggleRef={moreButton}>
+                  {(close) => (
+                    <>
+                      {moving && (
+                        <button
+                          type="button"
+                          className="ts-act ts-quiet"
+                          aria-disabled={busy === "cancel"}
+                          onClick={() => {
+                            close();
+                            transfer(
+                              "cancel",
+                              () => api.cancelTitleDownloads(t.id),
+                              `Cancelled the download of “${t.title}”. Looking for other releases.`,
+                            );
+                          }}
+                        >
+                          <IconClose />
+                          <span className="ts-act-label">Cancel download</span>
+                        </button>
+                      )}
+                      {kind !== "recheck" && (
+                        <button
+                          type="button"
+                          className="ts-act ts-quiet"
+                          aria-disabled={busy === "rescan"}
+                          aria-busy={busy === "rescan"}
+                          onClick={() =>
+                            busy !== "rescan" &&
+                            run(
+                              "rescan",
+                              () => api.rescanTitle(t.id),
+                              (after) => titleRescanSummary(t, after),
+                            )
+                          }
+                        >
+                          {busy === "rescan" ? (
+                            <Sk shape="dot" />
+                          ) : (
+                            <IconRescan />
+                          )}
+                          <span className="ts-act-label">
+                            {isSeries ? "Recheck files" : "Recheck file"}
+                          </span>
+                        </button>
+                      )}
+                      {profiles && (
+                        <ProfilePicker
+                          profiles={profiles}
+                          value={t.profile ?? defaultProfile(profiles, t.kind)}
+                          onChange={(name) =>
+                            run(
+                              "profile",
+                              () => api.setProfile(t.id, name),
+                              `“${t.title}” now uses the ${name} profile.`,
+                            )
+                          }
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="ts-act ts-quiet ts-act-danger"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          close();
+                          setRemoving(true);
+                        }}
+                      >
+                        <IconTrash />
+                        <span className="ts-act-label">Remove…</span>
+                      </button>
+                    </>
                   )}
                 </ActionFold>
               </div>
@@ -542,6 +720,20 @@ export function TitleScreen({
       </div>
       <div ref={sentinel} className="ts-sentinel" aria-hidden="true" />
 
+      {removing && (
+        <RemoveDialog
+          title={t}
+          busy={busy === "remove"}
+          page={root}
+          opener={moreButton}
+          onRemove={(deleteFiles) => {
+            setRemoving(false);
+            remove(t, deleteFiles);
+          }}
+          onClose={() => setRemoving(false)}
+        />
+      )}
+
       {modal && trailerKey && (
         <TrailerModal
           title={t.title}
@@ -558,7 +750,7 @@ export function TitleScreen({
             api={api}
             title={t}
             subtitle={movieSub}
-            choosing={releasesShown && !isSeries}
+            paused={paused}
             onChoose={(episode) => {
               if (episode) {
                 openRow(episode);
@@ -745,16 +937,6 @@ export function TitleScreen({
                 empty="Nothing has happened yet."
               />
             </Collapse>
-          </section>
-        )}
-
-        {inLib && (
-          <section className="ts-sec ts-remove">
-            <RemoveBlock
-              title={t}
-              busy={busy === "remove"}
-              onRemove={(deleteFiles) => remove(t, deleteFiles)}
-            />
           </section>
         )}
       </div>

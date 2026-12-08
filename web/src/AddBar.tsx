@@ -93,7 +93,7 @@ export function AddBar({
             aria-disabled={busy}
             onClick={() => press()}
           >
-            <span className="ts-act-label">Add & monitor</span>
+            <span className="ts-act-label">Add</span>
           </button>
           {isSeries && <AddMenu busy={busy} onChoose={press} />}
         </div>
