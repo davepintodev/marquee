@@ -441,6 +441,9 @@ export function Monitor({ p, slot: s }: { p: FileProps; slot: Slot }) {
   );
 }
 
+export const SEASON_PANEL = "fr-season-panel";
+export const tabId = (season: number) => `fr-tab-${season}`;
+
 export function SeasonNav({ p }: { p: FileProps }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = p.season?.number;
@@ -501,12 +504,14 @@ export function SeasonNav({ p }: { p: FileProps }) {
               ref={(el) => {
                 tabs.current[i] = el;
               }}
+              id={tabId(x.number)}
               type="button"
               role="tab"
               className="fr-tab"
               aria-selected={sel}
+              aria-controls={sel ? SEASON_PANEL : undefined}
               tabIndex={sel ? 0 : -1}
-              aria-label={`${seasonName(x.number)}, ${n.downloaded} of ${aired} downloaded`}
+              aria-label={`${x.number === 0 ? "SP" : `S${x.number}`}, ${seasonName(x.number).toLowerCase()}, ${n.downloaded} of ${aired} downloaded`}
               onClick={() => p.onSeason(x.number)}
             >
               {x.number === 0 ? "SP" : `S${x.number}`}

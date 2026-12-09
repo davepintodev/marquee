@@ -36,7 +36,7 @@
   cursor: pointer;
   transition:
     color var(--dur-fast) var(--ease-out),
-    transform 0.08s var(--ease-out);
+    transform var(--dur-press) var(--ease-out);
 }
 
 .rl-chip:active {
@@ -56,15 +56,17 @@
   right: 2px;
   bottom: 3px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--fg);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.rl-chip:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .rl-chip:hover {
+    color: var(--fg);
+  }
 }
 
 .rl-chip[aria-pressed="true"] {
@@ -84,7 +86,7 @@
 
 .rl-queued {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -124,11 +126,13 @@
   display: inline-block;
   cursor: pointer;
   padding: var(--space-1) 0;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
 }
 
-.rt-head button:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .rt-head button:hover {
+    color: var(--fg);
+  }
 }
 
 .rt-head button:focus-visible {
@@ -161,7 +165,7 @@
   min-width: 0;
   padding-block: var(--space-2);
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .rt-marks {
@@ -265,8 +269,10 @@
   color: var(--bg);
 }
 
-.rt-row[data-top="true"] .btn-small:hover {
-  background: color-mix(in srgb, var(--fg) 86%, var(--bg));
+@media (hover: hover) {
+  .rt-row[data-top="true"] .btn-small:hover {
+    background: color-mix(in srgb, var(--fg) 86%, var(--bg));
+  }
 }
 
 .rt-row:not([data-top="true"]) .btn-small {
@@ -282,10 +288,12 @@
     text-decoration-color var(--dur-fast);
 }
 
-.rt-row:not([data-top="true"]) .btn-small:hover {
-  background: none;
-  color: var(--fg);
-  text-decoration-color: var(--line-strong);
+@media (hover: hover) {
+  .rt-row:not([data-top="true"]) .btn-small:hover {
+    background: none;
+    color: var(--fg);
+    text-decoration-color: var(--line-strong);
+  }
 }
 
 .rt-list {

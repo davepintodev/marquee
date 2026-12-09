@@ -31,22 +31,22 @@
 
 .sk-line {
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
 }
 
 .sk-head {
   height: clamp(32px, 5vw, 56px);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 
 .sk-h2 {
   height: 20px;
-  border-radius: 7px;
+  border-radius: var(--radius-chip);
 }
 
 .sk-why {
   height: clamp(18px, 2.3vw, 26px);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
 }
 
 .sk-face {

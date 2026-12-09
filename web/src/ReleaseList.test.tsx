@@ -61,8 +61,11 @@ const releaseRows = (list: HTMLElement) =>
   within(list).getAllByRole("row").slice(1);
 const table = () => screen.findByRole("table", { name: "Releases for Dune" });
 const namesOf = (list: HTMLElement) =>
-  releaseRows(list).map(
-    (r) => r.querySelector(".rt-file")!.firstChild!.textContent,
+  releaseRows(list).map((r) =>
+    [...r.querySelector(".rt-file")!.childNodes]
+      .filter((n) => n.nodeType === Node.TEXT_NODE)
+      .map((n) => n.textContent)
+      .join(""),
   );
 
 test("a movie waits for a click before asking AIOStreams, and the click asks once and adds nothing", async () => {
@@ -235,7 +238,7 @@ test("Size sorts the list both ways and then shows everything, with no 'marquee'
 test("dropped releases sit behind their own quieter fold, with the reason, and only a blocklisted one can be picked anyway", async () => {
   await openMovie();
   await table();
-  const fold = screen.getByRole("button", { name: "Show 3 rejected releases" });
+  const fold = screen.getByRole("button", { name: "Rejected releases, 3" });
 
   expect(fold.textContent).toBe("Rejected releases");
   expect(fold.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
@@ -339,9 +342,7 @@ test("formats sit on the row as marks, on candidates and dropped releases alike,
   expect(formats(rows[0])).toEqual(["HDR10+", "Atmos", "HEVC"]);
   expect(formats(rows[1])).toEqual([]);
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 rejected releases" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 2" }));
   const dropped = releaseRows(
     screen.getByRole("table", { name: "Rejected releases" }),
   );
@@ -355,9 +356,7 @@ test("a release the profile rejected says why in words and can be picked anyway,
       : undefined,
   );
   await table();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 rejected releases" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 2" }));
   const rows = releaseRows(
     screen.getByRole("table", { name: "Rejected releases" }),
   );
@@ -431,9 +430,7 @@ test("a release dropped for its audio language says why and can be picked anyway
       : undefined,
   );
   await table();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 rejected releases" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 2" }));
   const rows = releaseRows(
     screen.getByRole("table", { name: "Rejected releases" }),
   );
@@ -507,9 +504,7 @@ test("a blocklisted release picked by hand is grabbed", async () => {
       : undefined,
   );
   await table();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show 3 rejected releases" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 3" }));
 
   fireEvent.click(
     screen.getByRole("button", { name: "Download anyway Dune.2021.1080p.WEB" }),
@@ -612,7 +607,7 @@ test("when every release was dropped it says that, and the dropped fold is still
   expect(await screen.findByText(/None of the releases for/)).toBeTruthy();
   expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Show 1 rejected releases" }),
+    screen.getByRole("button", { name: "Rejected releases, 1" }),
   ).toBeTruthy();
 });
 
@@ -913,4 +908,14 @@ test("a movie with no file has a row that opens its releases and nothing about a
   expect(
     screen.queryByRole("button", { name: "This file is wrong" }),
   ).toBeNull();
+});
+
+test("a release name has a place to wrap after each dot, so a narrow cell breaks between parts", async () => {
+  await openMovie();
+  const list = await table();
+
+  const cell = releaseRows(list)[0].querySelector(".rt-file")!;
+
+  expect(cell.querySelectorAll("wbr").length).toBeGreaterThan(2);
+  expect(namesOf(list)[0]).toBe("Dune.2021.2160p.WEB-DL");
 });

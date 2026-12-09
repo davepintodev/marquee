@@ -728,9 +728,7 @@ test("a dropped release that can be overridden says Replace anyway when the movi
   await open(downloadedMovie(), releasesAnswer);
   await chooseRelease();
   await screen.findByRole("table", { name: "Releases for Dune" });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show 3 rejected releases" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 3" }));
 
   const button = screen.getByRole("button", {
     name: "Replace anyway Dune.2021.1080p.WEB",

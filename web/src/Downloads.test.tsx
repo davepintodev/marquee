@@ -109,7 +109,7 @@ const rows = () =>
   ).getAllByRole("listitem");
 const open = async () => {
   fireEvent.click(
-    await screen.findByRole("button", { name: "Show 24 downloads of Friends" }),
+    await screen.findByRole("button", { name: "24 episodes of Friends" }),
   );
   return rows();
 };
@@ -154,16 +154,14 @@ test("expanding a group lists every episode with its state, percent, size, speed
     "#/activity",
   );
   const toggle = await screen.findByRole("button", {
-    name: "Show 24 downloads of Friends",
+    name: "24 episodes of Friends",
   });
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
   fireEvent.click(toggle);
 
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
-  expect(toggle.getAttribute("aria-label")).toBe(
-    "Hide 24 downloads of Friends",
-  );
+  expect(toggle.getAttribute("aria-label")).toBe("24 episodes of Friends");
   expect(rows()).toHaveLength(24);
   const first = rowOf("S01E01");
   expect(within(first).getByText("Downloading")).toBeTruthy();
@@ -190,7 +188,7 @@ test("a row with no speed shows no time left", async () => {
   };
   setupApp(serve(world), "#/activity");
   fireEvent.click(
-    await screen.findByRole("button", { name: "Show 3 downloads of Friends" }),
+    await screen.findByRole("button", { name: "3 episodes of Friends" }),
   );
 
   const first = rowOf("S01E01");
@@ -481,7 +479,7 @@ test("Cancel all asks first, Esc keeps the downloads and the page, and confirmin
   );
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Yes, cancel all downloads of Friends",
+      name: /^Cancel all, .* of Friends$/,
     }),
   );
 
@@ -543,7 +541,7 @@ test("a row's Cancel confirms inline, in place, before it cancels that one episo
   );
   fireEvent.click(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Yes, cancel download of S01E02 of Friends",
+      name: "Cancel download of S01E02 of Friends",
     }),
   );
 
@@ -566,7 +564,7 @@ test("a download being verified or imported offers no Pause or Cancel, since the
   };
   setupApp(serve(world), "#/activity");
   fireEvent.click(
-    await screen.findByRole("button", { name: "Show 3 downloads of Friends" }),
+    await screen.findByRole("button", { name: "3 episodes of Friends" }),
   );
 
   expect(within(rowOf("S01E01")).queryByRole("button")).toBeNull();
@@ -777,7 +775,7 @@ test("a refused Cancel all brings the downloads back with a toast to try again; 
   );
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Yes, cancel all downloads of Friends",
+      name: /^Cancel all, .* of Friends$/,
     }),
   );
   expect((await findSaid("alert")).textContent).toContain(
@@ -1157,7 +1155,7 @@ test("Cancel all removes the group at once, before the server has answered", asy
   );
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Yes, cancel all downloads of Friends",
+      name: /^Cancel all, .* of Friends$/,
     }),
   );
 
@@ -1290,7 +1288,7 @@ test("after a row is cancelled, focus moves to the next row's first button, or t
     "#/activity",
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Show 3 downloads of Friends" }),
+    await screen.findByRole("button", { name: "3 episodes of Friends" }),
   );
 
   fireEvent.click(
@@ -1300,7 +1298,7 @@ test("after a row is cancelled, focus moves to the next row's first button, or t
   );
   fireEvent.click(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Yes, cancel download of S01E02 of Friends",
+      name: "Cancel download of S01E02 of Friends",
     }),
   );
   await waitFor(() => expect(rows()).toHaveLength(2));
@@ -1317,7 +1315,7 @@ test("after a row is cancelled, focus moves to the next row's first button, or t
   );
   fireEvent.click(
     within(rowOf("S01E03")).getByRole("button", {
-      name: "Yes, cancel download of S01E03 of Friends",
+      name: "Cancel download of S01E03 of Friends",
     }),
   );
   await waitFor(() => expect(rows()).toHaveLength(1));

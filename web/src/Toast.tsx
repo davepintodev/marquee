@@ -62,14 +62,16 @@ function ToastItem({
     setLeaving(true);
   };
 
+  // A toast that carries an action stays until it is dismissed: a timer must not take the Undo away (2.2.1).
+  const sticky = t.action !== undefined;
   useEffect(() => {
-    if (held) return;
+    if (held || sticky) return;
     const timer = setTimeout(
       () => setLeaving(true),
       t.kind === "error" || t.kind === "warn" ? LONG_MS : OK_MS,
     );
     return () => clearTimeout(timer);
-  }, [t.kind, held]);
+  }, [t.kind, held, sticky]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -99,7 +101,12 @@ function ToastItem({
         dismiss();
       }}
     >
-      <span className="toast-text">{t.text}</span>
+      <span className="toast-text">
+        {t.text}
+        {t.action && (
+          <span className="sr"> {t.action.label} is available.</span>
+        )}
+      </span>
       {t.action && (
         <button
           type="button"

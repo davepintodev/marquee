@@ -67,8 +67,10 @@
   transition: border-color var(--dur-fast);
 }
 
-.sg-search:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .sg-search:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .sg-search:focus-within {
@@ -98,7 +100,7 @@
 .sg-search kbd {
   flex: none;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: var(--line-subtle);
   font: inherit;
   font-size: var(--text-xs);
@@ -128,11 +130,13 @@
   transition:
     background var(--dur-fast),
     color var(--dur-fast),
-    transform 0.08s;
+    transform var(--dur-press);
 }
 
-.sg-tab:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .sg-tab:hover {
+    color: var(--fg);
+  }
 }
 
 .sg-tab:active {
@@ -270,8 +274,10 @@
   cursor: pointer;
 }
 
-.sg-revert:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .sg-revert:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 .sg-revert[aria-disabled="true"] {
@@ -320,8 +326,10 @@
   width: auto;
 }
 
-.sg-input:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .sg-input:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .sg-input:focus-visible,
@@ -420,7 +428,7 @@
   cursor: pointer;
   transition:
     opacity var(--dur-fast),
-    transform 0.08s;
+    transform var(--dur-press);
 }
 
 .sg-save:active {

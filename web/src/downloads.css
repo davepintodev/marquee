@@ -42,22 +42,29 @@
     background var(--dur-fast),
     border-color var(--dur-fast),
     color var(--dur-fast),
-    transform 0.08s;
+    transform var(--dur-press);
 }
 
-.dl-btn:hover {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .dl-btn:hover {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+    border-color: var(--line-strong);
+  }
 }
 
 .dl-btn:active {
   transform: scale(0.97);
 }
 
-.dl-btn[data-tone="bad"]:hover,
 .dl-btn[data-danger] {
   color: var(--bad);
   border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+}
+@media (hover: hover) {
+  .dl-btn[data-tone="bad"]:hover {
+    color: var(--bad);
+    border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  }
 }
 
 .dl-btn:focus-visible,
@@ -111,7 +118,7 @@
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: var(--tile);
   outline: 1px solid var(--image-outline);
   outline-offset: -1px;
@@ -140,8 +147,10 @@
   text-decoration: none;
 }
 
-.page .grp-name a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .page .grp-name a:hover {
+    text-decoration: underline;
+  }
 }
 
 .grp-sum {
@@ -175,7 +184,7 @@
   display: block;
   height: 100%;
   background: var(--state);
-  transition: width 0.6s linear;
+  transition: width var(--dur-fill) linear;
 }
 
 .grp[data-state="caching"] .grp-bar i,
@@ -210,8 +219,10 @@
   cursor: pointer;
 }
 
-.dl-more:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .dl-more:hover {
+    color: var(--fg);
+  }
 }
 
 .rows {

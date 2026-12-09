@@ -297,7 +297,7 @@ test("the release list is a table whose sorted column carries aria-sort", async 
     false,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: /rejected releases/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Rejected releases,/ }));
   const dropped = screen.getByRole("table", { name: "Rejected releases" });
   expect(within(dropped).getAllByRole("columnheader")).toHaveLength(6);
 });

@@ -845,7 +845,7 @@ for (const s of screens.slice(0, 2)) {
     await expect(
       page.getByRole("heading", { name: "House", level: 1 }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: /^Season 4,/ }).click();
+    await page.getByRole("tab", { name: /^S4,/ }).click();
     const season4 = page.getByRole("list", { name: "Season 4 episodes" });
     await expect(season4.locator("li[data-slot]")).toHaveCount(16);
     await expect(
@@ -962,7 +962,7 @@ test("a series page: Search now and Unmonitor on an episode change it in place, 
     height: screens[1].height,
   });
   await page.goto("/#/title/series-1408");
-  await page.getByRole("tab", { name: /^Season 4,/ }).click();
+  await page.getByRole("tab", { name: /^S4,/ }).click();
   const season4 = page.getByRole("list", { name: "Season 4 episodes" });
   const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
 
@@ -1072,7 +1072,7 @@ test("Activity folds a season into one group, with row, group and global control
   await noSideScroll(page, s.width);
 
   await friends
-    .getByRole("button", { name: /^Show \d+ downloads of Friends$/ })
+    .getByRole("button", { name: /^\d+ episodes of Friends$/ })
     .click();
   const rows = friends
     .getByRole("list", { name: "Friends downloads" })
@@ -1338,7 +1338,9 @@ for (const s of screens.slice(0, 2)) {
     ).toContainText("Config file");
     await rescan.fill("5m");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Discard unsaved changes?" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Discard" }).click();
     await expect(page.getByRole("searchbox")).toBeVisible();
   });
@@ -1419,7 +1421,9 @@ for (const s of screens.slice(0, 2)) {
     });
 
     await page.getByRole("link", { name: "Profiles", exact: true }).click();
-    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Discard unsaved changes?" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Keep editing" }).click();
     await editor.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText(/Saved profile default/)).toBeVisible();
@@ -1521,7 +1525,7 @@ for (const s of screens.slice(0, 2)) {
     });
 
     await title
-      .getByRole("button", { name: /^Show \d+ rejected releases$/ })
+      .getByRole("button", { name: /^Rejected releases, \d+$/ })
       .click();
     const dropped = title.getByRole("table", { name: "Rejected releases" });
     await expect(dropped.getByText("a .exe file, not a video")).toBeVisible();
@@ -1622,9 +1626,7 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(shots, "releases-series-phone.png") });
 
-  await title
-    .getByRole("button", { name: /^Show \d+ rejected releases$/ })
-    .click();
+  await title.getByRole("button", { name: /^Rejected releases, \d+$/ }).click();
   const blocked = title
     .getByRole("table", { name: "Rejected releases" })
     .locator(".rt-row")

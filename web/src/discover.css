@@ -42,9 +42,13 @@
     background-color var(--dur-fast) var(--ease-out);
 }
 
-.dv-pick:hover,
 .dv-pick[aria-expanded="true"] {
   color: var(--fg);
+}
+@media (hover: hover) {
+  .dv-pick:hover {
+    color: var(--fg);
+  }
 }
 
 .dv-pick[data-set] {
@@ -95,7 +99,7 @@
   color: var(--fg);
   scrollbar-width: thin;
   transform-origin: top left;
-  animation: add-menu-in 150ms var(--ease-out) both;
+  animation: add-menu-in var(--dur-quick) var(--ease-out) both;
 }
 
 .dv-menu li {

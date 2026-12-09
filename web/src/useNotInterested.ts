@@ -9,18 +9,16 @@ interface Opts {
   id: string;
   title: Title | null;
   about: TitleAbout | null;
-  onClose: () => void;
   onToast: ToastRaise;
   onHidden: (id: string, hidden: boolean) => void;
 }
 
-// Marking leaves the page for Explore, where the title is already gone; the toast's Undo outlives the page.
+// Marking keeps the page open: it shows the Undo notice beside the toast's own Undo.
 export function useNotInterested({
   api,
   id,
   title,
   about,
-  onClose,
   onToast,
   onHidden,
 }: Opts) {
@@ -61,7 +59,6 @@ export function useNotInterested({
       kind: "ok",
       action: { label: "Undo", onClick: () => void unmark(true) },
     });
-    onClose();
   };
 
   const offered = title !== null && !title.inLibrary && about !== null;

@@ -7,7 +7,7 @@
 }
 
 .ps-photo .ts-initials {
-  font-size: clamp(28px, 5vw, 44px);
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
 }
 
 .ts-overview.ps-bio {
@@ -33,14 +33,16 @@
   cursor: pointer;
 }
 
-.ps-more:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .ps-more:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 .ps-more:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
 }
 
 .ps-count {
@@ -69,21 +71,21 @@
 
 /* Always dark, like the hero it opens from, so the light theme's tokens are swapped back. */
 .ps-bio-box {
-  --fg: #f2f2f5;
-  --mute: #9a9aa6;
-  --line: rgba(242, 242, 245, 0.14);
-  --line-subtle: rgba(242, 242, 245, 0.08);
-  --ring: rgba(242, 242, 245, 0.72);
-  --glass: rgba(20, 20, 26, 0.62);
+  --fg: var(--dark-fg);
+  --mute: var(--dark-mute);
+  --line: color-mix(in srgb, var(--dark-fg) 14%, transparent);
+  --line-subtle: color-mix(in srgb, var(--dark-fg) 8%, transparent);
+  --ring: color-mix(in srgb, var(--dark-fg) 72%, transparent);
+  --glass: var(--dark-glass);
   display: flex;
   flex-direction: column;
   width: min(680px, 100%);
-  max-height: min(80vh, 760px);
+  max-height: min(80dvh, 760px);
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-box);
-  background: #0e0e13;
+  background: var(--dark-surface);
   color: var(--fg);
   outline: 1px solid var(--line);
   box-shadow: var(--shadow-float);
@@ -95,7 +97,10 @@
   inset: -60px;
   z-index: -1;
   background:
-    linear-gradient(rgba(10, 10, 14, 0.62), rgba(10, 10, 14, 0.8)),
+    linear-gradient(
+      color-mix(in srgb, var(--dark-bg) 62%, transparent),
+      color-mix(in srgb, var(--dark-bg) 80%, transparent)
+    ),
     var(--ps-art, none) center / cover;
   filter: blur(48px) saturate(1.3);
 }

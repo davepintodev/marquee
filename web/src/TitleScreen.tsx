@@ -43,7 +43,7 @@ import { Say, Sk, TitleSkeleton } from "./Skeleton";
 import { ErrorState } from "./State";
 import { usePageTitle } from "./pageTitle";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
-import { BackBar, Collapse, RemoveDialog } from "./TitleParts";
+import { BackBar, Collapse, Overview, RemoveDialog } from "./TitleParts";
 import { Tip } from "./Tip";
 import { TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
@@ -180,7 +180,6 @@ export function TitleScreen({
     id,
     title: load.status === "ok" ? load.title : null,
     about: about.status === "ok" ? about.about : null,
-    onClose,
     onToast,
     onHidden,
   });
@@ -573,7 +572,7 @@ export function TitleScreen({
             <h1 id="ts-h1">{t.title}</h1>
             <p className="ts-facts">{factsOf(t)}</p>
             <Ratings about={about} />
-            {t.overview && <p className="ts-overview">{t.overview}</p>}
+            {t.overview && <Overview text={t.overview} />}
             {error && <Notice tone="error">{error}</Notice>}
             {inLib ? (
               <div className="ts-actions">

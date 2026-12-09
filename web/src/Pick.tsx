@@ -219,7 +219,7 @@ export function Pick({
           role="combobox"
           className={className}
           data-set={value !== "" || undefined}
-          aria-label={name}
+          aria-label={face ? name : `${all[chosen].label}, ${name}`}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? `${id}-list` : undefined}

@@ -531,11 +531,11 @@ test("closing with unsaved edits asks first; Keep editing stays, Discard leaves"
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  const ask = await screen.findByRole("alertdialog", {
+  const ask = await screen.findByRole("group", {
     name: /discard unsaved changes/i,
   });
   fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("group")).toBeNull();
   expect(
     (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
   ).toBe("15m");
@@ -543,19 +543,19 @@ test("closing with unsaved edits asks first; Keep editing stays, Discard leaves"
   fireEvent.keyDown(screen.getByLabelText("Rescan interval"), {
     key: "Escape",
   });
-  const again = await screen.findByRole("alertdialog");
+  const again = await screen.findByRole("group");
   fireEvent.keyDown(
     within(again).getByRole("button", { name: "Keep editing" }),
     {
       key: "Escape",
     },
   );
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("group")).toBeNull();
   expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
+    within(await screen.findByRole("group")).getByRole("button", {
       name: "Discard",
     }),
   );
@@ -612,7 +612,7 @@ test("browser Back with unsaved edits asks first and stays on the page; Discard 
   });
 
   window.history.back();
-  const ask = await screen.findByRole("alertdialog", {
+  const ask = await screen.findByRole("group", {
     name: /discard unsaved changes/i,
   });
   await new Promise((r) => setTimeout(r, 50));
@@ -633,7 +633,7 @@ test("browser Back with nothing unsaved just leaves", async () => {
   await open();
   window.history.back();
   await screen.findByRole("searchbox");
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("group")).toBeNull();
 });
 
 test("a reload or tab close with unsaved edits is guarded by the browser", async () => {
@@ -679,7 +679,7 @@ test("text typed while a save is on its way is kept, not replaced by the saved v
     (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
   ).toBe("150m");
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  await screen.findByRole("alertdialog");
+  await screen.findByRole("group");
 });
 
 test("Keep editing puts focus back where it was, on the Close button or on the field", async () => {
@@ -692,7 +692,7 @@ test("Keep editing puts focus back where it was, on the Close button or on the f
   close.focus();
   fireEvent.click(close);
   fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
+    within(await screen.findByRole("group")).getByRole("button", {
       name: "Keep editing",
     }),
   );
@@ -701,7 +701,7 @@ test("Keep editing puts focus back where it was, on the Close button or on the f
   field.focus();
   fireEvent.keyDown(field, { key: "Escape" });
   fireEvent.keyDown(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
+    within(await screen.findByRole("group")).getByRole("button", {
       name: "Keep editing",
     }),
     { key: "Escape" },
@@ -717,7 +717,7 @@ test("a typed address with unsaved edits asks first and stays; Discard then leav
   });
 
   window.location.hash = "#/health";
-  const ask = await screen.findByRole("alertdialog", {
+  const ask = await screen.findByRole("group", {
     name: /discard unsaved changes/i,
   });
   await new Promise((r) => setTimeout(r, 50));
@@ -737,11 +737,11 @@ test("a missed step does not freeze routing: after Keep editing, Back with edits
     target: { value: "15m" },
   });
   window.location.hash = "#/health";
-  const ask = await screen.findByRole("alertdialog");
+  const ask = await screen.findByRole("group");
   fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
 
   window.history.back();
-  await screen.findByRole("alertdialog");
+  await screen.findByRole("group");
   expect(window.location.hash).toBe("#/settings");
 });
 
@@ -753,7 +753,7 @@ test("a second Back with the prompt open still returns focus to the edited field
   field.focus();
 
   window.history.back();
-  const ask = await screen.findByRole("alertdialog");
+  const ask = await screen.findByRole("group");
   await waitFor(() =>
     expect(document.activeElement).toBe(
       within(ask).getByRole("button", { name: "Keep editing" }),
@@ -890,9 +890,9 @@ test("a second Esc with unsaved edits still asks before closing", async () => {
   fireEvent.change(box, { target: { value: "rescan" } });
 
   fireEvent.keyDown(box, { key: "Escape" });
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("group")).toBeNull();
   fireEvent.keyDown(box, { key: "Escape" });
-  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  expect(await screen.findByRole("group")).toBeTruthy();
 });
 
 test("every description names what its setting does", async () => {

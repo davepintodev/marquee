@@ -541,7 +541,7 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
       </div>
       <div ref={pane} className="sg-pane" tabIndex={-1}>
         {asking && (
-          <div className="sg-ask" role="alertdialog" aria-labelledby="sg-ask-q">
+          <div className="sg-ask" role="group" aria-labelledby="sg-ask-q">
             <p id="sg-ask-q">Discard unsaved changes?</p>
             <button
               ref={keep}
@@ -726,7 +726,7 @@ function GroupBlock({
           <button
             type="button"
             className="sg-save"
-            aria-label={`Save ${group.title}`}
+            aria-label={`${saving ? "Saving" : "Save"} ${group.title}`}
             aria-disabled={!changed || busy !== null}
             onClick={() => {
               if (changed && busy === null) onSave(group, all);

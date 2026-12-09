@@ -4,6 +4,10 @@
   margin-top: var(--space-4);
 }
 
+.fr-panel-wrap {
+  display: contents;
+}
+
 .fr ul {
   margin: 0;
   padding: 0;
@@ -56,10 +60,14 @@
   color: var(--mute);
 }
 
-.fr .ib.fr-ib:hover,
 .fr .ib.fr-ib:focus-visible,
 .fr .ib.fr-ib[aria-expanded="true"] {
   color: var(--fg);
+}
+@media (hover: hover) {
+  .fr .ib.fr-ib:hover {
+    color: var(--fg);
+  }
 }
 
 .fr .ib.fr-ib svg {
@@ -116,7 +124,7 @@
 .fr-bar {
   height: 4px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--line);
 }
 
@@ -171,7 +179,7 @@
 }
 
 .fr-fold[data-closing="true"] {
-  animation: ts-fold 0.2s var(--ease-out) both;
+  animation: ts-fold var(--dur-short) var(--ease-out) both;
 }
 
 .fr-fold-clip {
@@ -233,7 +241,7 @@
   position: absolute;
   inset: 14px auto 14px 0;
   width: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-bar);
   background: var(--fg);
   opacity: 0;
   transform: scaleY(0.5);
@@ -243,17 +251,26 @@
   pointer-events: none;
 }
 
-.fr-row:has(.fr-main:not([aria-disabled="true"])):hover::after,
 .fr-row:focus-within::after,
 .fr-item[data-open="true"] .fr-row::after {
   opacity: 0.85;
   transform: none;
 }
+@media (hover: hover) {
+  .fr-row:has(.fr-main:not([aria-disabled="true"])):hover::after {
+    opacity: 0.85;
+    transform: none;
+  }
+}
 
-.fr-row:hover .fr-n,
 .fr-row:focus-within .fr-n,
 .fr-item[data-open="true"] .fr-n {
   color: var(--fg);
+}
+@media (hover: hover) {
+  .fr-row:hover .fr-n {
+    color: var(--fg);
+  }
 }
 
 .fr-main[aria-disabled="true"] {
@@ -275,8 +292,10 @@
   color: var(--mute);
 }
 
-.fr-main:hover .fr-chev {
-  color: var(--fg);
+@media (hover: hover) {
+  .fr-main:hover .fr-chev {
+    color: var(--fg);
+  }
 }
 
 .fr-chev .fold-chev {
@@ -301,7 +320,7 @@
   align-items: center;
   gap: 4px var(--space-2);
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -333,7 +352,7 @@
 .fr[data-kind="movie"] .fmt {
   height: 26px;
   padding-inline: var(--space-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .fr[data-kind="movie"] .fmt svg {
@@ -442,9 +461,13 @@
   cursor: pointer;
 }
 
-.fr-tab:hover,
 .fr-tab[aria-selected="true"] {
   color: var(--fg);
+}
+@media (hover: hover) {
+  .fr-tab:hover {
+    color: var(--fg);
+  }
 }
 
 .fr-tab:focus-visible {

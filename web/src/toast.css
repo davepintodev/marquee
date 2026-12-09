@@ -37,11 +37,11 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-box);
   background: var(--bg);
-  box-shadow: 0 8px 24px color-mix(in srgb, #000 24%, transparent);
+  box-shadow: var(--shadow-toast);
   font-size: var(--text-sm);
   transition:
-    opacity 0.18s var(--ease-out),
-    translate 0.18s var(--ease-out);
+    opacity var(--dur-fast) var(--ease-out),
+    translate var(--dur-fast) var(--ease-out);
 }
 
 .toast[data-kind="info"] {
@@ -61,7 +61,7 @@
   position: absolute;
   inset: 14px auto 14px 0;
   width: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-bar);
   background: var(--kind);
   opacity: 0.85;
 }
@@ -128,11 +128,13 @@
   cursor: pointer;
   transition:
     color var(--dur-fast),
-    transform 0.08s var(--ease-out);
+    transform var(--dur-press) var(--ease-out);
 }
 
-.toast-x:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .toast-x:hover {
+    color: var(--fg);
+  }
 }
 
 .toast-x:active {

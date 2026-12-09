@@ -93,7 +93,8 @@ const filters = () =>
   within(screen.getByRole("group", { name: "Discover filters" }));
 const kinds = () =>
   within(screen.getByRole("group", { name: "Movies or series" }));
-const pick = (name: string) => filters().getByRole("combobox", { name });
+const pick = (name: string) =>
+  filters().getByRole("combobox", { name: new RegExp(`, ${name}$`) });
 const choose = (filter: string, option: string) => {
   fireEvent.click(pick(filter));
   fireEvent.click(
@@ -119,6 +120,7 @@ test("Discover opens from the shelves with its filter strip and a poster grid", 
       .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(pick("Genre").textContent).toBe("Any genre");
+  expect(pick("Genre").getAttribute("aria-label")).toBe("Any genre, Genre");
 });
 
 test("a changed filter asks again and lives in the hash, through reload and a title's Back", async () => {
