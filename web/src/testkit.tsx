@@ -99,20 +99,12 @@ export function titleApi(
   };
 }
 
-export async function showDetails() {
-  const toggle = await screen.findByRole("button", {
-    name: /^(Show|Hide) details$/,
-  });
-  if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
-}
-
+// Opens the movie's releases: from its file row, or the button a title outside the library has instead.
 export async function chooseRelease() {
-  await showDetails();
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  );
+  const button = await screen.findByRole("button", {
+    name: /(\. Releases|^Search releases)$/,
+  });
+  if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
 }
 
 export function askToRemove() {

@@ -1,6 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { IconFileX } from "./icons";
-import { Tip } from "./Tip";
 
 interface Props {
   what: string;
@@ -28,17 +27,15 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
 
   if (!asking) {
     return (
-      <Tip text="Wrong file">
-        <button
-          ref={open}
-          type="button"
-          className="ts-act ts-quiet wkf-tip wf-open"
-          aria-label="Wrong file"
-          onClick={() => ask(true)}
-        >
-          <IconFileX />
-        </button>
-      </Tip>
+      <button
+        ref={open}
+        type="button"
+        className="rm-btn wf-worded"
+        onClick={() => ask(true)}
+      >
+        <IconFileX />
+        This file is wrong
+      </button>
     );
   }
   return (
@@ -80,7 +77,7 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
           aria-disabled={busy}
           onClick={() => !busy && onChoose(false)}
         >
-          Pick another release
+          Delete, choose myself
         </button>
         <button
           type="button"
@@ -89,7 +86,7 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
           aria-disabled={busy}
           onClick={() => !busy && onChoose(true)}
         >
-          Search automatically
+          Delete, search again
         </button>
       </div>
     </div>

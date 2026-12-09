@@ -248,43 +248,71 @@ func (s *Store) SharesFile(ctx context.Context, titleID, path string, season int
 	return n > 0, err
 }
 
-// MovieFile is a movie's file in the library and, when the download that
-// imported it is still on record, what that download knew of the release.
-type MovieFile struct {
+// MediaFile is a movie's or an episode's file in the library and, when the
+// download that imported it is still on record, what that download knew of
+// the release.
+type MediaFile struct {
 	Path        string
 	Size        int64
 	Release     string
 	Resolution  string
 	Quality     string
 	ImportedAt  time.Time
+	Picked      bool
 	FromRelease bool
 }
 
-// MovieFileOf answers the movie's file; false when it is not a movie with a
-// file. The download is matched by where it put the file, so a file adopted
-// later in the same place as an older import is not credited to it.
-func (s *Store) MovieFileOf(ctx context.Context, titleID string) (MovieFile, bool, error) {
-	f, err := s.FileOf(ctx, titleID, 0, 0)
-	if errors.Is(err, ErrNotFound) || (err == nil && (!f.Have || f.Path == "")) {
-		return MovieFile{}, false, nil
+// MediaFiles answers the title's files by episode, a movie's under the zero
+// EpisodeRef. A download is matched by where it put the file, whichever
+// episode it was queued for, since one file may hold several.
+func (s *Store) MediaFiles(ctx context.Context, titleID string) (map[EpisodeRef]MediaFile, error) {
+	tracked, err := s.TrackedFiles(ctx, titleID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
 	}
+	out := map[EpisodeRef]MediaFile{}
+	waiting := map[string][]EpisodeRef{}
+	for _, f := range tracked {
+		if !f.Have || f.Path == "" {
+			continue
+		}
+		ref := EpisodeRef{Season: f.Season, Number: f.Number}
+		out[ref] = MediaFile{Path: f.Path, Size: f.Size}
+		waiting[f.Path] = append(waiting[f.Path], ref)
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	// The state IN term lets SQLite use the partial index on finished downloads.
+	rows, err := s.r.QueryContext(ctx, `SELECT library_path, release_name, resolution, quality, updated_at, picked FROM downloads
+		WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != ''
+		ORDER BY at_ms DESC, rowid DESC`, titleID)
 	if err != nil {
-		return MovieFile{}, false, err
+		return nil, err
 	}
-	out := MovieFile{Path: f.Path, Size: f.Size}
-	var updated string
-	err = s.r.QueryRowContext(ctx, `SELECT release_name, resolution, quality, updated_at FROM downloads
-		WHERE title_id = ?1 AND season = 0 AND number = 0 AND state = 'done'
-		AND (library_path = ?2 OR substr(library_path, -length(?2) - 1) = '/' || ?2)
-		ORDER BY at_ms DESC, rowid DESC LIMIT 1`, titleID, f.Path).
-		Scan(&out.Release, &out.Resolution, &out.Quality, &updated)
-	if errors.Is(err, sql.ErrNoRows) {
-		return out, true, nil
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var lib, updated string
+		var m MediaFile
+		var picked int
+		if err := rows.Scan(&lib, &m.Release, &m.Resolution, &m.Quality, &updated, &picked); err != nil {
+			return nil, err
+		}
+		m.ImportedAt, _ = time.Parse(time.RFC3339Nano, updated)
+		m.Picked, m.FromRelease = picked == 1, true
+		// The library path is the root joined to the recorded one, so each of its tails is a candidate.
+		for tail := filepath.ToSlash(lib); tail != ""; _, tail, _ = strings.Cut(tail, "/") {
+			refs, ok := waiting[tail]
+			if !ok {
+				continue
+			}
+			for _, ref := range refs {
+				m.Path, m.Size = out[ref].Path, out[ref].Size
+				out[ref] = m
+			}
+			delete(waiting, tail)
+			break
+		}
 	}
-	if err != nil {
-		return MovieFile{}, false, err
-	}
-	out.FromRelease = true
-	out.ImportedAt, _ = time.Parse(time.RFC3339Nano, updated)
-	return out, true, nil
+	return out, rows.Err()
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { SubtitleFile } from "./api/types";
-import { Tip } from "./Tip";
 
 // What subfit says about each of a title's files, by episode id; a movie's one file is under "". Subtitles are an extra: when subfit or the answer is not there, the page simply shows none.
 export type SubtitleMap = ReadonlyMap<string, SubtitleFile>;
@@ -37,27 +36,7 @@ export function useSubtitles(
   return state.id === id ? state.files : none;
 }
 
-const WORD = {
-  synced: "Synced",
-  flagged: "Flagged",
-  skipped: "Skipped",
-  pending: "Pending",
-} as const;
-
-export const subtitleLabel = (f: SubtitleFile) => WORD[f.state];
-export const subtitleWord = (f: SubtitleFile) => subtitleLabel(f).toLowerCase();
-
-// The tip shows subfit's reason; the reason is also in words where a tap or a screen reader can reach it (see SubtitleNote).
-export function SubBadge({ file }: { file: SubtitleFile }) {
-  return (
-    <Tip text={file.reason || undefined} detail glyph>
-      <span className="sub" data-sub={file.state}>
-        <span className="sub-k">Subs</span>
-        {WORD[file.state]}
-      </span>
-    </Tip>
-  );
-}
+export const subtitleWord = (f: SubtitleFile) => f.state;
 
 export function SubtitleNote({ file }: { file: SubtitleFile }) {
   if (!file.reason) return null;

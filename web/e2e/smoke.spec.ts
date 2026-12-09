@@ -843,17 +843,16 @@ for (const s of screens.slice(0, 2)) {
     ).toBeVisible();
     await page.getByRole("tab", { name: /^Season 4,/ }).click();
     const season4 = page.getByRole("list", { name: "Season 4 episodes" });
-    await expect(season4.getByRole("listitem")).toHaveCount(16);
-    await expect(season4.getByText("Wanted").first()).toBeVisible();
-    const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
-    await expect(big.getByText("Not found")).toBeVisible();
+    await expect(season4.locator("li[data-slot]")).toHaveCount(16);
     await expect(
-      big.getByText(/nothing found · next try in \d+h/),
+      season4.getByRole("button", { name: /, Wanted\./ }).first(),
     ).toBeVisible();
-    await expect(season4.getByText("Downloaded").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Season 4/ })).toContainText(
-      "1 of 16",
-    );
+    const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
+    await expect(big.getByText("Nothing found")).toBeVisible();
+    await expect(
+      season4.getByRole("button", { name: /, 1080p.*\. Releases$|, on disk/ }),
+    ).toHaveCount(1);
+    await expect(page.getByText("1 of 16")).toBeVisible();
     const overview = page.locator(".ts-overview");
     await expect(overview).toBeVisible();
     const ob = (await overview.boundingBox())!;
@@ -902,14 +901,12 @@ const waits = [
     name: "Blade Runner 2049",
     tile: /^Blade Runner 2049 \(2017\), Not found · will search again$/,
     state: "not_found",
-    line: /Nothing found · next try in [56]h/,
+    line: "Nothing found",
   },
 ];
 
-// A series' workflow follows one episode, which the fake leaves on its earlier dry run after a search, so the episode rows say how a series' search ended.
-
 for (const w of waits) {
-  test(`a title waiting for its search says where it stands in its workflow, and Search now shows Searching then Nothing found on ${w.name}`, async ({
+  test(`a title waiting for its search says where it stands on its row, and Search now shows Searching on ${w.name}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: w.width, height: w.height });
@@ -924,12 +921,9 @@ for (const w of waits) {
     await expect(
       page.getByRole("heading", { name: w.name, level: 1 }),
     ).toBeVisible();
-    const line = page.getByRole("region", { name: /^Progress of / });
-    await expect(line).toHaveAttribute("data-phase", w.state);
-    await expect(line.locator(".wkf-head")).toHaveText(w.line);
-    const eps = page.getByRole("list", { name: /episodes$/ });
-    if (w.id.startsWith("series-"))
-      await expect(eps.getByText(/next search in [23]h/).first()).toBeVisible();
+    const series = w.id.startsWith("series-");
+    const rows = page.locator("li[data-slot]");
+    await expect(rows.getByText(w.line).first()).toBeVisible();
     await page.screenshot({
       path: join(shots, `title-${w.state}-${w.name}.png`),
     });
@@ -943,34 +937,20 @@ for (const w of waits) {
     await expect(page.locator(".toast")).toContainText(
       `Searching for “${w.name}” now.`,
     );
-    await expect(line).toHaveAttribute("data-phase", "searching");
-    await expect(line.locator(".wkf-head")).toHaveText("Searching AIOStreams");
+    await expect(rows.getByText("Searching now")).toHaveCount(1);
     await expect(
       page.getByRole("main").getByRole("button", { name: "Searching…" }),
     ).toHaveAttribute("aria-disabled", "true");
-    if (w.id.startsWith("series-")) {
-      await expect(eps.getByText("Searching", { exact: true })).toHaveCount(1);
-      await expect(eps.getByText("Wanted", { exact: true })).toHaveCount(1);
-    }
     await page.screenshot({
       path: join(shots, `title-searching-${w.name}.png`),
     });
-    if (w.id.startsWith("series-")) {
-      await expect(eps.getByText("Not found", { exact: true })).toHaveCount(2, {
-        timeout: 15_000,
-      });
-      return;
-    }
-    await expect(line).toHaveAttribute("data-phase", "not_found", {
+    await expect(rows.getByText("Nothing found")).toHaveCount(series ? 2 : 1, {
       timeout: 15_000,
     });
-    await expect(line.locator(".wkf-head")).toHaveText(
-      "Nothing found · next try in 6h",
-    );
   });
 }
 
-test("a series page: Search automatically and Unmonitor on an episode change it in place, Remove asks first", async ({
+test("a series page: Search now and Unmonitor on an episode change it in place, Remove asks first", async ({
   page,
 }) => {
   await page.setViewportSize({
@@ -982,22 +962,13 @@ test("a series page: Search automatically and Unmonitor on an episode change it 
   const season4 = page.getByRole("list", { name: "Season 4 episodes" });
   const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
 
-  await big
-    .getByRole("button", { name: "Search automatically for Big Baby" })
-    .click();
-  await expect(big.getByText("Searching").first()).toBeVisible();
-  await big
-    .getByRole("button", { name: /^Monitored\. Stop monitoring Big Baby/ })
-    .click();
-  await expect(
-    big.getByRole("button", { name: /^Not monitored\. Monitor Big Baby/ }),
-  ).toBeVisible();
-  await big
-    .getByRole("button", { name: /^Not monitored\. Monitor Big Baby/ })
-    .click();
-  await expect(
-    big.getByRole("button", { name: /^Monitored\. Stop monitoring Big Baby/ }),
-  ).toBeVisible();
+  await big.getByRole("button", { name: "Search now for Big Baby" }).click();
+  await expect(big.getByText("Searching now")).toBeVisible();
+  const mark = big.getByRole("button", { name: "Monitor Big Baby" });
+  await mark.click();
+  await expect(mark).toHaveAttribute("aria-pressed", "false");
+  await mark.click();
+  await expect(mark).toHaveAttribute("aria-pressed", "true");
 
   const more = page.getByRole("button", { name: "More actions" });
   await more.click();
@@ -1517,7 +1488,6 @@ for (const s of screens.slice(0, 2)) {
       .getByRole("table", { name: /^Releases for/ })
       .locator(".rt-row");
     await expect(rows).toHaveCount(3);
-    await expect(title.getByText("in marquee’s order")).toBeVisible();
     await expect(rows.first()).toContainText(
       "Blade.Runner.2049.2017.1080p.BluRay.x264-SPARKS",
     );
@@ -1585,6 +1555,11 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(shots, "releases-picked-laptop.png") });
 
+  // The first Esc folds the releases, the second leaves the page.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("table", { name: /^Releases for/ })).toHaveCount(
+    0,
+  );
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(page.locator(".board-main").getByText(/^Dune$/)).toBeVisible();

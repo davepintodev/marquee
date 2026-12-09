@@ -1833,6 +1833,9 @@ components:
         state: { $ref: "#/components/schemas/EpisodeState" }
         percent: { type: integer, minimum: 0, maximum: 100, description: Present when state is downloading or caching. }
         nextSearchAt: { $ref: "#/components/schemas/NextSearchAt" }
+        file:
+          $ref: "#/components/schemas/MediaFile"
+          description: Present when the episode's file is in the library; episodes that share a file answer the same one.
         sharedEpisodes:
           type: array
           minItems: 2
@@ -1887,12 +1890,12 @@ components:
               type: array
               items: { $ref: "#/components/schemas/HistoryEntry" }
             file:
-              $ref: "#/components/schemas/MovieFile"
+              $ref: "#/components/schemas/MediaFile"
               description: Present when the title is a movie with its file in the library.
-    MovieFile:
+    MediaFile:
       type: object
       description: >
-        The movie's file in the library. What marquee learned from the
+        A movie's or an episode's file in the library. What marquee learned from the
         release it downloaded is present only when that download is still
         on record; a file marquee adopted from the library has none of it.
       required: [name, sizeBytes]
@@ -1907,6 +1910,12 @@ components:
           description: Format tags read from the release, as Release.tags.
           items: { type: string }
         importedAt: { type: string, format: date-time, description: When marquee moved it into the library. }
+        pick:
+          type: boolean
+          description: >
+            True when the release it was downloaded from was marquee's own
+            choice: a search marquee made itself, or the first release of the
+            list when the owner grabbed it. Absent otherwise.
     Release:
       type: object
       required: [id, name, quality, sizeBytes, source, cached]
@@ -1968,6 +1977,11 @@ components:
         titleId: { $ref: "#/components/schemas/TitleId" }
         titleName: { type: string }
         episode: { $ref: "#/components/schemas/EpisodeId" }
+        covers:
+          type: array
+          minItems: 2
+          items: { $ref: "#/components/schemas/EpisodeId" }
+          description: Present when the one file holds several episodes, every one of them in order, `episode` included. Each shows this download's progress.
         releaseName: { type: string }
         state: { $ref: "#/components/schemas/DownloadState" }
         percent: { type: integer, minimum: 0, maximum: 100 }

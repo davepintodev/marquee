@@ -13,7 +13,8 @@
    "quality": "BluRay REMUX",
    "resolution": "2160p",
    "tags": ["truehd", "hdr10", "hevc"],
-   "importedAt": "2026-11-28T21:14:00Z"
+   "importedAt": "2026-11-28T21:14:00Z",
+   "pick": true
   },
   "overview": "A lone astronaut wakes with no memory and a mission to save Earth."
  },
@@ -76,19 +77,42 @@
       "number": 1,
       "name": "Pilot",
       "airDate": "2004-09-04",
-      "state": "downloaded"
+      "state": "downloaded",
+      "media": {
+       "name": "House - S01E01 - Pilot [Bluray-1080p].mkv",
+       "sizeBytes": 3758096384,
+       "release": "House.S01E01.1080p.BluRay.DTS-HD.MA.5.1.x264-SPARKS",
+       "quality": "BluRay",
+       "resolution": "1080p",
+       "tags": ["dts-hd", "avc"],
+       "importedAt": "2026-09-14T02:00:00Z",
+       "pick": true
+      }
      },
      {
       "number": 2,
       "name": "Paternity",
       "airDate": "2004-09-10",
-      "state": "downloaded"
+      "state": "downloaded",
+      "media": {
+       "name": "House - S01E02 - Paternity [WEBDL-1080p].mkv",
+       "sizeBytes": 2147483648,
+       "release": "House.S01E02.1080p.WEB-DL.DDP5.1.H.264-NTb",
+       "quality": "WEB-DL",
+       "resolution": "1080p",
+       "tags": ["dd+", "avc"],
+       "importedAt": "2026-09-14T02:20:00Z"
+      }
      },
      {
       "number": 3,
       "name": "Open Window",
       "airDate": "2004-09-16",
-      "state": "downloaded"
+      "state": "downloaded",
+      "media": {
+       "name": "House - S01E03 - Open Window [HDTV-720p].mkv",
+       "sizeBytes": 1181116006
+      }
      },
      {
       "number": 4,
@@ -1217,6 +1241,16 @@
       "name": "Reboot",
       "airDate": "2026-10-01",
       "state": "downloaded",
+      "media": {
+       "name": "VisionQuest - S01E01-E02 - Reboot + Memory [WEBDL-2160p].mkv",
+       "sizeBytes": 11274289152,
+       "release": "VisionQuest.S01E01E02.2160p.WEB-DL.DDP5.1.Atmos.DV.HEVC-FLUX",
+       "quality": "WEB-DL",
+       "resolution": "2160p",
+       "tags": ["dd+-atmos", "dd+", "dv", "hevc"],
+       "importedAt": "2026-10-09T03:12:00Z",
+       "pick": true
+      },
       "file": "reboot-memory"
      },
      {
@@ -1224,6 +1258,16 @@
       "name": "Memory",
       "airDate": "2026-10-08",
       "state": "downloaded",
+      "media": {
+       "name": "VisionQuest - S01E01-E02 - Reboot + Memory [WEBDL-2160p].mkv",
+       "sizeBytes": 11274289152,
+       "release": "VisionQuest.S01E01E02.2160p.WEB-DL.DDP5.1.Atmos.DV.HEVC-FLUX",
+       "quality": "WEB-DL",
+       "resolution": "2160p",
+       "tags": ["dd+-atmos", "dd+", "dv", "hevc"],
+       "importedAt": "2026-10-09T03:12:00Z",
+       "pick": true
+      },
       "file": "reboot-memory"
      },
      {

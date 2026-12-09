@@ -117,7 +117,7 @@ func (s *Scheduler) grabPack(ctx context.Context, now time.Time, t catalog.Targe
 	_, err = s.tr.Enqueue(ctx, pipeline.Job{
 		TitleID: t.TitleID, Season: t.Season, Number: t.Number,
 		Release: catalog.ReleaseID{InfoHash: st.InfoHash}, ReleaseName: chooser.PackName(st),
-		Resolution: resolution, Quality: quality, Uncached: true, TorBoxTorrentID: created.ID,
+		Resolution: resolution, Quality: quality, Uncached: true, TorBoxTorrentID: created.ID, Picked: true,
 	})
 	if err != nil {
 		if ctx.Err() == nil && !errors.Is(err, catalog.ErrActiveDownload) {
@@ -190,7 +190,7 @@ func (s *Scheduler) queuePack(ctx context.Context, j packJob, matches []chooser.
 			TitleID: j.titleID, Season: j.cc.Season, Number: m.Episodes[i],
 			Release:     catalog.ReleaseID{InfoHash: j.infoHash, FileName: name, Size: m.Size},
 			ReleaseName: name, Resolution: j.resolution, Quality: j.quality, Covered: m.Episodes,
-			TorBoxTorrentID: j.torrentID, TorBoxFileID: m.ID,
+			TorBoxTorrentID: j.torrentID, TorBoxFileID: m.ID, Picked: true,
 		})
 		switch {
 		case err == nil:

@@ -16,7 +16,6 @@ import {
   type Handler,
   findSaid,
   chooseRelease,
-  showDetails,
   askToRemove,
 } from "./testkit";
 
@@ -269,11 +268,7 @@ test("Recheck files on a title runs its own rescan, refreshes the screen and nam
     { method: "POST", path: "/api/titles/series-2/rescan", body: undefined },
   ]);
   expect(
-    within(
-      screen
-        .getAllByRole("listitem")
-        .find((li) => li.textContent?.includes("Big Baby"))!,
-    ).getByText("Downloaded"),
+    screen.getByRole("button", { name: /^S04E02 Big Baby, on disk/ }),
   ).toBeTruthy();
 });
 
@@ -471,12 +466,16 @@ const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
 
 test("a downloaded movie has Wrong file; a missing one does not", async () => {
   await open(dune());
-  await showDetails();
-  expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
+  await chooseRelease();
+  expect(
+    screen.queryByRole("button", { name: "This file is wrong" }),
+  ).toBeNull();
   cleanup();
   await open(downloadedMovie());
-  await showDetails();
-  expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
+  await chooseRelease();
+  expect(
+    screen.getByRole("button", { name: "This file is wrong" }),
+  ).toBeTruthy();
 });
 
 test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves everything", async () => {
@@ -484,8 +483,8 @@ test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves ever
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
-  await showDetails();
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  await chooseRelease();
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
 
   const ask = screen.getByRole("group", { name: "Wrong file" });
   expect(
@@ -502,22 +501,23 @@ test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves ever
   });
   expect(screen.queryByRole("group", { name: "Wrong file" })).toBeNull();
   expect(window.location.hash).toBe("#/title/movie-1");
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("group", { name: "Wrong file" })).toBeNull();
   expect(writes).toEqual([]);
 });
 
-test("'Search automatically' on a wrong movie file deletes it and searches for another", async () => {
+test("'Delete, search again' on a wrong movie file deletes it and searches for another", async () => {
   const { writes, calls } = await open(
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
-  await showDetails();
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  await chooseRelease();
+  await screen.findByRole("table", { name: "Releases for Dune" });
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
   const ask = screen.getByRole("group", { name: "Wrong file" });
   fireEvent.click(
-    within(ask).getByRole("button", { name: "Search automatically" }),
+    within(ask).getByRole("button", { name: "Delete, search again" }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
@@ -530,21 +530,24 @@ test("'Search automatically' on a wrong movie file deletes it and searches for a
       body: { reSearch: true },
     },
   ]);
-  expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
-  expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
+  expect(
+    screen.queryByRole("button", { name: "This file is wrong" }),
+  ).toBeNull();
+  // The one search is the one that opening the row made.
+  expect(calls.filter((u) => u.pathname.endsWith("/releases"))).toHaveLength(1);
 });
 
-test("'Pick another release' on a wrong movie file deletes it without a search and opens Interactive Search", async () => {
+test("'Delete, choose myself' on a wrong movie file deletes it without a search and opens Interactive Search", async () => {
   const { writes } = await open(
     downloadedMovie(),
     wrong(dune(), "/api/titles/movie-1/wrong-file"),
   );
-  await showDetails();
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  await chooseRelease();
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
       "button",
-      { name: "Pick another release" },
+      { name: "Delete, choose myself" },
     ),
   );
 
@@ -572,14 +575,14 @@ test("a refused Wrong file (dry-run) says why and keeps the question open to try
           },
           409,
         )
-      : undefined,
+      : releasesAnswer(url, init),
   );
-  await showDetails();
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  await chooseRelease();
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
       "button",
-      { name: "Search automatically" },
+      { name: "Delete, search again" },
     ),
   );
 
@@ -598,7 +601,7 @@ const openEpisode = async (
 ) => {
   const world = await open(title, extra);
   fireEvent.click(
-    screen.getByRole("button", { name: /^S04E01 Alone, Downloaded/ }),
+    screen.getByRole("button", { name: /^S04E01 Alone, on disk/ }),
   );
   return world;
 };
@@ -606,10 +609,12 @@ const openEpisode = async (
 test("an episode that is not downloaded has no Wrong file", async () => {
   await open(house(), releasesAnswer);
   fireEvent.click(
-    screen.getByRole("button", { name: /^S04E02 Big Baby, Not found/ }),
+    screen.getByRole("button", { name: /^S04E02 Big Baby, Nothing found/ }),
   );
   await screen.findByRole("table", { name: /Releases for/ });
-  expect(screen.queryByRole("button", { name: "Wrong file" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "This file is wrong" }),
+  ).toBeNull();
 });
 
 test("Wrong file on an episode deletes that episode's file and says so", async () => {
@@ -617,13 +622,15 @@ test("Wrong file on an episode deletes that episode's file and says so", async (
     house(),
     wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Wrong file" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "This file is wrong" }),
+  );
   const ask = screen.getByRole("group", { name: "Wrong file" });
   expect(
     within(ask).getByText(/deletes S04E01 Alone from disk, with its subtitles/),
   ).toBeTruthy();
   fireEvent.click(
-    within(ask).getByRole("button", { name: "Search automatically" }),
+    within(ask).getByRole("button", { name: "Delete, search again" }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
@@ -643,7 +650,9 @@ test("a file shared by several episodes warns which others go with it before any
     sharing(),
     wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Wrong file" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "This file is wrong" }),
+  );
 
   const ask = screen.getByRole("group", { name: "Wrong file" });
   expect(
@@ -653,17 +662,17 @@ test("a file shared by several episodes warns which others go with it before any
   expect(writes).toEqual([]);
 });
 
-test("'Pick another release' on an episode keeps its releases open for choosing", async () => {
+test("'Delete, choose myself' on an episode keeps its releases open for choosing", async () => {
   const { writes, calls } = await openEpisode(
     house(),
     wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
   );
   await screen.findByRole("table", { name: /Releases for/ });
-  fireEvent.click(screen.getByRole("button", { name: "Wrong file" }));
+  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
   fireEvent.click(
     within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
       "button",
-      { name: "Pick another release" },
+      { name: "Delete, choose myself" },
     ),
   );
 

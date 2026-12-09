@@ -49,6 +49,20 @@ func TestUnmonitoringASeriesKeepsItsBadge(t *testing.T) {
 	}
 }
 
+func TestDownloadedEpisodesAnswerTheirFilesAndMarqueesPick(t *testing.T) {
+	_, router := loadSpec(t)
+	srv := startFakeTick(t, time.Hour)
+	title := exchange(t, srv, router, "GET", "/api/titles/series-1408", "", 200)
+	eps := title["seasons"].([]any)[0].(map[string]any)["episodes"].([]any)
+	file := func(i int) map[string]any {
+		f, _ := eps[i].(map[string]any)["file"].(map[string]any)
+		return f
+	}
+	if file(0)["pick"] != true || file(1)["release"] == nil || file(1)["pick"] != nil || file(2)["name"] == nil || file(2)["release"] != nil {
+		t.Errorf("a picked, an owner-chosen and an adopted episode: %v %v %v", file(0), file(1), file(2))
+	}
+}
+
 func TestGrabRefusesReleasesTheChooserWouldDrop(t *testing.T) {
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)

@@ -248,10 +248,17 @@
   }
 }
 
-.ts-rel h2 {
-  scroll-margin-top: 88px;
-}
+/* At 320px the longest primary label only fits without its leading icon. */
+@media (max-width: 339px) {
+  .ts-actions .btn-primary {
+    padding: 0 14px;
+  }
 
-.ts-rel h2:focus {
-  outline: none;
+  .ts-act-primary > svg {
+    display: none;
+  }
+
+  .ts-act:not(.ts-act-primary) {
+    flex: none;
+  }
 }

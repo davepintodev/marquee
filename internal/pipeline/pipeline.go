@@ -132,6 +132,8 @@ type Job struct {
 	// Replace has the download take the place of the file the movie or
 	// episode already has, once it has been verified.
 	Replace bool
+	// Picked marks a release marquee chose itself.
+	Picked bool
 	// Covered are the episode numbers of Season that the release's one
 	// file holds, such as 1 and 2 for S01E01E02. Episodes the series does
 	// not list are left out, and Number is always counted in.
@@ -327,7 +329,7 @@ func (m *Manager) Enqueue(ctx context.Context, j Job) (catalog.Download, error) 
 	}
 	d, err := m.cat.AddDownload(ctx, catalog.NewDownload{
 		ID: m.idSource(), TitleID: j.TitleID, Season: j.Season, Number: j.Number, Release: j.Release,
-		ReleaseName: j.ReleaseName, Resolution: j.Resolution, Quality: j.Quality, URL: j.URL, ReplaceExisting: j.Replace,
+		ReleaseName: j.ReleaseName, Resolution: j.Resolution, Quality: j.Quality, URL: j.URL, ReplaceExisting: j.Replace, Picked: j.Picked,
 		Covered: covered, Uncached: j.Uncached, PackTorrentID: j.TorBoxTorrentID, PackFileID: j.TorBoxFileID,
 	})
 	if errors.Is(err, catalog.ErrActiveDownload) {

@@ -1,0 +1,518 @@
+/* The title page below the hero: one row per file, a movie's and an episode's alike. */
+
+.ts-body > .fr:first-child {
+  margin-top: var(--space-4);
+}
+
+.fr ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fr-n {
+  margin-right: var(--space-3);
+  color: var(--mute);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-num,
+.fr-none {
+  color: var(--mute);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-none {
+  padding: var(--space-4) 0;
+}
+
+.fr-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+}
+
+.fr-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.fr .ib.fr-ib {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--mute);
+}
+
+.fr .ib.fr-ib:hover,
+.fr .ib.fr-ib:focus-visible,
+.fr .ib.fr-ib[aria-expanded="true"] {
+  color: var(--fg);
+}
+
+.fr .ib.fr-ib svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fr .ib.fr-mon[aria-pressed="true"] {
+  background: none;
+  color: var(--fg);
+}
+
+.fr .ib.fr-ib[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+/* A monitored episode is the norm, so its bookmark waits for the pointer; one that is off always shows. */
+@media (hover: hover) {
+  .fr-item .fr-mon[aria-pressed="true"] {
+    opacity: 0;
+  }
+
+  .fr-item:is(:hover, :focus-within, [data-open="true"]) .fr-mon {
+    opacity: 1;
+  }
+}
+
+.fr-subs {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--sub, var(--mute));
+  cursor: pointer;
+}
+
+.fr-subs[data-sub="synced"] {
+  color: var(--mute);
+}
+
+.fr-subs svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fr-subs:focus-visible,
+.fr-main:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.fr-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.fr-bar i {
+  display: block;
+  height: 100%;
+  background: var(--fg);
+  transform-origin: left center;
+  transition: transform 600ms linear;
+}
+
+.fr-bar[data-paused] i {
+  background: var(--mute);
+}
+
+.fr-flight.wkf {
+  --dot: 18px;
+  --gap: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.fr-flight .fr-release {
+  flex-basis: 100%;
+}
+
+.fr-release,
+.fr-names p {
+  color: var(--mute);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.fr-names > p:first-child {
+  color: color-mix(in srgb, var(--fg) 82%, var(--mute));
+}
+
+.fr-names .sub-why {
+  margin: var(--space-1) 0 0;
+  color: var(--sub);
+  font-size: var(--text-sm);
+}
+
+.fr-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: ts-unfold 0.26s var(--ease-out) both;
+}
+
+.fr-fold[data-closing="true"] {
+  animation: ts-fold 0.2s var(--ease-out) both;
+}
+
+.fr-fold-clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fr-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.fr-item {
+  position: relative;
+  scroll-margin-top: 80px;
+}
+
+.fr-item:last-child {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.fr-item::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--line-subtle);
+}
+
+/* The row's button runs from the left edge to the first switch; past that only the chevron, which
+   is part of the button but drawn at the far end, belongs to the row. */
+.fr-row {
+  --chev: 44px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.fr-main {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
+  border-radius: var(--radius-box);
+  cursor: pointer;
+}
+
+/* A bar at the row's edge says which one the pointer or the open panel is on; nothing is filled. */
+.fr-row::after {
+  content: "";
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fg);
+  opacity: 0;
+  transform: scaleY(0.5);
+  transition:
+    opacity var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.fr-row:has(.fr-main:not([aria-disabled="true"])):hover::after,
+.fr-row:focus-within::after,
+.fr-item[data-open="true"] .fr-row::after {
+  opacity: 0.85;
+  transform: none;
+}
+
+.fr-row:hover .fr-n,
+.fr-row:focus-within .fr-n,
+.fr-item[data-open="true"] .fr-n {
+  color: var(--fg);
+}
+
+.fr-main[aria-disabled="true"] {
+  cursor: default;
+}
+
+.fr-row > .fr-end {
+  margin-right: var(--chev);
+}
+
+.fr-chev {
+  position: absolute;
+  top: calc(50% - 22px);
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--chev);
+  height: 44px;
+  color: var(--mute);
+}
+
+.fr-main:hover .fr-chev {
+  color: var(--fg);
+}
+
+.fr-chev .fold-chev {
+  width: 14px;
+  height: 14px;
+}
+
+.fr-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fr-text b {
+  font-weight: 600;
+}
+
+.fr-text small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.fr-glyph .state-glyph[data-state="downloaded"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fr[data-kind="movie"] .fr-main {
+  min-height: 80px;
+}
+
+.fr[data-kind="movie"] .fr-text {
+  gap: var(--space-2);
+}
+
+.fr[data-kind="movie"] .fr-text b {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.fr[data-kind="movie"] .fmt {
+  height: 26px;
+  padding-inline: var(--space-2);
+  font-size: 13px;
+}
+
+.fr[data-kind="movie"] .fmt svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fr-item[data-off="true"] .fr-text b,
+.fr-item[data-state="unaired"] .fr-text b {
+  color: var(--mute);
+}
+
+.fr-strip {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-4);
+}
+
+.fr-panel {
+  padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+.fr :is(.fr-panel, .fr-strip) {
+  padding-left: 40px;
+}
+
+/* The retry belongs to the progress line, so its hit area must not make that line taller. */
+.fr-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.fr .ib.fr-retry {
+  margin-block: calc(var(--space-3) * -1);
+  margin-inline-end: calc(var(--space-3) * -1);
+}
+
+/* On a phone the switches narrow, so the file's marks keep their line. */
+@media (max-width: 640px) {
+  .fr-row {
+    --chev: 28px;
+  }
+
+  .fr-row .fr-glyph {
+    width: 24px;
+  }
+
+  .fr-row > .fr-end :is(.ib.fr-ib, .fr-subs) {
+    width: 32px;
+  }
+
+  .fr-main {
+    gap: var(--space-1);
+    padding-right: var(--space-1);
+  }
+
+  /* An episode's size and pick finish the marks' last line instead of taking one of their own. */
+  .fr[data-kind="series"] .fr-text small {
+    column-gap: 4px;
+  }
+
+  .fr[data-kind="series"] .fr-text .fmts {
+    display: contents;
+  }
+
+  .fr :is(.fr-panel, .fr-strip) {
+    padding-left: var(--space-3);
+  }
+}
+
+.fr-releases {
+  min-width: 0;
+}
+
+/* Season line: the picker, how much of the season is here, and its two switches. */
+.fr-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.fr-tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fr-tab {
+  position: relative;
+  flex: none;
+  min-width: 48px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--mute);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.fr-tab:hover,
+.fr-tab[aria-selected="true"] {
+  color: var(--fg);
+}
+
+.fr-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* What is on is underlined, as the release filters are; nothing is filled. */
+.fr-tab[aria-selected="true"]::after,
+.fr-tools .fr-ib[aria-pressed="true"]:not(.fr-mon)::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px 6px;
+  height: 2px;
+  background: currentColor;
+}
+
+.fr-sum {
+  margin-right: auto;
+  color: var(--mute);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-sum b {
+  color: var(--fg);
+}
+
+.fr-tools {
+  display: flex;
+  margin-left: auto;
+}
+
+.fr .fr-tools .ib.fr-ib {
+  position: relative;
+}
+
+.fr .fr-tools .ib.fr-ib[aria-pressed="true"] {
+  background: none;
+  color: var(--fg);
+}
+
+.fr-releases .rl-count {
+  display: none;
+}
+
+.fr .wkf-step[data-status="failed"] .state-dot {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.fr-panel > .wf-worded {
+  justify-self: start;
+  margin-left: calc(var(--space-3) * -1);
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-bar i {
+    transition: none;
+  }
+
+  .fr-fold {
+    animation: none;
+  }
+
+  .fr-row::after {
+    transition: none;
+    transform: none;
+  }
+}

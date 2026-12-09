@@ -13,8 +13,8 @@ const base = {
 
 /*! @license
  * IconDownloads, IconHealth, IconSettings, IconFilm, IconTv, IconShelves,
- * IconDiscover and IconFilter are Lucide's arrow-down-to-line, heart-pulse, settings, film, tv,
- * gallery-horizontal, sliders-horizontal and list-filter.
+ * IconDiscover, IconFilter and IconCaptions are Lucide's arrow-down-to-line, heart-pulse, settings, film,
+ * tv, gallery-horizontal, sliders-horizontal, list-filter and captions.
  *
  * ISC License
  *
@@ -79,6 +79,24 @@ export const IconFilter = () => (
     <path d="M2 5h20M6 12h12M9 19h6" />
   </svg>
 );
+export const IconDisc = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="2.5" />
+  </svg>
+);
+export const IconGlobe = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18" />
+  </svg>
+);
+export const IconCaptions = () => (
+  <svg {...base}>
+    <rect width="18" height="14" x="3" y="5" rx="2" />
+    <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
+  </svg>
+);
 export const IconSearch = () => (
   <svg {...base}>
     <circle cx="11" cy="11" r="6.5" />
@@ -113,6 +131,12 @@ export const IconBack = () => (
 export const IconForward = () => (
   <svg {...base}>
     <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+export const IconRetry = () => (
+  <svg {...base}>
+    <path d="M20 12a8 8 0 1 1-8-8c2.3 0 4.4.9 6 2.4l2 2" />
+    <path d="M20 3.5v5h-5" />
   </svg>
 );
 export const IconRescan = () => (
