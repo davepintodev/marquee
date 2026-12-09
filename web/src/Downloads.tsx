@@ -8,6 +8,7 @@ import {
   pausable,
   runningOf,
   settling,
+  stateWords,
   type Group,
 } from "./activity";
 import { Art } from "./Art";
@@ -17,15 +18,6 @@ import { useEscape } from "./useEscape";
 import { leftOf, rateOf, sizeOf } from "./words";
 import "./downloads.css";
 import { Tip } from "./Tip";
-
-const stateWords: Record<Download["state"], string> = {
-  queued: "Queued",
-  caching: "Fetching on TorBox",
-  downloading: "Downloading",
-  verifying: "Verifying",
-  importing: "Adding to library",
-  paused: "Paused",
-};
 
 export interface Ops {
   pause: (d: Download) => void;

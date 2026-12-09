@@ -42,7 +42,7 @@ const isCode = (s: string) => {
   return words.every((w) => CODE_WORD.test(w) && /[-_./:{}]/.test(w));
 };
 
-export const retiredIn = (text: string) =>
+const retiredIn = (text: string) =>
   isCode(text)
     ? []
     : RETIRED.filter(([, re]) => re.test(text)).map(([name]) => name);
