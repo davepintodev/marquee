@@ -464,6 +464,7 @@ func (f *Fake) addToLibrary(t *entry, profile, monitor string) {
 // setMonitored sets an episode's monitoring and, as the real service does,
 // reads an episode with no file as wanted while it is monitored and
 // missing while it is not; an unaired or downloaded one keeps its state.
+// Unmonitoring also drops its search, even when it was already unmonitored.
 func setMonitored(e *episode, monitored bool) {
 	if !monitored {
 		stopSearching(e)

@@ -1439,10 +1439,14 @@ func TestSearchNowWritesNoHistoryOfItsOwn(t *testing.T) {
 
 func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
 	_, router := loadSpec(t)
-	startSearching := func(t *testing.T) *httptest.Server {
+	newServer := func(t *testing.T) *httptest.Server {
 		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
 		srv := httptest.NewServer(f)
 		t.Cleanup(func() { f.Close(); srv.Close() })
+		return srv
+	}
+	startSearching := func(t *testing.T) *httptest.Server {
+		srv := newServer(t)
 		camp := exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
 		if got := states(camp); !reflect.DeepEqual(got, []any{"searching", "wanted"}) {
 			t.Fatalf("setup: one episode searching, the next queued: %v", got)
@@ -1470,9 +1474,7 @@ func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
 		})
 	}
 	t.Run("title, with nothing monitored when the search was queued", func(t *testing.T) {
-		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
-		srv := httptest.NewServer(f)
-		t.Cleanup(func() { f.Close(); srv.Close() })
+		srv := newServer(t)
 		exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
 		exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
 		camp := exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
