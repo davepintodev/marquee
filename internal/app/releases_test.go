@@ -175,7 +175,7 @@ func TestABlocklistedReleaseIsDroppedUntilItsEntryExpires(t *testing.T) {
 	_ = store.Close()
 
 	l := s.releases(path)
-	if r := l.reasons()["Dune.2021.720p.WEB-DL.mkv"]; r[0] != "blocklisted" || !strings.Contains(r[1], "failed before") {
+	if r := l.reasons()["Dune.2021.720p.WEB-DL.mkv"]; r[0] != "blocklisted" || !strings.Contains(r[1], "skipped on") {
 		t.Errorf("blocklisted: %v", r)
 	}
 	if len(l.candidates) != 1 {

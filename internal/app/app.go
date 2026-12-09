@@ -151,7 +151,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			return err
 		}
 		if reset {
-			log.Info("left dry-run: search backoffs and the daily search budget were reset")
+			log.Info("left dry run: search backoffs and the daily search budget were reset")
 		}
 		svc := &services{opts: opts, log: log, store: store, rescan: make(chan struct{}, 1)}
 		live, _, err := svc.build(cfg)

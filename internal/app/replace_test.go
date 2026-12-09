@@ -353,8 +353,8 @@ func TestGrabbingAnOwnedItemInDryRunIsRefusedForDryRunNotForReplace(t *testing.T
 	r := newSchedRig(t, true)
 	r.addMovie()
 	got := r.mustCall("POST", "/api/titles/movie-438631/releases/anything/grab", `{"replace":true}`, 409)
-	if msg, _ := got["error"].(string); !strings.Contains(msg, "dry-run") {
-		t.Errorf("the refusal names dry-run: %v", got)
+	if msg, _ := got["error"].(string); !strings.Contains(msg, "dry run") {
+		t.Errorf("the refusal names dry run: %v", got)
 	}
 }
 

@@ -44,7 +44,7 @@ func (c Config) CheckPaths() error {
 		}
 		if dev != tempDev {
 			return fmt.Errorf("MARQUEE_TEMP_PATH %s is on a different filesystem than %s (%s); "+
-				"put the temp path on the library's filesystem so imports can be an atomic rename",
+				"put the temp path on the library's filesystem so a finished file moves in with one rename",
 				c.TempPath, p.env, p.path)
 		}
 	}
@@ -108,7 +108,7 @@ func (p Paths) tempProblem(dev func(string) (uint64, error)) string {
 	}
 	if len(elsewhere) > 0 {
 		return "The temp folder is on a different filesystem than " + strings.Join(elsewhere, " and ") +
-			", so an import cannot be an atomic move; put the temp path on the library's filesystem."
+			", so a finished file cannot move in with one rename; put the temp path on the library's filesystem."
 	}
 	return ""
 }

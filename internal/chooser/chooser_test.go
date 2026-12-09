@@ -90,7 +90,7 @@ func TestEachDropHasItsReasonInWords(t *testing.T) {
 	ctx := episode
 	ctx.Blocklist = map[string]time.Time{chooser.Identity(blocked): now.Add(-24 * time.Hour)}
 	got := chooser.Choose([]aiostreams.Stream{blocked}, ctx)
-	if len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.Blocklisted || !strings.Contains(got.Dropped[0].Message, "failed before") {
+	if len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.Blocklisted || !strings.Contains(got.Dropped[0].Message, "skipped on") {
 		t.Errorf("blocklisted: %+v", got)
 	}
 }

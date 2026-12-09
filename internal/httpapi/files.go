@@ -53,7 +53,7 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 		return false
 	}
 	if a.lv().DryRun {
-		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
+		fail(w, http.StatusConflict, "dry run is on, so no files are deleted from disk")
 		return false
 	}
 	kind, _, _ := parseTitleID(id)
@@ -137,7 +137,7 @@ func (a *api) wrongFile(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case a.lv().DryRun:
-		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
+		fail(w, http.StatusConflict, "dry run is on, so no files are deleted from disk")
 		return
 	case !f.Have:
 		fail(w, http.StatusConflict, "there is no file to delete: it is already missing")

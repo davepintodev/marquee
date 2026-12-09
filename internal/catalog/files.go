@@ -225,7 +225,7 @@ func wrongFileMessage(w WrongFile, res WrongFileResult) string {
 		msg += " It also covered " + strings.Join(also, ", ") + "."
 	}
 	if res.Blocklisted {
-		msg += " Its release is blocklisted."
+		msg += " The release it came from will not be picked again."
 	}
 	if w.ReSearch {
 		return msg + " Searching for another release."

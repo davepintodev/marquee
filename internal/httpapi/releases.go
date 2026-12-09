@@ -264,7 +264,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if a.lv().DryRun {
-		fail(w, http.StatusConflict, "dry-run is on, so nothing is downloaded; turn it off to grab a release")
+		fail(w, http.StatusConflict, "dry run is on, so nothing is downloaded; turn it off in Settings to download a release")
 		return
 	}
 	owned, err := a.targetHasFile(r.Context(), id, req.Episode)
@@ -294,7 +294,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 			case d.Reason.Overridable():
 				pick = &found.result.Dropped[i].Candidate
 			default:
-				fail(w, http.StatusConflict, "this release cannot be grabbed: "+d.Message)
+				fail(w, http.StatusConflict, "this release cannot be downloaded: "+d.Message)
 				return
 			}
 		}

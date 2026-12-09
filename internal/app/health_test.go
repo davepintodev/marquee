@@ -93,7 +93,7 @@ func TestHealthNamesAnAIOStreamsOutageBadCredentialsAndRateLimiting(t *testing.T
 	r.noSecretsOnHealth("AIOStreams down")
 
 	r.aio.Fail(aiostreamsfake.Step{Status: 401})
-	r.wantCheck("aiostreams", "error", "refused")
+	r.wantCheck("aiostreams", "error", "did not accept")
 	r.noSecretsOnHealth("AIOStreams refusing")
 
 	r.aio.Fail(aiostreamsfake.Step{Status: 429})
@@ -131,7 +131,7 @@ func TestHealthNamesAnAIOStreamsManifestWithTheWrongPassword(t *testing.T) {
 	manifest := strings.Replace(aio.ManifestURL(), aiostreamsfake.Password, "not-the-password", 1)
 	r := &healthRig{realSvc: startRealAIO(t, newTMDB(t), manifest), aio: aio, jf: jellyfinfake.New()}
 	defer r.jf.Close()
-	r.wantCheck("aiostreams", "error", "refused")
+	r.wantCheck("aiostreams", "error", "did not accept")
 	if h := r.health(); h["status"] != "error" {
 		t.Errorf("one failing check must make the whole status an error: %v", h)
 	}
@@ -146,7 +146,7 @@ func TestHealthNamesATMDBKeyThatIsRefusedAndATMDBOutage(t *testing.T) {
 	r := startHealth(t)
 
 	r.tmdb.Down("", 401)
-	r.wantCheck("tmdb", "error", "refused")
+	r.wantCheck("tmdb", "error", "did not accept")
 	r.noSecretsOnHealth("TMDB refusing the key")
 
 	r.tmdb.Heal()
@@ -195,7 +195,7 @@ func TestHealthNamesALibraryFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
 func TestHealthNamesATempFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
 	r := startHealth(t)
 	temp := r.env["MARQUEE_TEMP_PATH"]
-	r.wantCheck("temp_path", "ok", "same filesystem")
+	r.wantCheck("temp_path", "ok", "same drive")
 
 	if os.Geteuid() != 0 {
 		if err := os.Chmod(temp, 0o500); err != nil {
@@ -219,7 +219,7 @@ func TestHealthNamesJellyfinBeingUnreachable(t *testing.T) {
 	r := startHealth(t)
 	r.wantCheck("jellyfin", "ok", "reachable")
 	r.jf.Close()
-	r.wantCheck("jellyfin", "error", "unreachable")
+	r.wantCheck("jellyfin", "error", "Cannot reach")
 	if got := r.health()["status"]; got != "error" {
 		t.Errorf("status = %v", got)
 	}
@@ -243,7 +243,7 @@ func TestHealthSaysWhenDryRunIsOn(t *testing.T) {
 	s := startRealWith(t, newTMDB(t), aio.ManifestURL(), func(env map[string]string) { env["MARQUEE_DRY_RUN"] = "true" })
 	r := &healthRig{realSvc: s, aio: aio, jf: jellyfinfake.New()}
 	defer r.jf.Close()
-	r.wantCheck("dry_run", "warning", "never downloads")
+	r.wantCheck("dry_run", "warning", "nothing downloads")
 	if h := r.health(); h["status"] != "warning" || h["dryRun"] != true {
 		t.Errorf("health = %v", h)
 	}

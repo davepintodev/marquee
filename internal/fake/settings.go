@@ -124,7 +124,7 @@ func (f *Fake) patchSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "something went wrong inside marquee")
+		fail(w, http.StatusInternalServerError, "internal error: check the server log, then try again")
 		return
 	}
 	on := map[string]bool{}

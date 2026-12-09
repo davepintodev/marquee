@@ -155,7 +155,7 @@
    "source": "Comet",
    "cached": true,
    "drop": "blocklisted",
-   "message": "failed before: stalled with no bytes for 30 min"
+   "message": "skipped after a failed download: stuck with no bytes for 30 min"
   },
   {
    "id": "rel-movie-14",
@@ -168,7 +168,7 @@
    "source": "Comet",
    "cached": true,
    "drop": "blocklisted",
-   "message": "failed before: wrong size, 1.4 GB for a 4 GB release"
+   "message": "skipped after a failed download: wrong size, 1.4 GB for a 4 GB release"
   },
   {
    "id": "rel-movie-15",
@@ -336,7 +336,7 @@
    "source": "Comet",
    "cached": true,
    "drop": "blocklisted",
-   "message": "failed before: stalled with no bytes for 30 min"
+   "message": "skipped after a failed download: stuck with no bytes for 30 min"
   }
  ]
 }

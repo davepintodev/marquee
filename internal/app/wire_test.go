@@ -117,7 +117,7 @@ func TestABadgeSaysStalledWhenBytesStopMoving(t *testing.T) {
 	if d := r.downloads()[0].(map[string]any); d["stalled"] != true {
 		t.Fatalf("the queue should call it stalled: %v", d)
 	}
-	if got := badgeOf(r.getTitle("movie-438631")); got["state"] != "stalled" || got["label"] != "Stalled" {
+	if got := badgeOf(r.getTitle("movie-438631")); got["state"] != "stalled" || got["label"] != "Stuck" {
 		t.Errorf("badge = %v", got)
 	}
 	wall := r.mustCall("GET", "/api/wall", "", 200)["items"].([]any)

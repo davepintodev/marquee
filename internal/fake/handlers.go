@@ -810,7 +810,7 @@ func (f *Fake) grab(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if slices.Contains(ungrabbable, rel.Drop) && (rel.Drop != "not_cached" || !f.opts.TorBox) {
-		fail(w, http.StatusConflict, "this release cannot be grabbed: "+rel.Message)
+		fail(w, http.StatusConflict, "this release cannot be downloaded: "+rel.Message)
 		return
 	}
 	if t.Kind == "movie" {
@@ -939,7 +939,7 @@ func (f *Fake) downloadOp(op func(*download) bool) func(http.ResponseWriter, *ht
 		}
 		d := f.downloads[i]
 		if !op(d) {
-			fail(w, http.StatusConflict, "this download is being verified or imported and can no longer be stopped")
+			fail(w, http.StatusConflict, "this download is being verified or added to the library and can no longer be stopped")
 			return
 		}
 		if slices.Contains(f.downloads, d) {

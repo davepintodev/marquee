@@ -247,7 +247,7 @@ func (a *api) upstream(w http.ResponseWriter, r *http.Request, err error) {
 
 func (a *api) internal(w http.ResponseWriter, r *http.Request, err error) {
 	a.Log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
-	fail(w, http.StatusInternalServerError, "something went wrong inside marquee")
+	fail(w, http.StatusInternalServerError, "internal error: check the server log, then try again")
 }
 
 func parseTitleID(id string) (kind string, tmdbID int, ok bool) {

@@ -45,10 +45,10 @@ func TestACachingDownloadShowsItsPercentOnTheEpisodeAndTheTitleBadge(t *testing.
 		t.Fatalf("episode: %+v", ep)
 	}
 	title, _ := s.Get(ctx, "series-7")
-	if title.Badge.State != "caching" || title.Badge.Label != "Caching 42%" || title.Badge.Percent == nil || *title.Badge.Percent != 42 {
+	if title.Badge.State != "caching" || title.Badge.Label != "Fetching on TorBox 42%" || title.Badge.Percent == nil || *title.Badge.Percent != 42 {
 		t.Fatalf("badge: %+v", title.Badge)
 	}
-	if title.Seasons[0].Badge.Label != "Caching 42%" {
+	if title.Seasons[0].Badge.Label != "Fetching on TorBox 42%" {
 		t.Fatalf("season badge: %+v", title.Seasons[0].Badge)
 	}
 }
@@ -64,7 +64,7 @@ func TestAMovieCachingBadgeAndTheStateMovingOnToDownloading(t *testing.T) {
 		t.Fatal(err)
 	}
 	title, _ := s.Get(ctx, id)
-	if title.Badge.Label != "Caching 7%" {
+	if title.Badge.Label != "Fetching on TorBox 7%" {
 		t.Fatalf("badge: %+v", title.Badge)
 	}
 	if err := s.SetDownloadState(ctx, "m", catalog.StateDownloading); err != nil {

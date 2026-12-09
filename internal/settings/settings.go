@@ -219,7 +219,7 @@ func (m *Manager) Save(ctx context.Context, patch map[string]any) error {
 			fails = append(fails, Failure{k, "is not a setting"})
 			continue
 		case !r.Def.Editable:
-			fails = append(fails, Failure{k, "is read only"})
+			fails = append(fails, Failure{k, "is set by the server and cannot be changed here"})
 			continue
 		case r.EnvLocked():
 			fails = append(fails, Failure{k, "is set by the environment variable " + r.Def.Env + "; change it there"})

@@ -59,7 +59,7 @@ func (s *Scheduler) seasonNow(ctx context.Context, now time.Time, t catalog.Targ
 }
 
 func (s *Scheduler) wouldGrabPack(ctx context.Context, now time.Time, t catalog.Target, p chooser.Candidate, missing int) {
-	s.wouldGrabAs(ctx, now, t, p.ID, fmt.Sprintf("Would grab season pack %s for %d missing episodes", chooser.PackName(p.Stream), missing))
+	s.wouldGrabAs(ctx, now, t, p.ID, fmt.Sprintf("Would download season pack %s for %d episodes. Dry run is on, so nothing was.", chooser.PackName(p.Stream), missing))
 }
 
 func (s *Scheduler) grabPack(ctx context.Context, now time.Time, t catalog.Target, p chooser.Candidate, cc chooser.Context) bool {
