@@ -326,7 +326,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	if failures > 0 {
 		s.logErr(ctx, "cannot record that the source answers", s.cat.SetSourceBackoff(ctx, 0, time.Time{}))
 	}
-	if !t.Forced && !t.FollowUp {
+	if catalog.CountsAgainstBudget(t.Forced, t.FollowUp) {
 		s.ignoreGone(s.cat.CountSearch(ctx, t.TitleID, t.Season, t.Number, catalog.BudgetDay(now)))
 	}
 	blocked, err := s.cat.Blocklist(ctx)
@@ -422,7 +422,7 @@ func (s *Scheduler) noRoomOnTorBox(ctx context.Context) bool {
 func (s *Scheduler) deferTarget(ctx context.Context, t catalog.Target, now time.Time) {
 	s.deferred[slot{t.TitleID, t.Season, t.Number}] = true
 	s.cat.Hold(t.TitleID, t.Season, t.Number)
-	if !t.Forced && !t.FollowUp {
+	if catalog.CountsAgainstBudget(t.Forced, t.FollowUp) {
 		s.ignoreGone(s.cat.RefundSearch(ctx, t.TitleID, t.Season, t.Number, catalog.BudgetDay(now)))
 	}
 	s.log.Info("an uncached release waits for a free place on TorBox", "title", t.TitleID)
