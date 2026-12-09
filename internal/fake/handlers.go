@@ -465,6 +465,9 @@ func (f *Fake) addToLibrary(t *entry, profile, monitor string) {
 // reads an episode with no file as wanted while it is monitored and
 // missing while it is not; an unaired or downloaded one keeps its state.
 func setMonitored(e *episode, monitored bool) {
+	if !monitored {
+		stopSearching(e)
+	}
 	if e.monitored == monitored && e.State != "missing" {
 		return
 	}
@@ -520,10 +523,7 @@ func (f *Fake) update(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, s := range t.Seasons {
 			for _, e := range s.Episodes {
-				e.monitored = *req.Monitored
-				if !e.monitored {
-					stopSearching(e)
-				}
+				setMonitored(e, *req.Monitored)
 			}
 		}
 	}
@@ -640,10 +640,7 @@ func (f *Fake) updateEpisode(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "send monitored")
 		return
 	}
-	e.monitored = *req.Monitored
-	if !e.monitored {
-		stopSearching(e)
-	}
+	setMonitored(e, *req.Monitored)
 	write(w, http.StatusOK, f.title(t))
 }
 
@@ -673,9 +670,6 @@ func (f *Fake) updateSeason(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, e := range season.Episodes {
 		setMonitored(e, *req.Monitored)
-		if !*req.Monitored {
-			stopSearching(e)
-		}
 	}
 	if *req.Monitored {
 		t.monitored = true

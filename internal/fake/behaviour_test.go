@@ -1427,12 +1427,11 @@ func TestSearchNowWritesNoHistoryOfItsOwn(t *testing.T) {
 		{"series-226745", "/api/titles/series-226745/search"},
 		{"series-226745", "/api/titles/series-226745/episodes/s01e02/search"},
 	} {
-		path := c.path
-		exchange(t, srv, router, "POST", path, "", 200)
+		exchange(t, srv, router, "POST", c.path, "", 200)
 		title := exchange(t, srv, router, "GET", "/api/titles/"+c.id, "", 200)
 		for _, h := range title["history"].([]any) {
 			if msg, _ := h.(map[string]any)["message"].(string); strings.Contains(msg, "skipping the backoff") {
-				t.Errorf("%s: Search now is not a history entry in the real service: %v", path, h)
+				t.Errorf("%s: Search now is not a history entry in the real service: %v", c.path, h)
 			}
 		}
 	}
@@ -1470,6 +1469,17 @@ func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
 			}
 		})
 	}
+	t.Run("title, with nothing monitored when the search was queued", func(t *testing.T) {
+		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
+		srv := httptest.NewServer(f)
+		t.Cleanup(func() { f.Close(); srv.Close() })
+		exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
+		exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
+		camp := exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
+		if got := states(camp); reflect.DeepEqual(got, []any{"searching", "wanted"}) {
+			t.Errorf("the searches queued for unmonitored episodes are dropped too: %v", got)
+		}
+	})
 	t.Run("movie", func(t *testing.T) {
 		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
 		srv := httptest.NewServer(f)
