@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type { Release, Releases, TitleSummary } from "./api/types";
 import { IconChevron } from "./icons";
-import { bytesOf, tagWord } from "./words";
+import { Marks, PickMark, releaseMarks, splitQuality } from "./Marks";
+import { bytesOf } from "./words";
 import "./release.css";
 import { Notice } from "./Notice";
 import { ReleasesSkeleton } from "./Skeleton";
@@ -32,11 +33,6 @@ const isAbort = (e: unknown) =>
 const messageOf = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong.";
 
-function split(quality: string) {
-  const m = /^(.*?)-?(\d{3,4}p)$/.exec(quality);
-  return m ? { res: m[2], src: m[1] } : { res: quality, src: "" };
-}
-
 interface Props {
   api: Api;
   titleId: string;
@@ -44,6 +40,9 @@ interface Props {
   episodeId?: string;
   what: string;
   hasFile?: boolean;
+  // The release of the file on disk, whose row on the page already says whether it is the pick.
+  onDisk?: string;
+  onRanked?: (release: string) => void;
   // Waits for a click before asking AIOStreams, which rate-limits.
   manual?: boolean;
   onChanged: (title: TitleSummary) => void;
@@ -57,6 +56,8 @@ export function ReleaseList({
   episodeId,
   what,
   hasFile,
+  onDisk,
+  onRanked,
   manual,
   onChanged,
   onToast,
@@ -109,9 +110,16 @@ export function ReleaseList({
   }, [api, titleId, episodeId, askKey, go]);
 
   const candidates = load.status === "ok" ? load.data.candidates : NONE;
+  const first = candidates[0]?.name;
+  useEffect(() => {
+    if (first !== undefined) onRanked?.(first);
+  }, [first, onRanked]);
   const seen = new Map<string, number>();
   for (const r of candidates)
-    seen.set(split(r.quality).res, (seen.get(split(r.quality).res) ?? 0) + 1);
+    seen.set(
+      splitQuality(r.quality).res,
+      (seen.get(splitQuality(r.quality).res) ?? 0) + 1,
+    );
   const resolutions = [...seen.entries()].sort(
     (a, b) => parseInt(b[0]) - parseInt(a[0]),
   );
@@ -122,9 +130,11 @@ export function ReleaseList({
   const filtered =
     res === "all"
       ? candidates
-      : candidates.filter((r) => split(r.quality).res === res);
+      : candidates.filter((r) => splitQuality(r.quality).res === res);
   const sortKey = (r: Release) =>
-    sort.by === "size" ? r.sizeBytes : parseInt(split(r.quality).res) || 0;
+    sort.by === "size"
+      ? r.sizeBytes
+      : parseInt(splitQuality(r.quality).res) || 0;
   const shown =
     sort.by === "rank"
       ? filtered
@@ -194,30 +204,25 @@ export function ReleaseList({
     i: number,
     opts: { top?: boolean; why?: string; pick?: "plain" | "anyway" },
   ) => {
-    const { res: q, src } = split(r.quality);
+    const { res: q } = splitQuality(r.quality);
+    const picked = opts.top && r.name !== onDisk;
     return (
       <div
         key={r.id}
         role="row"
         className="rt-row"
-        data-top={opts.top ? "true" : undefined}
+        data-top={picked ? "true" : undefined}
         data-dropped={opts.why ? "true" : undefined}
       >
         <span className="rt-q" role="cell">
-          <b>{q}</b> <small>{src}</small>
+          <b>{q}</b>
         </span>
         <span className="rt-file" role="cell">
           {r.name}
-          {r.tags && r.tags.length > 0 && (
-            <span className="rl-tags">
-              {r.tags.map((t) => (
-                <span key={t} className="rl-tag">
-                  {tagWord(t)}
-                </span>
-              ))}
-            </span>
-          )}
-          {opts.top && <small className="rl-pick-tag">marquee’s pick</small>}
+          <span className="rt-marks">
+            <Marks {...releaseMarks(r)} codec />
+            {picked && <PickMark />}
+          </span>
           {opts.why && <small className="rl-why">{opts.why}</small>}
         </span>
         <span className="rt-src" role="cell">

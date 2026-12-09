@@ -16,7 +16,6 @@ import {
   findSaid,
   querySaid,
   chooseRelease,
-  showDetails,
 } from "./testkit";
 
 beforeEach(() => {
@@ -96,7 +95,9 @@ test("the list is in marquee's order with a hint saying so, quality bold over it
   ]);
   const first = rows[0];
   expect(first.querySelector(".rt-q b")!.textContent).toBe("2160p");
-  expect(first.querySelector(".rt-q small")!.textContent).toBe("WEBDL");
+  expect(first.querySelector(".fmt[data-kind=source]")!.textContent).toBe(
+    "WEB-DL",
+  );
   expect(within(first).getByText("32 GB")).toBeTruthy();
   expect(within(first).getByText("Comet")).toBeTruthy();
   expect(within(first).getByText("Cached")).toBeTruthy();
@@ -320,14 +321,16 @@ const tagged: Releases = {
   ],
 };
 
-test("format tags sit on the row in words, on candidates and dropped releases alike, and a row without tags has none", async () => {
+test("formats sit on the row as marks, on candidates and dropped releases alike, and a row without tags has none", async () => {
   await openMovie(tagged);
   const rows = releaseRows(await table());
+  const formats = (row: HTMLElement) =>
+    [
+      ...row.querySelectorAll(".fmt:is([data-kind=format], [data-kind=codec])"),
+    ].map((t) => t.textContent);
 
-  expect(
-    [...rows[0].querySelectorAll(".rl-tag")].map((t) => t.textContent),
-  ).toEqual(["DD+ Atmos", "HDR10+", "HEVC"]);
-  expect(rows[1].querySelector(".rl-tag")).toBeNull();
+  expect(formats(rows[0])).toEqual(["HDR10+", "Atmos", "HEVC"]);
+  expect(formats(rows[1])).toEqual([]);
 
   fireEvent.click(
     screen.getByRole("button", { name: "Show 2 dropped releases" }),
@@ -335,9 +338,7 @@ test("format tags sit on the row in words, on candidates and dropped releases al
   const dropped = releaseRows(
     screen.getByRole("table", { name: "Dropped releases" }),
   );
-  expect(
-    [...dropped[0].querySelectorAll(".rl-tag")].map((t) => t.textContent),
-  ).toEqual(["TrueHD", "DV P7"]);
+  expect(formats(dropped[0])).toEqual(["DV P7", "TrueHD"]);
 });
 
 test("a release the profile rejected says why in words and can be picked anyway, which grabs it", async () => {
@@ -685,6 +686,10 @@ test("leaving an episode closes its list, and a late answer for it never lands i
   fireEvent.click(
     screen.getByRole("button", { name: /S04E03 You Don't Want to Know/ }),
   );
+  // A running download waits to be asked before it costs a search.
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Search releases" }),
+  );
   await screen.findByText("House.S04E03.1080p");
   lateE02(json(rels));
   await new Promise((r) => setTimeout(r, 50));
@@ -750,14 +755,12 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
 const onDisk = (file: Title["file"]) =>
   dune({ badge: { state: "downloaded", label: "Downloaded" }, file });
 
-const fileFacts = () =>
-  Object.fromEntries(
-    within(screen.getByRole("group", { name: "File on disk" }))
-      .queryAllByRole("term")
-      .map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]),
-  );
+const fileRow = () =>
+  screen.findByRole("button", { name: /^Dune, .*\. Releases$/ });
+const marksIn = (el: HTMLElement) =>
+  [...el.querySelectorAll(".fmt")].map((m) => m.textContent);
 
-test("a movie's file from a release shows what is on disk, and searching keeps it in view with Replace file", async () => {
+test("a movie's file from a release shows its marks and size on the row, and its names beside the releases", async () => {
   const movie = onDisk({
     name: "Dune (2021) [Bluray-1080p].mkv",
     sizeBytes: 9 * 1024 ** 3,
@@ -771,51 +774,109 @@ test("a movie's file from a release shows what is on disk, and searching keeps i
     titleApi(movie, serve(rels), aboutOf()),
     `#/title/${movie.id}`,
   );
-  await showDetails();
-  const disk = screen.getByRole("group", { name: "File on disk" });
+  const row = await fileRow();
 
-  expect(
-    screen.getByText("In the library", { selector: ".wkf-head" }),
-  ).toBeTruthy();
-  expect(within(disk).getByText("Dune (2021) [Bluray-1080p].mkv")).toBeTruthy();
-  expect(fileFacts()).toEqual({
-    Quality: "1080p BluRay",
-    Format: "TrueHDAVC",
-    Size: "9 GB",
-    Imported: "3 h ago",
-    Release: "Dune.2021.1080p.BluRay.TrueHD.x264-GRP",
-  });
-  expect(screen.queryByText(/choose the file yourself/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Wrong file" })).toBeTruthy();
+  expect(marksIn(row)).toEqual(["1080p", "BluRay", "TrueHD"]);
+  expect(row.textContent).toContain("9 GB · added 3 h ago");
+  expect(row.textContent).not.toContain("marquee’s pick");
+  expect(screen.queryByText("Dune (2021) [Bluray-1080p].mkv")).toBeNull();
   expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
 
-  await chooseRelease();
+  fireEvent.click(row);
   const list = await table();
   expect(
     within(list).getAllByRole("button", { name: /^Replace file / }).length,
   ).toBeGreaterThan(0);
-  expect(screen.getByRole("group", { name: "File on disk" })).toBeTruthy();
-
-  (document.activeElement as HTMLElement).blur();
-  await chooseRelease();
-  expect(document.activeElement).toBe(
-    screen.getByRole("heading", { name: "Releases" }),
-  );
+  expect(screen.getByText("Dune (2021) [Bluray-1080p].mkv")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "This file is wrong" }),
+  ).toBeTruthy();
   expect(calls.filter((u) => u.pathname.endsWith("/releases"))).toHaveLength(1);
 });
 
-test("an adopted file shows only its name and size", async () => {
-  const movie = onDisk({ name: "Dune.mkv", sizeBytes: 4 * 1024 ** 3 });
+test("a file that is the first release wears the pick mark, and the list then does not repeat it", async () => {
+  const movie = onDisk({
+    name: "Dune.mkv",
+    release: "Dune.2021.2160p.WEB-DL",
+    sizeBytes: 1024 ** 3,
+  });
   setupApp(titleApi(movie, serve(rels), aboutOf()), `#/title/${movie.id}`);
-  await showDetails();
-  const disk = screen.getByRole("group", { name: "File on disk" });
+  const row = await fileRow();
+  fireEvent.click(row);
+  const rows = releaseRows(await table());
 
-  expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
-  expect(fileFacts()).toEqual({ Size: "4 GB" });
-  expect(within(disk).queryByText(/undefined/)).toBeNull();
+  await waitFor(() => expect(row.textContent).toContain("marquee’s pick"));
+  expect(screen.getAllByText("marquee’s pick")).toHaveLength(1);
+  expect(rows[0].getAttribute("data-top")).toBeNull();
 });
 
-test("subfit's status for the movie's file shows beside the file", async () => {
+test("a file that is not the first release leaves the pick mark in the list", async () => {
+  const movie = onDisk({
+    name: "Dune.mkv",
+    release: "Dune.2021.1080p.WEB-DL",
+    sizeBytes: 1024 ** 3,
+  });
+  setupApp(titleApi(movie, serve(rels), aboutOf()), `#/title/${movie.id}`);
+  const row = await fileRow();
+  fireEvent.click(row);
+  const rows = releaseRows(await table());
+
+  expect(row.textContent).not.toContain("marquee’s pick");
+  expect(within(rows[0]).getByText("marquee’s pick")).toBeTruthy();
+  expect(rows[0].getAttribute("data-top")).toBe("true");
+});
+
+test("a file the API calls marquee's pick wears the mark before any release is asked for", async () => {
+  const movie = onDisk({
+    name: "Dune.mkv",
+    release: "Dune.2021.2160p.WEB-DL",
+    sizeBytes: 1024 ** 3,
+    pick: true,
+  });
+  const { calls } = setupApp(
+    titleApi(movie, serve(rels), aboutOf()),
+    `#/title/${movie.id}`,
+  );
+
+  expect((await fileRow()).textContent).toContain("marquee’s pick");
+  expect(calls.some((u) => u.pathname.endsWith("/releases"))).toBe(false);
+});
+
+test("a downloaded episode shows its file's marks, size and pick on the row", async () => {
+  const series = house();
+  series.seasons[0].episodes[0].file = {
+    name: "House - S03E01 - Meaning [Bluray-1080p].mkv",
+    sizeBytes: 3 * 1024 ** 3,
+    release: "House.S03E01.1080p.BluRay.DTS-HD.x264-GRP",
+    quality: "BluRay",
+    resolution: "1080p",
+    tags: ["dts-hd", "avc"],
+    pick: true,
+  };
+  series.seasons = [series.seasons[0]];
+  setupApp(titleApi(series, serve(rels), aboutOf()), `#/title/${series.id}`);
+  const row = await screen.findByRole("button", {
+    name: "S03E01 Meaning, 1080p, BluRay, DTS-HD, 3 GB, marquee’s pick. Releases",
+  });
+
+  expect(marksIn(row)).toEqual(["1080p", "BluRay", "DTS-HD"]);
+  expect(row.textContent).toContain("3 GB");
+  fireEvent.click(row);
+  expect(
+    await screen.findByText("House - S03E01 - Meaning [Bluray-1080p].mkv"),
+  ).toBeTruthy();
+});
+
+test("an adopted file says it is on disk, with its size and no marks", async () => {
+  const movie = onDisk({ name: "Dune.mkv", sizeBytes: 4 * 1024 ** 3 });
+  setupApp(titleApi(movie, serve(rels), aboutOf()), `#/title/${movie.id}`);
+  const row = await fileRow();
+
+  expect(row.textContent).toBe("On disk4 GB");
+  expect(marksIn(row)).toEqual([]);
+});
+
+test("subfit's status for the movie's file shows on its row", async () => {
   const movie = onDisk({ name: "Dune.mkv", sizeBytes: 1024 ** 3 });
   setupApp(
     titleApi(
@@ -828,19 +889,17 @@ test("subfit's status for the movie's file shows beside the file", async () => {
     ),
     `#/title/${movie.id}`,
   );
-  await showDetails();
-  await waitFor(() => expect(fileFacts().Subtitles).toBe("Synced"));
+  expect(
+    await screen.findByRole("button", { name: /^Subtitles synced$/i }),
+  ).toBeTruthy();
 });
 
-test("a movie with no file offers to choose a release and has no file panel", async () => {
+test("a movie with no file has a row that opens its releases and nothing about a file", async () => {
   setupApp(titleApi(dune(), serve(rels), aboutOf()), "#/title/movie-1");
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-  await showDetails();
+  await chooseRelease();
+  await table();
 
   expect(
-    screen.getByRole("button", {
-      name: /^Choose (a release yourself|another release)$/,
-    }),
-  ).toBeTruthy();
-  expect(screen.queryByRole("group", { name: "File on disk" })).toBeNull();
+    screen.queryByRole("button", { name: "This file is wrong" }),
+  ).toBeNull();
 });

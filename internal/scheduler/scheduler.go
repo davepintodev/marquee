@@ -471,7 +471,7 @@ func (s *Scheduler) grab(ctx context.Context, now time.Time, t catalog.Target, c
 	job := pipeline.Job{
 		TitleID: t.TitleID, Season: t.Season, Number: t.Number,
 		Release:     catalog.ReleaseID{InfoHash: st.InfoHash, FileName: st.Filename, Size: st.Size},
-		ReleaseName: releaseName(st), URL: st.URL, Uncached: !st.Cached,
+		ReleaseName: releaseName(st), URL: st.URL, Uncached: !st.Cached, Picked: true,
 	}
 	if p := st.ParsedFile; p != nil {
 		job.Resolution, job.Quality = p.Resolution, p.Quality

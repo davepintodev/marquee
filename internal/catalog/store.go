@@ -324,6 +324,8 @@ CREATE TABLE not_interested (
   title_id TEXT PRIMARY KEY,
   at_ms    INTEGER NOT NULL
 ) WITHOUT ROWID;
+`, `
+ALTER TABLE downloads ADD COLUMN picked INTEGER NOT NULL DEFAULT 0;
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {

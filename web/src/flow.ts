@@ -2,7 +2,7 @@ import type {
   Download,
   Episode,
   HistoryEntry,
-  MovieFile,
+  MediaFile,
   Title,
 } from "./api/types";
 
@@ -13,7 +13,7 @@ export interface FlowInput {
   monitored: boolean;
   nextSearchAt?: string | null;
   history: HistoryEntry[];
-  file?: MovieFile;
+  file?: MediaFile;
   download?: Download | null;
   paused?: boolean;
 }
@@ -155,25 +155,6 @@ export function movieInput(t: Title, download?: Download | null): FlowInput {
     file: t.file,
     download,
   };
-}
-
-const PENDING: Episode["state"][] = ["searching", "caching", "downloading"];
-
-// The episode a series' workflow follows: the one marquee is working on, else the next one it wants.
-export function focusEpisode(t: Title) {
-  const all = t.seasons
-    .filter((s) => s.number > 0)
-    .flatMap((s) => s.episodes.map((e) => ({ season: s.number, episode: e })));
-  return (
-    all.find((x) => PENDING.includes(x.episode.state)) ??
-    all.find((x) => x.episode.state === "stalled") ??
-    all.find(
-      (x) =>
-        x.episode.monitored &&
-        (x.episode.state === "wanted" || x.episode.state === "not_found"),
-    ) ??
-    null
-  );
 }
 
 export function episodeInput(

@@ -46,7 +46,9 @@ type episode struct {
 	State   string `json:"state"`
 	// File names the video file a downloaded episode is in; episodes of one
 	// season that name the same file share it.
-	File        string `json:"file"`
+	File string `json:"file"`
+	// Media is the episode's file, shown while the episode is downloaded.
+	Media       *mediaFile `json:"media"`
 	monitored   bool
 	searchAt    time.Time
 	searchUntil time.Time
@@ -70,7 +72,7 @@ type entry struct {
 	NextSearchIn string `json:"nextSearchIn"`
 	Unmonitored  bool   `json:"unmonitored"`
 	// File is the movie's file, shown while the movie is downloaded.
-	File *movieFile `json:"file"`
+	File *mediaFile `json:"file"`
 
 	monitored   bool
 	profile     string
@@ -82,7 +84,7 @@ type entry struct {
 
 func (e *entry) id() string { return fmt.Sprintf("%s-%d", e.Kind, e.TmdbID) }
 
-type movieFile struct {
+type mediaFile struct {
 	Name       string     `json:"name"`
 	SizeBytes  int64      `json:"sizeBytes"`
 	Release    string     `json:"release,omitempty"`
@@ -90,6 +92,7 @@ type movieFile struct {
 	Resolution string     `json:"resolution,omitempty"`
 	Tags       []string   `json:"tags,omitempty"`
 	ImportedAt *time.Time `json:"importedAt,omitempty"`
+	Pick       bool       `json:"pick,omitempty"`
 }
 
 type download struct {

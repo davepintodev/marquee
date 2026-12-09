@@ -86,7 +86,7 @@ func TestTheExploreCacheMigrationLeavesEarlierRowsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`DROP TABLE not_interested; DROP TABLE explore_cache; PRAGMA user_version = 22`); err != nil {
+	if _, err := db.Exec(`ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; PRAGMA user_version = 22`); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -127,7 +127,7 @@ func TestTheNotInterestedMigrationLeavesEarlierRowsAloneAndTheMarksSurviveAReope
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`DROP TABLE not_interested; PRAGMA user_version = 23`); err != nil {
+	if _, err := db.Exec(`ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; PRAGMA user_version = 23`); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {

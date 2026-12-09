@@ -332,8 +332,7 @@ test.each([
 
 test("on the title page, Esc on a focused step dot hides only its tip, and a second Esc leaves the page", async () => {
   const title = dune({
-    badge: { state: "downloaded", label: "Downloaded" },
-    file: { name: "Dune.mkv", sizeBytes: 1024 ** 3, release: "Dune-GRP" },
+    badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
   });
   setupApp(titleApi(title, undefined, aboutOf()), `#/title/${title.id}`);
   const flow = await screen.findByRole("region", { name: /^Progress of / });

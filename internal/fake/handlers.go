@@ -38,6 +38,7 @@ type episodeOut struct {
 	State     string `json:"state"`
 	Percent   *int   `json:"percent,omitempty"`
 
+	File           *mediaFile `json:"file,omitempty"`
 	SharedEpisodes []string   `json:"sharedEpisodes,omitempty"`
 	NextSearchAt   *time.Time `json:"nextSearchAt"`
 }
@@ -55,7 +56,7 @@ type titleOut struct {
 	NextSearchAt   *time.Time      `json:"nextSearchAt"`
 	HistorySummary string          `json:"historySummary"`
 	History        []*historyEntry `json:"history"`
-	File           *movieFile      `json:"file,omitempty"`
+	File           *mediaFile      `json:"file,omitempty"`
 }
 
 type downloadOut struct {
@@ -292,6 +293,9 @@ func (f *Fake) title(t *entry) titleOut {
 			eo := episodeOut{ID: epID(s, e), Number: e.Number, Name: e.Name, AirDate: e.AirDate, Monitored: e.monitored, State: st}
 			if st == "downloading" || st == "caching" {
 				eo.Percent = &p
+			}
+			if st == "downloaded" {
+				eo.File = e.Media
 			}
 			if sharers := sharedFile(s, e); len(sharers) > 1 {
 				eo.SharedEpisodes = sharers

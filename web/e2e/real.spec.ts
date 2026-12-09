@@ -55,6 +55,11 @@ test("a release picked by hand on the title page is queued and shows in Activity
     "Queued Arrival.2016.1080p.WEB-DL.mkv",
   );
 
+  // The first Esc folds the releases, the second leaves the page.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("table", { name: /^Releases for/ })).toHaveCount(
+    0,
+  );
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(
@@ -99,11 +104,9 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
     .click();
   const title = page.getByRole("main");
 
-  const progress = title.getByRole("region", { name: "Progress of Dune" });
-  await progress.getByRole("button", { name: "Show details" }).click();
   await expect(
-    progress.getByRole("group", { name: "File on disk" }).locator(".wkf-sub"),
-  ).toHaveText("Synced");
+    title.getByRole("button", { name: "Subtitles synced" }),
+  ).toBeVisible();
   const health = await (await page.request.get("/api/health")).json();
   expect(
     health.checks.find((c: { id: string }) => c.id === "subfit"),
@@ -122,6 +125,7 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
     .click();
   await expect(page.locator(".toast")).toContainText("Rescanned “Dune”");
 
+  await title.getByRole("button", { name: "More actions" }).click();
   await title.getByRole("button", { name: "Remove…" }).click();
   const remove = page.getByRole("alertdialog");
   await remove.getByLabel("Also delete files from disk").check();

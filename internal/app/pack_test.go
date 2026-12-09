@@ -115,6 +115,11 @@ func TestACachedSeasonPackQueuesEveryMissingMonitoredEpisodeItHoldsFromOneTorren
 		m := e.(map[string]any)
 		have[m["id"].(string)] = m["state"] == "downloaded"
 	}
+	for _, ep := range []string{"s01e01", "s01e02", "s01e04"} {
+		if f, _ := episodeOf(t, title, ep)["file"].(map[string]any); f["pick"] != true {
+			t.Errorf("%s came from a pack marquee chose: %v", ep, f)
+		}
+	}
 	for _, ep := range []string{"s01e01", "s01e02", "s01e04", "s01e05"} {
 		if !have[ep] {
 			t.Errorf("%s is not downloaded: %v", ep, have)

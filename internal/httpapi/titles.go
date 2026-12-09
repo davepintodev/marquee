@@ -136,18 +136,13 @@ func (a *api) writeTitle(w http.ResponseWriter, r *http.Request, status int, t c
 		a.internal(w, r, err)
 		return
 	}
-	_, chosen := a.profileFor(t)
-	out := titleOf(t, chosen, history)
-	if t.Kind == "movie" {
-		f, ok, err := a.Catalog.MovieFileOf(r.Context(), t.ID)
-		if err != nil {
-			a.internal(w, r, err)
-			return
-		}
-		if ok {
-			out.File = movieFileOf(f)
-		}
+	files, err := a.Catalog.MediaFiles(r.Context(), t.ID)
+	if err != nil {
+		a.internal(w, r, err)
+		return
 	}
+	_, chosen := a.profileFor(t)
+	out := titleOf(t, chosen, history, files)
 	writeJSON(w, status, out)
 }
 

@@ -76,13 +76,14 @@ func fromTMDB(m metadata.Summary, library map[string]catalog.Title) summaryJSON 
 }
 
 type episodeJSON struct {
-	ID        string `json:"id"`
-	Number    int    `json:"number"`
-	Name      string `json:"name"`
-	AirDate   string `json:"airDate"`
-	Monitored bool   `json:"monitored"`
-	State     string `json:"state"`
-	Percent   *int   `json:"percent,omitempty"`
+	ID        string         `json:"id"`
+	Number    int            `json:"number"`
+	Name      string         `json:"name"`
+	AirDate   string         `json:"airDate"`
+	Monitored bool           `json:"monitored"`
+	State     string         `json:"state"`
+	Percent   *int           `json:"percent,omitempty"`
+	File      *mediaFileJSON `json:"file,omitempty"`
 	// Shared is every episode that shares this one's file, itself included.
 	Shared       []string   `json:"sharedEpisodes,omitempty"`
 	NextSearchAt *time.Time `json:"nextSearchAt"`
@@ -101,10 +102,10 @@ type titleJSON struct {
 	NextSearchAt   *time.Time     `json:"nextSearchAt"`
 	HistorySummary string         `json:"historySummary"`
 	History        []historyJSON  `json:"history"`
-	File           *movieFileJSON `json:"file,omitempty"`
+	File           *mediaFileJSON `json:"file,omitempty"`
 }
 
-type movieFileJSON struct {
+type mediaFileJSON struct {
 	Name       string     `json:"name"`
 	SizeBytes  int64      `json:"sizeBytes"`
 	Release    string     `json:"release,omitempty"`
@@ -112,26 +113,37 @@ type movieFileJSON struct {
 	Resolution string     `json:"resolution,omitempty"`
 	Tags       []string   `json:"tags,omitempty"`
 	ImportedAt *time.Time `json:"importedAt,omitempty"`
+	Pick       bool       `json:"pick,omitempty"`
 }
 
-func movieFileOf(f catalog.MovieFile) *movieFileJSON {
-	out := &movieFileJSON{Name: path.Base(f.Path), SizeBytes: f.Size}
+func mediaFileOf(f catalog.MediaFile) *mediaFileJSON {
+	out := &mediaFileJSON{Name: path.Base(f.Path), SizeBytes: f.Size}
 	if !f.FromRelease {
 		return out
 	}
 	out.Release, out.Quality, out.Resolution = f.Release, f.Quality, f.Resolution
 	out.Tags = chooser.ExtractTags(aiostreams.Stream{Filename: f.Release})
 	out.ImportedAt = timeOrNil(f.ImportedAt)
+	out.Pick = f.Picked
 	return out
 }
 
 // titleOf shows a title; profile is the name it chose, or empty when it uses the default of its kind.
-func titleOf(t catalog.Title, profile string, history []historyJSON) titleJSON {
+func titleOf(t catalog.Title, profile string, history []historyJSON, files map[catalog.EpisodeRef]catalog.MediaFile) titleJSON {
 	out := titleJSON{summaryJSON: fromLibrary(t), Seasons: []seasonJSON{}, History: history, HistorySummary: summarize(t, history)}
 	if profile != "" {
 		out.Profile = &profile
 	}
 	out.NextSearchAt = timeOrNil(t.NextSearchAt)
+	fileOf := func(season, number int) *mediaFileJSON {
+		if f, ok := files[catalog.EpisodeRef{Season: season, Number: number}]; ok {
+			return mediaFileOf(f)
+		}
+		return nil
+	}
+	if t.Kind == "movie" {
+		out.File = fileOf(0, 0)
+	}
 	for _, s := range t.Seasons {
 		sj := seasonJSON{Number: s.Number, Badge: badgeOf(s.Badge), Episodes: []episodeJSON{}}
 		for _, e := range s.Episodes {
@@ -139,6 +151,7 @@ func titleOf(t catalog.Title, profile string, history []historyJSON) titleJSON {
 				ID: catalog.EpisodeID(s.Number, e.Number), Number: e.Number, Name: e.Name,
 				AirDate: e.AirDate, Monitored: e.Monitored, State: e.State, Percent: e.Percent, Shared: e.Shared,
 				NextSearchAt: timeOrNil(e.NextSearchAt),
+				File:         fileOf(s.Number, e.Number),
 			})
 		}
 		out.Seasons = append(out.Seasons, sj)

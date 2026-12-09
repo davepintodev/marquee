@@ -311,11 +311,17 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	blocked, err := a.Catalog.Blocklist(r.Context())
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
 	st := pick.Stream
 	job := pipeline.Job{
 		TitleID: id, Season: found.season, Number: found.episode,
 		Release:     catalog.ReleaseID{InfoHash: st.InfoHash, FileName: st.Filename, Size: st.Size},
 		ReleaseName: releaseOf(*pick).Name, URL: st.URL, Replace: owned, Uncached: !st.Cached,
+		Picked: pick.ID == firstListed(found.result.Candidates, blocked, a.Now()),
 	}
 	if p := st.ParsedFile; p != nil {
 		job.Resolution, job.Quality = p.Resolution, p.Quality
@@ -330,6 +336,17 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	default:
 		a.internal(w, r, err)
 	}
+}
+
+// firstListed is the release the list shows first. The grab's own search
+// ignores the blocklist, so a blocklisted release may rank above it here.
+func firstListed(candidates []chooser.Candidate, blocked map[string]time.Time, now time.Time) string {
+	for _, c := range candidates {
+		if at, ok := blocked[c.ID]; !ok || now.Sub(at) >= chooser.BlockExpiry {
+			return c.ID
+		}
+	}
+	return ""
 }
 
 // targetHasFile reports whether the movie, or the episode named in the

@@ -61,14 +61,19 @@ echo "preview scratch folder: $box" >&2
 echo "preview process group: $(ps -o pgid= $$ | tr -d ' ')" >&2
 
 mkdir -p "$box/home" "$box/data" "$box/lib/movies" "$box/lib/tv" "$box/lib/tmp"
-# Two movies already on disk, adopted at startup, so the title page shows a
-# file: Pulp Fiction as if imported from a release, The Dark Knight as found.
-# Sparse files take no space.
+# Files already on disk, adopted at startup, so the title page shows them:
+# Pulp Fiction and two Breaking Bad episodes as if imported from a release,
+# The Dark Knight and a third episode as found. Sparse files take no space.
 pulp="Pulp Fiction (1994)/Pulp Fiction (1994) [Bluray-1080p].mkv"
 knight="The Dark Knight (2008)/The Dark Knight (2008) [Bluray-2160p].mkv"
 mkdir -p "$box/lib/movies/${pulp%/*}" "$box/lib/movies/${knight%/*}"
 truncate -s 2340000000 "$box/lib/movies/$pulp"
 truncate -s 61200000000 "$box/lib/movies/$knight"
+bad="$box/lib/tv/Breaking Bad/Season 01"
+mkdir -p "$bad"
+truncate -s 4100000000 "$bad/Breaking Bad - S01E01 - Pilot [Bluray-1080p].mkv"
+truncate -s 2900000000 "$bad/Breaking Bad - S01E02 - Cat's in the Bag... [WEBDL-1080p].mkv"
+truncate -s 1400000000 "$bad/Breaking Bad - S01E03 - ...And the Bag's in the River [WEBDL-720p].mkv"
 "$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
 pids+=($!)
 for _ in $(seq 50); do
@@ -103,15 +108,28 @@ fi
 		fi
 	done
 	echo "preview: seeded $added titles" >&2
-	for _ in $(seq "${PREVIEW_HEALTH_TRIES:-100}"); do
-		curl -sf "http://127.0.0.1:$port/api/titles/movie-680" | grep -q '"file"' && break
-		sleep "${PREVIEW_HEALTH_INTERVAL:-0.3}"
-	done
-	if "$bin/smokeserve" --record-import movie-680 --data "$box/data" --movies "$box/lib/movies" \
+	adopted() {
+		for _ in $(seq "${PREVIEW_HEALTH_TRIES:-100}"); do
+			curl -sf "http://127.0.0.1:$port/api/titles/$1" | grep -q '"file"' && return
+			sleep "${PREVIEW_HEALTH_INTERVAL:-0.3}"
+		done
+	}
+	record() { "$bin/smokeserve" --data "$box/data" --record-import "$@"; }
+	adopted movie-680
+	if record movie-680 --library "$box/lib/movies" --pick \
 		--release Pulp.Fiction.1994.1080p.BluRay.DTS-HD.MA.5.1.x264-FGT --resolution 1080p --quality BluRay; then
 		echo "preview: Pulp Fiction is on disk from a release, The Dark Knight adopted" >&2
 	else
 		echo "preview: could not record Pulp Fiction's import" >&2
+	fi
+	adopted series-1396
+	if record series-1396 --library "$box/lib/tv" --episode s01e01 --pick \
+		--release Breaking.Bad.S01E01.1080p.BluRay.DD5.1.x264-DEMAND --resolution 1080p --quality BluRay &&
+		record series-1396 --library "$box/lib/tv" --episode s01e02 \
+			--release Breaking.Bad.S01E02.1080p.WEB-DL.DDP5.1.H.264-NTb --resolution 1080p --quality WEB-DL; then
+		echo "preview: Breaking Bad has two episodes from releases, one adopted" >&2
+	else
+		echo "preview: could not record Breaking Bad's imports" >&2
 	fi
 ) &
 pids+=($!)

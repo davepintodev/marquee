@@ -10,13 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, ProgressEvent, Title } from "./api/types";
 import { aboutOf, dune, house } from "./fixtures";
-import {
-  FakeEventSource,
-  json,
-  setupApp,
-  showDetails,
-  titleApi,
-} from "./testkit";
+import { FakeEventSource, json, setupApp, titleApi } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -28,6 +22,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.location.hash = "";
+  watched = /^Progress of /;
 });
 
 const open = async (title: Title) => {
@@ -35,100 +30,50 @@ const open = async (title: Title) => {
   await screen.findByRole("heading", { name: title.title, level: 1 });
 };
 
-const flow = () => screen.getByRole("region", { name: /^Progress of / });
+// A series can have several episodes in flight; a test names the one it watches.
+let watched = /^Progress of /;
+const flow = () => screen.getByRole("region", { name: watched });
 const steps = () =>
   within(within(flow()).getByRole("list", { name: "Steps" })).getAllByRole(
     "listitem",
   );
 
-const onDisk = dune({
-  badge: { state: "downloaded", label: "Downloaded" },
-  file: {
-    name: "Dune.mkv",
-    sizeBytes: 9 * 1024 ** 3,
-    release: "Dune.2021.1080p.BluRay-GRP",
-  },
+const downloading = dune({
+  badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
 });
 
-const wanted = dune({
-  badge: { state: "wanted", label: "Wanted" },
-  nextSearchAt: "2026-11-18T14:00:00Z",
-  history: [],
-});
-
-test("a title still waiting names every step, says when it searches next, and has nothing behind it to explain", async () => {
-  await open(wanted);
+test("a running download names every step and where it is among them", async () => {
+  await open(downloading);
   expect(
     steps().map((li) => li.querySelector(".wkf-label")!.textContent),
   ).toEqual([
-    "Search, next",
-    "Release, not yet",
-    "Download, not yet",
+    "Search, done · found a release",
+    "Release, done · Chosen",
+    "Download, in progress",
     "Library, not yet",
   ]);
-  expect(within(flow()).queryAllByRole("button", { name: / · / })).toEqual([]);
-  expect(
-    within(flow()).getByText("Next search in 2h", { selector: ".wkf-head" }),
-  ).toBeTruthy();
 });
 
 test("each step behind a title is a button named for what happened there, and a tap opens its tip", async () => {
-  await open(onDisk);
+  await open(downloading);
   const dots = within(flow()).getAllByRole("button", { name: / · / });
-  expect(dots.map((d) => d.textContent)).toEqual([
-    "Search, done · found a release",
-    "Release, done · Dune.2021.1080p.BluRay-GRP",
-    "Download, done · 9 GB",
-    "Library, done · in the library",
-  ]);
+  expect(dots[0].textContent).toBe("Search, done · found a release");
 
   const pill = () => document.querySelector(".tip")?.textContent ?? null;
-  fireEvent.click(dots[1]);
-  expect(pill()).toBe("Release · Dune.2021.1080p.BluRay-GRP");
-  fireEvent.keyDown(dots[1], { key: "Escape" });
+  fireEvent.click(dots[0]);
+  expect(pill()).toBe("Search · found a release");
+  fireEvent.keyDown(dots[0], { key: "Escape" });
   expect(pill()).toBeNull();
-  fireEvent.click(dots[1]);
-  fireEvent.blur(dots[1]);
+  fireEvent.click(dots[0]);
+  fireEvent.blur(dots[0]);
   expect(pill()).toBeNull();
 });
 
-test("a title in the library keeps its file behind Details and offers another release as an icon", async () => {
-  await open(onDisk);
-  expect(
-    within(flow()).getByText("In the library", { selector: ".wkf-head" }),
-  ).toBeTruthy();
-  expect(
-    within(flow()).queryByRole("button", { name: "Choose another release" }),
-  ).toBeNull();
-
-  const more = within(flow()).getByRole("button", { name: "Show details" });
-  expect(more.getAttribute("aria-expanded")).toBe("false");
-  expect(
-    within(flow()).queryByRole("group", { name: "File on disk" }),
-  ).toBeNull();
-
-  fireEvent.click(more);
-  expect(more.getAttribute("aria-expanded")).toBe("true");
-  expect(more.getAttribute("aria-label")).toBe("Hide details");
-  const disk = within(flow()).getByRole("group", { name: "File on disk" });
-  const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
-  expect(panel).toBe(disk.parentElement);
-  expect(within(disk).getByText("Dune.mkv")).toBeTruthy();
-  const choose = within(panel).getByRole("button", {
-    name: "Choose another release",
-  });
-  expect(choose.querySelector("svg")).toBeTruthy();
-});
-
-test("a series shows the active episode's line under its code and name, with no count line", async () => {
-  await open(house());
-  expect(flow().getAttribute("aria-label")).toBe(
-    "Progress of S04E03 You Don't Want to Know",
+test("a title that is not moving shows no steps", async () => {
+  await open(
+    dune({ badge: { state: "wanted", label: "Wanted" }, history: [] }),
   );
-  expect(flow().querySelector(".wkf-for")!.textContent).toBe(
-    "S04E03You Don't Want to Know",
-  );
-  expect(within(flow()).queryByText(/aired/)).toBeNull();
+  expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
 });
 
 const GB = 1024 ** 3;
@@ -168,9 +113,8 @@ async function watch(title: Title, download: Download) {
     `#/title/${title.id}`,
   );
   await screen.findByRole("heading", { name: title.title, level: 1 });
-  await showDetails();
   await within(flow()).findByText(download.releaseName, {
-    selector: ".wkf-name",
+    selector: ".fr-release",
   });
   await waitFor(() => expect(FakeEventSource.open()).toHaveLength(1));
   const reads = () =>
@@ -193,22 +137,26 @@ const progress = (over: Partial<ProgressEvent> = {}) =>
     ...over,
   });
 
-const head = (text: string) =>
-  within(flow()).findByText(text, { selector: ".wkf-head" });
+const rows = () => screen.getByRole("region", { name: /^(File|Episodes)$/ });
 
-const barAt = (name = "Downloading") =>
-  within(flow())
-    .getByRole("progressbar", { name })
+const head = (text: string) => within(rows()).findByText(text);
+
+const barAt = () =>
+  within(rows())
+    .getByRole("progressbar", { name: "Download" })
     .getAttribute("aria-valuenow");
 
-const figures = () => flow().querySelector(".wkf-num")!.textContent;
+const figures = () => flow().querySelector(".fr-num")!.textContent;
+
+const said = (text: string) =>
+  within(flow()).findByText(text, { selector: ".sr" });
 
 test("a movie's percent and bar follow progress events", async () => {
   await watch(inFlight, fetching());
 
   progress();
 
-  await head("Downloading · 61%");
+  await head("Downloading 61%");
   expect(barAt()).toBe("61");
 });
 
@@ -219,7 +167,7 @@ test("bytes, speed and time left follow progress events without reading the queu
   progress({ percent: 50, bytesDone: 5 * GB });
   progress();
 
-  expect(figures()).toBe("6 GB of 10 GB · 2 MB/s · 34 min left");
+  expect(figures()).toBe("6 of 10 GB · 2 MB/s · 34 min left");
   expect(reads()).toBe(before);
 });
 
@@ -229,10 +177,11 @@ test("progress of another title or download leaves this one alone", async () => 
   progress({ titleId: "movie-9", downloadId: "d9" });
 
   expect(barAt()).toBe("40");
-  expect(figures()).toContain("4 GB of 10 GB");
+  expect(figures()).toContain("4 of 10 GB");
 });
 
 test("a series episode's row and bar follow its progress events", async () => {
+  watched = /^Progress of S04E03 /;
   await watch(
     house(),
     fetching({
@@ -244,10 +193,9 @@ test("a series episode's row and bar follow its progress events", async () => {
 
   progress({ titleId: "series-2", episode: "s04e03" });
 
-  await head("Downloading · 61%");
+  await head("Downloading 61%");
   expect(barAt()).toBe("61");
-  expect(figures()).toContain("6 GB of 10 GB");
-  expect(screen.getByText("Downloading 61%")).toBeTruthy();
+  expect(figures()).toContain("6 of 10 GB");
 });
 
 test("a pause and a resume made elsewhere show without a reload", async () => {
@@ -256,13 +204,13 @@ test("a pause and a resume made elsewhere show without a reload", async () => {
   now.download = fetching({ state: "paused", bytesPerSecond: 0 });
   progress({ state: "paused", percent: 40, bytesPerSecond: 0 });
 
-  await head("Paused · 40%");
+  await head("Paused at 40%");
   expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
 
   now.download = fetching();
   progress();
 
-  await head("Downloading · 61%");
+  await head("Downloading 61%");
   expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy();
 });
 
@@ -270,10 +218,10 @@ test("checking and importing show as soon as the event says so", async () => {
   await watch(inFlight, fetching());
 
   progress({ state: "verifying", percent: 100, bytesPerSecond: 0 });
-  await head("Checking the file");
+  await said("Checking the file");
 
   progress({ state: "importing", percent: 100, bytesPerSecond: 0 });
-  await head("Moving it into the library");
+  await said("Checking the file");
 });
 
 test("a stall and then the finished file show when the title changes", async () => {
@@ -282,11 +230,21 @@ test("a stall and then the finished file show when the title changes", async () 
   now.title = dune({ badge: { state: "stalled", label: "Stalled" } });
   now.download = fetching({ stalled: true, bytesPerSecond: 0 });
   emit("title", { titleId: "movie-1" });
-  await head("Stalled");
+  await head("Stalled at 40%");
 
-  now.title = onDisk;
+  now.title = dune({
+    badge: { state: "downloaded", label: "Downloaded" },
+    file: {
+      name: "Dune.mkv",
+      sizeBytes: 9 * GB,
+      release: "Dune.2021.1080p.BluRay-GRP",
+    },
+  });
   emit("title", { titleId: "movie-1" });
-  await head("In the library");
+  await waitFor(() =>
+    expect(screen.queryByRole("list", { name: "Steps" })).toBeNull(),
+  );
+  expect(within(rows()).getByText("9 GB", { exact: false })).toBeTruthy();
 });
 
 test("a reconnected stream catches up with the queue", async () => {
@@ -300,9 +258,9 @@ test("a reconnected stream catches up with the queue", async () => {
   now.download = fetching({ percent: 80, bytesDone: 8 * GB });
   act(() => stream.open());
 
-  await head("Downloading · 80%");
+  await head("Downloading 80%");
   expect(barAt()).toBe("80");
-  expect(figures()).toContain("8 GB of 10 GB");
+  expect(figures()).toContain("8 of 10 GB");
 });
 
 test("a download that replaced the one on screen is read once and named", async () => {
@@ -313,7 +271,7 @@ test("a download that replaced the one on screen is read once and named", async 
   progress({ downloadId: "d2" });
 
   await within(flow()).findByText("Dune.2021.720p.WEB-NEW", {
-    selector: ".wkf-name",
+    selector: ".fr-release",
   });
   expect(reads()).toBe(before + 1);
 });

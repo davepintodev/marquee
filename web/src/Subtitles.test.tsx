@@ -40,10 +40,11 @@ const open = async (title: Title, files: SubtitleFile[] | Response) => {
   return world;
 };
 const episodeList = () =>
-  within(screen.getByRole("list", { name: /episodes$/ })).getAllByRole(
-    "listitem",
-  );
-const badge = (row: HTMLElement) => row.querySelector<HTMLElement>(".sub");
+  within(screen.getByRole("region", { name: "Episodes" }))
+    .getAllByRole("listitem")
+    .filter((li) => li.hasAttribute("data-slot"));
+const badge = (row: HTMLElement) => row.querySelector<HTMLElement>(".fr-subs");
+const said = (row: HTMLElement) => badge(row)!.getAttribute("aria-label");
 
 // House's season 4 has episodes s04e01 (downloaded), s04e02 (not found), s04e03 (downloading).
 test("each downloaded episode wears the state subfit gave its file, and one subfit does not know wears nothing", async () => {
@@ -75,23 +76,15 @@ test("each downloaded episode wears the state subfit gave its file, and one subf
   await waitFor(() => expect(badge(episodeList()[0])).toBeTruthy());
 
   const rows = episodeList();
-  expect(badge(rows[0])!.textContent).toBe("SubsSynced");
+  expect(said(rows[0])).toBe("Subtitles synced");
   expect(badge(rows[0])!.getAttribute("data-sub")).toBe("synced");
   expect(badge(rows[1])).toBeNull();
-  expect(badge(rows[2])!.textContent).toBe("SubsFlagged");
+  expect(said(rows[2])).toBe("Subtitles flagged");
   expect(
     document.getElementById(badge(rows[2])!.getAttribute("aria-describedby")!)!
       .textContent,
   ).toBe("The best subtitles drift by two seconds.");
-  expect(badge(rows[3])!.textContent).toBe("SubsPending");
-  expect(
-    within(rows[0]).getByRole("button", {
-      name: /S04E01 Alone, Downloaded, subtitles synced/,
-    }),
-  ).toBeTruthy();
-  expect(
-    within(rows[2]).getByRole("button", { name: /subtitles flagged/ }),
-  ).toBeTruthy();
+  expect(said(rows[3])).toBe("Subtitles pending");
 });
 
 test("opening an episode shows subfit's reason in words, for a screen that cannot hover", async () => {
@@ -99,7 +92,7 @@ test("opening an episode shows subfit's reason in words, for a screen that canno
     { episode: "s04e01", state: "skipped", reason: "Skipped on purpose." },
   ]);
   await waitFor(() => expect(badge(episodeList()[0])).toBeTruthy());
-  expect(badge(episodeList()[0])!.textContent).toBe("SubsSkipped");
+  expect(said(episodeList()[0])).toBe("Subtitles skipped");
 
   fireEvent.click(
     within(episodeList()[0]).getByRole("button", { name: /S04E01/ }),
@@ -109,18 +102,16 @@ test("opening an episode shows subfit's reason in words, for a screen that canno
   ).toBeTruthy();
 });
 
-test("a movie's file shows its subtitle state in the library step, with the reason spelled out", async () => {
+test("a movie's file shows its subtitle state on its row, with the reason spelled out beside its releases", async () => {
   await open(dune({ badge: { state: "downloaded", label: "Downloaded" } }), [
     { state: "flagged", reason: "No Spanish subtitles matched." },
   ]);
-  fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-  const facts = await waitFor(() => {
-    const el = document.querySelector<HTMLElement>(".wkf-facts .wkf-sub");
-    expect(el).toBeTruthy();
-    return el!;
-  });
-  expect(facts.textContent).toBe("Flagged");
+  expect(
+    await screen.findByRole("button", { name: "Subtitles flagged" }),
+  ).toBeTruthy();
   expect(document.querySelector(".ts-facts .sub")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: /\. Releases$/ }));
   expect(
     screen.getByText("Subtitles flagged: No Spanish subtitles matched."),
   ).toBeTruthy();
@@ -131,7 +122,7 @@ test("with no files listed there are no badges", async () => {
   await waitFor(() =>
     expect(calls.some((u) => u.pathname.endsWith("/subtitles"))).toBe(true),
   );
-  expect(document.querySelector(".sub")).toBeNull();
+  expect(document.querySelector(".fr-subs")).toBeNull();
 });
 
 test.each([
@@ -146,7 +137,7 @@ test.each([
       expect(calls.some((u) => u.pathname.endsWith("/subtitles"))).toBe(true),
     );
     await Promise.resolve();
-    expect(document.querySelector(".sub")).toBeNull();
+    expect(document.querySelector(".fr-subs")).toBeNull();
     expect(querySaid("status")).toBeNull();
     expect(querySaid("alert")).toBeNull();
     expect(episodeList()).toHaveLength(5);

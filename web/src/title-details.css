@@ -17,37 +17,6 @@
 }
 
 /* The history's count of what is downloaded and tried, shown first when History is open. */
-.ts-hist-sum .ts-prog {
-  --have-text: var(--fg);
-  gap: var(--space-1) var(--space-2);
-  margin-bottom: var(--space-4);
-  color: var(--mute);
-  font-size: var(--text-sm);
-}
-
-.ts-hist-sum .ts-prog .ts-have {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.ts-hist-sum .ts-prog .ts-have b,
-.ts-hist-sum .ts-prog .ts-have[data-state] b {
-  color: var(--fg);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.ts-hist-sum .ts-prog .ts-have svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ts-hist-sum .ts-prog .ts-have + .ts-att::before {
-  content: "·";
-  margin-right: var(--space-1);
-}
 
 .ts-att {
   gap: var(--space-1);
@@ -305,14 +274,6 @@
 .rm-check input:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.ts-ep-wrong {
-  margin-bottom: var(--space-3);
-}
-
-.wf-open {
-  display: inline-flex;
 }
 
 .wf {

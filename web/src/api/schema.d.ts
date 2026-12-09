@@ -1233,6 +1233,8 @@ export interface components {
             /** @description Present when state is downloading or caching. */
             percent?: number;
             nextSearchAt?: components["schemas"]["NextSearchAt"];
+            /** @description Present when the episode's file is in the library; episodes that share a file answer the same one. */
+            file?: components["schemas"]["MediaFile"];
             /** @description Present when one video file holds this episode and others: every episode that shares the file, this one included, in order. Marking the file as the wrong one, or deleting it, affects all of them. */
             sharedEpisodes?: components["schemas"]["EpisodeId"][];
         };
@@ -1255,10 +1257,10 @@ export interface components {
             historySummary: string;
             history?: components["schemas"]["HistoryEntry"][];
             /** @description Present when the title is a movie with its file in the library. */
-            file?: components["schemas"]["MovieFile"];
+            file?: components["schemas"]["MediaFile"];
         };
-        /** @description The movie's file in the library. What marquee learned from the release it downloaded is present only when that download is still on record; a file marquee adopted from the library has none of it. */
-        MovieFile: {
+        /** @description A movie's or an episode's file in the library. What marquee learned from the release it downloaded is present only when that download is still on record; a file marquee adopted from the library has none of it. */
+        MediaFile: {
             /** @description The file's name without its folder. */
             name: string;
             sizeBytes: number;
@@ -1278,6 +1280,8 @@ export interface components {
              * @description When marquee moved it into the library.
              */
             importedAt?: string;
+            /** @description True when the release it was downloaded from was marquee's own choice: a search marquee made itself, or the first release of the list when the owner grabbed it. Absent otherwise. */
+            pick?: boolean;
         };
         Release: {
             id: string;

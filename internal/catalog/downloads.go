@@ -106,6 +106,9 @@ type NewDownload struct {
 	// or episode already has: the old file stays until the new one is
 	// verified and placed.
 	ReplaceExisting bool
+	// Picked marks a release marquee chose itself rather than one the owner
+	// took from further down the list.
+	Picked bool
 	// Covered are the episode numbers of Season that the one file holds, as
 	// a release named S01E01E02 does. A file of a single episode leaves it
 	// empty; otherwise it is sorted and holds Number.
@@ -145,20 +148,21 @@ type Download struct {
 const downloadColumns = `d.id, d.title_id, t.title, d.season, d.number, d.state, d.info_hash, d.file_name, d.size,
 	d.release_name, d.resolution, d.quality, d.url, d.bytes_done, d.bytes_total, d.reason, d.message,
 	d.library_path, d.created_at, d.updated_at, d.replace_existing, d.covered_episodes,
-	d.cached, d.cache_percent, d.torbox_torrent_id, d.torbox_file_id, d.caching_started_at, d.paused`
+	d.cached, d.cache_percent, d.torbox_torrent_id, d.torbox_file_id, d.caching_started_at, d.paused, d.picked`
 
 func scanDownload(sc interface{ Scan(...any) error }, extra ...any) (Download, error) {
 	var d Download
 	var url, created, updated, covered, cachingStarted string
-	var replace, cached, paused int
+	var replace, cached, paused, picked int
 	dest := append([]any{&d.ID, &d.TitleID, &d.TitleName, &d.Season, &d.Number, &d.State, &d.Release.InfoHash,
 		&d.Release.FileName, &d.Release.Size, &d.ReleaseName, &d.Resolution, &d.Quality, &url, &d.BytesDone,
 		&d.BytesTotal, &d.Reason, &d.Message, &d.LibraryPath, &created, &updated, &replace, &covered,
-		&cached, &d.CachePercent, &d.TorBoxTorrentID, &d.TorBoxFileID, &cachingStarted, &paused}, extra...)
+		&cached, &d.CachePercent, &d.TorBoxTorrentID, &d.TorBoxFileID, &cachingStarted, &paused, &picked}, extra...)
 	if err := sc.Scan(dest...); err != nil {
 		return Download{}, err
 	}
 	d.URL, d.ReplaceExisting, d.Uncached, d.Paused = config.Secret(url), replace == 1, cached == 0, paused == 1
+	d.Picked = picked == 1
 	d.Covered = decodeCovered(covered)
 	d.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 	d.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
@@ -202,11 +206,11 @@ func (s *Store) AddDownload(ctx context.Context, n NewDownload) (Download, error
 	}
 	now := s.stamp()
 	_, err = tx.ExecContext(ctx, `INSERT INTO downloads (id, title_id, season, number, state, info_hash, file_name, size,
-		release_name, resolution, quality, url, replace_existing, covered_episodes, cached, torbox_torrent_id, torbox_file_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		release_name, resolution, quality, url, replace_existing, covered_episodes, cached, torbox_torrent_id, torbox_file_id, created_at, updated_at, picked)
+		VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.ID, n.TitleID, n.Season, n.Number, n.Release.InfoHash, n.Release.FileName, n.Release.Size,
 		n.ReleaseName, n.Resolution, n.Quality, n.URL.Reveal(), b2i(n.ReplaceExisting), stored, b2i(!n.Uncached),
-		n.PackTorrentID, n.PackFileID, now, now)
+		n.PackTorrentID, n.PackFileID, now, now, b2i(n.Picked))
 	if err != nil {
 		if isUnique(err) {
 			return Download{}, ErrActiveDownload
