@@ -33,7 +33,7 @@ export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
       <span className="cell-art">
         <Art src={api.imageUrl(t.posterPath)} title={t.title} year={t.year} />
         {badge && shape && (
-          <Tip text={said(badge)} glyph host={cell}>
+          <Tip text={said(badge, t.nextSearchAt)} glyph host={cell}>
             <span className="cell-dot" data-state={badge.state}>
               <Dot shape={shape} percent={badge.percent} />
             </span>

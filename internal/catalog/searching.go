@@ -70,7 +70,12 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number, attempts, next_at, forced FROM schedule
+	spent, err := budgetSpent(ctx, q, where, args, now)
+	if err != nil {
+		return nil, err
+	}
+	tomorrow := NextBudgetDay(now)
+	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number, attempts, next_at, forced, follow_up FROM schedule
 		WHERE title_id IN (SELECT id FROM titles `+where+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -79,9 +84,9 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 	out := map[target]pending{}
 	for rows.Next() {
 		var k target
-		var attempts, forced int
+		var attempts, forced, followUp int
 		var next sql.NullInt64
-		if err := rows.Scan(&k.titleID, &k.season, &k.number, &attempts, &next, &forced); err != nil {
+		if err := rows.Scan(&k.titleID, &k.season, &k.number, &attempts, &next, &forced, &followUp); err != nil {
 			return nil, err
 		}
 		p := pending{searchNow: forced == 1, nothing: attempts > 0}
@@ -95,7 +100,32 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 		case !s.isHeld(k):
 			p.nextAt, p.nothing = now, false
 		}
+		if CountsAgainstBudget(p.searchNow, followUp == 1) && spent[k] && p.nextAt.Before(tomorrow) {
+			p.nextAt = tomorrow
+		}
 		out[k] = p
+	}
+	return out, rows.Err()
+}
+
+// budgetSpent lists the movies and episodes that used their whole daily
+// search budget today, which the scheduler leaves alone until the next UTC day.
+func budgetSpent(ctx context.Context, q queryer, where string, args []any, now time.Time) (map[target]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number, used FROM search_budget
+		WHERE day = ? AND title_id IN (SELECT id FROM titles `+where+`)`,
+		append([]any{BudgetDay(now)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[target]bool{}
+	for rows.Next() {
+		var k target
+		var used int
+		if err := rows.Scan(&k.titleID, &k.season, &k.number, &used); err != nil {
+			return nil, err
+		}
+		out[k] = BudgetSpent(used)
 	}
 	return out, rows.Err()
 }

@@ -822,6 +822,32 @@ func TestWithoutTorBoxAnUncachedReleaseStaysDroppedAndOffHealth(t *testing.T) {
 	exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-3/grab", "", 409)
 }
 
+func TestTheLibraryListCarriesEachTitlesNextSearchOnlyWhileOneIsScheduled(t *testing.T) {
+	_, router := loadSpec(t)
+	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, SearchFor: 50 * time.Millisecond})
+	srv := httptest.NewServer(f)
+	t.Cleanup(func() { f.Close(); srv.Close() })
+	listed := func(id string) map[string]any {
+		for _, it := range exchange(t, srv, router, "GET", "/api/titles", "", 200)["titles"].([]any) {
+			if v := it.(map[string]any); v["id"] == id {
+				return v
+			}
+		}
+		t.Fatalf("%s is not in the library list", id)
+		return nil
+	}
+
+	blade := listed("movie-335984")
+	next, _ := blade["nextSearchAt"].(string)
+	if at, err := time.Parse(time.RFC3339, next); blade["badge"].(map[string]any)["state"] != "not_found" || err != nil || !at.After(time.Now()) {
+		t.Errorf("a not-found movie lists its next try: %v %v", blade["badge"], blade["nextSearchAt"])
+	}
+	exchange(t, srv, router, "PATCH", "/api/titles/movie-335984", `{"monitored":false}`, 200)
+	if v := listed("movie-335984"); v["nextSearchAt"] != nil {
+		t.Errorf("an unmonitored movie lists no next search: %v", v["nextSearchAt"])
+	}
+}
+
 func TestSearchNowShowsSearchingThenNothingFoundWithTheNextTry(t *testing.T) {
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, SearchFor: 50 * time.Millisecond})

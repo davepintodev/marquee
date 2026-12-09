@@ -1005,6 +1005,8 @@ export interface components {
             monitored?: boolean;
             /** @description Present when inLibrary. */
             badge?: components["schemas"]["Badge"];
+            /** @description Present when inLibrary and a search is scheduled; the grid names it for a title that was not found. */
+            nextSearchAt?: components["schemas"]["NextSearchAt"];
             /** @description Ids of the series' monitored episodes still waiting for a release (wanted, searching or not found), whatever the title's badge says. Omitted when there are none. */
             searchingEpisodes?: string[];
         };
@@ -1238,7 +1240,7 @@ export interface components {
             /** @description Present when one video file holds this episode and others: every episode that shares the file, this one included, in order. Marking the file as the wrong one, or deleting it, affects all of them. */
             sharedEpisodes?: components["schemas"]["EpisodeId"][];
         };
-        /** @description When marquee searches next by its schedule, now or earlier when it is already due. Null unless the item is monitored and wanted or not found; a title has the soonest of its episodes'. */
+        /** @description When marquee searches next by its schedule, now or earlier when it is already due; the next UTC midnight when the daily search budget is spent. Null unless the item is monitored and wanted or not found; a title has the soonest of its episodes'. */
         NextSearchAt: string | null;
         Season: {
             number: number;

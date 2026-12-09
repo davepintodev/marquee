@@ -39,6 +39,7 @@ type summaryJSON struct {
 	InLibrary    bool       `json:"inLibrary"`
 	Monitored    *bool      `json:"monitored,omitempty"`
 	Badge        *badgeJSON `json:"badge,omitempty"`
+	NextSearchAt *time.Time `json:"nextSearchAt,omitempty"`
 
 	SearchingEpisodes []string `json:"searchingEpisodes,omitempty"`
 }
@@ -55,6 +56,7 @@ func summaryOf(id string, kind string, tmdbID int, title string, year int, overv
 func fromLibrary(t catalog.Title) summaryJSON {
 	s := summaryOf(t.ID, t.Kind, t.TMDBID, t.Title, t.Year, t.Overview)
 	s.InLibrary, s.Monitored, s.Badge = true, &t.Monitored, badgeOf(t.Badge)
+	s.NextSearchAt = timeOrNil(t.NextSearchAt)
 	for _, season := range t.Seasons {
 		for _, e := range season.Episodes {
 			if e.Monitored && (e.State == "wanted" || e.State == "searching" || e.State == "not_found") {

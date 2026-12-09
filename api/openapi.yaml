@@ -1488,6 +1488,9 @@ components:
         badge:
           $ref: "#/components/schemas/Badge"
           description: Present when inLibrary.
+        nextSearchAt:
+          $ref: "#/components/schemas/NextSearchAt"
+          description: Present when inLibrary and a search is scheduled; the grid names it for a title that was not found.
         searchingEpisodes:
           type: array
           description: Ids of the series' monitored episodes still waiting for a release (wanted, searching or not found), whatever the title's badge says. Omitted when there are none.
@@ -1847,7 +1850,8 @@ components:
     NextSearchAt:
       description: >
         When marquee searches next by its schedule, now or earlier when it is
-        already due. Null unless the item is monitored and wanted or not
+        already due; the next UTC midnight when the daily search budget is
+        spent. Null unless the item is monitored and wanted or not
         found; a title has the soonest of its episodes'.
       anyOf:
         - { type: string, format: date-time }
