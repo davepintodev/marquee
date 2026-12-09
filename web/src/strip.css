@@ -76,7 +76,6 @@
 .seg button span {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
 }
 
 .seg button:is([aria-current], [aria-pressed="true"]) {
@@ -221,7 +220,6 @@
 }
 
 .state-count {
-  opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
 
