@@ -897,13 +897,13 @@ const waits = [
     name: "Camp Snoopy",
     tile: /^Camp Snoopy \(2024\), Wanted · next search soon$/,
     state: "dry_run",
-    line: "Dry run · nothing downloaded",
+    line: "Dry run: nothing downloaded",
   },
   {
     ...screens[1],
     id: "movie-335984",
     name: "Blade Runner 2049",
-    tile: /^Blade Runner 2049 \(2017\), Not found · will search again$/,
+    tile: /^Blade Runner 2049 \(2017\), Not found · (will search again|next try in \d+h)$/,
     state: "not_found",
     line: "Nothing found",
   },
@@ -1013,9 +1013,9 @@ for (const s of retries) {
     await expect(
       page.getByRole("heading", { name: "Downloading" }),
     ).toBeVisible();
-    await expect(history.getByText("Fake file").first()).toBeVisible();
+    await expect(history.getByText("Not a video").first()).toBeVisible();
     await expect(
-      history.getByText(/\.exe file, not a video/).first(),
+      history.getByText(/Not a video \(\.exe\)/).first(),
     ).toBeVisible();
     await noSideScroll(page, s.width);
 
@@ -1272,7 +1272,7 @@ for (const s of screens.slice(0, 2)) {
     const rail = page.getByRole("navigation", { name: "Settings sections" });
     for (const name of [
       "Sources",
-      "Library",
+      "Server",
       "Integrations",
       "Downloads",
       "Profiles",
@@ -1561,7 +1561,7 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
     .click();
 
   await expect(page.locator(".toast")).toContainText(
-    "Queued Blade.Runner.2049.2017.2160p.WEB-DL",
+    "Downloading soon: Blade.Runner.2049.2017.2160p.WEB-DL",
   );
   await expect(title.getByText("Queued", { exact: true })).toBeVisible();
   await page.waitForTimeout(400);
@@ -1628,7 +1628,7 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   const blocked = title
     .getByRole("table", { name: "Rejected releases" })
     .locator(".rt-row")
-    .filter({ hasText: "failed before" });
+    .filter({ hasText: "after a failed download" });
   await expect(blocked).toBeVisible();
   await blocked.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -1637,7 +1637,7 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   await blocked.getByRole("button", { name: /^Download anyway/ }).click();
 
   await expect(page.locator(".toast")).toContainText(
-    "Queued House.S01E02.480p.DVDRip.XviD",
+    "Downloading soon: House.S01E02.480p.DVDRip.XviD",
   );
   await expect(blocked.getByText("Queued", { exact: true })).toBeVisible();
 

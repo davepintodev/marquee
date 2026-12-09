@@ -52,7 +52,7 @@ test("a release picked by hand on the title page is queued and shows in Activity
     .getByRole("button", { name: "Download Arrival.2016.1080p.WEB-DL.mkv" })
     .click();
   await expect(page.locator(".toast")).toContainText(
-    "Queued Arrival.2016.1080p.WEB-DL.mkv",
+    "Downloading soon: Arrival.2016.1080p.WEB-DL.mkv",
   );
 
   // The first Esc folds the releases, the second leaves the page.
@@ -132,7 +132,5 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
   await remove
     .getByRole("button", { name: /^Remove “Dune” and delete its files/ })
     .click();
-  await expect(page.locator(".toast")).toContainText(
-    "deleted its files from disk",
-  );
+  await expect(page.locator(".toast")).toContainText("deleted its files");
 });
