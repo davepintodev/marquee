@@ -464,7 +464,11 @@ func (f *Fake) addToLibrary(t *entry, profile, monitor string) {
 // setMonitored sets an episode's monitoring and, as the real service does,
 // reads an episode with no file as wanted while it is monitored and
 // missing while it is not; an unaired or downloaded one keeps its state.
+// Unmonitoring also drops its search, even when it was already unmonitored.
 func setMonitored(e *episode, monitored bool) {
+	if !monitored {
+		stopSearching(e)
+	}
 	if e.monitored == monitored && e.State != "missing" {
 		return
 	}
@@ -477,6 +481,11 @@ func setMonitored(e *episode, monitored bool) {
 		}
 	}
 }
+
+// stopSearching drops what was just unmonitored from the search queue, as
+// the real service drops its Search now request, so a search under way or
+// waiting its turn does not outlive the unmonitoring.
+func stopSearching(e *episode) { e.searchAt, e.searchUntil = time.Time{}, time.Time{} }
 
 func (f *Fake) get(w http.ResponseWriter, r *http.Request) {
 	t := f.find(r.PathValue("id"))
@@ -510,9 +519,12 @@ func (f *Fake) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Monitored != nil {
 		t.monitored = *req.Monitored
+		if !t.monitored {
+			t.searchUntil = time.Time{}
+		}
 		for _, s := range t.Seasons {
 			for _, e := range s.Episodes {
-				e.monitored = *req.Monitored
+				setMonitored(e, *req.Monitored)
 			}
 		}
 	}
@@ -629,7 +641,7 @@ func (f *Fake) updateEpisode(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "send monitored")
 		return
 	}
-	e.monitored = *req.Monitored
+	setMonitored(e, *req.Monitored)
 	write(w, http.StatusOK, f.title(t))
 }
 
@@ -701,7 +713,6 @@ func (f *Fake) searchNow(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	f.addHistory("searched", t, epID, "Search now: skipping the backoff.", "", false)
 	write(w, http.StatusOK, f.title(t))
 }
 

@@ -1418,3 +1418,81 @@ func TestAMovieOnDiskShowsItsFileUntilItIsMarkedWrong(t *testing.T) {
 		t.Errorf("a movie without its file has none: %v", f)
 	}
 }
+
+func TestSearchNowWritesNoHistoryOfItsOwn(t *testing.T) {
+	_, router := loadSpec(t)
+	srv, _ := searchedOut(t)
+	for _, c := range []struct{ id, path string }{
+		{"movie-335984", "/api/titles/movie-335984/search"},
+		{"series-226745", "/api/titles/series-226745/search"},
+		{"series-226745", "/api/titles/series-226745/episodes/s01e02/search"},
+	} {
+		exchange(t, srv, router, "POST", c.path, "", 200)
+		title := exchange(t, srv, router, "GET", "/api/titles/"+c.id, "", 200)
+		for _, h := range title["history"].([]any) {
+			if msg, _ := h.(map[string]any)["message"].(string); strings.Contains(msg, "skipping the backoff") {
+				t.Errorf("%s: Search now is not a history entry in the real service: %v", c.path, h)
+			}
+		}
+	}
+}
+
+func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
+	_, router := loadSpec(t)
+	newServer := func(t *testing.T) *httptest.Server {
+		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
+		srv := httptest.NewServer(f)
+		t.Cleanup(func() { f.Close(); srv.Close() })
+		return srv
+	}
+	startSearching := func(t *testing.T) *httptest.Server {
+		srv := newServer(t)
+		camp := exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
+		if got := states(camp); !reflect.DeepEqual(got, []any{"searching", "wanted"}) {
+			t.Fatalf("setup: one episode searching, the next queued: %v", got)
+		}
+		return srv
+	}
+	cases := map[string]struct{ method, path, body string }{
+		"title":   {"PATCH", "/api/titles/series-226745", `{"monitored":false}`},
+		"season":  {"PUT", "/api/titles/series-226745/seasons/1", `{"monitored":false}`},
+		"episode": {"PATCH", "/api/titles/series-226745/episodes/s01e02", `{"monitored":false}`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := startSearching(t)
+			camp := exchange(t, srv, router, c.method, c.path, c.body, 200)
+			queued := episodes(camp)[1]
+			if queued["nextSearchAt"] != nil {
+				t.Errorf("the queued episode was unmonitored, its search is dropped: %v", queued["nextSearchAt"])
+			}
+			if name != "episode" {
+				if running := episodes(camp)[0]; running["state"] == "searching" {
+					t.Errorf("the running episode was unmonitored too: %v", running["state"])
+				}
+			}
+		})
+	}
+	t.Run("title, with nothing monitored when the search was queued", func(t *testing.T) {
+		srv := newServer(t)
+		exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
+		exchange(t, srv, router, "POST", "/api/titles/series-226745/search", "", 200)
+		camp := exchange(t, srv, router, "PATCH", "/api/titles/series-226745", `{"monitored":false}`, 200)
+		if got := states(camp); reflect.DeepEqual(got, []any{"searching", "wanted"}) {
+			t.Errorf("the searches queued for unmonitored episodes are dropped too: %v", got)
+		}
+	})
+	t.Run("movie", func(t *testing.T) {
+		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
+		srv := httptest.NewServer(f)
+		t.Cleanup(func() { f.Close(); srv.Close() })
+		movie := exchange(t, srv, router, "POST", "/api/titles/movie-335984/search", "", 200)
+		if movie["badge"].(map[string]any)["state"] != "searching" {
+			t.Fatalf("setup: %v", movie["badge"])
+		}
+		movie = exchange(t, srv, router, "PATCH", "/api/titles/movie-335984", `{"monitored":false}`, 200)
+		if s := movie["badge"].(map[string]any)["state"]; s == "searching" {
+			t.Errorf("an unmonitored movie is not searched: %v", s)
+		}
+	})
+}
