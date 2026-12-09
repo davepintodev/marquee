@@ -417,8 +417,20 @@ export function App({
       if (!(t.id in live)) return base;
       const badge = live[t.id];
       return badge
-        ? { ...base, inLibrary: true, monitored: base.monitored ?? true, badge }
-        : { ...base, inLibrary: false, monitored: undefined, badge: undefined };
+        ? {
+            ...base,
+            inLibrary: true,
+            monitored: base.monitored ?? true,
+            badge,
+            nextSearchAt: undefined,
+          }
+        : {
+            ...base,
+            inLibrary: false,
+            monitored: undefined,
+            badge: undefined,
+            nextSearchAt: undefined,
+          };
     },
     [changed, live],
   );

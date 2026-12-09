@@ -220,3 +220,33 @@ test("a title another client removed leaves the library grid and lands nowhere e
       .map((b) => b.getAttribute("aria-label")),
   ).toEqual([expect.stringMatching(/^Dune \(2021\)/)]);
 });
+
+test("a live badge change drops the next search time the wall tile was fetched with", async () => {
+  const tried = movie(3, "Tenet", {
+    badge: { state: "not_found", label: "Not found" },
+    nextSearchAt: new Date(Date.now() + 6 * 3600_000).toISOString(),
+  });
+  setupApp(
+    (url) =>
+      url.pathname === "/api/wall"
+        ? json({ items: [{ source: "library", title: tried }] })
+        : json({ error: "nope" }, 404),
+    "#/",
+  );
+  await tile(/^Tenet \(2021\), Not found · next try in 6h$/);
+
+  act(() =>
+    live().emit("title", {
+      titleId: "movie-3",
+      badge: { state: "searching", label: "Searching" },
+    }),
+  );
+  await tile(/^Tenet \(2021\), Searching$/);
+  act(() =>
+    live().emit("title", {
+      titleId: "movie-3",
+      badge: { state: "not_found", label: "Not found" },
+    }),
+  );
+  await tile(/^Tenet \(2021\), Not found · will search again$/);
+});

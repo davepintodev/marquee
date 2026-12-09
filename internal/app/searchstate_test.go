@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/aiostreamsfake"
+	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/debridfake"
 )
 
@@ -286,4 +287,35 @@ func TestSearchNowThatFindsNothingRecordsItOnEachEpisodeOverAnOlderDryRun(t *tes
 			t.Errorf("%s: the newest entry says the search found nothing: %v", id, newest)
 		}
 	}
+}
+
+func TestATitleThatSpentTodaysSearchBudgetNextSearchesAtMidnightNotWhenItsBackoffEnds(t *testing.T) {
+	r := newSchedRig(t, false)
+	r.addMovie()
+	r.step()
+	day := r.clock().Format(time.DateOnly)
+
+	store, err := catalog.Open(r.env["MARQUEE_DATA_DIR"], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	for range 4 {
+		if err := store.CountSearch(t.Context(), "movie-438631", 0, 0, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	midnight := r.clock().Truncate(24 * time.Hour).Add(24 * time.Hour)
+
+	r.advance(time.Hour)
+	v := r.mustCall("GET", "/api/titles/movie-438631", "", 200)
+	wantBadge(t, "the backoff is over but the budget is spent", v, "not_found", "Not found")
+	wantNext(t, "the title", v, midnight)
+	for _, it := range r.mustCall("GET", "/api/titles", "", 200)["titles"].([]any) {
+		wantNext(t, "the library tile", it.(map[string]any), midnight)
+	}
+
+	r.mustCall("POST", "/api/titles/movie-438631/search", "", 200)
+	v = r.mustCall("GET", "/api/titles/movie-438631", "", 200)
+	wantNext(t, "Search now ignores the budget", v, r.clock())
 }

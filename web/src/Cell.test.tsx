@@ -236,11 +236,12 @@ test("a not-found title names when it is searched next, in the tip and the cell'
   expect(pills()).toEqual(["Not found · next try in 6h"]);
 });
 
-test("the next try reads in minutes under an hour and shortly once due", () => {
-  const minutes = new Date(Date.now() + 25 * 60_000).toISOString();
-  expect(said(BADGES.not_found, minutes)).toBe("Not found · next try in 25m");
-  const due = new Date(Date.now() - 60_000).toISOString();
-  expect(said(BADGES.not_found, due)).toBe("Not found · next try shortly");
+test("the next try reads in hours, minutes, and shortly once due", () => {
+  const now = new Date("2026-11-18T12:00:00Z");
+  const told = (iso: string) => said(BADGES.not_found, iso, now);
+  expect(told("2026-11-18T18:00:00Z")).toBe("Not found · next try in 6h");
+  expect(told("2026-11-18T12:25:00Z")).toBe("Not found · next try in 25m");
+  expect(told("2026-11-18T11:59:00Z")).toBe("Not found · next try shortly");
 });
 
 test("with no search scheduled the tip never names a time", () => {

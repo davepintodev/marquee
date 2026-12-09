@@ -33,7 +33,7 @@ const (
 	SearchGap = 5 * time.Second
 	// DailyBudget is how many scheduled searches one movie or episode gets a
 	// day; Search now and the search after a failed download are outside it.
-	DailyBudget = 4
+	DailyBudget = catalog.DailyBudget
 	// RefreshRetry is how long a failed TMDB refresh waits to be tried again.
 	RefreshRetry = time.Hour
 )

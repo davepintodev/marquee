@@ -1240,7 +1240,7 @@ export interface components {
             /** @description Present when one video file holds this episode and others: every episode that shares the file, this one included, in order. Marking the file as the wrong one, or deleting it, affects all of them. */
             sharedEpisodes?: components["schemas"]["EpisodeId"][];
         };
-        /** @description When marquee searches next by its schedule, now or earlier when it is already due. Null unless the item is monitored and wanted or not found; a title has the soonest of its episodes'. */
+        /** @description When marquee searches next by its schedule, now or earlier when it is already due; the next UTC midnight when the daily search budget is spent. Null unless the item is monitored and wanted or not found; a title has the soonest of its episodes'. */
         NextSearchAt: string | null;
         Season: {
             number: number;

@@ -1850,7 +1850,8 @@ components:
     NextSearchAt:
       description: >
         When marquee searches next by its schedule, now or earlier when it is
-        already due. Null unless the item is monitored and wanted or not
+        already due; the next UTC midnight when the daily search budget is
+        spent. Null unless the item is monitored and wanted or not
         found; a title has the soonest of its episodes'.
       anyOf:
         - { type: string, format: date-time }
