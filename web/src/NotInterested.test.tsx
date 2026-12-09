@@ -267,7 +267,7 @@ test("a marked title that is added and then removed is on the shelves again", as
   await screen.findByRole("button", { name: "More actions" });
   fireEvent.click(
     within(askToRemove()).getByRole("button", {
-      name: "Yes, remove “Severance”",
+      name: "Remove “Severance”",
     }),
   );
   await waitFor(() => expect(window.location.hash).not.toContain("title"));

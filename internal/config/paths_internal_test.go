@@ -30,7 +30,7 @@ func TestTempProblemsFlagsALibraryOnAnotherFilesystem(t *testing.T) {
 		{"series elsewhere", dev(map[string]uint64{p.Temp: 1, p.Movies: 1, p.Series: 2}), []string{"different filesystem", "series folder"}},
 		{"movies elsewhere", dev(map[string]uint64{p.Temp: 1, p.Movies: 2, p.Series: 1}), []string{"different filesystem", "movies folder"}},
 		{"temp elsewhere", dev(map[string]uint64{p.Temp: 9, p.Movies: 1, p.Series: 1}), []string{"different filesystem", "movies folder", "series folder"}},
-		{"cannot inspect", func(string) (uint64, error) { return 0, errors.New("boom") }, []string{"cannot tell"}},
+		{"cannot inspect", func(string) (uint64, error) { return 0, errors.New("boom") }, []string{"Cannot tell"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := p.tempProblem(tc.dev)

@@ -27,6 +27,7 @@ import { Notice } from "./Notice";
 import { EmptyState, ErrorState } from "./State";
 import type { ToastRaise } from "./Toast";
 import { ActivitySkeleton } from "./Skeleton";
+import { failed } from "./failure";
 
 interface Props {
   api: Api;
@@ -69,7 +70,10 @@ type Load =
   | { status: "error"; message: string };
 
 const messageOf = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong.";
+  failed(
+    e,
+    "Couldn’t update Activity. Check that the server is running, then try again.",
+  );
 const isAbort = (e: unknown) =>
   e instanceof DOMException && e.name === "AbortError";
 
@@ -469,8 +473,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     return (
       <Page heading="Activity" onClose={onClose} className="page-activity">
         <EmptyState fit="page">
-          Nothing is happening yet. Downloads, searches and what they found will
-          show up here.
+          Nothing yet. Downloads and searches show up here once you add a title.
         </EmptyState>
       </Page>
     );
@@ -522,11 +525,8 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
               className="section board-section"
               aria-labelledby="act-waiting"
             >
-              <h2 id="act-waiting">Waiting</h2>
-              <p className="board-hint">
-                Queued behind a download, or searching for a release.
-              </p>
-              <ul className="groups" aria-label="Waiting">
+              <h2 id="act-waiting">Up next</h2>
+              <ul className="groups" aria-label="Up next">
                 {waiting.map(card)}
               </ul>
             </section>
@@ -537,7 +537,6 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
           aria-labelledby="act-history"
         >
           <h2 id="act-history">History</h2>
-          <p className="board-hint">What finished and what failed.</p>
           {history.length === 0 ? (
             <Notice tone="quiet">Nothing has happened yet.</Notice>
           ) : (

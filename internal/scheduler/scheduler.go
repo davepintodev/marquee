@@ -532,9 +532,9 @@ func (s *Scheduler) sourceFailed(ctx context.Context, now time.Time, t catalog.T
 func sourceMessage(err error) string {
 	switch {
 	case errors.Is(err, aiostreams.ErrRateLimited):
-		return "AIOStreams is rate-limiting marquee."
+		return "AIOStreams is rate-limiting requests."
 	case errors.Is(err, aiostreams.ErrRejected):
-		return "AIOStreams refused marquee's credentials; check the AIOStreams manifest URL setting."
+		return "AIOStreams did not accept the manifest URL; check it in Settings → Sources."
 	}
 	return "AIOStreams is not answering."
 }

@@ -248,10 +248,10 @@ test("a Settings link sits beside Activity and Health and opens a page with the 
     within(nav)
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["Sources", "Library", "Integrations", "Downloads", "Profiles"]);
+  ).toEqual(["Sources", "Server", "Integrations", "Downloads", "Profiles"]);
   for (const name of [
     "Sources",
-    "Library",
+    "Server",
     "Integrations",
     "Downloads",
     "Profiles",
@@ -279,9 +279,11 @@ test("each setting shows its value, its source, a lock with the variable's name,
   await open();
 
   const tmdb = row("TMDB key");
-  expect(within(tmdb as HTMLElement).getByText("Set")).toBeTruthy();
+  expect(within(tmdb as HTMLElement).getByText("••••••")).toBeTruthy();
   expect(
-    within(tmdb as HTMLElement).getByText(/Locked by MARQUEE_TMDB_KEY/),
+    within(tmdb as HTMLElement).getByText(
+      /Set by the server \(MARQUEE_TMDB_KEY\)/,
+    ),
   ).toBeTruthy();
   expect(within(tmdb as HTMLElement).queryByRole("textbox")).toBeNull();
   expect(
@@ -300,16 +302,18 @@ test("each setting shows its value, its source, a lock with the variable's name,
     within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
   ).toBeTruthy();
 
-  go("Library");
+  go("Server");
   const movies = row("Movies path") as HTMLElement;
   expect(within(movies).getByText("/media/movies")).toBeTruthy();
-  expect(within(movies).getByText(/read only/i)).toBeTruthy();
+  expect(within(movies).getByText(/set by the server$/i)).toBeTruthy();
   expect(within(movies).queryByRole("textbox")).toBeNull();
   expect(
-    within(row("Listen address") as HTMLElement).getByText(/read only/i),
+    within(row("Listen address") as HTMLElement).getByText(
+      /set by the server$/i,
+    ),
   ).toBeTruthy();
   expect(
-    within(group("Library")).queryByRole("button", { name: /save/i }),
+    within(group("Server")).queryByRole("button", { name: /save/i }),
   ).toBeNull();
 });
 
@@ -463,7 +467,7 @@ test("a secret starts empty, offers Replace and Clear, and its typed value is go
 
   const jf = row("Jellyfin key") as HTMLElement;
   expect(within(jf).queryByRole("textbox")).toBeNull();
-  expect(within(jf).getByText("Set")).toBeTruthy();
+  expect(within(jf).getByText("••••••")).toBeTruthy();
   expect(
     within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
   ).toBeTruthy();
@@ -510,11 +514,11 @@ test("Clear turns an optional secret off on save; the TMDB key and AIOStreams UR
   expect(svc.state.patches).toEqual([{ jellyfin_key: "" }]);
 });
 
-test("an optional secret that is not set offers Set, and nothing to clear", async () => {
+test("an optional secret that is not set offers Add, and nothing to clear", async () => {
   await open();
   const omdb = row("OMDb key") as HTMLElement;
   expect(
-    within(omdb).getByRole("button", { name: "Set OMDb key" }),
+    within(omdb).getByRole("button", { name: "Add OMDb key" }),
   ).toBeTruthy();
   expect(within(omdb).queryByRole("button", { name: /^Clear/ })).toBeNull();
 });
@@ -819,7 +823,7 @@ test("search lists matching settings from every group by label, description and 
   ).toBeTruthy();
   expect(screen.queryByText("Jellyfin URL")).toBeNull();
 
-  fireEvent.change(box, { target: { value: "timer" } });
+  fireEvent.change(box, { target: { value: "checked" } });
   expect(row("Rescan interval")).toBeTruthy();
 
   fireEvent.change(box, { target: { value: "no such thing" } });
@@ -895,8 +899,8 @@ test("every description names what its setting does", async () => {
   await open();
   for (const [name, label, text] of [
     ["Sources", "TMDB key", /titles, posters/],
-    ["Downloads", "Dry run", /never download/],
-    ["Library", "Movies path", /finished movies/],
+    ["Downloads", "Dry run", /download nothing/],
+    ["Server", "Movies path", /finished movies/],
   ] as const) {
     go(name);
     expect(row(label).textContent).toMatch(text);

@@ -513,7 +513,7 @@ for (const s of screens.slice(0, 2)) {
 }
 
 const inLibrary =
-  /Downloaded|missing|Not monitored|Wanted|Searching|Not found|Downloading|Stalled|Caching/i;
+  /Downloaded|missing|Not monitored|Wanted|Searching|Not found|Downloading|Stuck|Fetching on TorBox/i;
 
 for (const s of screens.slice(0, 2)) {
   test(`Explore is one sideways row per shelf, each under its reason, and fits the page on ${s.name}`, async ({
@@ -706,7 +706,11 @@ for (const width of [320, 360, 375, 390, 420]) {
 test("a search that finds nothing says so", async ({ page }) => {
   await openApp(page);
   await page.getByRole("searchbox").fill("qqqzzz");
-  await expect(page.getByText("Nothing found for “qqqzzz”.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "No titles match “qqqzzz”. Try the original title or the year.",
+    ),
+  ).toBeVisible();
 });
 
 test("dark for a dark system, light when the system asks for it", async ({
@@ -873,7 +877,7 @@ for (const s of screens.slice(0, 2)) {
     await expect(page.getByRole("main")).toBeVisible();
 
     await expect(
-      page.getByRole("list", { name: "History" }).getByText("Stalled").first(),
+      page.getByRole("list", { name: "History" }).getByText("Stuck").first(),
     ).toBeVisible();
     await noSideScroll(page, s.width);
     await page.waitForTimeout(500);
@@ -891,7 +895,7 @@ const waits = [
     ...screens[0],
     id: "series-226745",
     name: "Camp Snoopy",
-    tile: /^Camp Snoopy \(2024\), Wanted · waiting for its next search$/,
+    tile: /^Camp Snoopy \(2024\), Wanted · next search soon$/,
     state: "dry_run",
     line: "Dry run · nothing downloaded",
   },
@@ -975,7 +979,7 @@ test("a series page: Search now and Unmonitor on an episode change it in place, 
   await page.getByRole("button", { name: "Remove…" }).click();
   const remove = page.getByRole("alertdialog", { name: "Remove “House”?" });
   await expect(remove).toBeVisible();
-  const keep = remove.getByRole("button", { name: "Keep it" });
+  const keep = remove.getByRole("button", { name: "Cancel" });
   await expect(keep).toBeFocused();
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(shots, "title-remove-laptop.png") });
@@ -1004,7 +1008,7 @@ for (const s of retries) {
     await openApp(page);
     await page.getByRole("link", { name: "Activity" }).click();
 
-    const waiting = page.getByRole("list", { name: "Waiting" });
+    const waiting = page.getByRole("list", { name: "Up next" });
     const history = page.getByRole("region", { name: "History" });
     await expect(
       page.getByRole("heading", { name: "Downloading" }),
@@ -1061,7 +1065,7 @@ test("Activity folds a season into one group, with row, group and global control
     .locator("xpath=ancestor::li[1]");
   // The fake keeps downloading while the run goes on, so which episodes run is not fixed; that there is one group is.
   await expect(friends.getByText(/^S01E\d\d (\d+%|paused)/)).toBeVisible();
-  await expect(friends.getByText(/\d+ waiting/)).toBeVisible();
+  await expect(friends.getByText(/\d+ queued/)).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 3, name: "Friends" }),
   ).toHaveCount(1);
@@ -1160,7 +1164,7 @@ test("retrying a failed series episode puts it in the queue", async ({
 
   await history.getByRole("button", { name: "Retry House" }).click();
 
-  const waiting = page.getByRole("list", { name: "Waiting" });
+  const waiting = page.getByRole("list", { name: "Up next" });
   await expect(
     waiting
       .getByRole("listitem")
@@ -1277,7 +1281,9 @@ for (const s of screens.slice(0, 2)) {
       await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
     }
     await rail.getByRole("button", { name: "Sources" }).click();
-    await expect(page.getByText("Locked by MARQUEE_TMDB_KEY")).toBeVisible();
+    await expect(
+      page.getByText("Set by the server (MARQUEE_TMDB_KEY)"),
+    ).toBeVisible();
     await page.waitForTimeout(400);
 
     const overflow = await page.evaluate(() => {
@@ -1300,12 +1306,14 @@ for (const s of screens.slice(0, 2)) {
     await page.getByRole("textbox", { name: "Search settings" }).fill("");
     await rail.getByRole("button", { name: "Downloads" }).click();
 
-    const rescan = page.getByRole("textbox", { name: "Rescan interval" });
+    const rescan = page.getByRole("textbox", {
+      name: "Check library folders every",
+    });
     await rescan.fill(s.name === "phone" ? "10m" : "20m");
     await page.getByRole("button", { name: "Save Downloads" }).click();
     await expect(page.getByText(/Saved Downloads/)).toBeVisible();
     await expect(
-      page.locator(".sg-row", { hasText: "Rescan interval" }),
+      page.locator(".sg-row", { hasText: "Check library folders every" }),
     ).toContainText("Saved");
     await page.screenshot({
       path: join(shots, `settings-saved-${s.name}.png`),
@@ -1315,16 +1323,18 @@ for (const s of screens.slice(0, 2)) {
     await page.getByRole("button", { name: "Save Downloads" }).click();
     await expect(
       page
-        .locator(".sg-row", { hasText: "Rescan interval" })
+        .locator(".sg-row", { hasText: "Check library folders every" })
         .locator(".sg-err"),
     ).toBeVisible();
     await page.screenshot({
       path: join(shots, `settings-error-${s.name}.png`),
     });
 
-    await page.getByRole("button", { name: "Revert Rescan interval" }).click();
+    await page
+      .getByRole("button", { name: "Revert Check library folders every" })
+      .click();
     await expect(
-      page.locator(".sg-row", { hasText: "Rescan interval" }),
+      page.locator(".sg-row", { hasText: "Check library folders every" }),
     ).toContainText("Config file");
     await rescan.fill("5m");
     await page.keyboard.press("Escape");
@@ -1473,7 +1483,7 @@ async function openTitle(page: Page, query: string, name: RegExp) {
 async function openReleases(page: Page, query: string, name: RegExp) {
   const title = await openTitle(page, query, name);
   await title.getByRole("button", { name: "More actions" }).click();
-  await title.getByRole("button", { name: "Search releases" }).click();
+  await title.getByRole("button", { name: "Choose release" }).click();
   return title;
 }
 
@@ -1511,9 +1521,9 @@ for (const s of screens.slice(0, 2)) {
     });
 
     await title
-      .getByRole("button", { name: /^Show \d+ dropped releases$/ })
+      .getByRole("button", { name: /^Show \d+ rejected releases$/ })
       .click();
-    const dropped = title.getByRole("table", { name: "Dropped releases" });
+    const dropped = title.getByRole("table", { name: "Rejected releases" });
     await expect(dropped.getByText("a .exe file, not a video")).toBeVisible();
     await expect(
       dropped
@@ -1522,7 +1532,7 @@ for (const s of screens.slice(0, 2)) {
         .getByRole("button"),
     ).toHaveCount(0);
     await expect(
-      dropped.getByRole("button", { name: /^Pick anyway/ }),
+      dropped.getByRole("button", { name: /^Download anyway/ }),
     ).toHaveCount(5);
     await noSideScroll(page, s.width);
     await page.screenshot({
@@ -1545,7 +1555,9 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
 
   await title.getByRole("button", { name: "2160p", exact: true }).click();
   await title
-    .getByRole("button", { name: "Pick Blade.Runner.2049.2017.2160p.WEB-DL" })
+    .getByRole("button", {
+      name: "Download Blade.Runner.2049.2017.2160p.WEB-DL",
+    })
     .click();
 
   await expect(page.locator(".toast")).toContainText(
@@ -1581,7 +1593,7 @@ test("a series not in the library says to add it first and offers no episodes", 
   ).toBeVisible();
   await expect(title.getByRole("tab")).toHaveCount(0);
   await expect(
-    title.getByRole("button", { name: "Search releases" }),
+    title.getByRole("button", { name: "Choose release" }),
   ).toHaveCount(0);
   await noSideScroll(page, screens[0].width);
   await page.screenshot({
@@ -1611,10 +1623,10 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   await page.screenshot({ path: join(shots, "releases-series-phone.png") });
 
   await title
-    .getByRole("button", { name: /^Show \d+ dropped releases$/ })
+    .getByRole("button", { name: /^Show \d+ rejected releases$/ })
     .click();
   const blocked = title
-    .getByRole("table", { name: "Dropped releases" })
+    .getByRole("table", { name: "Rejected releases" })
     .locator(".rt-row")
     .filter({ hasText: "failed before" });
   await expect(blocked).toBeVisible();
@@ -1622,7 +1634,7 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   await page.screenshot({
     path: join(shots, "releases-blocklisted-phone.png"),
   });
-  await blocked.getByRole("button", { name: /^Pick anyway/ }).click();
+  await blocked.getByRole("button", { name: /^Download anyway/ }).click();
 
   await expect(page.locator(".toast")).toContainText(
     "Queued House.S01E02.480p.DVDRip.XviD",

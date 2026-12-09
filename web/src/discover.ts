@@ -53,7 +53,7 @@ export const RUNTIMES: Record<
 
 export const SCORES = [6, 7, 8];
 
-export const RELEASES = { out: "Out to stream", upcoming: "Upcoming" };
+export const RELEASES = { out: "Streaming now", upcoming: "Coming soon" };
 
 export const LANGUAGES: { code: string; label: string }[] = [
   { code: "en", label: "English" },

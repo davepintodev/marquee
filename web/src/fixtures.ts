@@ -25,7 +25,8 @@ export const house = (over: Partial<Title> = {}): Title => ({
   },
   profile: null,
   nextSearchAt: "2026-11-18T18:00:00Z",
-  historySummary: "Tried 3 releases, 1 stalled, 2 fake, retrying in 6h.",
+  historySummary:
+    "Tried 3 releases, 1 stuck, 2 not a video, next search in 6h.",
   seasons: [
     {
       number: 3,

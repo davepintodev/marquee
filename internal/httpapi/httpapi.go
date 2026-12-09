@@ -233,10 +233,10 @@ func (a *api) upstream(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusNotFound, "TMDB has no such title")
 	case errors.Is(err, metadata.ErrRateLimited):
 		a.Log.Warn("tmdb is rate limiting marquee", "path", r.URL.Path)
-		fail(w, http.StatusServiceUnavailable, "TMDB is rate-limiting marquee; try again in a minute")
+		fail(w, http.StatusServiceUnavailable, "TMDB is rate-limiting requests; try again in a minute")
 	case errors.Is(err, metadata.ErrRejected):
 		a.Log.Error("tmdb refused the API key", "path", r.URL.Path)
-		fail(w, http.StatusBadGateway, "TMDB refused marquee's API key; check the TMDB key setting")
+		fail(w, http.StatusBadGateway, "TMDB did not accept the API key; replace it in Settings → Sources")
 	case r.Context().Err() != nil:
 		fail(w, http.StatusBadGateway, "request cancelled")
 	default:

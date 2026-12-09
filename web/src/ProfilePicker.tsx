@@ -19,7 +19,7 @@ interface Props {
 export function ProfilePicker({ profiles, value, onChange }: Props) {
   return (
     <label className="pp">
-      <span className="pp-label">Profile</span>
+      <span className="pp-label">Quality</span>
       <select
         className="pp-select"
         aria-label="Quality profile"

@@ -119,4 +119,22 @@ test("the release name comes from the queue, the file, or the dry-run sentence",
       ),
     ),
   ).toBe("House.S04.1080p");
+  expect(
+    wouldGrabName(
+      entry(
+        "would_grab",
+        "Would download Camp.Snoopy.S01E01.1080p.WEB-DL. Dry run is on, so nothing was.",
+        "x",
+      ),
+    ),
+  ).toBe("Camp.Snoopy.S01E01.1080p.WEB-DL");
+  expect(
+    wouldGrabName(
+      entry(
+        "would_grab",
+        "Would download season pack House.S04.1080p for 3 episodes. Dry run is on, so nothing was.",
+        "x",
+      ),
+    ),
+  ).toBe("House.S04.1080p");
 });

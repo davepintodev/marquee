@@ -42,7 +42,7 @@ test("a row the filter hides is closed, and does not come back open when the fil
   await screen.findByRole("heading", { name: "House", level: 1 });
   const alone = row(/^S04E01 Alone/);
   fireEvent.click(alone);
-  await screen.findByText(/has nothing for/);
+  await screen.findByText(/No releases for/);
   const asked = () => calls.filter(asksForReleases).length;
   expect(asked()).toBe(1);
 
@@ -72,7 +72,7 @@ test("clearing the filter shows the row it hid shut, without asking for releases
   );
   await screen.findByRole("heading", { name: "House", level: 1 });
   fireEvent.click(row(/^S04E01 Alone/));
-  await screen.findByText(/has nothing for/);
+  await screen.findByText(/No releases for/);
 
   const filter = screen.getByRole("button", {
     name: "Only episodes not downloaded",
@@ -162,7 +162,7 @@ test("a replacement in flight over a file on disk is grabbed as a replacement, w
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   fireEvent.click(row(/\. Releases$/));
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", { name: "Choose release" }),
   );
 
   fireEvent.click(
@@ -194,7 +194,7 @@ test("Esc on the releases of a title not yet added gives focus back to More acti
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   const more = await screen.findByRole("button", { name: "More actions" });
   fireEvent.click(more);
-  fireEvent.click(screen.getByRole("button", { name: "Search releases" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose release" }));
   await screen.findByRole("table", { name: "Releases for Dune" });
 
   fireEvent.keyDown(document.body, { key: "Escape" });

@@ -445,12 +445,12 @@ test("the library is folded with its totals and problem count, and Show problems
   ).getAllByRole("listitem");
   expect(rows).toHaveLength(3);
   expect(rows[0].textContent).toContain("Movies/Heat");
-  expect(within(rows[0]).getByText("More than one match")).toBeTruthy();
+  expect(within(rows[0]).getByText("Several matches")).toBeTruthy();
   expect(
     within(rows[0]).getByText(/Matched more than one TMDB title/),
   ).toBeTruthy();
   expect(within(rows[1]).getByText("No match")).toBeTruthy();
-  expect(within(rows[2]).getByText("Ignored file")).toBeTruthy();
+  expect(within(rows[2]).getByText("Skipped file")).toBeTruthy();
 
   fireEvent.click(toggle);
   expect(screen.queryByRole("list", { name: /library problems/i })).toBeNull();
@@ -603,10 +603,10 @@ test("a failed Check again says why instead of leaving a stale answer", async ()
   expect(await findSaid("alert")).toBeTruthy();
 });
 
-test("without a token to forget the API token section says marquee does not ask for one", async () => {
+test("without a token to forget the API token section says none is set", async () => {
   setup([() => json(sick)]);
   const sec = await screen.findByRole("region", { name: /api token/i });
-  expect(within(sec).getByText(/does not ask for a token/i)).toBeTruthy();
+  expect(within(sec).getByText(/no API token is set/i)).toBeTruthy();
   expect(within(sec).queryByRole("button")).toBeNull();
 });
 
@@ -619,7 +619,7 @@ test("Forget on this device asks first with Keep it before Forget, opens on Keep
     within(sec).getByRole("button", { name: /forget on this device/i }),
   );
   const ask = within(sec).getByRole("group", {
-    name: /forget the saved token/i,
+    name: /forget the saved API token/i,
   });
   expect(onForget).not.toHaveBeenCalled();
   const buttons = within(ask).getAllByRole("button");

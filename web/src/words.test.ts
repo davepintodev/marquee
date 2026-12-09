@@ -14,13 +14,13 @@ import {
 const NOW = new Date("2026-11-18T12:00:00Z");
 
 test("every failure reason has a label in words", () => {
-  expect(reasonLabel("stalled")).toBe("Stalled");
-  expect(reasonLabel("not_video")).toBe("Fake file");
+  expect(reasonLabel("stalled")).toBe("Stuck");
+  expect(reasonLabel("not_video")).toBe("Not a video");
   expect(reasonLabel("wrong_episode")).toBe("Wrong episode");
   expect(reasonLabel("too_small")).toBe("Too small");
   expect(reasonLabel("size_mismatch")).toBe("Wrong size");
-  expect(reasonLabel("source_down")).toBe("Source down");
-  expect(reasonLabel("local_error")).toBe("Local error");
+  expect(reasonLabel("source_down")).toBe("Source unavailable");
+  expect(reasonLabel("local_error")).toBe("Disk error");
   expect(reasonLabel("duplicate_episode")).toBe("Duplicate episode");
   expect(reasonLabel(undefined)).toBe("Failed");
 });
@@ -70,9 +70,11 @@ test("an episode's state reads in words, with the percent while it downloads", (
   expect(stateLabel({ state: "downloading", percent: 40 })).toBe(
     "Downloading 40%",
   );
-  expect(stateLabel({ state: "caching", percent: 42 })).toBe("Caching 42%");
+  expect(stateLabel({ state: "caching", percent: 42 })).toBe(
+    "Fetching on TorBox 42%",
+  );
   expect(stateLabel({ state: "unaired" })).toBe("Not aired yet");
-  expect(stateLabel({ state: "missing" })).toBe("Missing");
+  expect(stateLabel({ state: "missing" })).toBe("Not downloaded");
 });
 
 test("a season row's badge drops the season name the row already shows", () => {
@@ -83,7 +85,7 @@ test("a season row's badge drops the season name the row already shows", () => {
       season: 4,
       missingCount: 3,
     }),
-  ).toBe("3 missing");
+  ).toBe("3 not downloaded");
   expect(
     seasonBadgeLabel({
       state: "partial_season",
@@ -91,7 +93,7 @@ test("a season row's badge drops the season name the row already shows", () => {
       season: 4,
       missingCount: 1,
     }),
-  ).toBe("1 missing");
+  ).toBe("1 not downloaded");
   expect(seasonBadgeLabel({ state: "downloaded", label: "Downloaded" })).toBe(
     "Downloaded",
   );
@@ -108,7 +110,7 @@ test("a season row's badge drops the season name the row already shows", () => {
 });
 
 test("a torrent TorBox could not finish in time reads as a timeout", () => {
-  expect(reasonLabel("caching_timeout")).toBe("Caching timed out");
+  expect(reasonLabel("caching_timeout")).toBe("TorBox took too long");
 });
 
 test.each([

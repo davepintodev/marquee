@@ -34,6 +34,7 @@ var retired = map[string]*regexp.Regexp{
 	"token":                regexp.MustCompile(`(?i)(^|[^I] |[^P]I )token\b|^token\b`),
 	"Something went wrong": regexp.MustCompile(`(?i)something went wrong`),
 	"missing episodes":     regexp.MustCompile(`(?i)\d+ missing\b|%d missing`),
+	"marquee as the actor": regexp.MustCompile(`(?i)\bmarquee (will|cannot|can't|stops|has|keeps|searches|chooses|answered|sent|left|learned)\b|(refused|rate-limiting) marquee`),
 }
 
 var code = regexp.MustCompile(`^[a-z0-9_.:/{}#$@%-]+$`)

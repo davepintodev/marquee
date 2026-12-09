@@ -183,8 +183,9 @@ func (f *Fake) historyFor(id string) []*historyEntry {
 }
 
 var reasonWords = map[string]string{
-	"stalled": "stalled", "not_video": "fake", "wrong_episode": "wrong episode",
-	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source down", "local_error": "local error", "duplicate_episode": "duplicate episode",
+	"stalled": "stuck", "not_video": "not a video", "wrong_episode": "wrong episode",
+	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source unavailable", "local_error": "disk error", "duplicate_episode": "duplicate episode",
+	"caching_timeout": "TorBox took too long",
 }
 
 func summarize(hs []*historyEntry, next *time.Time) string {
@@ -215,7 +216,7 @@ func summarize(hs []*historyEntry, next *time.Time) string {
 		}
 	}
 	if next != nil {
-		out += ", retrying in " + inWords(time.Until(*next))
+		out += ", next search in " + inWords(time.Until(*next))
 	}
 	return out + "."
 }

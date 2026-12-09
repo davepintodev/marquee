@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type Api } from "./api/client";
 import type { LiveEvent, Title, TitleSummary } from "./api/types";
 import { useLive } from "./useLive";
+import { failed } from "./failure";
 
 export type Load =
   | { status: "loading" }
@@ -9,7 +10,7 @@ export type Load =
   | { status: "error"; message: string };
 
 export const messageOf = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong.";
+  failed(e, "Couldn’t update this title. Try again.");
 const isAbort = (e: unknown) =>
   e instanceof DOMException && e.name === "AbortError";
 const unadded = (s: TitleSummary): Title => ({
@@ -25,7 +26,7 @@ function withProgress(
   percent: number,
   state: "caching" | "downloading",
 ): Title {
-  const word = state === "caching" ? "Caching" : "Downloading";
+  const word = state === "caching" ? "Fetching on TorBox" : "Downloading";
   if (!episode)
     return {
       ...t,
@@ -90,7 +91,10 @@ export function useTitleScreen({
           if (ctl.signal.aborted) return;
           if (s) return setLoad({ status: "ok", title: unadded(s) });
         }
-        setLoad({ status: "error", message: messageOf(e) });
+        setLoad({
+          status: "error",
+          message: failed(e, "Can’t open this title. Go back and try again."),
+        });
       },
     );
     return () => ctl.abort();

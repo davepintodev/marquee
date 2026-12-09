@@ -85,21 +85,21 @@ test.each([
   [{ downloading: 0, paused: 0, waiting: 0, retryable: 0 }, "All quiet."],
   [
     { downloading: 2, paused: 0, waiting: 3, retryable: 1 },
-    "2 downloading · 3 waiting · 1 can be retried",
+    "2 downloading · 3 queued · 1 failed",
   ],
-  [{ downloading: 0, paused: 0, waiting: 1, retryable: 0 }, "1 waiting"],
+  [{ downloading: 0, paused: 0, waiting: 1, retryable: 0 }, "1 queued"],
   [
     { downloading: 1, paused: 0, waiting: 0, retryable: 4 },
-    "1 downloading · 4 can be retried",
+    "1 downloading · 4 failed",
   ],
   [
     { downloading: 2, paused: 3, waiting: 112, retryable: 0 },
-    "2 downloading · 3 paused · 112 waiting",
+    "2 downloading · 3 paused · 112 queued",
   ],
   [{ downloading: 0, paused: 5, waiting: 0, retryable: 0 }, "5 paused"],
   [
     { downloading: 0, paused: 5, waiting: 7, retryable: 1, allPaused: true },
-    "Downloads paused · 7 waiting · 1 can be retried",
+    "Downloads paused · 7 queued · 1 failed",
   ],
   [
     { downloading: 0, paused: 0, waiting: 0, retryable: 0, allPaused: true },
@@ -207,7 +207,7 @@ test.each([
       dl("s01e04", { state: "queued" }),
     ],
     2,
-    "S01E01 86% · S01E02 82% · 4 waiting",
+    "S01E01 86% · S01E02 82% · 4 queued",
   ],
   [
     "a paused and a caching episode",
@@ -225,7 +225,7 @@ test.each([
       dl("s01e02", { state: "verifying", percent: 100 }),
     ],
     0,
-    "S01E01 stalled · S01E02 verifying",
+    "S01E01 stuck · S01E02 verifying",
   ],
   [
     "more running than fit",
@@ -271,7 +271,7 @@ test.each([
       dl("s01e04", { state: "queued" }),
     ],
     0,
-    "S01E01 86% · 2 paused · 1 waiting",
+    "S01E01 86% · 2 paused · 1 queued",
   ],
   [
     "only queued episodes",

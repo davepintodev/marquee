@@ -211,9 +211,9 @@ func (t *TorBox) failure(ctx context.Context, err error) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, torbox.ErrRejected):
-		return &Failure{ReasonLocalError, "TorBox refused marquee's API key; check the TorBox API key setting"}
+		return &Failure{ReasonLocalError, "TorBox did not accept the API key; replace it in Settings → Downloads"}
 	case errors.Is(err, torbox.ErrRateLimited):
-		return &Failure{ReasonLocalError, "TorBox is rate-limiting marquee"}
+		return &Failure{ReasonLocalError, "TorBox is rate-limiting requests"}
 	}
 	return &Failure{ReasonLocalError, "TorBox is not answering"}
 }

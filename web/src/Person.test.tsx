@@ -198,7 +198,7 @@ test("arrow keys inside the Remove question do not step to the next title", asyn
   const here = window.location.hash;
   fireEvent.click(screen.getByRole("button", { name: "More actions" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
-  const keep = await screen.findByRole("button", { name: "Keep it" });
+  const keep = await screen.findByRole("button", { name: "Cancel" });
 
   fireEvent.keyDown(keep, { key: "ArrowRight" });
 

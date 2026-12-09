@@ -35,10 +35,10 @@ const BADGES: Record<string, Badge> = {
     label: "Downloading 64%",
     percent: 64,
   },
-  stalled: { state: "stalled", label: "Stalled" },
+  stalled: { state: "stalled", label: "Stuck" },
   not_found: { state: "not_found", label: "Not found" },
   missing: { state: "missing", label: "Missing" },
-  caching: { state: "caching", label: "Caching 42%", percent: 42 },
+  caching: { state: "caching", label: "Fetching on TorBox 42%", percent: 42 },
   partial_season: {
     state: "partial_season",
     label: "Season 4 · 3 missing",
@@ -140,13 +140,13 @@ test("the cell's name carries the state the tip says", () => {
     return n;
   });
   expect(names).toEqual([
-    "Parasite (2019), Wanted · waiting for its next search",
+    "Parasite (2019), Wanted · next search soon",
     "Parasite (2019), Searching",
     "Parasite (2019), Downloading · 64%",
-    "Parasite (2019), Stalled · no data for a while",
+    "Parasite (2019), Stuck · trying another release",
     "Parasite (2019), Not found · will search again",
     "Parasite (2019), Not monitored",
-    "Parasite (2019), Caching on TorBox · 42%",
+    "Parasite (2019), Fetching on TorBox · 42%",
     "Parasite (2019), Season 4 · 3 missing",
   ]);
 });
@@ -250,6 +250,6 @@ test("with no search scheduled the tip never names a time", () => {
     "Not found · will search again",
   );
   expect(said(BADGES.wanted, inHoursFromNow(6))).toBe(
-    "Wanted · waiting for its next search",
+    "Wanted · next search soon",
   );
 });

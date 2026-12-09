@@ -17,6 +17,7 @@ import { calm } from "./motion";
 import { EmptyState, ErrorState } from "./State";
 import { ExploreSkeleton } from "./Skeleton";
 import "./explore.css";
+import { failed } from "./failure";
 
 type Load =
   | { status: "loading" }
@@ -62,7 +63,7 @@ export function Explore({
         !(e instanceof DOMException && e.name === "AbortError") &&
         setLoad({
           status: "error",
-          message: e instanceof Error ? e.message : "Something went wrong.",
+          message: failed(e, "Couldn’t load Explore. Try again."),
         }),
     );
     return () => ctl.abort();
@@ -121,7 +122,7 @@ export function Explore({
                 ? "No movies to explore right now."
                 : kind === "series"
                   ? "No series to explore right now."
-                  : "Nothing to explore right now."}
+                  : "Explore is empty right now. Try again later."}
             </EmptyState>
           )}
           {shelves.map((s) => (

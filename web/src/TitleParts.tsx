@@ -122,8 +122,8 @@ export function RemoveDialog({
         </p>
         <p id={subId} className="rm-sub">
           {deleteFiles
-            ? "marquee stops searching for it and deletes every file it has on disk, with the subtitles beside them. This cannot be undone."
-            : "marquee stops searching for it. The files on disk stay."}
+            ? "It is no longer searched for, and every file on disk is deleted, with the subtitles beside them. This cannot be undone."
+            : "It is no longer searched for. The files on disk stay."}
         </p>
         <label className="rm-check">
           <input
@@ -135,13 +135,13 @@ export function RemoveDialog({
         </label>
         <div className="rm-act">
           <button ref={keep} type="button" className="rm-btn" onClick={onClose}>
-            Keep it
+            Cancel
           </button>
           <button
             type="button"
             className="rm-btn"
             data-danger="true"
-            aria-label={`Yes, remove “${title.title}”${deleteFiles ? " and delete its files" : ""}`}
+            aria-label={`Remove “${title.title}”${deleteFiles ? " and delete its files" : ""}`}
             aria-disabled={busy}
             onClick={() => !busy && onRemove(deleteFiles)}
           >

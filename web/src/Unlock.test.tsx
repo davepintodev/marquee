@@ -122,7 +122,7 @@ test("a refused token reads as an alert and the field has focus again", async ()
   first.rerender(view({ rejected: true, attempt: 1 }));
 
   expect((await findSaid("alert")).textContent).toBe(
-    "That token was not accepted. Check it and try again.",
+    "That API token was not accepted. Check it and try again.",
   );
   expect(document.activeElement).toBe(field());
 });

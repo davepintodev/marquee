@@ -36,7 +36,7 @@ func TestASourceErrorIsAnErrorAndNeverNothingFound(t *testing.T) {
 		{"rate limited", &aiostreamsfake.Step{Status: 429}, "", 503, "rate-limiting"},
 		{"server error", &aiostreamsfake.Step{Status: 500}, "", 502, "not answering"},
 		{"hangs", &aiostreamsfake.Step{Hang: true}, "", 502, "not answering"},
-		{"bad credentials", nil, "wrong-password", 502, "credentials"},
+		{"bad credentials", nil, "wrong-password", 502, "manifest URL"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

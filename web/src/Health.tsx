@@ -10,6 +10,7 @@ import { Busy, HealthSkeleton, Say } from "./Skeleton";
 import type { ToastRaise } from "./Toast";
 import { rescanSummary } from "./words";
 import { ErrorState } from "./State";
+import { failed } from "./failure";
 
 type Check = HealthData["checks"][number];
 type Status = Check["status"];
@@ -17,8 +18,8 @@ type Status = Check["status"];
 const STATUS_WORD = { ok: "OK", warning: "Warning", error: "Problem" } as const;
 const REASON_WORD = {
   unmatched: "No match",
-  ambiguous: "More than one match",
-  unparsed_file: "Ignored file",
+  ambiguous: "Several matches",
+  unparsed_file: "Skipped file",
 } as const;
 
 // The path a title takes, in the order it takes it. A check this list does not know goes at the end.
@@ -246,7 +247,7 @@ function Board({
       onRescanned();
       again();
     } catch (e) {
-      onToast(e instanceof Error ? e.message : "Something went wrong.", {
+      onToast(failed(e, "Couldn’t rescan the library folders. Try again."), {
         kind: "error",
       });
     } finally {
@@ -382,8 +383,7 @@ function Board({
         {libOpen && problems.length > 0 && (
           <div id={libId} className="bd-libbody">
             <p className="bd-note">
-              Folders marquee could not match, and files it ignored. Adding the
-              title picks it up.
+              Not matched to a title. Add the title and its folder is picked up.
             </p>
             <ul className="bd-probs" aria-label="Library problems">
               {problems.map((p) => (
@@ -407,11 +407,10 @@ function Board({
         <h2 className="bd-h">API token</h2>
         {onForget ? (
           <p className="bd-note">
-            This device is unlocked with the token saved in this browser.{" "}
-            <ForgetToken onForget={onForget} />
+            This browser is unlocked. <ForgetToken onForget={onForget} />
           </p>
         ) : (
-          <p className="bd-note">This marquee does not ask for a token.</p>
+          <p className="bd-note">No API token is set.</p>
         )}
       </section>
     </div>

@@ -13,6 +13,7 @@ import { BackBar } from "./TitleParts";
 import { useEscape } from "./useEscape";
 import "./person.css";
 import { Tip } from "./Tip";
+import { failed } from "./failure";
 
 type Load =
   | { status: "loading" }
@@ -98,8 +99,10 @@ export function PersonScreen({ api, id, seed, onClose, onOpenTitle }: Props) {
             ? prev
             : {
                 status: "error",
-                message:
-                  e instanceof Error ? e.message : "Something went wrong.",
+                message: failed(
+                  e,
+                  "Couldn’t load this person. Go back and try again.",
+                ),
               },
         ),
     );

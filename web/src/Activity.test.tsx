@@ -162,7 +162,7 @@ const section = (name: string) => screen.getByRole("region", { name });
 const described = (el: HTMLElement) =>
   document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
 
-test("Activity is a board of Downloading, Waiting and History, each with its hint", async () => {
+test("Activity is a board of Downloading, Up next and History", async () => {
   setupApp(
     serve({ downloads: [dune], history: [imported], titles: [] }),
     "#/activity",
@@ -172,13 +172,7 @@ test("Activity is a board of Downloading, Waiting and History, each with its hin
   expect(
     screen.getByRole("heading", { level: 1, name: "Activity" }),
   ).toBeTruthy();
-  expect(
-    within(section("Downloading")).getByText("Files arriving right now."),
-  ).toBeTruthy();
-  expect(
-    within(section("History")).getByText("What finished and what failed."),
-  ).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Waiting" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Queue" })).toBeNull();
 });
 
@@ -220,18 +214,11 @@ test("each title with downloads is one group with its summary, bar and state, an
       .getAttribute("aria-valuenow"),
   ).toBe("43");
 
-  expect(within(cards[1]).getByText("Stalled")).toBeTruthy();
-  expect(
-    within(cards[1]).getByText(/No data has arrived for a while/),
-  ).toBeTruthy();
+  expect(within(cards[1]).getByText("Stuck")).toBeTruthy();
+  expect(within(cards[1]).getByText(/No data for a while/)).toBeTruthy();
   expect(within(cards[2]).getByText("Verifying")).toBeTruthy();
 
-  const waiting = within(section("Waiting")).getAllByRole("listitem");
-  expect(
-    within(section("Waiting")).getByText(
-      "Queued behind a download, or searching for a release.",
-    ),
-  ).toBeTruthy();
+  const waiting = within(section("Up next")).getAllByRole("listitem");
   expect(waiting.map((w) => w.getAttribute("data-state"))).toEqual([
     "queued",
     "searching",
@@ -262,7 +249,7 @@ test("a title that is both downloading and searching is shown once, as downloadi
   };
   setupApp(serve(world), "#/activity");
   await screen.findByRole("list", { name: "Downloads" });
-  expect(screen.queryByRole("region", { name: "Waiting" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
 });
 
 test("the summary line counts what runs, waits and can be retried", async () => {
@@ -279,13 +266,15 @@ test("the summary line counts what runs, waits and can be retried", async () => 
   };
   setupApp(serve(world), "#/activity");
   expect(
-    await screen.findByText("2 downloading · 2 waiting · 1 can be retried"),
+    await screen.findByText("2 downloading · 2 queued · 1 failed"),
   ).toBeTruthy();
 });
 
 test("with nothing going on the page says so in one centred sentence", async () => {
   setupApp(serve({ downloads: [], history: [], titles: [] }), "#/activity");
-  expect(await screen.findByText(/Nothing is happening yet/)).toBeTruthy();
+  expect(
+    await screen.findByText(/Nothing yet\. Downloads and searches/),
+  ).toBeTruthy();
 });
 
 test("history is grouped by day with the time, the failure's reason in words and a retry only where one is offered", async () => {
@@ -310,12 +299,12 @@ test("history is grouped by day with the time, the failure's reason in words and
       .getByRole("link", { name: "Arrival" })
       .getAttribute("href"),
   ).toBe("#/title/movie-2");
-  expect(within(today[0]).getByText("Stalled").tagName).toBe("B");
+  expect(within(today[0]).getByText("Stuck").tagName).toBe("B");
   expect(within(today[0]).getByText(/no data for 1 minute/)).toBeTruthy();
   expect(
     within(today[0]).getByRole("button", { name: "Retry Arrival" }),
   ).toBeTruthy();
-  expect(within(today[1]).getByText("Fake file")).toBeTruthy();
+  expect(within(today[1]).getByText("Not a video")).toBeTruthy();
   expect(within(today[1]).queryByRole("button", { name: /retry/i })).toBeNull();
 
   const yesterday = within(days[1]).getAllByRole("listitem");
@@ -420,7 +409,7 @@ test("progress for a download the page has not seen refetches the queue; a finis
 test("a reconnected stream refetches what it may have missed", async () => {
   const world: World = { downloads: [], history: [], titles: [] };
   setupApp(serve(world), "#/activity");
-  await screen.findByText(/Nothing is happening yet/);
+  await screen.findByText(/Nothing yet\. Downloads and searches/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
   const es = FakeEventSource.open()[0];
   es.open();
@@ -472,7 +461,7 @@ test("Retry on a failed item pushes it back into the queue", async () => {
     within(history).getByRole("button", { name: "Retry Arrival" }),
   );
 
-  const queue = await screen.findByRole("region", { name: "Waiting" });
+  const queue = await screen.findByRole("region", { name: "Up next" });
   await within(queue).findByText("Searching");
   expect(within(queue).getByRole("link", { name: /^Arrival/ })).toBeTruthy();
   expect(within(history).queryByRole("button", { name: /retry/i })).toBeNull();
@@ -599,7 +588,7 @@ test("retrying a series episode puts that episode in the queue, though the title
 
   fireEvent.click(screen.getByRole("button", { name: "Retry House" }));
 
-  const queue = await screen.findByRole("region", { name: "Waiting" });
+  const queue = await screen.findByRole("region", { name: "Up next" });
   const link = within(queue).getByRole("link", { name: /^House/ });
   expect(described(link)).toContain("S04E02");
 });
@@ -615,14 +604,14 @@ test("a series waiting on episodes shows under Waiting on a fresh load, whatever
   };
   setupApp(serve(world), "#/activity");
 
-  const queue = await screen.findByRole("region", { name: "Waiting" });
+  const queue = await screen.findByRole("region", { name: "Up next" });
   const items = within(queue).getAllByRole("link");
   expect(items).toHaveLength(1);
   expect(described(items[0])).toContain("S04E02, S04E03");
   expect(items[0].closest("[data-state]")?.getAttribute("data-state")).toBe(
     "wanted",
   );
-  expect(screen.getByText("2 waiting")).toBeTruthy();
+  expect(screen.getByText("2 queued")).toBeTruthy();
 });
 
 test("a series whose badge is searching names its episodes when the list has them, and says so generally when it has none", async () => {
@@ -637,7 +626,7 @@ test("a series whose badge is searching names its episodes when the list has the
   };
   setupApp(serve(world), "#/activity");
 
-  const queue = await screen.findByRole("region", { name: "Waiting" });
+  const queue = await screen.findByRole("region", { name: "Up next" });
   expect(
     described(within(queue).getByRole("link", { name: /^House/ })),
   ).toContain("S04E01");
@@ -853,7 +842,7 @@ const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
 test("a burst of title events makes one refetch", async () => {
   const { asked, handler } = counted();
   setupApp(handler, "#/activity");
-  await screen.findByText(/Nothing is happening yet/);
+  await screen.findByText(/Nothing yet\. Downloads and searches/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
   const before = asked.downloads;
 
@@ -871,7 +860,7 @@ test("a burst of title events makes one refetch", async () => {
 test("leaving Activity cancels a refetch still waiting for its burst to end", async () => {
   const { asked, handler } = counted();
   setupApp(handler, "#/activity");
-  await screen.findByText(/Nothing is happening yet/);
+  await screen.findByText(/Nothing yet\. Downloads and searches/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
   // The header reads the queue again on the way back, so Activity's own refetch is told apart by its history.
   const before = asked.history;
@@ -886,7 +875,7 @@ test("leaving Activity cancels a refetch still waiting for its burst to end", as
   expect(asked.history).toBe(before);
 });
 
-test("a caching download says Caching with its percent and a bar of its own, not Downloading", async () => {
+test("a caching download says Fetching on TorBox with its percent and a bar of its own, not Downloading", async () => {
   setupApp(
     serve({ downloads: [dune, caching], history: [], titles: [] }),
     "#/activity",
@@ -899,7 +888,7 @@ test("a caching download says Caching with its percent and a bar of its own, not
     "downloading",
     "caching",
   ]);
-  expect(within(cards[1]).getByText("Caching")).toBeTruthy();
+  expect(within(cards[1]).getByText("Fetching on TorBox")).toBeTruthy();
   expect(within(cards[1]).getByText("42%")).toBeTruthy();
   expect(within(cards[1]).queryByText("Downloading")).toBeNull();
   expect(within(cards[1]).queryByText(/of 3(\.0)? GB/)).toBeNull();

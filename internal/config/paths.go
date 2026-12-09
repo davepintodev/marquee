@@ -90,7 +90,7 @@ func (p Paths) tempProblem(dev func(string) (uint64, error)) string {
 	}
 	tempDev, err := dev(p.Temp)
 	if err != nil {
-		return "marquee cannot tell which filesystem the temp folder is on."
+		return "Cannot tell which filesystem the temp folder is on."
 	}
 	var elsewhere []string
 	for _, f := range []struct{ name, path string }{{"movies", p.Movies}, {"series", p.Series}} {
@@ -100,7 +100,7 @@ func (p Paths) tempProblem(dev func(string) (uint64, error)) string {
 		}
 		d, err := dev(f.path)
 		if err != nil {
-			return "marquee cannot tell which filesystem the " + f.name + " folder is on."
+			return "Cannot tell which filesystem the " + f.name + " folder is on."
 		}
 		if d != tempDev {
 			elsewhere = append(elsewhere, "the "+f.name+" folder")
@@ -126,11 +126,11 @@ func folderProblem(name, path string) string {
 	case errors.Is(err, fs.ErrNotExist) || (err == nil && !st.IsDir()):
 		return "The " + name + " folder does not exist (" + path + ")."
 	case err != nil:
-		return "marquee cannot inspect the " + name + " folder (" + path + ")."
+		return "Cannot inspect the " + name + " folder (" + path + ")."
 	case syscall.Access(path, accessRead|accessExec) != nil:
-		return "marquee cannot read the " + name + " folder (" + path + "); check its permissions."
+		return "Cannot read the " + name + " folder (" + path + "); check its permissions."
 	case syscall.Access(path, accessWrite) != nil:
-		return "marquee cannot write to the " + name + " folder (" + path + "); check its permissions."
+		return "Cannot write to the " + name + " folder (" + path + "); check its permissions."
 	}
 	return ""
 }

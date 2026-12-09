@@ -383,10 +383,10 @@ func (a *api) sourceFailure(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, aiostreams.ErrRateLimited):
 		a.Log.Warn("aiostreams is rate limiting marquee", "path", r.URL.Path)
-		fail(w, http.StatusServiceUnavailable, "AIOStreams is rate-limiting marquee; try again in a minute")
+		fail(w, http.StatusServiceUnavailable, "AIOStreams is rate-limiting requests; try again in a minute")
 	case errors.Is(err, aiostreams.ErrRejected):
 		a.Log.Error("aiostreams refused the credentials", "path", r.URL.Path)
-		fail(w, http.StatusBadGateway, "AIOStreams refused marquee's credentials; check the AIOStreams manifest URL setting")
+		fail(w, http.StatusBadGateway, "AIOStreams did not accept the manifest URL; check it in Settings → Sources")
 	case r.Context().Err() != nil:
 		fail(w, http.StatusBadGateway, "request cancelled")
 	default:

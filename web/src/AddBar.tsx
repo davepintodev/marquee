@@ -5,6 +5,7 @@ import { ActionFold } from "./ActionFold";
 import { AddMenu, addChoices, type AddChoice } from "./AddMenu";
 import { Notice } from "./Notice";
 import { ProfilePicker, defaultProfile } from "./ProfilePicker";
+import { failed } from "./failure";
 
 interface Props {
   api: Api;
@@ -57,16 +58,14 @@ export function AddBar({
         const said = addChoices.find((c) => c.value === choice)?.said;
         onToast(
           choice === "select"
-            ? `Added “${title.title}”, nothing monitored yet. Tick what you want here.`
+            ? `Added “${title.title}”. Choose what to monitor below.`
             : `Added “${title.title}”, ${said}.`,
         );
       } else {
-        onToast(
-          `Added “${title.title}”. marquee will keep looking until it has it.`,
-        );
+        onToast(`Added “${title.title}”. Searching now.`);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(failed(e, "Couldn’t add this title. Try again."));
     } finally {
       working.current = false;
       setBusy(false);

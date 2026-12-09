@@ -155,16 +155,16 @@ const nextWord = (iso: string) => {
 // The state in words, short enough for a row. Null when the file's spec already says it.
 export function headOf(s: Slot, paused: boolean): string | null {
   const pct = s.percent ?? 0;
-  if (s.wouldGrab) return "Dry run · nothing downloaded";
+  if (s.wouldGrab) return "Dry run: nothing downloaded";
   switch (s.state) {
     case "downloaded":
       return null;
     case "downloading":
       return paused ? `Paused at ${pct}%` : `Downloading ${pct}%`;
     case "caching":
-      return `Caching on TorBox ${pct}%`;
+      return `Fetching on TorBox ${pct}%`;
     case "stalled":
-      return `Stalled at ${pct}%`;
+      return `Stuck at ${pct}%`;
     case "searching":
       return "Searching now";
     case "not_found":
@@ -183,7 +183,7 @@ export const dateOf = (s: Slot) =>
 
 export function waitingOf(s: Slot) {
   if (s.state === "stalled") return "No data from this release";
-  if (s.wouldGrab) return `Would grab ${s.wouldGrab}`;
+  if (s.wouldGrab) return `Would download ${s.wouldGrab}`;
   if (!s.nextSearchAt || !s.monitored) return null;
   if (s.state === "wanted") return `Next search ${nextWord(s.nextSearchAt)}`;
   if (s.state === "not_found") return `Next try ${nextWord(s.nextSearchAt)}`;
@@ -271,20 +271,20 @@ export function Bar({ slot: s, paused }: { slot: Slot; paused: boolean }) {
 
 const SAID: Record<Flow["phase"], string> = {
   unmonitored: "Not monitored",
-  waiting: "Waiting for the next search",
+  waiting: "Queued for search",
   searching: "Searching",
   not_found: "Nothing found",
   queued: "Release chosen",
-  caching: "Caching on TorBox",
+  caching: "Fetching on TorBox",
   downloading: "Downloading",
-  stalled: "Stalled",
+  stalled: "Stuck",
   checking: "Checking the file",
-  dry_run: "Dry run, nothing downloaded",
-  done: "In the library",
+  dry_run: "Dry run: nothing downloaded",
+  done: "Added to library",
 };
 
 const STALL_NOTE =
-  "After a minute with no data it is dropped and the next release is tried automatically.";
+  "No data for a minute. If it stays stuck, the next release is tried.";
 
 // The queue knows the bytes, the speed and the release; the title only knows the percentage.
 export function Flight({
@@ -562,6 +562,6 @@ export function Empty({ p, slots }: { p: FileProps; slots: Slot[] }) {
   if (!p.season)
     return <p className="fr-none">This series has no episodes listed yet.</p>;
   return slots.length === 0 && p.onlyMissing ? (
-    <p className="fr-none">Nothing is missing from this season.</p>
+    <p className="fr-none">Every episode is downloaded.</p>
   ) : null;
 }

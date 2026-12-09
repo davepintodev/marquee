@@ -253,7 +253,9 @@ test("the panel shows loading, nothing found and errors inside itself", async ()
   await grid().findAllByRole("button", { name: /house/i });
   type("qqq");
   expect(document.querySelector(".search-panel [aria-busy]")).toBeTruthy();
-  const none = await screen.findByText("Nothing found for “qqq”.");
+  const none = await screen.findByText(
+    "No titles match “qqq”. Try the original title or the year.",
+  );
   expect(none.closest(".search-panel")).toBeTruthy();
 });
 
@@ -299,7 +301,7 @@ test("no matches say so", async () => {
   );
   await grid().findAllByRole("button", { name: /house/i });
   type("zzz");
-  expect(await screen.findByText(/nothing found/i)).toBeTruthy();
+  expect(await screen.findByText(/no titles match/i)).toBeTruthy();
 });
 
 test("a wall error from the API shows its plain message and search still works", async () => {
@@ -343,7 +345,9 @@ test("a network failure and a non-JSON error body both give a plain message, nev
       headers: { "Content-Type": "text/html" },
     });
   });
-  expect((await findSaid("alert")).textContent).toMatch(/can.t reach marquee/i);
+  expect((await findSaid("alert")).textContent).toMatch(
+    /can.t reach the server/i,
+  );
 
   type("dune");
   await waitFor(() =>
@@ -355,7 +359,7 @@ test("a network failure and a non-JSON error body both give a plain message, nev
 
 test("an empty library still shows the search bar", async () => {
   setup(() => json({ items: [] }));
-  expect(await grid().findByText(/nothing to show yet/i)).toBeTruthy();
+  expect(await grid().findByText(/your library is empty/i)).toBeTruthy();
   expect(bar()).toBeTruthy();
 });
 
@@ -375,7 +379,7 @@ test("the library reads as loading only while it loads, not when it is empty or 
   );
 
   answer();
-  await grid().findByText(/nothing to show yet/i);
+  await grid().findByText(/your library is empty/i);
   expect(grid().getByLabelText("Library").getAttribute("aria-busy")).toBe(
     "false",
   );
@@ -591,7 +595,7 @@ test("clicking a wall tile opens the title's page with poster, year, kind and su
       .getAttribute("src"),
   ).toBe(`${BASE}/api/images/poster/movie-1`);
   expect(await page().findByRole("button", { name: "Add" })).toBeTruthy();
-  expect(page().getByRole("button", { name: "Search releases" })).toBeTruthy();
+  expect(page().getByRole("button", { name: "Choose release" })).toBeTruthy();
   expect(writes).toEqual([]);
 });
 
@@ -608,7 +612,7 @@ test("a library title removed in this session leaves the library grid and the st
   );
   await screen.findByRole("button", { name: "More actions" });
   fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Yes, remove “House”" }),
+    within(askToRemove()).getByRole("button", { name: "Remove “House”" }),
   );
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { Profiles } from "./api/types";
+import { failed } from "./failure";
 
 // The picker is an extra: when the profiles cannot be had, the screen works without it.
 export function useProfiles(api: Api): Profiles | null {
@@ -33,7 +34,7 @@ export function useProfileList(api: Api) {
         !ctl.signal.aborted &&
         setList({
           status: "error",
-          message: e instanceof Error ? e.message : "Something went wrong.",
+          message: failed(e, "Couldn’t load profiles. Try again."),
         }),
     );
     return () => ctl.abort();
