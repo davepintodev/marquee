@@ -96,14 +96,15 @@ type mediaFile struct {
 }
 
 type download struct {
-	ID          string `json:"id"`
-	TitleID     string `json:"titleId"`
-	Episode     string `json:"episode,omitempty"`
-	ReleaseName string `json:"releaseName"`
-	BytesTotal  int64  `json:"bytesTotal"`
-	Percent     int    `json:"percent"`
-	Stalled     bool   `json:"stalled"`
-	State       string `json:"state"`
+	ID          string   `json:"id"`
+	TitleID     string   `json:"titleId"`
+	Episode     string   `json:"episode,omitempty"`
+	Covers      []string `json:"covers,omitempty"`
+	ReleaseName string   `json:"releaseName"`
+	BytesTotal  int64    `json:"bytesTotal"`
+	Percent     int      `json:"percent"`
+	Stalled     bool     `json:"stalled"`
+	State       string   `json:"state"`
 	// Rate is the bytes a second the download moves while it downloads; a
 	// download the fixtures leave without one moves at defaultRate.
 	Rate         int64 `json:"bytesPerSecond"`

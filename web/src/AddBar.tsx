@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Api } from "./api/client";
 import type { Profiles, Title, TitleSummary } from "./api/types";
 import { ActionFold } from "./ActionFold";
@@ -15,6 +15,7 @@ interface Props {
   onAdded: (title: Title) => void;
   trailer?: ReactNode;
   more?: ReactNode;
+  moreRef?: RefObject<HTMLButtonElement | null>;
 }
 
 export function AddBar({
@@ -26,6 +27,7 @@ export function AddBar({
   onAdded,
   trailer,
   more,
+  moreRef,
 }: Props) {
   const working = useRef(false);
   const lastChoice = useRef<AddChoice>("all");
@@ -99,7 +101,7 @@ export function AddBar({
         </div>
         {trailer}
         {(more || profiles) && (
-          <ActionFold>
+          <ActionFold toggleRef={moreRef}>
             {more}
             {profiles && (
               <ProfilePicker

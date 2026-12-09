@@ -1,5 +1,11 @@
 // A movie is a list of one file and a season a list of many; releases unfold inside the row.
-import { type ReactNode, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconChevron } from "./icons";
 import { fileMarks, Marks, marksOf, PickMark } from "./Marks";
 import {
@@ -26,7 +32,8 @@ import {
   Wrong,
 } from "./FileParts";
 import { seasonName } from "./episodes";
-import { useFlow } from "./Workflow";
+import { downloadFor } from "./useQueue";
+import { rowFlow } from "./Workflow";
 import { ago, bytesOf } from "./words";
 
 export function FileRows(p: FileProps) {
@@ -57,21 +64,33 @@ export function FileRows(p: FileProps) {
 }
 
 function Row({ p, slot }: { p: FileProps; slot: Slot }) {
-  const live = useFlow(p.api, p.title, slot.episode, p.paused);
-  const dl = live.input.download;
-  const s = dl && inFlight(slot) ? { ...slot, percent: dl.percent } : slot;
+  const dl = inFlight(slot) ? downloadFor(p.downloads, slot.episode?.id) : null;
+  const paused = dl?.state === "paused";
+  const live = rowFlow(p.title, slot.episode, dl, paused);
+  const s = dl ? { ...slot, percent: dl.percent } : slot;
   const e = s.episode;
   const open = p.open === s.id;
   const can = s.state !== "unaired";
-  const head = headOf(s, p.paused);
+  const head = headOf(s, paused);
   const panel = `fr-panel-${s.id || "movie"}`;
-  // Once the releases have been asked for, their order is the newer word on which one is picked.
-  const [ranked, setRanked] = useState<string | null>(null);
   const file = s.file;
+  // Once the releases have been asked for, their order is the newer word on which one is picked, until a
+  // different file is imported or the lists are asked for again.
+  const stamp = `${p.listsKey}/${file?.release ?? ""}`;
+  const stampNow = useRef(stamp);
+  useEffect(() => {
+    stampNow.current = stamp;
+  });
+  const [ranked, setRanked] = useState<{ stamp: string; first: string }>();
+  const onRanked = useCallback(
+    (first: string) => setRanked({ stamp: stampNow.current, first }),
+    [],
+  );
+  const order = ranked?.stamp === stamp ? ranked.first : null;
   const pick =
     head === null &&
     !!file &&
-    (ranked === null ? file.pick : ranked === file.release);
+    (order === null ? file.pick : order === file.release);
   const size = file && bytesOf(file.sizeBytes);
 
   const lead = e ? (
@@ -142,7 +161,7 @@ function Row({ p, slot }: { p: FileProps; slot: Slot }) {
             can && (open && !p.closing ? p.onClose() : p.onOpen(s.id))
           }
         >
-          <Glyph slot={s} paused={p.paused} />
+          <Glyph slot={s} paused={paused} />
           <span className="fr-text">
             <b>{lead}</b>
             {second && <small>{second}</small>}
@@ -161,7 +180,7 @@ function Row({ p, slot }: { p: FileProps; slot: Slot }) {
       </div>
       {inFlight(s) && (
         <div className="fr-strip">
-          <Bar slot={s} paused={p.paused} />
+          <Bar slot={s} paused={paused} />
           <Flight p={p} slot={s} live={live} />
         </div>
       )}
@@ -170,7 +189,7 @@ function Row({ p, slot }: { p: FileProps; slot: Slot }) {
           <div className="fr-fold-clip">
             <div className="fr-panel">
               <FileNames file={s.file} sub={s.sub} />
-              <Releases p={p} slot={s} onRanked={setRanked} />
+              <Releases p={p} slot={s} onRanked={onRanked} />
               <Wrong p={p} slot={s} />
             </div>
           </div>

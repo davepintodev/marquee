@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Download, ProgressEvent, Title } from "./api/types";
+import type { Download, Episode, ProgressEvent, Title } from "./api/types";
 import { aboutOf, dune, house } from "./fixtures";
 import { FakeEventSource, json, setupApp, titleApi } from "./testkit";
 
@@ -274,4 +274,200 @@ test("a download that replaced the one on screen is read once and named", async 
     selector: ".fr-release",
   });
   expect(reads()).toBe(before + 1);
+});
+
+// House's season 4 with the named episodes set to a state; the rest keep theirs.
+const season4 = (over: Record<string, Partial<Episode>>): Title => {
+  const t = house();
+  return {
+    ...t,
+    seasons: t.seasons.map((s) =>
+      s.number !== 4
+        ? s
+        : {
+            ...s,
+            episodes: s.episodes.map((e) => ({ ...e, ...over[e.id] })),
+          },
+    ),
+  };
+};
+
+const moving = (percent = 40): Partial<Episode> => ({
+  state: "downloading",
+  percent,
+});
+
+const episodeDl = (episode: string, over: Partial<Download> = {}): Download =>
+  fetching({
+    id: `dl-${episode}`,
+    titleId: "series-2",
+    episode,
+    releaseName: `House.${episode.toUpperCase()}-GRP`,
+    ...over,
+  });
+
+// A page open on a season whose queue is `downloads`, with every row's flow on screen.
+async function watchSeason(
+  title: Title,
+  downloads: Download[],
+  shown = downloads.length,
+) {
+  const { calls } = setupApp(
+    titleApi(
+      title,
+      (url) =>
+        url.pathname === "/api/downloads"
+          ? json({ paused: false, downloads })
+          : undefined,
+      aboutOf(),
+    ),
+    `#/title/${title.id}`,
+  );
+  await screen.findByRole("heading", { name: title.title, level: 1 });
+  await waitFor(() =>
+    expect(
+      within(rows()).getAllByText(/^House\.S04E\d+-GRP$/, {
+        selector: ".fr-release",
+      }),
+    ).toHaveLength(shown),
+  );
+  await waitFor(() => expect(FakeEventSource.open()).toHaveLength(1));
+  return {
+    reads: () => calls.filter((u) => u.pathname === "/api/downloads").length,
+  };
+}
+
+const episodeFlow = (name: RegExp) =>
+  within(rows()).getByRole("region", { name });
+
+test("a downloading movie reads the queue once", async () => {
+  const { reads } = await watch(inFlight, fetching());
+
+  expect(reads()).toBe(1);
+});
+
+test("a season pack with several episodes in flight reads the queue once, and again once on reconnect", async () => {
+  const { reads } = await watchSeason(
+    season4({ s04e02: moving(), s04e03: moving(), s04e04: moving() }),
+    [episodeDl("s04e02"), episodeDl("s04e03"), episodeDl("s04e04")],
+  );
+  expect(reads()).toBe(1);
+
+  act(() => FakeEventSource.open()[0].open());
+  act(() => FakeEventSource.open()[0].open());
+  await waitFor(() => expect(reads()).toBe(2));
+  expect(reads()).toBe(2);
+});
+
+test("progress of one episode moves its row alone and reads nothing", async () => {
+  const { reads } = await watchSeason(
+    season4({ s04e02: moving(), s04e03: moving() }),
+    [episodeDl("s04e02"), episodeDl("s04e03")],
+  );
+
+  progress({
+    downloadId: "dl-s04e03",
+    titleId: "series-2",
+    episode: "s04e03",
+  });
+
+  await waitFor(() =>
+    expect(
+      within(episodeFlow(/^Progress of S04E03 /)).getByText(/6 of 10 GB/),
+    ).toBeTruthy(),
+  );
+  expect(
+    within(episodeFlow(/^Progress of S04E02 /)).getByText(/4 of 10 GB/),
+  ).toBeTruthy();
+  expect(reads()).toBe(1);
+});
+
+test("every episode a multi-episode file covers shows its download, and the stalled ones can try another", async () => {
+  const stalled: Partial<Episode> = { state: "stalled" };
+  const { writes } = setupApp(
+    titleApi(
+      season4({ s04e02: stalled, s04e03: stalled }),
+      (url, init) => {
+        if (url.pathname === "/api/downloads")
+          return json({
+            paused: false,
+            downloads: [
+              episodeDl("s04e02", {
+                covers: ["s04e02", "s04e03"],
+                stalled: true,
+                bytesPerSecond: 0,
+              }),
+            ],
+          });
+        if (init.method === "POST" && url.pathname.endsWith("/cancel"))
+          return new Response(null, { status: 204 });
+        return undefined;
+      },
+      aboutOf(),
+    ),
+    "#/title/series-2",
+  );
+  await screen.findByRole("heading", { name: "House", level: 1 });
+
+  for (const code of ["S04E02", "S04E03"]) {
+    const row = await within(rows()).findByRole("region", {
+      name: new RegExp(`^Progress of ${code} `),
+    });
+    await within(row).findByText("House.S04E02-GRP", {
+      selector: ".fr-release",
+    });
+    expect(within(row).getByText(/4 of 10 GB/)).toBeTruthy();
+  }
+
+  fireEvent.click(
+    within(episodeFlow(/^Progress of S04E03 /)).getByRole("button", {
+      name: "Try another",
+    }),
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: "POST",
+        path: "/api/downloads/dl-s04e02/cancel",
+        body: undefined,
+      },
+    ]),
+  );
+});
+
+test("progress of a multi-episode download moves every episode it covers", async () => {
+  await watchSeason(
+    season4({ s04e02: moving(), s04e03: moving() }),
+    [episodeDl("s04e02", { covers: ["s04e02", "s04e03"] })],
+    2,
+  );
+  expect(
+    within(episodeFlow(/^Progress of S04E03 /)).getByText(/4 of 10 GB/),
+  ).toBeTruthy();
+
+  progress({
+    downloadId: "dl-s04e02",
+    titleId: "series-2",
+    episode: "s04e02",
+  });
+
+  await waitFor(() =>
+    expect(
+      within(episodeFlow(/^Progress of S04E03 /)).getByText(/6 of 10 GB/),
+    ).toBeTruthy(),
+  );
+});
+
+test("a paused episode reads paused and its downloading neighbour does not", async () => {
+  await watchSeason(season4({ s04e02: moving(30), s04e03: moving(60) }), [
+    episodeDl("s04e02", { state: "paused", percent: 30, bytesPerSecond: 0 }),
+    episodeDl("s04e03", { percent: 60 }),
+  ]);
+
+  expect(await head("Paused at 30%")).toBeTruthy();
+  expect(head("Downloading 60%")).toBeTruthy();
+  const bars = within(rows()).getAllByRole("progressbar", { name: "Download" });
+  expect(
+    bars.map((b) => b.closest(".fr-bar")?.getAttribute("data-paused") ?? null),
+  ).toEqual(["true", null]);
 });

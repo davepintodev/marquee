@@ -12,7 +12,6 @@ import type {
   Download,
   Episode,
   HistoryEntry,
-  LiveEvent,
   Season,
   Title,
   TitleSummary,
@@ -25,6 +24,7 @@ import { Art } from "./Art";
 import { codeOf, factsOf, nextWanted, seasonName } from "./episodes";
 import { metaOf } from "./year";
 import { FileRows } from "./FileRows";
+import { isMissing } from "./FileParts";
 import { HistoryList } from "./HistoryList";
 import {
   IconBookmark,
@@ -47,7 +47,7 @@ import { BackBar, Collapse, RemoveDialog } from "./TitleParts";
 import { Tip } from "./Tip";
 import { TrailerModal } from "./Trailer";
 import { useEscape } from "./useEscape";
-import { useLive } from "./useLive";
+import { useQueue } from "./useQueue";
 import { useStepping } from "./useStepping";
 import type { Neighbours } from "./sequence";
 import { useSubtitles } from "./Subtitles";
@@ -194,9 +194,6 @@ export function TitleScreen({
   const [modal, setModal] = useState(false);
   const trailerButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const [pausedFor, setPausedFor] = useState<string | null>(null);
-  const notePaused = (downloads: Download[]) =>
-    setPausedFor(pausedOf(downloads, id) ? id : null);
   const [removing, setRemoving] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -280,31 +277,28 @@ export function TitleScreen({
     ordered.find((s) => s.number === season) ?? defaultSeason(t, ordered);
   const badgeState = t?.inLibrary ? t.badge?.state : undefined;
   const inFlight = badgeState === "downloading" || badgeState === "caching";
-  const [queueReads, setQueueReads] = useState(0);
-  useLive(api, (e: LiveEvent) => {
-    if (
-      e.type === "reconnected" ||
-      e.type === "downloads" ||
-      (e.type === "title" && e.data.titleId === id) ||
-      // A pause or resume made elsewhere changes no badge, so only progress tells of it.
-      (e.type === "progress" &&
-        e.data.titleId === id &&
-        (e.data.state === "paused") !== (pausedFor === id))
-    )
-      setQueueReads((n) => n + 1);
-  });
-  useEffect(() => {
-    if (!inFlight) return;
-    const ctl = new AbortController();
-    api.downloads(ctl.signal).then(
-      ({ downloads }) =>
-        !ctl.signal.aborted &&
-        setPausedFor(pausedOf(downloads, id) ? id : null),
-      () => !ctl.signal.aborted && setPausedFor(null),
+  const queue = useQueue(api, t);
+  // An open row whose slot is no longer listed (filtered out, season gone) closes, or it would swallow the next
+  // Esc and come back open, asking for its releases again, when it is listed again.
+  const gone =
+    open !== null &&
+    t?.kind === "series" &&
+    !chosen?.episodes.some(
+      (e) => e.id === open && (!onlyMissing || isMissing(e.state)),
     );
-    return () => ctl.abort();
-  }, [api, id, inFlight, queueReads]);
-  const paused = inFlight && pausedFor === id;
+  if (gone) {
+    setClosing(false);
+    setOpen(null);
+  }
+  // A title not yet added has no row once its releases are folded, so focus has nowhere else to go.
+  const unadded = t ? !t.inLibrary : false;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const folded = wasOpen.current && open === null;
+    wasOpen.current = open !== null;
+    if (folded && unadded) moreButton.current?.focus({ preventScroll: true });
+  }, [open, unadded]);
+  const paused = inFlight && pausedOf(queue.downloads, id);
 
   if (!t) {
     return (
@@ -492,8 +486,8 @@ export function TitleScreen({
       key,
       async () => {
         const after = await call();
-        if (Array.isArray(after)) notePaused(after);
-        else setPausedFor(null);
+        if (Array.isArray(after)) queue.note(after);
+        else queue.refresh();
         return api.title(t.id);
       },
       said,
@@ -673,6 +667,7 @@ export function TitleScreen({
                 onToast={onToast}
                 onAdded={(added) => setLoad({ status: "ok", title: added })}
                 trailer={trailer}
+                moreRef={moreButton}
                 more={
                   (releasesInMore || notInterested.offered) && (
                     <>
@@ -745,7 +740,7 @@ export function TitleScreen({
             api={api}
             title={t}
             subs={subs}
-            paused={paused}
+            downloads={queue.downloads}
             busy={busy}
             open={open}
             closing={closing}

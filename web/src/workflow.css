@@ -149,8 +149,6 @@
     --dot: 20px;
     --gap: 20px;
   }
-
-  /* Dots and actions share the first row; what is happening gets the full width below. */
 }
 
 @media (prefers-reduced-motion: reduce) {

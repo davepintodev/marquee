@@ -2,6 +2,7 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import type { Api } from "./api/client";
 import type {
+  Download,
   Episode,
   MediaFile,
   Season,
@@ -32,7 +33,7 @@ import { Sk } from "./Skeleton";
 import { fileMarks, marksOf } from "./Marks";
 import { SubtitleNote, subtitleWord, type SubtitleMap } from "./Subtitles";
 import { Tip } from "./Tip";
-import { Track, useFlow } from "./Workflow";
+import { rowFlow, Track } from "./Workflow";
 import { WrongFile } from "./WrongFile";
 import "./files.css";
 import { bytesOf, inHours, leftOf, rateOf, sizeOf } from "./words";
@@ -58,7 +59,7 @@ export interface FileProps {
   api: Api;
   title: Title;
   subs: SubtitleMap;
-  paused: boolean;
+  downloads: Download[];
   busy: string | null;
   open: string | null;
   closing: boolean;
@@ -122,10 +123,11 @@ export function slotsOf(p: FileProps): Slot[] {
   }));
 }
 
+export const isMissing = (state: Slot["state"]) =>
+  state !== "downloaded" && state !== "unaired";
+
 export const shown = (p: FileProps, slots: Slot[]) =>
-  p.onlyMissing
-    ? slots.filter((s) => s.state !== "downloaded" && s.state !== "unaired")
-    : slots;
+  p.onlyMissing ? slots.filter((s) => isMissing(s.state)) : slots;
 
 export const inFlight = (s: Slot) =>
   s.state === "downloading" || s.state === "caching" || s.state === "stalled";
@@ -292,16 +294,17 @@ export function Flight({
 }: {
   p: FileProps;
   slot: Slot;
-  live: ReturnType<typeof useFlow>;
+  live: ReturnType<typeof rowFlow>;
 }) {
   const dl = input.download;
+  const paused = !!input.paused;
   const stalled = s.state === "stalled" ? dl : null;
-  const left = dl && !p.paused && leftOf(dl);
+  const left = dl && !paused && leftOf(dl);
   const facts =
     dl && dl.bytesTotal > 0
       ? [
           sizeOf(dl.bytesDone, dl.bytesTotal),
-          dl.bytesPerSecond > 0 && !p.paused && rateOf(dl.bytesPerSecond),
+          dl.bytesPerSecond > 0 && !paused && rateOf(dl.bytesPerSecond),
           left,
         ]
           .filter(Boolean)
@@ -313,7 +316,7 @@ export function Flight({
       aria-label={`Progress of ${nameOf(p, s)}`}
     >
       <p className="sr" aria-live="polite">
-        {flow.phase === "downloading" && p.paused ? "Paused" : SAID[flow.phase]}
+        {flow.phase === "downloading" && paused ? "Paused" : SAID[flow.phase]}
       </p>
       <Track
         flow={flow}
@@ -376,7 +379,7 @@ export function Releases({
             ? `${seasonName(s.season!)} · ${s.episode.name}`
             : p.title.title
         }
-        hasFile={s.state === "downloaded"}
+        hasFile={!!s.file || s.state === "downloaded"}
         onDisk={s.file?.release}
         onRanked={onRanked}
         // A look at a running download should not cost an AIOStreams search.

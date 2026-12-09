@@ -1,6 +1,5 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type { Download, Episode, Title } from "./api/types";
-import type { Api } from "./api/client";
 import {
   episodeInput,
   flowOf,
@@ -12,84 +11,8 @@ import {
 } from "./flow";
 import { Dot, type Shape } from "./Dot";
 import { Tip } from "./Tip";
-import { useLive } from "./useLive";
 import { bytesOf, inHours } from "./words";
 import "./workflow.css";
-
-const MOVING = new Set(["caching", "downloading", "stalled"]);
-
-// The release marquee is fetching lives in the download queue, not on the title. It is read once, then
-// progress events patch it; only a missed stretch of the stream or another download reads it again.
-function useDownload(
-  api: Api,
-  input: FlowInput | null,
-  titleId: string,
-  episode?: string,
-) {
-  const [found, setFound] = useState<{ key: string; dl: Download | null }>();
-  const [reads, setReads] = useState(0);
-  const key = `${titleId}/${episode}/${input?.state}`;
-  const wanted = !!input && MOVING.has(input.state) && !input.download;
-  useEffect(() => {
-    if (!wanted) return;
-    const ctl = new AbortController();
-    api.downloads(ctl.signal).then(
-      (q) =>
-        !ctl.signal.aborted &&
-        setFound({
-          key,
-          dl:
-            q.downloads.find(
-              (d) =>
-                d.titleId === titleId &&
-                (episode === undefined || d.episode === episode),
-            ) ?? null,
-        }),
-      () => {},
-    );
-    return () => ctl.abort();
-  }, [api, key, titleId, episode, wanted, reads]);
-  useLive(api, (e) => {
-    if (e.type === "reconnected") return setReads((n) => n + 1);
-    if (
-      e.type !== "progress" ||
-      e.data.titleId !== titleId ||
-      e.data.episode !== episode ||
-      // A read still in flight must not be restarted by every event, or it never lands.
-      found?.key !== key
-    )
-      return;
-    const { downloadId, state, percent, bytesDone, bytesTotal } = e.data;
-    const { bytesPerSecond } = e.data;
-    if (found.dl?.id !== downloadId) {
-      setFound(undefined);
-      return setReads((n) => n + 1);
-    }
-    setFound({
-      key,
-      dl: {
-        ...found.dl,
-        state,
-        percent,
-        bytesDone,
-        bytesTotal,
-        bytesPerSecond,
-      },
-    });
-  });
-  return found?.key === key ? found.dl : null;
-}
-
-function useInput(
-  api: Api,
-  t: Title,
-  base: FlowInput | null,
-  episode?: string,
-): FlowInput | null {
-  const download = useDownload(api, base, t.id, episode);
-  if (!base) return null;
-  return base.download ? base : { ...base, download };
-}
 
 const WORD: Record<StepStatus, string> = {
   done: "done",
@@ -248,14 +171,15 @@ export function Track({
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function useFlow(
-  api: Api,
+export function rowFlow(
   t: Title,
   episode: Episode | undefined,
+  download: Download | null,
   paused: boolean,
 ) {
-  const base = episode ? episodeInput(t, episode) : movieInput(t);
-  const fetched = useInput(api, t, base, episode?.id)!;
-  const input = { ...fetched, paused };
+  const input = {
+    ...(episode ? episodeInput(t, episode, download) : movieInput(t, download)),
+    paused,
+  };
   return { flow: flowOf(input), input };
 }

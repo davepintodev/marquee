@@ -65,6 +65,13 @@ func (a *api) downloadOf(d catalog.Download, now time.Time, pausedAll bool) map[
 	if ep := episodeRef(d); ep != "" {
 		item["episode"] = ep
 	}
+	if len(d.Covered) > 1 {
+		covers := make([]string, 0, len(d.Covered))
+		for _, n := range d.Covered {
+			covers = append(covers, catalog.EpisodeID(d.Season, n))
+		}
+		item["covers"] = covers
+	}
 	return item
 }
 

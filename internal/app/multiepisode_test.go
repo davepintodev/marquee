@@ -347,3 +347,22 @@ func TestACoveredEpisodeBeingDownloadedDoesNotMakeTheSchedulerSearchTheNextOneEv
 		t.Errorf("S01E01 backs off while S01E02 downloads, it is not searched again at once: %d searches", n)
 	}
 }
+
+func TestAMultiEpisodeDownloadInTheQueueNamesEveryEpisodeItCovers(t *testing.T) {
+	r := newSchedRig(t, false)
+	slow := r.cdn.Add("pair.mkv", debridfake.File{Data: debridfake.MKV(53 << 20), Pace: 100 * time.Millisecond})
+	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01E02.1080p.WEB-DL.mkv", size: 53 << 20, url: slow, season: 1, eps: []int{1, 2}}))
+	r.aio.Answer("series", "tvdb:403000:1:2", results(listed{name: "Dune.Prophecy.S01E02.1080p.WEB-DL.mkv", size: 53 << 20, url: slow, season: 1, ep: 2}))
+	cands, _ := r.releases("/api/titles/series-1408/releases?episode=s01e01")
+	r.mustCall("POST", "/api/titles/series-1408/releases/"+cands[0]["id"].(string)+"/grab", `{"episode":"s01e01"}`, 202)
+
+	d := r.downloads()
+	if len(d) != 1 {
+		t.Fatalf("queue = %v", d)
+	}
+	one := d[0].(map[string]any)
+	got, _ := one["covers"].([]any)
+	if one["episode"] != "s01e01" || len(got) != 2 || got[0] != "s01e01" || got[1] != "s01e02" {
+		t.Errorf("covers = %v, want [s01e01 s01e02]: %v", one["covers"], one)
+	}
+}

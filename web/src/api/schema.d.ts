@@ -1321,6 +1321,8 @@ export interface components {
             titleId: components["schemas"]["TitleId"];
             titleName: string;
             episode?: components["schemas"]["EpisodeId"];
+            /** @description Present when the one file holds several episodes, every one of them in order, `episode` included. Each shows this download's progress. */
+            covers?: components["schemas"]["EpisodeId"][];
             releaseName: string;
             state: components["schemas"]["DownloadState"];
             percent: number;
