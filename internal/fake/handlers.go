@@ -478,6 +478,11 @@ func setMonitored(e *episode, monitored bool) {
 	}
 }
 
+// stopSearching drops what was just unmonitored from the search queue, as
+// the real service drops its Search now request, so a search under way or
+// waiting its turn does not outlive the unmonitoring.
+func stopSearching(e *episode) { e.searchAt, e.searchUntil = time.Time{}, time.Time{} }
+
 func (f *Fake) get(w http.ResponseWriter, r *http.Request) {
 	t := f.find(r.PathValue("id"))
 	// The real service answers 404 until a series is added, so the popup's Interactive search says to add it first; movies keep answering.
@@ -510,9 +515,15 @@ func (f *Fake) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Monitored != nil {
 		t.monitored = *req.Monitored
+		if !t.monitored {
+			t.searchUntil = time.Time{}
+		}
 		for _, s := range t.Seasons {
 			for _, e := range s.Episodes {
 				e.monitored = *req.Monitored
+				if !e.monitored {
+					stopSearching(e)
+				}
 			}
 		}
 	}
@@ -630,6 +641,9 @@ func (f *Fake) updateEpisode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.monitored = *req.Monitored
+	if !e.monitored {
+		stopSearching(e)
+	}
 	write(w, http.StatusOK, f.title(t))
 }
 
@@ -659,6 +673,9 @@ func (f *Fake) updateSeason(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, e := range season.Episodes {
 		setMonitored(e, *req.Monitored)
+		if !*req.Monitored {
+			stopSearching(e)
+		}
 	}
 	if *req.Monitored {
 		t.monitored = true
@@ -701,7 +718,6 @@ func (f *Fake) searchNow(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	f.addHistory("searched", t, epID, "Search now: skipping the backoff.", "", false)
 	write(w, http.StatusOK, f.title(t))
 }
 
