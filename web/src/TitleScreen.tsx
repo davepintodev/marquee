@@ -330,7 +330,11 @@ export function TitleScreen({
     if (
       e.type === "reconnected" ||
       e.type === "downloads" ||
-      (e.type === "title" && e.data.titleId === id)
+      (e.type === "title" && e.data.titleId === id) ||
+      // A pause or resume made elsewhere changes no badge, so only progress tells of it.
+      (e.type === "progress" &&
+        e.data.titleId === id &&
+        (e.data.state === "paused") !== (pausedFor === id))
     )
       setQueueReads((n) => n + 1);
   });

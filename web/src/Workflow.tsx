@@ -22,12 +22,14 @@ import { Dot, type Shape } from "./Dot";
 import { IconChevron, IconList } from "./icons";
 import { subtitleLabel, SubtitleNote } from "./Subtitles";
 import { Tip } from "./Tip";
+import { useLive } from "./useLive";
 import { ago, bytesOf, inHours, tagWord } from "./words";
 import "./workflow.css";
 
 const MOVING = new Set(["caching", "downloading", "stalled"]);
 
-// The release marquee is fetching lives in the download queue, not on the title.
+// The release marquee is fetching lives in the download queue, not on the title. It is read once, then
+// progress events patch it; only a missed stretch of the stream or another download reads it again.
 function useDownload(
   api: Api,
   input: FlowInput | null,
@@ -35,13 +37,15 @@ function useDownload(
   episode?: string,
 ) {
   const [found, setFound] = useState<{ key: string; dl: Download | null }>();
-  const key = `${titleId}/${episode}/${input?.state}/${(input?.percent ?? 0) >= 100}`;
+  const [reads, setReads] = useState(0);
+  const key = `${titleId}/${episode}/${input?.state}`;
   const wanted = !!input && MOVING.has(input.state) && !input.download;
   useEffect(() => {
     if (!wanted) return;
     const ctl = new AbortController();
     api.downloads(ctl.signal).then(
       (q) =>
+        !ctl.signal.aborted &&
         setFound({
           key,
           dl:
@@ -54,7 +58,35 @@ function useDownload(
       () => {},
     );
     return () => ctl.abort();
-  }, [api, key, titleId, episode, wanted]);
+  }, [api, key, titleId, episode, wanted, reads]);
+  useLive(api, (e) => {
+    if (e.type === "reconnected") return setReads((n) => n + 1);
+    if (
+      e.type !== "progress" ||
+      e.data.titleId !== titleId ||
+      e.data.episode !== episode ||
+      // A read still in flight must not be restarted by every event, or it never lands.
+      found?.key !== key
+    )
+      return;
+    const { downloadId, state, percent, bytesDone, bytesTotal } = e.data;
+    const { bytesPerSecond } = e.data;
+    if (found.dl?.id !== downloadId) {
+      setFound(undefined);
+      return setReads((n) => n + 1);
+    }
+    setFound({
+      key,
+      dl: {
+        ...found.dl,
+        state,
+        percent,
+        bytesDone,
+        bytesTotal,
+        bytesPerSecond,
+      },
+    });
+  });
   return found?.key === key ? found.dl : null;
 }
 
