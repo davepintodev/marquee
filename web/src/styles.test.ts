@@ -130,6 +130,13 @@ test("a library cell draws one focus ring, on its art, not also on the button", 
       /(^|,)\s*\.cell:focus-visible\s*(,|$)/.test(r.selector) &&
       /outline:\s*none/.test(r.body),
   );
+  const inTs = rules(css).filter(
+    (r) =>
+      /(^|,)\s*\.ts \.cell:focus-visible\s*(,|$)/.test(r.selector) &&
+      /outline:\s*none/.test(r.body),
+  );
   expect(off).toHaveLength(1);
   expect(bare).toHaveLength(1);
+  // The person page's cells sit in .ts, whose own button ring is more specific.
+  expect(inTs).toHaveLength(1);
 });

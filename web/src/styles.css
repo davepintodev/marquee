@@ -65,6 +65,7 @@
   --dark-warn: #ffb547;
   --dark-bad: #ff6b6b;
   --dark-chip-mute: #a3a3ae;
+  --glyph-warn-light: #a86400;
   --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.18);
   --shadow-card: 0 10px 30px rgb(0 0 0 / 0.2);
   --shadow-toast: 0 8px 24px color-mix(in srgb, #000 24%, transparent);
@@ -401,7 +402,8 @@ button {
 }
 
 .cell:focus-visible,
-.page .cell:focus-visible {
+.page .cell:focus-visible,
+.ts .cell:focus-visible {
   outline: none;
 }
 
