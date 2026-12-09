@@ -82,7 +82,8 @@ type Title struct {
 	Language, LanguageName string
 	Score                  float64
 	Votes                  int
-	// Similar lists the ids of titles of the same kind.
+	// Similar lists the ids of titles of the same kind that TMDB's similar
+	// list holds, which marquee does not read (it reads Recommended).
 	Similar []int
 	// Recommended lists the ids of titles of the same kind that
 	// /recommendations answers for this one.
@@ -412,6 +413,15 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			s["similar"] = map[string]any{"results": similar}
+		}
+		if slices.Contains(extras, "recommendations") {
+			recommended := []map[string]any{}
+			for _, id := range t.Recommended {
+				if o, ok := f.find(parts[0], strconv.Itoa(id)); ok {
+					recommended = append(recommended, f.summary(o, false))
+				}
+			}
+			s["recommendations"] = map[string]any{"results": recommended}
 		}
 		if slices.Contains(extras, "release_dates") && t.Kind == "movie" {
 			s["release_dates"] = map[string]any{"results": releaseDates(t)}
