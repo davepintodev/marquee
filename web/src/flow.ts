@@ -61,8 +61,9 @@ const latest = (history: HistoryEntry[]) =>
       undefined,
     );
 
+// A kept history entry may still use the older wording of the same sentence.
 const WOULD_GRAB =
-  /^Would grab (?:season pack )?(.+?)(?: for \d+ missing episodes)?(?: \(dry-run.*\))?\.?$/;
+  /^Would (?:grab|download) (?:season pack )?(.+?)(?: for \d+ (?:missing )?episodes)?(?:\. Dry run is on, so nothing was| \(dry-run.*\))?\.?$/;
 
 export function wouldGrabName(h: HistoryEntry) {
   return WOULD_GRAB.exec(h.message)?.[1] ?? h.message;

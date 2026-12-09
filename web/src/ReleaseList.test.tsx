@@ -86,7 +86,7 @@ test("the list is in marquee's order with a hint saying so, quality bold over it
   await openMovie();
   const list = await table();
 
-  expect(screen.getByText("in marquee’s order")).toBeTruthy();
+  expect(screen.getByText("Best first")).toBeTruthy();
   const rows = releaseRows(list);
   expect(namesOf(list)).toEqual([
     "Dune.2021.2160p.WEB-DL",
@@ -103,7 +103,7 @@ test("the list is in marquee's order with a hint saying so, quality bold over it
   expect(within(first).getByText("Cached")).toBeTruthy();
 });
 
-test("only marquee's pick is the solid one; every other Pick is the plain word", async () => {
+test("only marquee's pick is the solid one; every other Download is the plain word", async () => {
   await openMovie();
   const rows = releaseRows(await table());
 
@@ -113,15 +113,16 @@ test("only marquee's pick is the solid one; every other Pick is the plain word",
     null,
   ]);
   expect(
-    within(rows[0]).getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" })
-      .textContent,
-  ).toBe("Pick");
+    within(rows[0]).getByRole("button", {
+      name: "Download Dune.2021.2160p.WEB-DL",
+    }).textContent,
+  ).toBe("Download");
   expect(
     within(rows[1]).getByRole("button", {
-      name: "Pick Dune.2021.1080p.BluRay.x264",
+      name: "Download Dune.2021.1080p.BluRay.x264",
     }).textContent,
-  ).toBe("Pick");
-  expect(screen.queryByText("Pick anyway")).toBeNull();
+  ).toBe("Download");
+  expect(screen.queryByText("Download anyway")).toBeNull();
 });
 
 test("the resolutions are filters without counts, and a filter lists everything it matches", async () => {
@@ -144,7 +145,7 @@ test("the resolutions are filters without counts, and a filter lists everything 
   expect(
     namesOf(screen.getByRole("table", { name: "Releases for Dune" })),
   ).toEqual(["Dune.2021.720p.BluRay", "Dune.2021.720p.WEB"]);
-  expect(screen.queryByText("in marquee’s order")).toBeNull();
+  expect(screen.queryByText("Best first")).toBeNull();
   expect(screen.queryByRole("button", { name: /more releases/ })).toBeNull();
   fireEvent.click(within(group).getByRole("button", { name: "All" }));
   expect(
@@ -178,7 +179,7 @@ test("the rest of the list sits under a chevron 'Show more' fold, which opens an
     name: "Show 2 more releases",
   });
 
-  expect(more.textContent).toBe("Show more");
+  expect(more.textContent).toBe("Show 2 more");
   expect(more.getAttribute("aria-expanded")).toBe("false");
   expect(more.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
     "false",
@@ -223,7 +224,7 @@ test("Size sorts the list both ways and then shows everything, with no 'marquee'
   expect(
     namesOf(screen.getByRole("table", { name: "Releases for Dune" }))[0],
   ).toBe("Dune.2021.720p.WEB");
-  expect(screen.queryByText("in marquee’s order")).toBeNull();
+  expect(screen.queryByText("Best first")).toBeNull();
   expect(
     screen
       .queryAllByRole("row")
@@ -234,21 +235,27 @@ test("Size sorts the list both ways and then shows everything, with no 'marquee'
 test("dropped releases sit behind their own quieter fold, with the reason, and only a blocklisted one can be picked anyway", async () => {
   await openMovie();
   await table();
-  const fold = screen.getByRole("button", { name: "Show 3 dropped releases" });
+  const fold = screen.getByRole("button", { name: "Show 3 rejected releases" });
 
-  expect(fold.textContent).toBe("Dropped releases");
+  expect(fold.textContent).toBe("Rejected releases");
   expect(fold.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
     "false",
   );
-  expect(screen.queryByText("marquee will not try these.")).toBeNull();
+  expect(
+    screen.queryByText(
+      "These do not fit the profile. You can still choose one.",
+    ),
+  ).toBeNull();
   fireEvent.click(fold);
   expect(fold.querySelector(".fold-chev")?.getAttribute("data-open")).toBe(
     "true",
   );
 
-  expect(screen.getByText("marquee will not try these.")).toBeTruthy();
+  expect(
+    screen.getByText("These do not fit the profile. You can still choose one."),
+  ).toBeTruthy();
   const rows = releaseRows(
-    screen.getByRole("table", { name: "Dropped releases" }),
+    screen.getByRole("table", { name: "Rejected releases" }),
   );
   expect(rows).toHaveLength(3);
   expect(rows.every((r) => r.getAttribute("data-dropped") === "true")).toBe(
@@ -265,11 +272,11 @@ test("dropped releases sit behind their own quieter fold, with the reason, and o
   ).toBeTruthy();
   expect(
     within(rows[2]).getByRole("button", {
-      name: "Pick anyway Dune.2021.1080p.WEB",
+      name: "Download anyway Dune.2021.1080p.WEB",
     }).textContent,
-  ).toBe("Pick anyway");
+  ).toBe("Download anyway");
   fireEvent.click(fold);
-  expect(screen.queryByRole("table", { name: "Dropped releases" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Rejected releases" })).toBeNull();
 });
 
 const tagged: Releases = {
@@ -333,10 +340,10 @@ test("formats sit on the row as marks, on candidates and dropped releases alike,
   expect(formats(rows[1])).toEqual([]);
 
   fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 dropped releases" }),
+    screen.getByRole("button", { name: "Show 2 rejected releases" }),
   );
   const dropped = releaseRows(
-    screen.getByRole("table", { name: "Dropped releases" }),
+    screen.getByRole("table", { name: "Rejected releases" }),
   );
   expect(formats(dropped[0])).toEqual(["DV P7", "TrueHD"]);
 });
@@ -349,10 +356,10 @@ test("a release the profile rejected says why in words and can be picked anyway,
   );
   await table();
   fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 dropped releases" }),
+    screen.getByRole("button", { name: "Show 2 rejected releases" }),
   );
   const rows = releaseRows(
-    screen.getByRole("table", { name: "Dropped releases" }),
+    screen.getByRole("table", { name: "Rejected releases" }),
   );
 
   expect(
@@ -363,12 +370,12 @@ test("a release the profile rejected says why in words and can be picked anyway,
   expect(within(rows[1]).queryByRole("button")).toBeNull();
   fireEvent.click(
     within(rows[0]).getByRole("button", {
-      name: "Pick anyway Dune.2021.2160p.Remux",
+      name: "Download anyway Dune.2021.2160p.Remux",
     }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
-    "Queued Dune.2021.2160p.Remux.",
+    "Downloading soon: Dune.2021.2160p.Remux",
   );
   expect(writes).toEqual([
     {
@@ -425,10 +432,10 @@ test("a release dropped for its audio language says why and can be picked anyway
   );
   await table();
   fireEvent.click(
-    screen.getByRole("button", { name: "Show 2 dropped releases" }),
+    screen.getByRole("button", { name: "Show 2 rejected releases" }),
   );
   const rows = releaseRows(
-    screen.getByRole("table", { name: "Dropped releases" }),
+    screen.getByRole("table", { name: "Rejected releases" }),
   );
 
   expect(
@@ -438,17 +445,17 @@ test("a release dropped for its audio language says why and can be picked anyway
   ).toBeTruthy();
   expect(
     within(rows[1]).getByRole("button", {
-      name: "Pick anyway Dune.2021.1080p.BluRay",
+      name: "Download anyway Dune.2021.1080p.BluRay",
     }),
   ).toBeTruthy();
   fireEvent.click(
     within(rows[0]).getByRole("button", {
-      name: "Pick anyway Dune.2021.LATINO.1080p.WEB-DL",
+      name: "Download anyway Dune.2021.LATINO.1080p.WEB-DL",
     }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
-    "Queued Dune.2021.LATINO.1080p.WEB-DL.",
+    "Downloading soon: Dune.2021.LATINO.1080p.WEB-DL",
   );
   expect(writes).toEqual([
     {
@@ -472,11 +479,11 @@ test("picking a release grabs it, confirms with a toast and refreshes the title"
   ).length;
 
   fireEvent.click(
-    screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
-    "Queued Dune.2021.2160p.WEB-DL.",
+    "Downloading soon: Dune.2021.2160p.WEB-DL",
   );
   expect(writes).toEqual([
     {
@@ -501,11 +508,11 @@ test("a blocklisted release picked by hand is grabbed", async () => {
   );
   await table();
   fireEvent.click(
-    screen.getByRole("button", { name: "Show 3 dropped releases" }),
+    screen.getByRole("button", { name: "Show 3 rejected releases" }),
   );
 
   fireEvent.click(
-    screen.getByRole("button", { name: "Pick anyway Dune.2021.1080p.WEB" }),
+    screen.getByRole("button", { name: "Download anyway Dune.2021.1080p.WEB" }),
   );
 
   await waitFor(() =>
@@ -524,7 +531,7 @@ test("a double click on a release grabs it once", async () => {
       : undefined,
   );
   const pick = await screen.findByRole("button", {
-    name: "Pick Dune.2021.2160p.WEB-DL",
+    name: "Download Dune.2021.2160p.WEB-DL",
   });
 
   fireEvent.click(pick);
@@ -551,7 +558,9 @@ test("a refused grab shows the API's reason, keeps the list and can be tried aga
       : undefined,
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    await screen.findByRole("button", {
+      name: "Download Dune.2021.2160p.WEB-DL",
+    }),
   );
 
   expect((await findSaid("alert")).textContent).toContain("cannot be grabbed");
@@ -559,7 +568,7 @@ test("a refused grab shows the API's reason, keeps the list and can be tried aga
   expect(querySaid("status")).toBeNull();
   refuse = false;
   fireEvent.click(
-    screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
   );
   await findSaid("status");
   expect(writes).toHaveLength(2);
@@ -588,22 +597,22 @@ test("no candidates says so and offers to search again", async () => {
     Promise.resolve(again ? json(rels) : json({ candidates: [], dropped: [] })),
   );
 
-  const empty = await screen.findByText(/AIOStreams has nothing for/);
-  expect(empty.textContent).toBe("AIOStreams has nothing for Dune right now.");
-  expect(screen.queryByText(/was dropped/)).toBeNull();
+  const empty = await screen.findByText(/No releases for/);
+  expect(empty.textContent).toBe("No releases for Dune yet.");
+  expect(screen.queryByText(/None of the releases for/)).toBeNull();
   expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
   again = true;
-  fireEvent.click(screen.getByRole("button", { name: "Search again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await table()).toBeTruthy();
 });
 
 test("when every release was dropped it says that, and the dropped fold is still there", async () => {
   await openMovie({ candidates: [], dropped: [rels.dropped[2]] });
 
-  expect(await screen.findByText(/was dropped/)).toBeTruthy();
+  expect(await screen.findByText(/None of the releases for/)).toBeTruthy();
   expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Show 1 dropped releases" }),
+    screen.getByRole("button", { name: "Show 1 rejected releases" }),
   ).toBeTruthy();
 });
 
@@ -633,12 +642,12 @@ test("a series lists the releases of the episode that was opened, asks for that 
   fireEvent.click(row);
 
   expect(row.getAttribute("aria-expanded")).toBe("true");
-  expect(await screen.findByText("in marquee’s order")).toBeTruthy();
+  expect(await screen.findByText("Best first")).toBeTruthy();
   expect(
     calls.filter((u) => u.pathname.endsWith("/releases")).map((u) => u.search),
   ).toEqual(["?episode=s04e02"]);
   fireEvent.click(
-    screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
   );
   await findSaid("status");
   expect(writes).toEqual([
@@ -688,7 +697,7 @@ test("leaving an episode closes its list, and a late answer for it never lands i
   );
   // A running download waits to be asked before it costs a search.
   fireEvent.click(
-    await screen.findByRole("button", { name: "Search releases" }),
+    await screen.findByRole("button", { name: "Choose release" }),
   );
   await screen.findByText("House.S04E03.1080p");
   lateE02(json(rels));
@@ -743,7 +752,9 @@ test("an uncached candidate is badged Uncached next to the Cached ones, and can 
     "false",
   );
   fireEvent.click(
-    within(rows[1]).getByRole("button", { name: "Pick Dune.2021.720p.HDTV" }),
+    within(rows[1]).getByRole("button", {
+      name: "Download Dune.2021.720p.HDTV",
+    }),
   );
   await waitFor(() =>
     expect(writes.map((w) => w.path)).toEqual([

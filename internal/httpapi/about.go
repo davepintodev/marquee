@@ -64,7 +64,7 @@ type availabilityJSON struct {
 const cinemaWindow = 365 * 24 * time.Hour
 
 // aboutRev is bumped when aboutDoc gains something an older kept copy lacks, so that copy is fetched again.
-const aboutRev = 2
+const aboutRev = 3
 
 // aboutDoc is what is kept between requests. Similar titles stay TMDB's
 // summaries: whether one is in the library is read when it is served.

@@ -12,6 +12,7 @@ import type { ToastRaise } from "./Toast";
 import { useEscape } from "./useEscape";
 import type { ProfileList as List } from "./useProfiles";
 import "./profile-editor.css";
+import { failed } from "./failure";
 
 interface Draft {
   name: string;
@@ -95,14 +96,12 @@ function deleteReason(p: Profile, all: Profiles) {
   if (p.titles > 0) why.push(`used by ${plural(p.titles, "title", "titles")}`);
   const kind = defaultOf(all, p.name);
   if (kind) why.push(`the default for ${kind}`);
-  const parts: string[] = [];
   if (why.length > 0)
-    parts.push(`${sentence(why.join(" and "))}, so it can’t be deleted.`);
+    return `${sentence(why.join(" and "))}, so it can’t be deleted.`;
   if (p.source === "file")
-    parts.push("It comes from the config file, so it can’t be deleted here.");
-  if (p.source === "default")
-    parts.push("It is built in, so it can’t be deleted.");
-  return parts.join(" ");
+    return "It comes from the config file, so it can’t be deleted here.";
+  if (p.source === "default") return "Built-in profiles can’t be deleted.";
+  return "";
 }
 
 const TAG_OPTIONS = TAGS.map((value) => ({ value }));
@@ -183,8 +182,8 @@ export function ProfileList({
         )}
       </div>
       <p className="sg-note">
-        A profile says which releases marquee accepts and how it ranks them.
-        Changing one affects later searches only.
+        Which releases are accepted, and in what order. Changes apply to future
+        searches.
       </p>
       <Loading list={list} onReload={onReload} />
       {profiles && (
@@ -406,9 +405,15 @@ export function ProfilePage({
         setErrors({ name: sentence(e.message) });
         settle.current = "invalid";
       } else
-        onToast(e instanceof Error ? e.message : "Something went wrong.", {
-          kind: "error",
-        });
+        onToast(
+          failed(
+            e,
+            "Couldn’t save the profile. Your changes are still here; try again.",
+          ),
+          {
+            kind: "error",
+          },
+        );
     } finally {
       lock.current = false;
       setBusy(null);
@@ -430,7 +435,7 @@ export function ProfilePage({
       onDeleted();
     } catch (e) {
       setConfirming(false);
-      onToast(e instanceof Error ? e.message : "Something went wrong.", {
+      onToast(failed(e, "Couldn’t delete the profile. Try again."), {
         kind: "error",
       });
       onReload();

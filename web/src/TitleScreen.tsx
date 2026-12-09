@@ -261,7 +261,7 @@ export function TitleScreen({
   const t = load.status === "ok" ? load.title : null;
   usePageTitle(
     t?.title ??
-      (load.status === "error" ? "Can't open this title" : seed?.title),
+      (load.status === "error" ? "Can’t open this title" : seed?.title),
   );
   const subs = useSubtitles(api, id, t?.inLibrary ? filesKey(t) : null);
   const ordered = useMemo(
@@ -310,7 +310,7 @@ export function TitleScreen({
         tabIndex={-1}
         data-landing=""
         aria-label={
-          load.status === "error" ? "Can't open this title" : "Loading"
+          load.status === "error" ? "Can’t open this title" : "Loading"
         }
         {...swipe}
       >
@@ -403,7 +403,7 @@ export function TitleScreen({
     const went = await run(
       `wrong-${episode?.id ?? "movie"}`,
       () => api.markWrongFile(t.id, episode?.id, reSearch),
-      `Deleted the file for ${what}. ${reSearch ? "Searching for another release." : "Pick another release."}`,
+      `Deleted the file for ${what}. ${reSearch ? "Searching again." : "Choose a release below."}`,
     );
     if (!went) return;
     // Folding the row drops its list; remounting it first would ask AIOStreams for nothing.
@@ -437,7 +437,7 @@ export function TitleScreen({
       onClick={() => reveal("")}
     >
       <IconSearch />
-      <span className="ts-act-label">Search releases</span>
+      <span className="ts-act-label">Choose release</span>
     </button>
   );
 
@@ -506,7 +506,7 @@ export function TitleScreen({
         return transfer(
           "cancel",
           () => api.cancelTitleDownloads(t.id),
-          "Dropped the stalled release. Looking for another.",
+          "Skipped the stuck release. Searching for another.",
         );
       case "replace":
         return reveal("");
@@ -778,7 +778,7 @@ export function TitleScreen({
               transfer(
                 "cancel",
                 () => api.cancelDownload(downloadId),
-                "Dropped the stalled release. Looking for another.",
+                "Skipped the stuck release. Searching for another.",
               )
             }
             listsKey={listsKey}

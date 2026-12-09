@@ -324,7 +324,7 @@ func TestDetailTellsWhatWasTriedAndWhenTheNextSearchIs(t *testing.T) {
 	srv := startFakeTick(t, time.Hour)
 
 	title := exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)
-	if got, want := title["historySummary"], "Tried 3 releases, 2 fake, 1 stalled, retrying in 6h."; got != want {
+	if got, want := title["historySummary"], "Tried 3 releases, 2 not a video, 1 stuck, next search in 6h."; got != want {
 		t.Errorf("historySummary %q, want %q", got, want)
 	}
 	next, _ := title["nextSearchAt"].(string)
@@ -419,7 +419,7 @@ func TestSeriesDetailReadsItsHistoryInWords(t *testing.T) {
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	house := exchange(t, srv, router, "GET", "/api/titles/series-1408", "", 200)
-	if got, want := house["historySummary"], "Tried 3 releases, 1 stalled, 1 fake, retrying in 6h."; got != want {
+	if got, want := house["historySummary"], "Tried 3 releases, 1 stuck, 1 not a video, next search in 6h."; got != want {
 		t.Errorf("historySummary = %q, want %q", got, want)
 	}
 	history := house["history"].([]any)

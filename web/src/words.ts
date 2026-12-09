@@ -7,15 +7,15 @@ import type {
 } from "./api/types";
 
 const reasons: Record<FailureReason, string> = {
-  stalled: "Stalled",
-  not_video: "Fake file",
+  stalled: "Stuck",
+  not_video: "Not a video",
   wrong_episode: "Wrong episode",
   too_small: "Too small",
   size_mismatch: "Wrong size",
-  source_down: "Source down",
-  local_error: "Local error",
+  source_down: "Source unavailable",
+  local_error: "Disk error",
   duplicate_episode: "Duplicate episode",
-  caching_timeout: "Caching timed out",
+  caching_timeout: "TorBox took too long",
 };
 
 export function reasonLabel(reason: FailureReason | undefined) {
@@ -33,13 +33,13 @@ export function stateLabel(e: Pick<Episode, "state"> & { percent?: number }) {
     case "not_found":
       return "Not found";
     case "caching":
-      return `Caching ${e.percent ?? 0}%`;
+      return `Fetching on TorBox ${e.percent ?? 0}%`;
     case "downloading":
       return `Downloading ${e.percent ?? 0}%`;
     case "stalled":
-      return "Stalled";
+      return "Stuck";
     case "missing":
-      return "Missing";
+      return "Not downloaded";
     case "unaired":
       return "Not aired yet";
   }
@@ -47,7 +47,7 @@ export function stateLabel(e: Pick<Episode, "state"> & { percent?: number }) {
 
 export function seasonBadgeLabel(badge: Badge) {
   return badge.state === "partial_season" && badge.missingCount !== undefined
-    ? `${badge.missingCount} missing`
+    ? `${badge.missingCount} not downloaded`
     : badge.label;
 }
 

@@ -130,8 +130,8 @@ func TestWrongFileOnAMultiEpisodeDownloadDeletesTheSharedFileOnceAndResetsEveryE
 			notes = append(notes, m)
 		}
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0]["message"].(string), "S01E02") || !strings.Contains(notes[0]["message"].(string), "blocklisted") {
-		t.Errorf("one note naming the other episode and the blocklisting: %v", notes)
+	if len(notes) != 1 || !strings.Contains(notes[0]["message"].(string), "S01E02") || !strings.Contains(notes[0]["message"].(string), "will not be picked again") {
+		t.Errorf("one note naming the other episode and that the release is skipped from now on: %v", notes)
 	}
 }
 

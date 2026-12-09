@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { Health } from "./api/types";
+import { failed } from "./failure";
 
 export type HealthLoad =
   | { status: "loading" }
@@ -21,7 +22,7 @@ export function useHealth(api: Api) {
         if (ctl.signal.aborted) return;
         setLoad({
           status: "error",
-          message: e instanceof Error ? e.message : "Something went wrong.",
+          message: failed(e, "Couldn’t run the health checks. Try again."),
         });
       },
     );

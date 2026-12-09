@@ -3,19 +3,19 @@
   "dryRun": true,
   "checks": [
     {"id": "fake_data", "name": "Data", "status": "warning", "message": "Fake data mode: everything here is fixture data and nothing is downloaded."},
-    {"id": "dry_run", "name": "Dry-run", "status": "warning", "message": "Dry-run is on: marquee searches and chooses but never downloads."},
+    {"id": "dry_run", "name": "Dry run", "status": "warning", "message": "Dry run is on, so nothing downloads. Turn it off in Settings → Downloads."},
     {"id": "aiostreams", "name": "AIOStreams", "status": "ok", "message": "Reachable."},
     {"id": "tmdb", "name": "TMDB", "status": "ok", "message": "Key accepted."},
-    {"id": "library_paths", "name": "Library paths", "status": "ok", "message": "Movie and series folders are readable and writable."},
-    {"id": "temp_path", "name": "Temp path", "status": "ok", "message": "On the same filesystem as the library, so imports are atomic."},
-    {"id": "jellyfin", "name": "Jellyfin", "status": "error", "message": "Jellyfin is unreachable. Imports still succeed; refreshes are skipped."},
+    {"id": "library_paths", "name": "Library folders", "status": "ok", "message": "Movie and series folders are readable and writable."},
+    {"id": "temp_path", "name": "Download folder", "status": "ok", "message": "On the same drive as the library, so files move in instantly."},
+    {"id": "jellyfin", "name": "Jellyfin", "status": "error", "message": "Cannot reach Jellyfin. Files still arrive, but Jellyfin will not show them until it rescans. Check the Jellyfin URL in Settings → Integrations."},
     {"id": "subfit", "name": "subfit", "status": "ok", "message": "Reachable and healthy."}
   ],
   "libraryTotals": {"movies": {"monitored": 7, "onDisk": 6, "total": 7}, "episodes": {"monitored": 15, "onDisk": 12, "total": 15}},
   "libraryProblems": [
     {"path": "Movies/Heat", "reason": "ambiguous", "message": "Matched more than one TMDB title (1995 and 1986); add the title to pick one."},
     {"path": "Series/Unknown Show", "reason": "unmatched", "message": "No TMDB title matches this folder name."},
-    {"path": "Series/House/Season 4/notes.txt", "reason": "unparsed_file", "message": "The file name has no S01E01 token; ignored."},
-    {"path": "Movies/Everything Everywhere All At Once (2022)/Extras/Behind The Scenes/Deleted And Extended Scenes Director Commentary Track/commentary-track-01-original-uncompressed.mkv", "reason": "unparsed_file", "message": "The file name has no title or year token; ignored."}
+    {"path": "Series/House/Season 4/notes.txt", "reason": "unparsed_file", "message": "No episode number like S01E01 in the name; skipped."},
+    {"path": "Movies/Everything Everywhere All At Once (2022)/Extras/Behind The Scenes/Deleted And Extended Scenes Director Commentary Track/commentary-track-01-original-uncompressed.mkv", "reason": "unparsed_file", "message": "No title or year in the name; skipped."}
   ]
 }

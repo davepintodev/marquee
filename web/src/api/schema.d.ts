@@ -1255,7 +1255,7 @@ export interface components {
             /** @description The profile name the owner chose for this title; null when it uses the default of its kind, which is also what a stored name the config no longer defines answers. */
             profile?: string | null;
             nextSearchAt?: components["schemas"]["NextSearchAt"];
-            /** @description One plain sentence, such as "Tried 3 releases, 2 fake, 1 stalled, retrying in 6h." */
+            /** @description One plain sentence, such as "Tried 3 releases, 2 not a video, 1 stuck, next search in 6h." */
             historySummary: string;
             history?: components["schemas"]["HistoryEntry"][];
             /** @description Present when the title is a movie with its file in the library. */

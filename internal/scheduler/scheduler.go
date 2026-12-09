@@ -242,7 +242,7 @@ func (s *Scheduler) searchOne(ctx context.Context) {
 	used := map[slot]int{}
 	waiting, err := s.torboxFull(ctx)
 	if err != nil {
-		s.logErr(ctx, "cannot count the torrents TorBox is caching", err)
+		s.logErr(ctx, "cannot count the torrents TorBox is fetching", err)
 		return
 	}
 	for _, t := range targets {
@@ -331,7 +331,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	}
 	blocked, err := s.cat.Blocklist(ctx)
 	if err != nil {
-		s.logErr(ctx, "cannot read the blocklist", err)
+		s.logErr(ctx, "cannot read the skipped releases", err)
 		return
 	}
 	profile, name, fellBack := s.cur.Profiles.Resolve(t.Kind, t.Profile)
@@ -410,7 +410,7 @@ func (s *Scheduler) originalLanguage(ctx context.Context, t catalog.Target) stri
 func (s *Scheduler) noRoomOnTorBox(ctx context.Context) bool {
 	n, err := s.cat.UncachedActive(ctx)
 	if err != nil {
-		s.logErr(ctx, "cannot count the torrents TorBox is caching", err)
+		s.logErr(ctx, "cannot count the torrents TorBox is fetching", err)
 		return true
 	}
 	return n >= s.cur.TorBoxMaxActive
@@ -445,7 +445,7 @@ func (s *Scheduler) stillWanted(ctx context.Context, now time.Time, t catalog.Ta
 }
 
 func (s *Scheduler) wouldGrab(ctx context.Context, now time.Time, t catalog.Target, c chooser.Candidate) {
-	s.wouldGrabAs(ctx, now, t, c.ID, "Would grab "+releaseName(c.Stream))
+	s.wouldGrabAs(ctx, now, t, c.ID, "Would download "+releaseName(c.Stream)+". Dry run is on, so nothing was.")
 }
 
 func (s *Scheduler) wouldGrabAs(ctx context.Context, now time.Time, t catalog.Target, id, message string) {
@@ -532,9 +532,9 @@ func (s *Scheduler) sourceFailed(ctx context.Context, now time.Time, t catalog.T
 func sourceMessage(err error) string {
 	switch {
 	case errors.Is(err, aiostreams.ErrRateLimited):
-		return "AIOStreams is rate-limiting marquee."
+		return "AIOStreams is rate-limiting requests."
 	case errors.Is(err, aiostreams.ErrRejected):
-		return "AIOStreams refused marquee's credentials; check the AIOStreams manifest URL setting."
+		return "AIOStreams did not accept the manifest URL; check it in Settings → Sources."
 	}
 	return "AIOStreams is not answering."
 }
@@ -570,15 +570,15 @@ func nothingUsable(found int, dropped []chooser.Drop) string {
 		{chooser.NotCached, "not cached"}, {chooser.NotVideo, "not a video"}, {chooser.TooSmall, "too small"},
 		{chooser.WrongEpisode, "wrong episode"}, {chooser.ProfileRejected, "rejected by profile"},
 		{chooser.AudioLanguage, "wrong audio language"}, {chooser.AudioLanguageUnknown, "audio language unknown"},
-		{chooser.Blocklisted, "failed before"},
+		{chooser.Blocklisted, "skipped before"},
 	} {
 		if n := counts[r.reason]; n > 0 {
 			why = append(why, fmt.Sprintf("%d %s", n, r.label))
 		}
 	}
-	msg := fmt.Sprintf("Searched and found %d releases, none usable", found)
+	msg := fmt.Sprintf("Found %d releases; none fit the profile", found)
 	if found == 1 {
-		msg = "Searched and found 1 release, none usable"
+		msg = "Found 1 release; it does not fit the profile"
 	}
 	if len(why) > 0 {
 		msg += " ("

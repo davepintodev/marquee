@@ -25,7 +25,7 @@ func aboutTMDB(t *testing.T) *tmdbfake.Fake {
 			{ID: 1190668, Name: "Timothée Chalamet", Character: "Paul Atreides", Profile: "/timothee.jpg"},
 			{ID: 3, Name: "Extra Without Photo", Character: ""},
 		},
-		Similar: []int{7, 99},
+		Recommended: []int{7, 99},
 	})
 	f.Replace(tmdbfake.Title{
 		Kind: "series", ID: 1408, Name: "Dune: Prophecy", Date: "2024-11-17", Overview: "Sisterhood.", Poster: "/prophecy-p.jpg", Backdrop: "/prophecy-b.jpg", IMDb: "tt10466872", TVDB: 403000,
@@ -158,7 +158,7 @@ func TestAboutCapsCastAndSimilarTitlesAndMarksTheOnesInTheLibrary(t *testing.T) 
 		similar = append(similar, 2000+i)
 		tm.Add(tmdbfake.Title{Kind: "movie", ID: 2000 + i, Name: "Similar", Date: "2020-01-01", Poster: "/p.jpg"})
 	}
-	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 600, Name: "Big", Date: "2020-01-01", Cast: cast, Similar: similar})
+	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 600, Name: "Big", Date: "2020-01-01", Cast: cast, Recommended: similar})
 	r := startAbout(t, tm, false)
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":2001}`, 201)
 
@@ -178,6 +178,19 @@ func TestAboutCapsCastAndSimilarTitlesAndMarksTheOnesInTheLibrary(t *testing.T) 
 	}
 }
 
+func TestAboutMoreLikeThisComesFromTMDBRecommendationsNotSimilar(t *testing.T) {
+	tm := aboutTMDB(t)
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 4001, Name: "Recommended", Date: "2020-01-01", Poster: "/p.jpg"})
+	tm.Add(tmdbfake.Title{Kind: "movie", ID: 4002, Name: "Merely Similar", Date: "2020-01-01", Poster: "/p.jpg"})
+	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 602, Name: "Host", Date: "2020-01-01", Recommended: []int{4001}, Similar: []int{4002}})
+	r := startAbout(t, tm, false)
+
+	list := r.mustCall("GET", "/api/titles/movie-602/about", "", 200)["similar"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["id"] != "movie-4001" {
+		t.Errorf("More like this lists TMDB's recommendations, not its similar titles: %v", list)
+	}
+}
+
 func TestAboutSkipsSimilarStubsWithoutAPosterOrATitleAndFillsFromTheRest(t *testing.T) {
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 3001, Name: "No Poster", Date: "2020-01-01"})
@@ -187,7 +200,7 @@ func TestAboutSkipsSimilarStubsWithoutAPosterOrATitleAndFillsFromTheRest(t *test
 		tm.Add(tmdbfake.Title{Kind: "movie", ID: 3100 + i, Name: "Complete", Poster: "/p.jpg"})
 		similar = append(similar, 3100+i)
 	}
-	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 601, Name: "Host", Date: "2020-01-01", Similar: similar})
+	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 601, Name: "Host", Date: "2020-01-01", Recommended: similar})
 	r := startAbout(t, tm, false)
 
 	list := r.mustCall("GET", "/api/titles/movie-601/about", "", 200)["similar"].([]any)

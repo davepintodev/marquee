@@ -264,7 +264,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if a.lv().DryRun {
-		fail(w, http.StatusConflict, "dry-run is on, so nothing is downloaded; turn it off to grab a release")
+		fail(w, http.StatusConflict, "dry run is on, so nothing is downloaded; turn it off in Settings to download a release")
 		return
 	}
 	owned, err := a.targetHasFile(r.Context(), id, req.Episode)
@@ -294,7 +294,7 @@ func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 			case d.Reason.Overridable():
 				pick = &found.result.Dropped[i].Candidate
 			default:
-				fail(w, http.StatusConflict, "this release cannot be grabbed: "+d.Message)
+				fail(w, http.StatusConflict, "this release cannot be downloaded: "+d.Message)
 				return
 			}
 		}
@@ -383,10 +383,10 @@ func (a *api) sourceFailure(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, aiostreams.ErrRateLimited):
 		a.Log.Warn("aiostreams is rate limiting marquee", "path", r.URL.Path)
-		fail(w, http.StatusServiceUnavailable, "AIOStreams is rate-limiting marquee; try again in a minute")
+		fail(w, http.StatusServiceUnavailable, "AIOStreams is rate-limiting requests; try again in a minute")
 	case errors.Is(err, aiostreams.ErrRejected):
 		a.Log.Error("aiostreams refused the credentials", "path", r.URL.Path)
-		fail(w, http.StatusBadGateway, "AIOStreams refused marquee's credentials; check the AIOStreams manifest URL setting")
+		fail(w, http.StatusBadGateway, "AIOStreams did not accept the manifest URL; check it in Settings → Sources")
 	case r.Context().Err() != nil:
 		fail(w, http.StatusBadGateway, "request cancelled")
 	default:

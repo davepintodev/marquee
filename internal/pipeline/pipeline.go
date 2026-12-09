@@ -704,13 +704,13 @@ func (m *Manager) pruneTemp(ctx context.Context) {
 }
 
 var reasonLabels = map[string]string{
-	string(download.ReasonStalled):        "Stalled",
-	string(download.ReasonCachingTimeout): "Caching timed out",
+	string(download.ReasonStalled):        "Stuck",
+	string(download.ReasonCachingTimeout): "TorBox took too long",
 	string(download.ReasonNotVideo):       "Not a video",
 	string(download.ReasonSizeMismatch):   "Wrong size",
-	string(download.ReasonSourceDown):     "Source down",
+	string(download.ReasonSourceDown):     "Source unavailable",
 	"too_small":                           "Too small",
-	ReasonLocalError:                      "Could not save",
+	ReasonLocalError:                      "Disk error",
 	ReasonDuplicateEpisode:                "Duplicate episode",
 }
 
@@ -719,6 +719,9 @@ var reasonLabels = map[string]string{
 func (m *Manager) fail(ctx context.Context, d catalog.Download, reason, detail string, blocklist bool) {
 	m.removeTemp(d.ID)
 	msg := reasonLabels[reason] + ": " + detail
+	if blocklist {
+		msg += ". Skipped this release; trying the next."
+	}
 	err := m.cat.FailDownload(context.WithoutCancel(ctx), d.ID, reason, msg, blocklist)
 	if err != nil && !errors.Is(err, catalog.ErrNotFound) {
 		m.log.Error("cannot record a failed download", "download", d.ID, "err", err)
@@ -730,7 +733,7 @@ func (m *Manager) fail(ctx context.Context, d catalog.Download, reason, detail s
 func (m *Manager) process(ctx context.Context, d catalog.Download) {
 	lv := m.live.Load()
 	if d.Uncached && lv.TorBoxMaxActive == 0 {
-		m.fail(ctx, d, ReasonLocalError, "TorBox is not set up, so a release that is not cached cannot be fetched", false)
+		m.fail(ctx, d, ReasonLocalError, "TorBox is not set up, so an uncached release cannot be fetched", false)
 		return
 	}
 	state := d.State
@@ -973,7 +976,7 @@ func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live) {
 			return
 		}
 		if errors.Is(err, importer.ErrExists) {
-			m.fail(ctx, d, ReasonLocalError, "a file with this name is already in the library, so marquee left it alone", false)
+			m.fail(ctx, d, ReasonLocalError, "a file with this name is already in the library, so it was left alone", false)
 		} else {
 			m.log.Error("import failed", "download", d.ID, "err", err)
 			m.fail(ctx, d, ReasonLocalError, "the file could not be moved into the library: "+err.Error(), false)
@@ -1029,7 +1032,7 @@ func (m *Manager) deleteTorrent(ctx context.Context, d catalog.Download, lv *liv
 	}
 	m.deleted[d.TorBoxTorrentID] = true
 	if err := lv.TorBoxCleanup.DeleteTorrent(context.WithoutCancel(ctx), d.TorBoxTorrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) && ctx.Err() == nil {
-		m.log.Warn("cannot delete an imported torrent from TorBox", "download", d.ID, "err", err)
+		m.log.Warn("cannot delete the torrent of a file already in the library", "download", d.ID, "err", err)
 	}
 }
 
@@ -1119,7 +1122,7 @@ func (m *Manager) recordFile(t catalog.Title, d catalog.Download, dst string) ca
 	if fp, err := importer.Fingerprint(dst); err == nil {
 		f.Fingerprint = fp
 	} else {
-		m.log.Warn("cannot fingerprint an imported file", "download", d.ID, "err", err)
+		m.log.Warn("cannot fingerprint a file already in the library", "download", d.ID, "err", err)
 	}
 	return f
 }

@@ -219,7 +219,7 @@ func (m *Manager) Save(ctx context.Context, patch map[string]any) error {
 			fails = append(fails, Failure{k, "is not a setting"})
 			continue
 		case !r.Def.Editable:
-			fails = append(fails, Failure{k, "is read only"})
+			fails = append(fails, Failure{k, "is set by the server and cannot be changed here"})
 			continue
 		case r.EnvLocked():
 			fails = append(fails, Failure{k, "is set by the environment variable " + r.Def.Env + "; change it there"})
@@ -291,7 +291,7 @@ func (m *Manager) parse(d config.Def, v any, profiles map[string]config.Profile)
 		case d.Clearable:
 			return "", ""
 		case d.Required:
-			return "", "is needed to run marquee and cannot be cleared"
+			return "", "is needed to run and cannot be cleared"
 		}
 		return "", "cannot be empty; revert it to use the file's or the default value"
 	}

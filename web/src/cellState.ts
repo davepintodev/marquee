@@ -23,13 +23,13 @@ export function said(
 ): string {
   switch (b.state) {
     case "wanted":
-      return "Wanted · waiting for its next search";
+      return "Wanted · next search soon";
     case "downloading":
       return `Downloading · ${b.percent ?? 0}%`;
     case "caching":
-      return `Caching on TorBox · ${b.percent ?? 0}%`;
+      return `Fetching on TorBox · ${b.percent ?? 0}%`;
     case "stalled":
-      return "Stalled · no data for a while";
+      return "Stuck · trying another release";
     case "not_found":
       if (!nextSearchAt) return "Not found · will search again";
       return `Not found · next try ${nextTry(nextSearchAt, now)}`;

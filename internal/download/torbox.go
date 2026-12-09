@@ -169,10 +169,10 @@ func (t *TorBox) cache(ctx context.Context, req Request, id int) (torbox.Torrent
 		switch {
 		case now.Sub(progressAt) >= t.o.StallTimeout:
 			t.delete(ctx, req, id)
-			return torbox.Torrent{}, &Failure{ReasonStalled, fmt.Sprintf("TorBox made no progress caching it for %s", t.o.StallTimeout)}
+			return torbox.Torrent{}, &Failure{ReasonStalled, fmt.Sprintf("TorBox made no progress fetching it for %s", t.o.StallTimeout)}
 		case now.Sub(started) >= t.o.MaxLifetime:
 			t.delete(ctx, req, id)
-			return torbox.Torrent{}, &Failure{ReasonCachingTimeout, fmt.Sprintf("TorBox was still caching it after %s", t.o.MaxLifetime)}
+			return torbox.Torrent{}, &Failure{ReasonCachingTimeout, fmt.Sprintf("TorBox was still fetching it after %s", t.o.MaxLifetime)}
 		}
 		sleep(ctx, t.o.Poll)
 		if ctx.Err() != nil {
@@ -211,9 +211,9 @@ func (t *TorBox) failure(ctx context.Context, err error) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, torbox.ErrRejected):
-		return &Failure{ReasonLocalError, "TorBox refused marquee's API key; check the TorBox API key setting"}
+		return &Failure{ReasonLocalError, "TorBox did not accept the API key; replace it in Settings → Downloads"}
 	case errors.Is(err, torbox.ErrRateLimited):
-		return &Failure{ReasonLocalError, "TorBox is rate-limiting marquee"}
+		return &Failure{ReasonLocalError, "TorBox is rate-limiting requests"}
 	}
 	return &Failure{ReasonLocalError, "TorBox is not answering"}
 }

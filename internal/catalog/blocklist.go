@@ -35,7 +35,7 @@ func (s *Store) Blocklist(ctx context.Context) (map[string]time.Time, error) {
 		}
 		t, err := time.Parse(time.RFC3339, at)
 		if err != nil {
-			return nil, fmt.Errorf("catalog: blocklist entry has a bad time: %w", err)
+			return nil, fmt.Errorf("catalog: a skipped release has a bad time: %w", err)
 		}
 		out[id] = t
 	}

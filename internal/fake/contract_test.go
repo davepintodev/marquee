@@ -352,7 +352,7 @@ func TestFixturesShowEveryBadgeState(t *testing.T) {
 	}
 	want := map[string]string{
 		"downloaded": "Downloaded", "wanted": "Wanted", "not_found": "Not found", "downloading": "Downloading 43%",
-		"stalled": "Stalled", "missing": "Not monitored", "partial_season": "Season 8 · 19 missing",
+		"stalled": "Stuck", "missing": "Not monitored", "partial_season": "Season 8 · 19 not downloaded",
 	}
 	for state, label := range want {
 		if !labels[state][label] {

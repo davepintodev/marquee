@@ -643,7 +643,7 @@ func (s *scan) episodes(ref folderRef, name string, listed map[catalog.EpisodeRe
 			file := where + "/" + rel
 			tok, ok := naming.ParseEpisodeToken(e.Name())
 			if !ok {
-				s.problem(file, catalog.ProblemUnparseable, "The file name has no S01E01 token; ignored.")
+				s.problem(file, catalog.ProblemUnparseable, "No episode number like S01E01 in the name; skipped.")
 				return nil
 			}
 			if tok.Season == 0 {

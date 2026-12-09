@@ -243,7 +243,7 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
           <div className="unlock-note">
             {refused ? (
               <Alert id={errorId} className="unlock-error" key={attempt}>
-                That token was not accepted. Check it and try again.
+                That API token was not accepted. Check it and try again.
               </Alert>
             ) : (
               <p className="unlock-hint" role="status" data-need={need}>

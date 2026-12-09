@@ -415,7 +415,7 @@ func TestDryRunRecordsWouldGrabAndTouchesNothing(t *testing.T) {
 	r.step()
 
 	got := r.entries("would_grab")
-	if len(got) != 1 || got[0]["message"] != "Would grab Dune.2021.1080p.BluRay.mkv" || got[0]["titleName"] != "Dune" {
+	if len(got) != 1 || got[0]["message"] != "Would download Dune.2021.1080p.BluRay.mkv. Dry run is on, so nothing was." || got[0]["titleName"] != "Dune" {
 		t.Fatalf("Activity should show what would be grabbed: %v", r.history())
 	}
 	if d := r.downloads(); len(d) != 0 {
@@ -745,7 +745,7 @@ func TestAReleaseWithoutAPlaybackLinkIsNeverPicked(t *testing.T) {
 	))
 	r.addMovie()
 	r.step()
-	if got := r.entries("would_grab"); len(got) != 1 || got[0]["message"] != "Would grab Dune.2021.1080p.link.mkv" {
+	if got := r.entries("would_grab"); len(got) != 1 || got[0]["message"] != "Would download Dune.2021.1080p.link.mkv. Dry run is on, so nothing was." {
 		t.Errorf("history: %v", r.history())
 	}
 }
@@ -759,7 +759,7 @@ func TestWhenEveryReleaseIsDroppedActivitySaysWhy(t *testing.T) {
 	r.addMovie()
 	r.step()
 	got := r.entries("searched")
-	if len(got) != 1 || got[0]["message"] != "Searched and found 2 releases, none usable (2 too small). Searching again in 15 minutes." {
+	if len(got) != 1 || got[0]["message"] != "Found 2 releases; none fit the profile (2 too small). Searching again in 15 minutes." {
 		t.Errorf("history: %v", r.history())
 	}
 }

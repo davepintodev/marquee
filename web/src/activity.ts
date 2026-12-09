@@ -51,8 +51,8 @@ export function summaryOf(c: {
       ? "Downloads paused"
       : c.downloading > 0 && `${c.downloading} downloading`,
     !c.allPaused && c.paused > 0 && `${c.paused} paused`,
-    c.waiting > 0 && `${c.waiting} waiting`,
-    c.retryable > 0 && `${c.retryable} can be retried`,
+    c.waiting > 0 && `${c.waiting} queued`,
+    c.retryable > 0 && `${c.retryable} failed`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "All quiet.";
 }
@@ -130,11 +130,25 @@ export const runningOf = (g: Group) =>
 
 const SHOWN = 3;
 
+export const stateWords: Record<Download["state"], string> = {
+  queued: "Queued",
+  caching: "Fetching on TorBox",
+  downloading: "Downloading",
+  verifying: "Verifying",
+  importing: "Adding to library",
+  paused: "Paused",
+};
+
 const sayOf = (d: Download) =>
-  d.stalled ? "stalled" : d.state === "downloading" ? `${d.percent}%` : d.state;
+  d.stalled
+    ? "stuck"
+    : d.state === "downloading"
+      ? `${d.percent}%`
+      : lower(stateWords[d.state]);
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// "S01E01 86% · S01E02 82% · 3 paused · 22 waiting": what runs, then how many are held, then how many wait behind it.
+// "S01E01 86% · S01E02 82% · 3 paused · 22 queued": what runs, then how many are held, then how many wait behind it.
 export function groupSummary(g: Group): string {
   if (g.downloads.length === 0 && g.wait) {
     const eps = g.wait.episodes;
@@ -157,7 +171,7 @@ export function groupSummary(g: Group): string {
           ? `${first.episode.toUpperCase()} queued`
           : "Queued"
         : `${queued} queued`;
-    return extra > 0 ? `${head} · ${extra} waiting` : head;
+    return extra > 0 ? `${head} · ${extra} more to find` : head;
   }
   const held = running.filter((d) => d.state === "paused");
   const active = running.filter((d) => d.state !== "paused");
@@ -170,7 +184,7 @@ export function groupSummary(g: Group): string {
   });
   if (active.length > SHOWN) parts.push(`+${active.length - SHOWN} more`);
   if (held.length > 0) parts.push(`${held.length} paused`);
-  if (g.waiting > 0) parts.push(`${g.waiting} waiting`);
+  if (g.waiting > 0) parts.push(`${g.waiting} queued`);
   return parts.join(" · ");
 }
 

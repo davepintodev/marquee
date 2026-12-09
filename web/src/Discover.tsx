@@ -23,6 +23,7 @@ import { Say } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
 import { useViewport } from "./useViewport";
 import "./discover.css";
+import { failed } from "./failure";
 
 interface Props {
   api: Api;
@@ -101,8 +102,7 @@ export function Discover({
             : {
                 ...p,
                 status: "error",
-                message:
-                  e instanceof Error ? e.message : "Something went wrong.",
+                message: failed(e, "Couldn’t load titles. Try again."),
               },
         ),
     );
@@ -171,7 +171,7 @@ export function Discover({
           }
         >
           {isFiltered(filters)
-            ? "Nothing matches these filters."
+            ? "No titles match these filters."
             : "Nothing to discover right now."}
         </EmptyState>
       ) : (

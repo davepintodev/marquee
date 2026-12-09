@@ -136,7 +136,7 @@ func (s *services) apply(old, now config.Config) {
 			s.log.Error("cannot record the run mode", "err", err)
 		}
 		if reset {
-			s.log.Info("left dry-run: search backoffs and the daily search budget were reset")
+			s.log.Info("left dry run: search backoffs and the daily search budget were reset")
 		}
 	}
 	l, replaced, err := s.build(now)

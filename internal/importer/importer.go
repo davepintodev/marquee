@@ -31,7 +31,7 @@ func Place(src, dst string) error {
 	case errors.Is(err, fs.ErrExist):
 		return ErrExists
 	case errors.Is(err, syscall.EXDEV):
-		return errors.New("the temp path and the library are not on the same filesystem, so the file cannot be moved atomically")
+		return errors.New("the temp path and the library are not on the same filesystem, so the file cannot be moved in with one rename")
 	case errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("the downloaded file is gone: %w", err)
 	}

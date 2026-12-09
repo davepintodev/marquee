@@ -51,13 +51,13 @@ export function WrongFile({ what, shared, busy, onChoose }: Props) {
       }}
     >
       <p className="wf-text">
-        This deletes {what} from disk, with its subtitles, and blocks the
-        release it came from when marquee knows it.
+        Delete {what} and its subtitles? The release it came from, if known,
+        won’t be picked again.
         {shared.length > 0 && (
           <>
             {" "}
-            <strong>This file also holds {shared.join(", ")}.</strong> They go
-            missing together.
+            <strong>This file also holds {shared.join(", ")}.</strong> Deleting
+            it removes them too.
           </>
         )}
       </p>

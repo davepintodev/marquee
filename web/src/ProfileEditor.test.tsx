@@ -530,7 +530,7 @@ test("Delete is disabled with the reason for a profile in use or set as a defaul
   fireEvent.click(screen.getByRole("link", { name: "Profiles" }));
   page = await edit("tv-safe");
   expect(page.textContent).toContain("default for movies and series");
-  expect(page.textContent).toContain("comes from the config file");
+  expect(page.textContent).not.toContain("config file, so");
   del = within(page).getByRole("button", { name: "Delete profile" });
   expect(del.getAttribute("aria-disabled")).toBe("true");
 });

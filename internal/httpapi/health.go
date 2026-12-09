@@ -71,7 +71,7 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 
 	checks := []check{}
 	if lv.DryRun {
-		checks = append(checks, warn("dry_run", "Dry-run", "Dry-run is on: marquee searches and chooses but never downloads."))
+		checks = append(checks, warn("dry_run", "Dry run", "Dry run is on, so nothing downloads. Turn it off in Settings → Downloads."))
 	}
 	checks = append(checks, aio)
 	if lv.TorBox != nil {
@@ -128,13 +128,13 @@ func (a *api) checkAIOStreams(ctx context.Context) check {
 	case err == nil:
 		return healthy(id, name, "Reachable.")
 	case errors.Is(err, aiostreams.ErrRejected):
-		return failing(id, name, "AIOStreams refused marquee's credentials; check the AIOStreams manifest URL setting.")
+		return failing(id, name, "AIOStreams did not accept the manifest URL. Check it in Settings → Sources.")
 	case errors.Is(err, aiostreams.ErrRateLimited):
-		return warn(id, name, "AIOStreams is rate-limiting marquee; searches will go through again shortly.")
+		return warn(id, name, "AIOStreams is rate-limiting requests. Searches resume shortly.")
 	case timedOut(err):
 		return failing(id, name, "AIOStreams did not answer in time.")
 	}
-	return failing(id, name, "AIOStreams is not answering; check that it is running and that the manifest URL is right.")
+	return failing(id, name, "AIOStreams is not answering. Check that it is running and that the manifest URL in Settings → Sources is right.")
 }
 
 func (a *api) checkTMDB(ctx context.Context) check {
@@ -144,9 +144,9 @@ func (a *api) checkTMDB(ctx context.Context) check {
 	case err == nil:
 		return healthy(id, name, "Key accepted.")
 	case errors.Is(err, metadata.ErrRejected):
-		return failing(id, name, "TMDB refused marquee's API key; check the TMDB key setting.")
+		return failing(id, name, "TMDB did not accept the API key. Replace it in Settings → Sources.")
 	case errors.Is(err, metadata.ErrRateLimited):
-		return warn(id, name, "TMDB is rate-limiting marquee; try again in a minute.")
+		return warn(id, name, "TMDB is rate-limiting requests. Try again in a minute.")
 	case timedOut(err):
 		return failing(id, name, "TMDB did not answer in time.")
 	}
@@ -160,17 +160,17 @@ func (a *api) checkTorBox(ctx context.Context, tb Pinger) check {
 	case err == nil:
 		return healthy(id, name, "Key accepted.")
 	case errors.Is(err, torbox.ErrRejected):
-		return failing(id, name, "TorBox refused marquee's API key; check the TorBox API key setting. Releases that are not cached cannot be fetched.")
+		return failing(id, name, "TorBox did not accept the API key. Replace it in Settings → Downloads. Uncached releases cannot be fetched.")
 	case errors.Is(err, torbox.ErrRateLimited):
-		return warn(id, name, "TorBox is rate-limiting marquee; try again in a minute.")
+		return warn(id, name, "TorBox is rate-limiting requests. Try again in a minute.")
 	case timedOut(err):
-		return failing(id, name, "TorBox did not answer in time. Releases that are not cached cannot be fetched.")
+		return failing(id, name, "TorBox did not answer in time. Uncached releases cannot be fetched.")
 	}
-	return failing(id, name, "TorBox is not answering. Releases that are not cached cannot be fetched.")
+	return failing(id, name, "TorBox is not answering. Uncached releases cannot be fetched.")
 }
 
 func (a *api) checkLibrary() check {
-	const id, name = "library_paths", "Library paths"
+	const id, name = "library_paths", "Library folders"
 	if msg := a.Paths.LibraryProblem(); msg != "" {
 		return failing(id, name, msg)
 	}
@@ -178,11 +178,11 @@ func (a *api) checkLibrary() check {
 }
 
 func (a *api) checkTemp() check {
-	const id, name = "temp_path", "Temp path"
+	const id, name = "temp_path", "Download folder"
 	if msg := a.Paths.TempProblem(); msg != "" {
 		return failing(id, name, msg)
 	}
-	return healthy(id, name, "On the same filesystem as the library, so imports are atomic.")
+	return healthy(id, name, "On the same drive as the library, so files move in instantly.")
 }
 
 // checkJellyfin separates two failures: a server that does not answer, seen
@@ -192,9 +192,9 @@ func (a *api) checkJellyfin(ctx context.Context, jf Pinger) check {
 	const id, name = "jellyfin", "Jellyfin"
 	if err := jf.Ping(ctx); err != nil {
 		if timedOut(err) {
-			return failing(id, name, "Jellyfin did not answer in time. Imports still succeed; refreshes are skipped.")
+			return failing(id, name, "Jellyfin did not answer in time. Files still arrive, but Jellyfin will not show them until it rescans.")
 		}
-		return failing(id, name, "Jellyfin is unreachable. Imports still succeed; refreshes are skipped.")
+		return failing(id, name, "Cannot reach Jellyfin. Files still arrive, but Jellyfin will not show them until it rescans. Check the Jellyfin URL in Settings → Integrations.")
 	}
 	if st, found, err := a.Catalog.GetComponentStatus(ctx, id); err == nil && found && !st.OK {
 		return warn(id, name, st.Message)

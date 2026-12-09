@@ -235,7 +235,7 @@ func check(s aiostreams.Stream, id string, c Context) (Reason, string) {
 		return reason, msg
 	}
 	if at, ok := c.Blocklist[id]; ok && c.Now.Sub(at) < BlockExpiry {
-		return Blocklisted, fmt.Sprintf("failed before, blocked on %s for %d days", at.UTC().Format("2006-01-02"), int(BlockExpiry/(24*time.Hour)))
+		return Blocklisted, fmt.Sprintf("skipped on %s after a failed download; not picked again for %d days", at.UTC().Format("2006-01-02"), int(BlockExpiry/(24*time.Hour)))
 	}
 	return "", ""
 }

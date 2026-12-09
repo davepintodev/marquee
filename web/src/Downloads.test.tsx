@@ -135,9 +135,9 @@ test("Friends with two downloading and twenty-two queued episodes is one group w
   const groups = within(list).getAllByRole("heading", { level: 3 });
   expect(groups.map((h) => h.textContent)).toEqual(["Friends", "Dune"]);
   expect(
-    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 waiting"),
+    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 queued"),
   ).toBeTruthy();
-  expect(screen.getByText("3 downloading · 22 waiting")).toBeTruthy();
+  expect(screen.getByText("3 downloading · 22 queued")).toBeTruthy();
   expect(
     within(friends()).queryByRole("list", { name: "Friends downloads" }),
   ).toBeNull();
@@ -414,7 +414,7 @@ test("Resume on a group resumes what was paused", async () => {
 
   await waitFor(() =>
     expect(
-      within(friends()).getByText("S01E01 40% · S01E02 10% · 1 waiting"),
+      within(friends()).getByText("S01E01 40% · S01E02 10% · 1 queued"),
     ).toBeTruthy(),
   );
   expect(writes).toEqual([
@@ -455,10 +455,10 @@ test("Cancel all asks first, Esc keeps the downloads and the page, and confirmin
     name: "Cancel all downloads of Friends",
   });
   expect(ask.textContent).toMatch(
-    /Cancel all 24 downloads of Friends\? Their releases are blocked/,
+    /Cancel all 24 downloads of Friends\? Each release is skipped/,
   );
   expect(document.activeElement).toBe(
-    within(ask).getByRole("button", { name: "Keep downloads of Friends" }),
+    within(ask).getByRole("button", { name: "Keep downloading Friends" }),
   );
   expect(writes).toEqual([]);
 
@@ -524,13 +524,13 @@ test("a row's Cancel confirms inline, in place, before it cancels that one episo
   expect(writes).toEqual([]);
   expect(document.activeElement).toBe(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Keep S01E02 of Friends",
+      name: "Keep downloading S01E02 of Friends",
     }),
   );
 
   fireEvent.click(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Keep S01E02 of Friends",
+      name: "Keep downloading S01E02 of Friends",
     }),
   );
   expect(within(rowOf("S01E02")).queryByRole("group")).toBeNull();
@@ -543,12 +543,12 @@ test("a row's Cancel confirms inline, in place, before it cancels that one episo
   );
   fireEvent.click(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Yes, cancel S01E02 of Friends",
+      name: "Yes, cancel download of S01E02 of Friends",
     }),
   );
 
   await waitFor(() => expect(rows()).toHaveLength(23));
-  expect(within(friends()).getByText("S01E01 86% · 22 waiting")).toBeTruthy();
+  expect(within(friends()).getByText("S01E01 86% · 22 queued")).toBeTruthy();
   expect(writes).toEqual([
     { method: "POST", path: "/api/downloads/dl-2/cancel", body: undefined },
   ]);
@@ -789,7 +789,7 @@ test("a refused Cancel all brings the downloads back with a toast to try again; 
     ).toBeTruthy(),
   );
   expect(
-    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 waiting"),
+    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 queued"),
   ).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Pause all downloads" }));
@@ -801,7 +801,7 @@ test("a refused Cancel all brings the downloads back with a toast to try again; 
     screen.getByRole("button", { name: "Pause all downloads" }),
   ).toBeTruthy();
   expect(
-    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 waiting"),
+    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 queued"),
   ).toBeTruthy();
 });
 
@@ -894,9 +894,9 @@ test("a title waiting on its own episodes folds into its group as N waiting, and
   );
 
   await screen.findByRole("list", { name: "Downloads" });
-  expect(within(friends()).getByText("S01E01 50% · 3 waiting")).toBeTruthy();
+  expect(within(friends()).getByText("S01E01 50% · 3 queued")).toBeTruthy();
   const queue = within(
-    screen.getByRole("region", { name: "Waiting" }),
+    screen.getByRole("region", { name: "Up next" }),
   ).getAllByRole("listitem");
   expect(queue).toHaveLength(1);
   expect(within(queue[0]).getByRole("link", { name: "House" })).toBeTruthy();
@@ -916,7 +916,7 @@ test("a title with only queued episodes waits as one compact row that can still 
   };
   setupApp(serve(world), "#/activity");
 
-  const queue = await screen.findByRole("region", { name: "Waiting" });
+  const queue = await screen.findByRole("region", { name: "Up next" });
   expect(within(queue).getByText("2 queued")).toBeTruthy();
   expect(
     within(queue).getByRole("button", {
@@ -1224,11 +1224,11 @@ test("the summary counts paused downloads as paused, not as downloading", async 
   setupApp(serve(world), "#/activity");
 
   expect(
-    await screen.findByText("2 downloading · 3 paused · 1 waiting"),
+    await screen.findByText("2 downloading · 3 paused · 1 queued"),
   ).toBeTruthy();
   expect(
     within(friends()).getByText(
-      "S01E01 86% · S01E02 82% · 3 paused · 1 waiting",
+      "S01E01 86% · S01E02 82% · 3 paused · 1 queued",
     ),
   ).toBeTruthy();
 });
@@ -1270,7 +1270,7 @@ test("while every download is paused the summary says so, with what waits behind
   world.downloads[0] = { ...world.downloads[0], state: "paused" };
   setupApp(serve(world), "#/activity");
 
-  expect(await screen.findByText("Downloads paused · 3 waiting")).toBeTruthy();
+  expect(await screen.findByText("Downloads paused · 3 queued")).toBeTruthy();
   expect(screen.queryByText(/downloading ·/)).toBeNull();
 });
 
@@ -1300,7 +1300,7 @@ test("after a row is cancelled, focus moves to the next row's first button, or t
   );
   fireEvent.click(
     within(rowOf("S01E02")).getByRole("button", {
-      name: "Yes, cancel S01E02 of Friends",
+      name: "Yes, cancel download of S01E02 of Friends",
     }),
   );
   await waitFor(() => expect(rows()).toHaveLength(2));
@@ -1317,7 +1317,7 @@ test("after a row is cancelled, focus moves to the next row's first button, or t
   );
   fireEvent.click(
     within(rowOf("S01E03")).getByRole("button", {
-      name: "Yes, cancel S01E03 of Friends",
+      name: "Yes, cancel download of S01E03 of Friends",
     }),
   );
   await waitFor(() => expect(rows()).toHaveLength(1));

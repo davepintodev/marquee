@@ -99,7 +99,7 @@ func profileOK(w http.ResponseWriter, name string, err error) bool {
 	case errors.As(err, &conflict):
 		fail(w, http.StatusConflict, conflict.Reason)
 	default:
-		fail(w, http.StatusInternalServerError, "something went wrong inside marquee")
+		fail(w, http.StatusInternalServerError, "internal error: check the server log, then try again")
 	}
 	return false
 }

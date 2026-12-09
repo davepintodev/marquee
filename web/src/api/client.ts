@@ -217,7 +217,9 @@ async function call<T>(
     res = await run();
   } catch (e) {
     if (isAbort(e)) throw e;
-    throw new ApiError("Can't reach marquee. Check that it is running.");
+    throw new ApiError(
+      "Can’t reach the server. Check that it is running, then try again.",
+    );
   }
   if (res.error !== undefined || res.data === undefined) {
     const body = res.error as { error?: unknown } | string | undefined;
@@ -226,13 +228,14 @@ async function call<T>(
         ? body.error
         : "";
     throw new ApiError(
-      msg || `marquee answered with an error (${res.response.status}).`,
+      msg ||
+        `The server answered with an error (${res.response.status}). Try again.`,
       res.response.status,
     );
   }
   if (!valid(res.data))
     throw new ApiError(
-      "marquee sent an answer this page does not understand.",
+      "The server sent an answer this page can’t read. Reload the page.",
       res.response.status,
     );
   return res.data;
@@ -246,7 +249,9 @@ async function callVoid(
     res = await run();
   } catch (e) {
     if (isAbort(e)) throw e;
-    throw new ApiError("Can't reach marquee. Check that it is running.");
+    throw new ApiError(
+      "Can’t reach the server. Check that it is running, then try again.",
+    );
   }
   if (res.error !== undefined || !res.response.ok) {
     const body = res.error as { error?: unknown } | string | undefined;
@@ -255,7 +260,8 @@ async function callVoid(
         ? body.error
         : "";
     throw new ApiError(
-      msg || `marquee answered with an error (${res.response.status}).`,
+      msg ||
+        `The server answered with an error (${res.response.status}). Try again.`,
       res.response.status,
     );
   }

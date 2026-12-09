@@ -28,6 +28,7 @@ import { useEscape } from "./useEscape";
 import { ProfileList, ProfilePage } from "./ProfileEditor";
 import { useProfileList } from "./useProfiles";
 import "./settings.css";
+import { failed } from "./failure";
 
 type Edit =
   | { kind: "value"; value: string }
@@ -36,7 +37,7 @@ type Edit =
 
 const GROUPS = [
   { id: "sources", title: "Sources", api: ["sources"] },
-  { id: "library", title: "Library", api: ["paths", "server"], readOnly: true },
+  { id: "server", title: "Server", api: ["paths", "server"], readOnly: true },
   {
     id: "integrations",
     title: "Integrations",
@@ -49,7 +50,7 @@ const GROUPS = [
 type Group = (typeof GROUPS)[number];
 
 const SOURCE_WORD = {
-  env: "Environment",
+  env: "Server",
   saved: "Saved",
   file: "Config file",
   default: "Default",
@@ -97,7 +98,7 @@ function toPatch(s: Setting, e: Edit): string | number | boolean {
 }
 
 function shownValue(s: Setting) {
-  if (s.secret) return s.set ? "Set" : "Not set";
+  if (s.secret) return s.set ? "••••••" : "Not set";
   if (s.value == null || s.value === "") return "Not set";
   if (s.type === "boolean") return s.value === true ? "On" : "Off";
   return String(s.value);
@@ -178,7 +179,7 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
         !ctl.signal.aborted &&
         setLoad({
           status: "error",
-          message: e instanceof Error ? e.message : "Something went wrong.",
+          message: failed(e, "Couldn’t load Settings. Reload to try again."),
         }),
     );
     return () => ctl.abort();
@@ -334,9 +335,12 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
   };
 
   const fail = (e: unknown) =>
-    onToast(e instanceof Error ? e.message : "Something went wrong.", {
-      kind: "error",
-    });
+    onToast(
+      failed(e, "Couldn’t save. Your changes are still here; try again."),
+      {
+        kind: "error",
+      },
+    );
 
   async function save(g: Group, rows: Setting[]) {
     if (lock.current) return;
@@ -698,7 +702,8 @@ function GroupBlock({
       )}
       {readOnly && !titled && (
         <p className="sg-note">
-          Set outside marquee, in the container’s volumes and environment.
+          Set by the server, in the container’s volumes and environment. Change
+          them there.
         </p>
       )}
       <ul className="sg-rows">
@@ -820,10 +825,10 @@ function Row({
           <button
             type="button"
             className="bd-act"
-            aria-label={`${s.set ? "Replace" : "Set"} ${s.label}`}
+            aria-label={`${s.set ? "Replace" : "Add"} ${s.label}`}
             onClick={() => onEdit({ kind: "replace", value: "" })}
           >
-            {s.set ? "Replace" : "Set"}
+            {s.set ? "Replace" : "Add"}
           </button>
           {s.clearable && s.set && (
             <button
@@ -905,12 +910,12 @@ function Row({
           {s.source === "env" ? (
             <span className="sg-lock">
               <IconLock />
-              Locked by {s.envVar}
+              Set by the server ({s.envVar})
             </span>
           ) : (
             <span className="sg-src">{SOURCE_WORD[s.source]}</span>
           )}
-          {readOnly && <span className="sg-ro">Read only</span>}
+          {readOnly && <span className="sg-ro">Set by the server</span>}
           {editable && s.source === "saved" && (
             <button
               type="button"

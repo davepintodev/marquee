@@ -8,6 +8,7 @@ import {
   pausable,
   runningOf,
   settling,
+  stateWords,
   type Group,
 } from "./activity";
 import { Art } from "./Art";
@@ -17,15 +18,6 @@ import { useEscape } from "./useEscape";
 import { leftOf, rateOf, sizeOf } from "./words";
 import "./downloads.css";
 import { Tip } from "./Tip";
-
-const stateWords: Record<Download["state"], string> = {
-  queued: "Queued",
-  caching: "Caching",
-  downloading: "Downloading",
-  verifying: "Verifying",
-  importing: "Importing",
-  paused: "Paused",
-};
 
 export interface Ops {
   pause: (d: Download) => void;
@@ -142,7 +134,7 @@ function Row({
         </b>
         <span className="drow-state">
           <i aria-hidden="true" />
-          {d.stalled ? "Stalled" : stateWords[d.state]}
+          {d.stalled ? "Stuck" : stateWords[d.state]}
         </span>
         {d.state !== "queued" && (
           <span className="drow-pct">{`${d.percent}%`}</span>
@@ -151,7 +143,7 @@ function Row({
       {(facts.length > 0 || d.stalled) && (
         <p className="drow-facts">
           {d.stalled
-            ? "No data has arrived for a while. marquee will try the next release."
+            ? "No data for a while. If it stays stuck, the next release is tried."
             : facts.join(" · ")}
         </p>
       )}
@@ -200,9 +192,12 @@ function Row({
       {asking && (
         <Confirm
           label={`Cancel ${label}`}
-          say="This blocks the release and searches for another."
-          no={{ text: "Keep", name: `Keep ${label}` }}
-          yes={{ text: "Yes, cancel", name: `Yes, cancel ${label}` }}
+          say="Cancel and skip this release? Another one is searched for."
+          no={{ text: "Keep downloading", name: `Keep downloading ${label}` }}
+          yes={{
+            text: "Cancel download",
+            name: `Yes, cancel download of ${label}`,
+          }}
           onNo={dismiss}
           onYes={() => {
             answer();
@@ -330,10 +325,13 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
       {asking && (
         <Confirm
           label={`Cancel all downloads of ${g.name}`}
-          say={`Cancel ${stoppable.length === 1 ? "the download" : `all ${stoppable.length} downloads`} of ${g.name}? Their releases are blocked and marquee searches again.`}
-          no={{ text: "Keep", name: `Keep downloads of ${g.name}` }}
+          say={`Cancel ${stoppable.length === 1 ? "the download" : `all ${stoppable.length} downloads`} of ${g.name}? Each release is skipped and another is searched for.`}
+          no={{
+            text: "Keep downloading",
+            name: `Keep downloading ${g.name}`,
+          }}
           yes={{
-            text: "Yes, cancel all",
+            text: "Cancel all",
             name: `Yes, cancel all downloads of ${g.name}`,
           }}
           onNo={dismiss}
@@ -399,7 +397,6 @@ export function PauseAll({
           {paused ? "Resume all" : "Pause all downloads"}
         </button>
       </div>
-      <p className="board-hint">Files arriving right now.</p>
       {paused && (
         <p className="dl-paused" role="status">
           <b>Downloads paused</b>

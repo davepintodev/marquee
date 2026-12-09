@@ -523,7 +523,7 @@ func (f *Fake) finish(d *download) {
 	} else {
 		t.State = "downloaded"
 	}
-	f.addHistory("imported", t, d.Episode, "Imported "+name+" ("+d.ReleaseName+").", "", false)
+	f.addHistory("imported", t, d.Episode, "Added "+name+" to the library.", "", false)
 	f.emitTitle(t)
 }
 

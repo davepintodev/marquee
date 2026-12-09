@@ -22,7 +22,7 @@ type Badge struct {
 }
 
 func cachingBadge(percent int) *Badge {
-	return &Badge{State: "caching", Label: fmt.Sprintf("Caching %d%%", percent), Percent: &percent}
+	return &Badge{State: "caching", Label: fmt.Sprintf("Fetching on TorBox %d%%", percent), Percent: &percent}
 }
 
 func downloadingBadge(percent int) *Badge {
@@ -30,7 +30,7 @@ func downloadingBadge(percent int) *Badge {
 }
 
 var badgeLabels = map[string]string{
-	"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Not monitored", "stalled": "Stalled",
+	"downloaded": "Downloaded", "wanted": "Wanted", "searching": "Searching", "not_found": "Not found", "missing": "Not monitored", "stalled": "Stuck",
 }
 
 func simpleBadge(state string) *Badge { return &Badge{State: state, Label: badgeLabels[state]} }
@@ -141,7 +141,7 @@ func groupBadge(eps []epView) *Badge {
 		return simpleBadge("searching")
 	case have > 0 && gaps > 0:
 		n := gapsIn[gapSeason]
-		return &Badge{State: "partial_season", Label: fmt.Sprintf("Season %d · %d missing", gapSeason, n), Season: &gapSeason, MissingCount: &n}
+		return &Badge{State: "partial_season", Label: fmt.Sprintf("Season %d · %d not downloaded", gapSeason, n), Season: &gapSeason, MissingCount: &n}
 	case gaps > 0 && nothing == gaps:
 		return simpleBadge("not_found")
 	case gaps > 0:

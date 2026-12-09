@@ -29,7 +29,7 @@ func (a *api) checkDeletable(w http.ResponseWriter, r *http.Request, root string
 		case err == nil:
 		case errors.Is(err, importer.ErrUnsafePath):
 			a.Log.Warn("refusing to delete a path that is not a video in the library", "path", r.URL.Path)
-			fail(w, http.StatusConflict, "marquee will not delete "+p+" because it is not a video file inside the library folder")
+			fail(w, http.StatusConflict, "will not delete "+p+" because it is not a video file inside the library folder")
 			return false
 		default:
 			a.internal(w, r, err)
@@ -53,7 +53,7 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 		return false
 	}
 	if a.lv().DryRun {
-		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
+		fail(w, http.StatusConflict, "dry run is on, so no files are deleted from disk")
 		return false
 	}
 	kind, _, _ := parseTitleID(id)
@@ -69,7 +69,7 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 		}
 	}
 	if unknown > 0 {
-		fail(w, http.StatusConflict, fmt.Sprintf("marquee has not recorded where %d of this title's files are, so it cannot delete them; rescan the title first, or remove it without deleting files", unknown))
+		fail(w, http.StatusConflict, fmt.Sprintf("the location of %d of this title's files is not recorded, so they cannot be deleted; rescan the title first, or remove it without deleting files", unknown))
 		return false
 	}
 	if !a.checkDeletable(w, r, root, paths...) {
@@ -137,13 +137,13 @@ func (a *api) wrongFile(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case a.lv().DryRun:
-		fail(w, http.StatusConflict, "dry-run is on, so marquee will not delete files from disk")
+		fail(w, http.StatusConflict, "dry run is on, so no files are deleted from disk")
 		return
 	case !f.Have:
 		fail(w, http.StatusConflict, "there is no file to delete: it is already missing")
 		return
 	case f.Path == "":
-		fail(w, http.StatusConflict, "marquee has not recorded where this file is, so it cannot delete it; rescan the title first")
+		fail(w, http.StatusConflict, "the location of this file is not recorded, so it cannot be deleted; rescan the title first")
 		return
 	}
 	root := a.libraryRoot(kind)

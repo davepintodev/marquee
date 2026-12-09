@@ -9,6 +9,7 @@ import { Notice } from "./Notice";
 import { ReleasesSkeleton } from "./Skeleton";
 import { EmptyState, ErrorState } from "./State";
 import { useViewport } from "./useViewport";
+import { failed } from "./failure";
 
 type Load =
   | { status: "loading" }
@@ -31,7 +32,7 @@ const STACKED_PX = 760;
 const isAbort = (e: unknown) =>
   e instanceof DOMException && e.name === "AbortError";
 const messageOf = (e: unknown) =>
-  e instanceof Error ? e.message : "Something went wrong.";
+  failed(e, "Couldn’t search for releases. Try again.");
 
 interface Props {
   api: Api;
@@ -153,7 +154,7 @@ export function ReleaseList({
       await api.grab(titleId, r.id, episodeId, hasFile);
       if (document.activeElement === button) focusQueued.current = r.id;
       setQueued((q) => new Set(q).add(`${key}/${r.id}`));
-      onToast(`Queued ${r.name}.`);
+      onToast(`Downloading soon: ${r.name}`);
       api.title(titleId).then(onChanged, () => {});
     } catch (e) {
       setError(messageOf(e));
@@ -169,8 +170,8 @@ export function ReleaseList({
         ? "Replace anyway"
         : "Replace file"
       : pick === "anyway"
-        ? "Pick anyway"
-        : "Pick";
+        ? "Download anyway"
+        : "Download";
     return queued.has(`${key}/${r.id}`) ? (
       <span
         className="rl-queued"
@@ -285,15 +286,14 @@ export function ReleaseList({
       <EmptyState
         fit="inline"
         tone="info"
-        action={{ label: "Search releases", onClick: () => setStarted(key) }}
+        action={{ label: "Choose release", onClick: () => setStarted(key) }}
       >
-        Search AIOStreams for <strong>{what}</strong> and choose the file
-        yourself.
+        Choose the file for <strong>{what}</strong> by hand.
       </EmptyState>
     );
   }
   if (load.status === "loading") {
-    return <ReleasesSkeleton say={`Asking AIOStreams for ${what}`} />;
+    return <ReleasesSkeleton say={`Searching releases for ${what}`} />;
   }
   if (load.status === "error") {
     return (
@@ -316,7 +316,7 @@ export function ReleaseList({
     <div className="rl rl-t">
       {candidates.length > 0 && (inOrder || resolutions.length > 1) && (
         <div className="rl-head">
-          <p className="rl-count">{inOrder ? "in marquee’s order" : ""}</p>
+          <p className="rl-count">{inOrder ? "Best first" : ""}</p>
           {resolutions.length > 1 && (
             <div
               className="rl-filters"
@@ -366,7 +366,7 @@ export function ReleaseList({
               aria-label={`Show ${later} more releases`}
               onClick={() => setFolds((f) => ({ ...f, more: !f.more }))}
             >
-              Show more
+              {`Show ${later} more`}
               <IconChevron open={folds.more} />
             </button>
           )}
@@ -375,19 +375,19 @@ export function ReleaseList({
         <EmptyState
           fit="inline"
           action={{
-            label: "Search again",
+            label: "Try again",
             onClick: () => setAttempt((n) => n + 1),
           }}
         >
           {dropped.length > 0 ? (
             <>
-              Every release for <strong>{what}</strong> was dropped. They are
-              listed below if you want one anyway.
+              None of the releases for <strong>{what}</strong> fit the profile.
+              The rejected ones are below.
             </>
           ) : (
             <>
-              AIOStreams has nothing for <strong>{what}</strong>
-              {what !== titleName && ` in ${titleName}`} right now.
+              No releases for <strong>{what}</strong>
+              {what !== titleName && ` in ${titleName}`} yet.
             </>
           )}
         </EmptyState>
@@ -399,16 +399,18 @@ export function ReleaseList({
             className="fold-btn rl-fold"
             data-fold="dropped"
             aria-expanded={folds.dropped}
-            aria-label={`Show ${dropped.length} dropped releases`}
+            aria-label={`Show ${dropped.length} rejected releases`}
             onClick={() => setFolds((f) => ({ ...f, dropped: !f.dropped }))}
           >
-            Dropped releases
+            Rejected releases
             <IconChevron open={folds.dropped} />
           </button>
           {folds.dropped && (
             <>
-              <p className="rl-skip-note">marquee will not try these.</p>
-              <div role="table" aria-label="Dropped releases">
+              <p className="rl-skip-note">
+                These do not fit the profile. You can still choose one.
+              </p>
+              <div role="table" aria-label="Rejected releases">
                 <div className="sr" role="rowgroup">
                   <div role="row">
                     {COLUMNS.map((c) => (

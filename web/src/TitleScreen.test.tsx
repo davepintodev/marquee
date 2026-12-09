@@ -256,7 +256,7 @@ test("a season with nothing missing says so under 'Missing'", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Only episodes not downloaded" }),
   );
-  expect(screen.getByText("Nothing is missing from this season.")).toBeTruthy();
+  expect(screen.getByText("Every episode is downloaded.")).toBeTruthy();
 });
 
 test("the season button monitors the whole season, says so, and sends one call when pressed twice", async () => {
@@ -479,7 +479,7 @@ test("TorBox caching progress shows on the episode as Caching, not Downloading",
   });
 
   expect(
-    await screen.findByRole("button", { name: /, Caching on TorBox 42%/ }),
+    await screen.findByRole("button", { name: /, Fetching on TorBox 42%/ }),
   ).toBeTruthy();
   expect(screen.queryByText(/Downloading 42%/)).toBeNull();
 });
@@ -571,7 +571,7 @@ test("Esc folds an open episode first and leaves the page where it is", async ()
   );
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
   fireEvent.click(row);
-  await screen.findByText(/has nothing for/);
+  await screen.findByText(/No releases for/);
 
   fireEvent.keyDown(row, { key: "Escape" });
 
@@ -589,7 +589,7 @@ test("Esc pressed while an episode row is folding does not leave the page, and n
   );
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
   fireEvent.click(row);
-  await screen.findByText(/has nothing for/);
+  await screen.findByText(/No releases for/);
 
   (document.activeElement as HTMLElement | null)?.blur();
   fireEvent.keyDown(document.body, { key: "Escape" });
@@ -618,7 +618,7 @@ test("Esc closes the attempts explanation first, however it was opened, then the
   const tip = screen.getByRole("tooltip", { hidden: true });
   const row = screen.getByRole("button", { name: /S04E02 Big Baby/ });
   fireEvent.click(row);
-  await screen.findByText(/has nothing for/);
+  await screen.findByText(/No releases for/);
 
   fireEvent.mouseEnter(info.parentElement!);
   (document.activeElement as HTMLElement | null)?.blur();
@@ -687,7 +687,7 @@ test("a failure in History is a reason in bold, a dot and no pill, and a retryab
 
   expect(rows[0].getAttribute("data-failed")).toBe("true");
   expect(rows[0].getAttribute("data-reason")).toBe("stalled");
-  expect(within(rows[0]).getByText("Stalled.", { selector: "b" })).toBeTruthy();
+  expect(within(rows[0]).getByText("Stuck.", { selector: "b" })).toBeTruthy();
   expect(rows[1].getAttribute("data-reason")).toBe("not_video");
   expect(within(rows[1]).queryByRole("button")).toBeNull();
   expect(rows[2].getAttribute("data-failed")).toBeNull();
@@ -741,10 +741,10 @@ test("the '?' beside 'next try' explains the attempts on hover, focus or tap, an
   expect(info.getAttribute("aria-expanded")).toBe("false");
   expect(tip.hasAttribute("data-open")).toBe(false);
   expect(tip.textContent).toContain(
-    "Tried 3 releases, 1 stalled, 2 fake, retrying in 6h.",
+    "Tried 3 releases, 1 stuck, 2 not a video, next search in 6h.",
   );
-  expect(tip.textContent).toContain("Stalled, ");
-  expect(tip.textContent).toContain("Fake file, ");
+  expect(tip.textContent).toContain("Stuck, ");
+  expect(tip.textContent).toContain("Not a video, ");
 
   fireEvent.click(info);
   expect(info.getAttribute("aria-expanded")).toBe("true");
@@ -774,7 +774,7 @@ const removable = (url: URL, init: Request) =>
     : undefined;
 const moreActions = () => screen.getByRole("button", { name: "More actions" });
 
-test("Remove… in the ⋯ menu asks in a dialog over the page, with Keep it focused, and the page has no remove group", async () => {
+test("Remove… in the ⋯ menu asks in a dialog over the page, with Cancel focused, and the page has no remove group", async () => {
   const { writes } = await open(house(), removable);
   expect(
     screen.queryByRole("group", { name: "Remove from marquee" }),
@@ -789,11 +789,11 @@ test("Remove… in the ⋯ menu asks in a dialog over the page, with Keep it foc
   );
   expect(
     within(dialog).getByText(
-      "marquee stops searching for it. The files on disk stay.",
+      "It is no longer searched for. The files on disk stay.",
     ),
   ).toBeTruthy();
   expect(document.activeElement).toBe(
-    within(dialog).getByRole("button", { name: "Keep it" }),
+    within(dialog).getByRole("button", { name: "Cancel" }),
   );
   expect(screen.getByRole("main").hasAttribute("inert")).toBe(true);
   expect(moreActions().getAttribute("aria-expanded")).toBe("false");
@@ -803,8 +803,8 @@ test("Remove… in the ⋯ menu asks in a dialog over the page, with Keep it foc
 test.each([
   ["Esc", () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })],
   [
-    "Keep it",
-    () => fireEvent.click(screen.getByRole("button", { name: "Keep it" })),
+    "Cancel",
+    () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
   ],
   [
     "a press outside",
@@ -833,7 +833,7 @@ test.each([
 test("after the remove question closes, browser Back leaves the page again", async () => {
   await open(house());
   askToRemove();
-  fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   window.location.hash = "#/grid";
 
@@ -849,7 +849,7 @@ test("confirming removes the title, goes back to the grid and says the files sta
   const { writes, calls } = await open(house(), removable);
 
   fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Yes, remove “House”" }),
+    within(askToRemove()).getByRole("button", { name: "Remove “House”" }),
   );
 
   await waitFor(() =>
@@ -863,7 +863,7 @@ test("confirming removes the title, goes back to the grid and says the files sta
   ]);
   expect(calls.some((u) => u.searchParams.has("deleteFiles"))).toBe(false);
   expect((await findSaid("status")).textContent).toBe(
-    "Removed “House” from marquee. Its files are still on disk.",
+    "Removed “House”. Its files are still on disk.",
   );
 });
 
@@ -878,7 +878,7 @@ test("confirming with 'Also delete files from disk' ticked asks for the files to
   );
   fireEvent.click(
     within(dialog).getByRole("button", {
-      name: "Yes, remove “House” and delete its files",
+      name: "Remove “House” and delete its files",
     }),
   );
 
@@ -900,7 +900,7 @@ test("a failed removal is said in words and the title stays", async () => {
       : undefined,
   );
   fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Yes, remove “House”" }),
+    within(askToRemove()).getByRole("button", { name: "Remove “House”" }),
   );
 
   expect((await findSaid("alert")).textContent).toContain(
@@ -1124,9 +1124,9 @@ test("a movie not in the library has the Trailer button too, and nothing from Yo
   expect(screen.getByRole("dialog", { name: "Trailer: Dune" })).toBeTruthy();
 });
 
-test("a movie not in the library gets its row and asks AIOStreams only after one Search releases click", async () => {
+test("a movie not in the library gets its row and asks AIOStreams only after one Choose release click", async () => {
   const { calls } = await open(unadded(dune()), undefined, aboutOf());
-  const search = await screen.findByRole("button", { name: "Search releases" });
+  const search = await screen.findByRole("button", { name: "Choose release" });
   const asked = () => calls.filter((u) => /releases/.test(u.pathname)).length;
   expect(screen.queryByRole("region", { name: "File" })).toBeNull();
   expect(search.closest(".ts-fold-panel")).toBeTruthy();
@@ -1284,7 +1284,7 @@ test("a title not in the library leads with Add and has no ⋯ remove", async ()
 test("a stalled title leads with Try another, which drops its download", async () => {
   let dropped = false;
   const { writes } = await open(
-    dune({ badge: { state: "stalled", label: "Stalled" } }),
+    dune({ badge: { state: "stalled", label: "Stuck" } }),
     (url, init) => {
       if (url.pathname === "/api/titles/movie-1/downloads/cancel") {
         dropped = true;
@@ -1304,7 +1304,7 @@ test("a stalled title leads with Try another, which drops its download", async (
 
   await screen.findByRole("button", { name: "Search now" });
   expect((await findSaid("status")).textContent).toBe(
-    "Dropped the stalled release. Looking for another.",
+    "Skipped the stuck release. Searching for another.",
   );
   expect(writes).toEqual([
     {
@@ -1317,7 +1317,7 @@ test("a stalled title leads with Try another, which drops its download", async (
 
 test("a stalled download says what happens and offers Try another on its row, which drops only that one", async () => {
   const { writes } = await open(
-    dune({ badge: { state: "stalled", label: "Stalled", percent: 40 } }),
+    dune({ badge: { state: "stalled", label: "Stuck", percent: 40 } }),
     (url, init) => {
       if (url.pathname === "/api/downloads")
         return json({
@@ -1338,7 +1338,7 @@ test("a stalled download says what happens and offers Try another on its row, wh
   });
   // The explanation lives in the stalled step's tip, not on the page.
   const why =
-    "After a minute with no data it is dropped and the next release is tried automatically.";
+    "No data for a minute. If it stays stuck, the next release is tried.";
   expect(within(progress).queryByText(why, { selector: "p" })).toBeNull();
   const step = within(progress).getByRole("button", {
     name: new RegExp(`^Download, .* · ${why}$`),
@@ -1355,7 +1355,7 @@ test("a stalled download says what happens and offers Try another on its row, wh
   fireEvent.click(again);
 
   expect((await findSaid("status")).textContent).toBe(
-    "Dropped the stalled release. Looking for another.",
+    "Skipped the stuck release. Searching for another.",
   );
   expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
     `POST /api/downloads/${queued().id}/cancel`,
@@ -1542,14 +1542,16 @@ test("a dry-run movie shows the release marquee would grab and that nothing was 
           titleId: "movie-1",
           titleName: "Dune",
           message:
-            "Would grab Dune.2021.2160p.WEB-DL (dry-run, nothing was downloaded).",
+            "Would download Dune.2021.2160p.WEB-DL. Dry run is on, so nothing was.",
           retryable: false,
         },
       ],
     }),
   );
-  expect(screen.getByText("Dry run · nothing downloaded")).toBeTruthy();
-  expect(screen.getByText("Would grab Dune.2021.2160p.WEB-DL")).toBeTruthy();
+  expect(screen.getByText("Dry run: nothing downloaded")).toBeTruthy();
+  expect(
+    screen.getByText("Would download Dune.2021.2160p.WEB-DL"),
+  ).toBeTruthy();
 });
 
 test("a movie being downloaded names its release from the queue and shows its progress", async () => {

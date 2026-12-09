@@ -230,7 +230,7 @@ test("a stall and then the finished file show when the title changes", async () 
   now.title = dune({ badge: { state: "stalled", label: "Stalled" } });
   now.download = fetching({ stalled: true, bytesPerSecond: 0 });
   emit("title", { titleId: "movie-1" });
-  await head("Stalled at 40%");
+  await head("Stuck at 40%");
 
   now.title = dune({
     badge: { state: "downloaded", label: "Downloaded" },

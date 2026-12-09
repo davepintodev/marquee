@@ -54,8 +54,8 @@ export function QualityList({ accepted, onChange, announce, error }: Props) {
     >
       <legend className="pe-sec-title">Qualities</legend>
       <p id={hintId} className="pe-sec-hint">
-        Releases are ranked best first; a quality that is off is never
-        downloaded. Drag a handle, or focus it and press ↑ or ↓.
+        Best first. Off means never downloaded. Drag a handle, or focus it and
+        press ↑ or ↓.
       </p>
       <div className="pe-qbox" data-invalid={error ? true : undefined}>
         <ol className="pe-qlist" aria-label="Accepted qualities, best first">

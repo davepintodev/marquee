@@ -176,12 +176,13 @@ func imageRefs(id string, m metadata.Summary) []catalog.ImageRef {
 }
 
 var reasonWords = map[string]string{
-	"stalled": "stalled", "not_video": "fake", "wrong_episode": "wrong episode",
-	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source down", "local_error": "local error", "duplicate_episode": "duplicate episode",
+	"stalled": "stuck", "not_video": "not a video", "wrong_episode": "wrong episode",
+	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source unavailable", "local_error": "disk error", "duplicate_episode": "duplicate episode",
+	"caching_timeout": "TorBox took too long",
 }
 
 // summarize says in one sentence what was tried, such as "Tried 3
-// releases, 2 fake, 1 stalled." The reasons come most common first.
+// releases, 2 not a video, 1 stuck." The reasons come most common first.
 func summarize(t catalog.Title, history []historyJSON) string {
 	if !t.Monitored {
 		return "Not monitored."

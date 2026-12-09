@@ -42,7 +42,7 @@ type About struct {
 // digitalRelease is the type TMDB gives a release on a digital platform.
 const digitalRelease = 4
 
-// About fetches a title's facts, cast and similar titles in one request.
+// About fetches a title's facts, cast and recommended titles in one request.
 func (c *Client) About(ctx context.Context, kind string, id int) (About, error) {
 	var r struct {
 		rawTitle
@@ -70,9 +70,9 @@ func (c *Client) About(ctx context.Context, kind string, id int) (About, error) 
 				ProfilePath *string `json:"profile_path"`
 			} `json:"cast"`
 		} `json:"credits"`
-		Similar struct {
+		Recommendations struct {
 			Results []rawTitle `json:"results"`
-		} `json:"similar"`
+		} `json:"recommendations"`
 		ReleaseDates struct {
 			Results []struct {
 				Dates []struct {
@@ -90,7 +90,7 @@ func (c *Client) About(ctx context.Context, kind string, id int) (About, error) 
 			} `json:"results"`
 		} `json:"videos"`
 	}
-	extras := "credits,similar,external_ids,videos"
+	extras := "credits,recommendations,external_ids,videos"
 	if kind == "movie" {
 		extras += ",release_dates"
 	}
@@ -141,8 +141,8 @@ func (c *Client) About(ctx context.Context, kind string, id int) (About, error) 
 		}
 		a.Cast = append(a.Cast, cr)
 	}
-	// TMDB's /similar also lists unannounced stubs with no title or poster.
-	for _, s := range r.Similar.Results {
+	// TMDB's /recommendations also lists unannounced stubs with no title or poster.
+	for _, s := range r.Recommendations.Results {
 		if len(a.Similar) == maxSimilar {
 			break
 		}

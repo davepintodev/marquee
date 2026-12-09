@@ -181,7 +181,7 @@ func TestAnUncachedReleaseCachesShowsItsPercentThenImportsAndTheTorrentIsDeleted
 	}
 	title := r.getTitle("series-1408")
 	badge := title["badge"].(map[string]any)
-	if badge["state"] != "caching" || badge["label"] != "Caching 42%" || badge["percent"] != float64(42) {
+	if badge["state"] != "caching" || badge["label"] != "Fetching on TorBox 42%" || badge["percent"] != float64(42) {
 		t.Errorf("title badge = %v", badge)
 	}
 	var ep map[string]any

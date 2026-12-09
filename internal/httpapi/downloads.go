@@ -101,7 +101,7 @@ func (a *api) downloadErr(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, catalog.ErrFinished):
 		fail(w, http.StatusConflict, "this download has already finished")
 	case errors.Is(err, catalog.ErrSettling):
-		fail(w, http.StatusConflict, "this download is being verified or imported and can no longer be stopped")
+		fail(w, http.StatusConflict, "this download is being verified or added to the library and can no longer be stopped")
 	default:
 		a.internal(w, r, err)
 	}
@@ -238,7 +238,7 @@ func (a *api) historyPage(ctx context.Context, titleID, cursor string, limit int
 			item := historyJSON{ID: d.ID, At: d.UpdatedAt.UTC().Format(time.RFC3339), TitleID: d.TitleID, TitleName: d.TitleName, Episode: episodeRef(*d)}
 			switch {
 			case d.State == catalog.StateDone:
-				item.Kind, item.Message = "imported", "Imported "+filepath.Base(d.LibraryPath)
+				item.Kind, item.Message = "imported", "Added "+filepath.Base(d.LibraryPath)+" to the library."
 			case d.Reason == catalog.ReasonCancelled:
 				item.Kind, item.Message = "cancelled", d.Message
 			default:

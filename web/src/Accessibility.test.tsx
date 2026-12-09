@@ -171,7 +171,7 @@ test("Discover's count lands in a status region mounted empty before the titles"
 
 test("picking a release moves focus to its Queued mark", async () => {
   const table = await openReleases();
-  const pick = within(table).getAllByRole("button", { name: /^Pick / })[0];
+  const pick = within(table).getAllByRole("button", { name: /^Download / })[0];
   pick.focus();
   fireEvent.click(pick);
 
@@ -182,7 +182,7 @@ test("picking a release moves focus to its Queued mark", async () => {
 
 test("dismissing the toast sends focus back to what raised it", async () => {
   const table = await openReleases();
-  const pick = within(table).getAllByRole("button", { name: /^Pick / })[0];
+  const pick = within(table).getAllByRole("button", { name: /^Download / })[0];
   pick.focus();
   fireEvent.click(pick);
   const dismiss = await screen.findByRole("button", { name: "Dismiss" });
@@ -263,7 +263,7 @@ test("focus stays with a download that Resume folds into Waiting", async () => {
   resume.focus();
   fireEvent.click(resume);
 
-  const waiting = await screen.findByRole("list", { name: "Waiting" });
+  const waiting = await screen.findByRole("list", { name: "Up next" });
   await waitFor(() =>
     expect(document.activeElement).toBe(
       within(waiting).getByRole("button", {
@@ -297,8 +297,8 @@ test("the release list is a table whose sorted column carries aria-sort", async 
     false,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: /dropped releases/ }));
-  const dropped = screen.getByRole("table", { name: "Dropped releases" });
+  fireEvent.click(screen.getByRole("button", { name: /rejected releases/ }));
+  const dropped = screen.getByRole("table", { name: "Rejected releases" });
   expect(within(dropped).getAllByRole("columnheader")).toHaveLength(6);
 });
 

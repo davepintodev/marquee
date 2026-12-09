@@ -30,7 +30,7 @@ export function ForgetToken({ onForget }: { onForget: () => void }) {
     <span
       className="forget-ask"
       role="group"
-      aria-label="Forget the saved token?"
+      aria-label="Forget the saved API token?"
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();

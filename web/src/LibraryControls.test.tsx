@@ -212,7 +212,7 @@ test("a title removed with its files kept comes back on the wall when the rescan
   );
   await screen.findByRole("heading", { name: "Dune", level: 1 });
   fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Yes, remove “Dune”" }),
+    within(askToRemove()).getByRole("button", { name: "Remove “Dune”" }),
   );
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
 
@@ -344,29 +344,29 @@ test("the remove question offers 'Also delete files from disk', unchecked, and t
   expect(box.checked).toBe(false);
   expect(
     within(group()).getByText(
-      "marquee stops searching for it. The files on disk stay.",
+      "It is no longer searched for. The files on disk stay.",
     ),
   ).toBeTruthy();
 
   fireEvent.click(box);
   expect(box.checked).toBe(true);
   expect(
-    within(group()).getByText(/deletes every file it has on disk/),
+    within(group()).getByText(/every file on disk is deleted/),
   ).toBeTruthy();
   expect(
     within(group()).queryByText(
-      "marquee stops searching for it. The files on disk stay.",
+      "It is no longer searched for. The files on disk stay.",
     ),
   ).toBeNull();
   expect(
     within(group()).getByRole("button", {
-      name: "Yes, remove “House” and delete its files",
+      name: "Remove “House” and delete its files",
     }),
   ).toBeTruthy();
   expect(writes).toEqual([]);
 });
 
-test("Keep it forgets a ticked box, so the next question starts unchecked", async () => {
+test("Cancel forgets a ticked box, so the next question starts unchecked", async () => {
   await open(house(), del);
   askToRemove();
   fireEvent.click(
@@ -374,7 +374,7 @@ test("Keep it forgets a ticked box, so the next question starts unchecked", asyn
       name: "Also delete files from disk",
     }),
   );
-  fireEvent.click(within(group()).getByRole("button", { name: "Keep it" }));
+  fireEvent.click(within(group()).getByRole("button", { name: "Cancel" }));
   askToRemove();
 
   expect(
@@ -396,7 +396,7 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
   );
   fireEvent.click(
     within(group()).getByRole("button", {
-      name: "Yes, remove “House” and delete its files",
+      name: "Remove “House” and delete its files",
     }),
   );
 
@@ -414,7 +414,7 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
       ?.searchParams.get("deleteFiles"),
   ).toBe("true");
   expect((await findSaid("status")).textContent).toBe(
-    "Removed “House” from marquee and deleted its files from disk.",
+    "Removed “House” and deleted its files.",
   );
 });
 
@@ -422,7 +422,7 @@ test("removing with the box unticked never mentions deleteFiles", async () => {
   const { calls } = await open(house(), del);
   askToRemove();
   fireEvent.click(
-    within(group()).getByRole("button", { name: "Yes, remove “House”" }),
+    within(group()).getByRole("button", { name: "Remove “House”" }),
   );
 
   await waitFor(() => expect(window.location.hash).toBe("#/grid"));
@@ -448,7 +448,7 @@ test("a refused file deletion (dry-run) keeps the title and says why", async () 
   );
   fireEvent.click(
     within(group()).getByRole("button", {
-      name: "Yes, remove “House” and delete its files",
+      name: "Remove “House” and delete its files",
     }),
   );
 
@@ -487,9 +487,7 @@ test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves ever
   fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
 
   const ask = screen.getByRole("group", { name: "Wrong file" });
-  expect(
-    within(ask).getByText(/deletes “Dune” from disk, with its subtitles/),
-  ).toBeTruthy();
+  expect(within(ask).getByText(/Delete “Dune” and its subtitles/)).toBeTruthy();
   expect(within(ask).queryByText(/also holds/)).toBeNull();
   expect(document.activeElement).toBe(
     within(ask).getByRole("button", { name: "Cancel" }),
@@ -521,7 +519,7 @@ test("'Delete, search again' on a wrong movie file deletes it and searches for a
   );
 
   expect((await findSaid("status")).textContent).toBe(
-    "Deleted the file for “Dune”. Searching for another release.",
+    "Deleted the file for “Dune”. Searching again.",
   );
   expect(writes).toEqual([
     {
@@ -562,7 +560,7 @@ test("'Delete, choose myself' on a wrong movie file deletes it without a search 
     },
   ]);
   expect(
-    screen.getByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
   ).toBeTruthy();
 });
 
@@ -627,14 +625,14 @@ test("Wrong file on an episode deletes that episode's file and says so", async (
   );
   const ask = screen.getByRole("group", { name: "Wrong file" });
   expect(
-    within(ask).getByText(/deletes S04E01 Alone from disk, with its subtitles/),
+    within(ask).getByText(/Delete S04E01 Alone and its subtitles/),
   ).toBeTruthy();
   fireEvent.click(
     within(ask).getByRole("button", { name: "Delete, search again" }),
   );
 
   expect((await findSaid("status")).textContent).toBe(
-    "Deleted the file for S04E01 Alone. Searching for another release.",
+    "Deleted the file for S04E01 Alone. Searching again.",
   );
   expect(writes).toEqual([
     {
@@ -658,7 +656,7 @@ test("a file shared by several episodes warns which others go with it before any
   expect(
     within(ask).getByText(/This file also holds S04E02 Big Baby/),
   ).toBeTruthy();
-  expect(within(ask).getByText(/go missing together/)).toBeTruthy();
+  expect(within(ask).getByText(/Deleting it removes them too/)).toBeTruthy();
   expect(writes).toEqual([]);
 });
 
@@ -705,7 +703,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
   await chooseRelease();
   await screen.findByRole("table", { name: "Releases for Dune" });
 
-  expect(screen.queryByRole("button", { name: /^Pick / })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Download / })).toBeNull();
   const button = screen.getByRole("button", {
     name: "Replace file Dune.2021.2160p.WEB-DL",
   });
@@ -722,7 +720,7 @@ test("a downloaded movie's releases say Replace file and a grab sends replace: t
     ]),
   );
   expect((await findSaid("status")).textContent).toBe(
-    "Queued Dune.2021.2160p.WEB-DL.",
+    "Downloading soon: Dune.2021.2160p.WEB-DL",
   );
 });
 
@@ -731,14 +729,14 @@ test("a dropped release that can be overridden says Replace anyway when the movi
   await chooseRelease();
   await screen.findByRole("table", { name: "Releases for Dune" });
   fireEvent.click(
-    screen.getByRole("button", { name: "Show 3 dropped releases" }),
+    screen.getByRole("button", { name: "Show 3 rejected releases" }),
   );
 
   const button = screen.getByRole("button", {
     name: "Replace anyway Dune.2021.1080p.WEB",
   });
   expect(button.textContent).toBe("Replace anyway");
-  expect(screen.queryByRole("button", { name: /^Pick anyway/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Download anyway/ })).toBeNull();
 });
 
 test("a downloaded episode's grab names the episode and replaces", async () => {
@@ -764,13 +762,15 @@ test("a downloaded episode's grab names the episode and replaces", async () => {
   );
 });
 
-test("a missing movie still says Pick and does not ask to replace", async () => {
+test("a missing movie still says Download and does not ask to replace", async () => {
   const { writes } = await open(dune(), (url, init) =>
     init.method === "POST" ? json(queued(), 202) : releasesAnswer(url, init),
   );
   await chooseRelease();
   fireEvent.click(
-    await screen.findByRole("button", { name: "Pick Dune.2021.2160p.WEB-DL" }),
+    await screen.findByRole("button", {
+      name: "Download Dune.2021.2160p.WEB-DL",
+    }),
   );
 
   await waitFor(() => expect(writes).toHaveLength(1));

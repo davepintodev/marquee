@@ -104,10 +104,10 @@ func (a *api) namesFailed(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusNotFound, "no movie or episode in the catalog has this file")
 	case errors.Is(err, metadata.ErrRateLimited):
 		a.Log.Warn("tmdb is rate limiting marquee", "path", r.URL.Path)
-		fail(w, http.StatusServiceUnavailable, "TMDB is rate-limiting marquee; try again in a minute")
+		fail(w, http.StatusServiceUnavailable, "TMDB is rate-limiting requests; try again in a minute")
 	case errors.Is(err, metadata.ErrRejected):
 		a.Log.Error("tmdb refused the API key", "path", r.URL.Path)
-		fail(w, http.StatusServiceUnavailable, "TMDB refused marquee's API key; check the TMDB key setting")
+		fail(w, http.StatusServiceUnavailable, "TMDB did not accept the API key; replace it in Settings → Sources")
 	case errors.Is(err, metadata.ErrNotFound), errors.Is(err, metadata.ErrUnavailable),
 		errors.Is(err, context.DeadlineExceeded), r.Context().Err() != nil:
 		a.Log.Warn("tmdb did not give a title's names", "path", r.URL.Path, "err", err)

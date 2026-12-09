@@ -48,7 +48,7 @@ It is one process in one container on one port, and idles under 80 MB of memory.
    curl http://<host>:8080/api/health
    ```
 
-   With dry-run on (the example's default) the overall status is a warning, which is expected.
+   With dry run on (the example's default) the overall status is a warning, which is expected.
 
 ## Settings
 
@@ -62,7 +62,7 @@ Settings come from environment variables, or from a JSON file named by `MARQUEE_
 | `MARQUEE_SERIES_PATH` | yes | Series folder. It must already exist. |
 | `MARQUEE_TEMP_PATH` | yes | Where downloads land before the move into the library. Created if missing. |
 | `MARQUEE_DATA_DIR` | yes | Where the database lives. Created if missing. |
-| `MARQUEE_DRY_RUN` | no | `true` searches and chooses but never downloads, never writes to the library or temp folder and never calls Jellyfin. Activity shows "would grab" for each decision. Default `false`; the example sets it to `true`. |
+| `MARQUEE_DRY_RUN` | no | `true` searches and chooses but never downloads, never writes to the library or temp folder and never calls Jellyfin. Activity shows "Would download" for each decision. Default `false`; the example sets it to `true`. |
 | `MARQUEE_JELLYFIN_URL`, `MARQUEE_JELLYFIN_KEY` | no | Refresh Jellyfin after an import. |
 | `MARQUEE_SUBFIT_URL` | no | The address of a [subfit](#subfit) service, such as `http://<subfit-host>:<port>`. Treated as a secret. |
 | `MARQUEE_RESCAN_INTERVAL` | no | How often marquee reads the library folders again, as a duration such as `30m` or `2h`; `0` turns the timer off. Default `30m`. See [Your library](#your-library). |
@@ -70,7 +70,7 @@ Settings come from environment variables, or from a JSON file named by `MARQUEE_
 | `MARQUEE_TORBOX_MAX_ACTIVE` | no | How many torrents TorBox may be fetching for marquee at once. Default `2`. |
 | `MARQUEE_TORBOX_STALL_TIMEOUT` | no | Give up on a torrent whose progress has not moved for this long. Default `30m`. |
 | `MARQUEE_TORBOX_MAX_LIFETIME` | no | Give up on a torrent that is still not ready after this long. Default `4h`. |
-| `MARQUEE_TORBOX_DELETE_ON_COMPLETE` | no | Remove the torrent from your TorBox account once its file is imported. Default `true`. |
+| `MARQUEE_TORBOX_DELETE_ON_COMPLETE` | no | Remove the torrent from your TorBox account once its file is in the library. Default `true`. |
 | `MARQUEE_DEFAULT_MOVIE_PROFILE`, `MARQUEE_DEFAULT_SERIES_PROFILE` | no | The [quality profile](#quality-profiles) a movie or series gets when it names none. Default `default`. |
 | `MARQUEE_OMDB_KEY` | no | A free [OMDb API key](https://www.omdbapi.com/apikey.aspx). With it a title page shows IMDb and Rotten Tomatoes marks beside TMDB's; without it only TMDB's. Treated as a secret. |
 | `MARQUEE_API_TOKEN` | no | Require this bearer token on the API; each browser asks for it once. Set it if anyone else can reach the port. Treated as a secret. |
@@ -140,7 +140,7 @@ Each title picks its profile on its page or when you add it (the **Profile** men
 
 Without a TorBox key marquee downloads only releases your debrid service already has cached. With `MARQUEE_TORBOX_API_KEY`:
 
-- A cached release always wins. When there is none, marquee asks TorBox to fetch the best uncached release, and its poster shows **Caching** with a percentage until TorBox has it. The file then downloads and imports like any other. In **Search releases** such a release is badged **Uncached** and can be picked by hand.
+- A cached release always wins. When there is none, marquee asks TorBox to fetch the best uncached release, and its poster shows **Fetching on TorBox** with a percentage until TorBox has it. The file then downloads and is added to the library like any other. In **Choose release** such a release is badged **Uncached** and can be picked by hand.
 - At most `MARQUEE_TORBOX_MAX_ACTIVE` torrents are fetched at a time; the others wait. A torrent that does not move for `MARQUEE_TORBOX_STALL_TIMEOUT`, or is still not ready after `MARQUEE_TORBOX_MAX_LIFETIME`, is removed from TorBox and the download fails (Activity says why), so marquee tries again later.
 - When two or more episodes of one season are missing and a season pack exists, marquee fetches the pack once and imports each missing episode from it, instead of searching for every episode.
 - After the import the torrent is deleted from your TorBox account, unless `MARQUEE_TORBOX_DELETE_ON_COMPLETE` is `false`.
@@ -172,15 +172,15 @@ If you run subfit, the service that manages subtitles for your library, set `MAR
 - `replace` when **Replace file** swaps a file, naming the new and the old file;
 - `delete` when **Wrong file** deletes a file, and once per deleted video when you remove a title with **Also delete files from disk**.
 
-Each message names the library (`movies` or `series`) and the file's path inside that library's folder. A message is sent once, in the background, and never delays the import or the delete. If subfit is down, slow (marquee waits five seconds) or answers an error, marquee logs one warning with the event and the path, and subfit catches up at its next scan. Nothing is sent in dry-run mode, or while `MARQUEE_SUBFIT_URL` is unset.
+Each message names the library (`movies` or `series`) and the file's path inside that library's folder. A message is sent once, in the background, and never delays the import or the delete. If subfit is down, slow (marquee waits five seconds) or answers an error, marquee logs one warning with the event and the path, and subfit catches up at its next scan. Nothing is sent in dry run mode, or while `MARQUEE_SUBFIT_URL` is unset.
 
-With the same setting marquee also reads from subfit, in dry-run too. A title's page shows a badge on each file subfit knows: **Synced**, **Flagged**, **Skipped** or **Pending**, with subfit's reason on hover or when the episode is opened. A file subfit has never seen shows no badge. marquee asks once per page, with `POST /files/status`, and if subfit is down the page loads without badges. Health gets a subfit stop that is OK while subfit's `/healthz` answers 200 and otherwise repeats the problems it reports. Neither shows while `MARQUEE_SUBFIT_URL` is unset.
+With the same setting marquee also reads from subfit, in dry run too. A title's page shows a badge on each file subfit knows: **Synced**, **Flagged**, **Skipped** or **Pending**, with subfit's reason on hover or when the episode is opened. A file subfit has never seen shows no badge. marquee asks once per page, with `POST /files/status`, and if subfit is down the page loads without badges. Health gets a subfit stop that is OK while subfit's `/healthz` answers 200 and otherwise repeats the problems it reports. Neither shows while `MARQUEE_SUBFIT_URL` is unset.
 
 ## Trying it next to Sonarr and Radarr
 
-Start with `MARQUEE_DRY_RUN` on. marquee adopts your existing folders by name and searches for what is missing, and Activity shows what it would have grabbed, while Sonarr and Radarr go on working. When its choices look right, set `MARQUEE_DRY_RUN` to `false`, run `docker compose up -d`, and stop the other tools so two programs do not fill the same library.
+Start with `MARQUEE_DRY_RUN` on. marquee adopts your existing folders by name and searches for what is missing, and Activity shows what it would have downloaded, while Sonarr and Radarr go on working. When its choices look right, set `MARQUEE_DRY_RUN` to `false`, run `docker compose up -d`, and stop the other tools so two programs do not fill the same library.
 
-Adopted titles keep their file names. marquee reads episode lists from TMDB while Sonarr may have numbered some shows by TVDB, so check a few series in dry-run first. Anime and specials are not handled yet.
+Adopted titles keep their file names. marquee reads episode lists from TMDB while Sonarr may have numbered some shows by TVDB, so check a few series in dry run first. Anime and specials are not handled yet.
 
 ## Build from source
 

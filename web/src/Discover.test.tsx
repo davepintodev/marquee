@@ -194,7 +194,7 @@ test("release is a list that starts out to stream and keeps that out of the hash
   const asked: URLSearchParams[] = [];
   setupApp(serve(onePage, asked), "#/explore/discover");
   await grid();
-  expect(pick("Release").textContent).toBe("Out to stream");
+  expect(pick("Release").textContent).toBe("Streaming now");
   expect(asked[0]?.get("release")).toBeNull();
   expect(pick("Release").hasAttribute("data-set")).toBe(false);
 
@@ -202,13 +202,13 @@ test("release is a list that starts out to stream and keeps that out of the hash
   const options = within(screen.getByRole("listbox", { name: "Release" }))
     .getAllByRole("option")
     .map((o) => o.textContent);
-  expect(options).toEqual(["Out to stream", "Upcoming"]);
-  fireEvent.click(screen.getByRole("option", { name: "Upcoming" }));
+  expect(options).toEqual(["Streaming now", "Coming soon"]);
+  fireEvent.click(screen.getByRole("option", { name: "Coming soon" }));
   await waitFor(() => expect(asked.at(-1)?.get("release")).toBe("upcoming"));
   expect(window.location.hash).toBe("#/explore/discover?release=upcoming");
   expect(pick("Release").hasAttribute("data-set")).toBe(true);
 
-  choose("Release", "Out to stream");
+  choose("Release", "Streaming now");
   await waitFor(() => expect(window.location.hash).toBe("#/explore/discover"));
 });
 
@@ -227,7 +227,7 @@ test("switching kind keeps the filters, matching runtime and genre, and back aga
     ),
   );
   expect(pick("Runtime").textContent).toBe("Under 30 min");
-  expect(pick("Release").textContent).toBe("Upcoming");
+  expect(pick("Release").textContent).toBe("Coming soon");
   await waitFor(() => expect(asked.at(-1)?.get("kind")).toBe("series"));
   fireEvent.click(pick("Genre"));
   const genres = within(screen.getByRole("listbox", { name: "Genre" }));
@@ -300,7 +300,7 @@ test("filters too narrow say so and offer to clear them", async () => {
     "#/explore/discover?decade=1950&minScore=8",
   );
   expect(
-    await screen.findByText("Nothing matches these filters."),
+    await screen.findByText("No titles match these filters."),
   ).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));

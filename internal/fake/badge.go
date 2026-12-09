@@ -17,9 +17,9 @@ func downloading(p int) *badge {
 	return &badge{State: "downloading", Label: fmt.Sprintf("Downloading %d%%", p), Percent: &p}
 }
 func caching(p int) *badge {
-	return &badge{State: "caching", Label: fmt.Sprintf("Caching %d%%", p), Percent: &p}
+	return &badge{State: "caching", Label: fmt.Sprintf("Fetching on TorBox %d%%", p), Percent: &p}
 }
-func stalled() *badge { return &badge{State: "stalled", Label: "Stalled"} }
+func stalled() *badge { return &badge{State: "stalled", Label: "Stuck"} }
 
 // epState is an episode's stored state, overridden while it downloads.
 func (f *Fake) epState(t *entry, s *season, e *episode) (state string, percent int) {
@@ -201,5 +201,5 @@ func partialSeason(seasons []*season, number int) *badge {
 			}
 		}
 	}
-	return &badge{State: "partial_season", Label: fmt.Sprintf("Season %d · %d missing", number, n), Season: &number, MissingCount: &n}
+	return &badge{State: "partial_season", Label: fmt.Sprintf("Season %d · %d not downloaded", number, n), Season: &number, MissingCount: &n}
 }

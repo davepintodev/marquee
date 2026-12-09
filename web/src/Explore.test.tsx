@@ -309,7 +309,7 @@ test("a service with nothing to show says so", async () => {
     "#/explore",
   );
 
-  expect(await screen.findByText(/nothing to explore/i)).toBeTruthy();
+  expect(await screen.findByText(/explore is empty/i)).toBeTruthy();
 });
 
 const intoTheApp = async () => {

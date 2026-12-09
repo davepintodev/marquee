@@ -225,7 +225,9 @@ test("the wall reads as loading, then shows still placeholders when there is not
   expect(front().querySelectorAll(".pplaceholder").length).toBeGreaterThan(5);
 
   release();
-  await within(front()).findByText("Nothing to show yet.");
+  await within(front()).findByText(
+    "Your library is empty. Search for a movie or series to add it.",
+  );
   expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
     "false",
   );

@@ -42,6 +42,7 @@ import { NavLink } from "./NavLink";
 import { useDownloading } from "./useDownloading";
 import { KINDS, useStored } from "./useStored";
 import { Tip } from "./Tip";
+import { failed } from "./failure";
 
 // Waiting this long after the last keystroke keeps one TMDB search per
 // pause instead of one per letter.
@@ -53,7 +54,10 @@ type Load<T> =
   | { status: "error"; message: string };
 
 function messageOf(e: unknown) {
-  return e instanceof Error ? e.message : "Something went wrong.";
+  return failed(
+    e,
+    "Couldn’t reach the server. Check that it is running, then try again.",
+  );
 }
 
 function isAbort(e: unknown) {
@@ -398,7 +402,7 @@ export function App({
         : e.data.state === "caching"
           ? {
               state: "caching",
-              label: `Caching ${e.data.percent}%`,
+              label: `Fetching on TorBox ${e.data.percent}%`,
               percent: e.data.percent,
             }
           : {
@@ -559,7 +563,7 @@ export function App({
         )}
         {atFront && wall.status === "ok" && wall.data.length === 0 && (
           <EmptyState action={{ label: "Add a title", onClick: () => enter() }}>
-            Nothing to show yet.
+            Your library is empty. Search for a movie or series to add it.
           </EmptyState>
         )}
       </div>
@@ -698,7 +702,8 @@ export function App({
                     </ErrorState>
                   ) : wall.status === "ok" && wall.data.length === 0 ? (
                     <EmptyState>
-                      Nothing to show yet. Search for a title to start.
+                      Your library is empty. Search for a movie or series to add
+                      it.
                     </EmptyState>
                   ) : undefined
                 }
@@ -731,7 +736,9 @@ export function App({
                 )}
                 {results.status === "loading" && <ResultsSkeleton />}
                 {results.status === "ok" && results.data.length === 0 && (
-                  <EmptyState fit="inline">Nothing found for “{q}”.</EmptyState>
+                  <EmptyState fit="inline">
+                    No titles match “{q}”. Try the original title or the year.
+                  </EmptyState>
                 )}
                 {results.status === "ok" && results.data.length > 0 && (
                   <Results
@@ -764,8 +771,8 @@ export function App({
             closePage();
             notify(
               deletedFiles
-                ? `Removed “${t.title}” from marquee and deleted its files from disk.`
-                : `Removed “${t.title}” from marquee. Its files are still on disk.`,
+                ? `Removed “${t.title}” and deleted its files.`
+                : `Removed “${t.title}”. Its files are still on disk.`,
             );
           }}
           onToast={notify}

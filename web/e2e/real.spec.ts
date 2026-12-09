@@ -32,7 +32,7 @@ test("a title added from its page downloads, imports and reads Downloaded in the
 
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(
-    page.getByRole("region", { name: "History" }).getByText(/Imported Dune/),
+    page.getByRole("region", { name: "History" }).getByText(/Added Dune/),
   ).toBeVisible();
 });
 
@@ -47,12 +47,12 @@ test("a release picked by hand on the title page is queued and shows in Activity
     .click();
   const title = page.getByRole("main");
   await title.getByRole("button", { name: "More actions" }).click();
-  await title.getByRole("button", { name: "Search releases" }).click();
+  await title.getByRole("button", { name: "Choose release" }).click();
   await title
-    .getByRole("button", { name: "Pick Arrival.2016.1080p.WEB-DL.mkv" })
+    .getByRole("button", { name: "Download Arrival.2016.1080p.WEB-DL.mkv" })
     .click();
   await expect(page.locator(".toast")).toContainText(
-    "Queued Arrival.2016.1080p.WEB-DL.mkv",
+    "Downloading soon: Arrival.2016.1080p.WEB-DL.mkv",
   );
 
   // The first Esc folds the releases, the second leaves the page.
@@ -86,7 +86,7 @@ test("a title with no cached release is fetched by TorBox: Caching on the wall, 
   await page.keyboard.press("Escape");
 
   const heat = page.getByRole("button", { name: /^Heat \(1995\)/ }).first();
-  await expect(heat).toHaveAccessibleName(/Caching on TorBox · \d+%/, {
+  await expect(heat).toHaveAccessibleName(/Fetching on TorBox · \d+%/, {
     timeout: 30_000,
   });
   await expect(heat).toHaveAccessibleName("Heat (1995), Downloaded", {
@@ -130,9 +130,7 @@ test("a downloaded title can change its quality profile, rescan, and be removed 
   const remove = page.getByRole("alertdialog");
   await remove.getByLabel("Also delete files from disk").check();
   await remove
-    .getByRole("button", { name: /^Yes, remove “Dune” and delete its files/ })
+    .getByRole("button", { name: /^Remove “Dune” and delete its files/ })
     .click();
-  await expect(page.locator(".toast")).toContainText(
-    "deleted its files from disk",
-  );
+  await expect(page.locator(".toast")).toContainText("deleted its files");
 });

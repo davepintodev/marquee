@@ -245,7 +245,7 @@ func TestDryRunNamesTheSeasonPackItWouldGrabAndNeverTouchesTorBox(t *testing.T) 
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.step()
 	got := r.entries("would_grab")
-	if len(got) != 1 || !strings.HasPrefix(got[0]["message"].(string), "Would grab season pack Dune.Prophecy.S01.1080p.WEB-DL for 2 missing episodes") {
+	if len(got) != 1 || !strings.HasPrefix(got[0]["message"].(string), "Would download season pack Dune.Prophecy.S01.1080p.WEB-DL for 2 episodes") {
 		t.Fatalf("would-grab = %v", got)
 	}
 	r.noMutations("dry-run")

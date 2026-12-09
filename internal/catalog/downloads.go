@@ -34,9 +34,9 @@ const ReasonCancelled = "cancelled"
 // ErrFinished means the download is done or failed already.
 var ErrFinished = errors.New("catalog: the download has finished")
 
-// ErrSettling means the download is being verified or imported, which can
+// ErrSettling means the download is being verified or added to the library, which can
 // no longer be paused or cancelled.
-var ErrSettling = errors.New("catalog: the download is being verified or imported")
+var ErrSettling = errors.New("catalog: the download is being verified or added to the library")
 
 // ErrPaused means the download was paused, so it may not move on.
 var ErrPaused = errors.New("catalog: the download is paused")

@@ -139,7 +139,7 @@ func (c *Client) send(e event) {
 	select {
 	case c.queue <- e:
 	default:
-		c.log.Warn("subfit webhook dropped: too many are waiting", "event", e.Event, "path", e.Path)
+		c.log.Warn("subfit webhook skipped: too many are queued", "event", e.Event, "path", e.Path)
 	}
 }
 

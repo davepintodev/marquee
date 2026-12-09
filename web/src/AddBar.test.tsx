@@ -178,7 +178,7 @@ test("Select seasons and episodes adds the series with nothing monitored and sta
   );
 
   expect((await findSaid("status")).textContent).toMatch(
-    /added.*severance.*nothing monitored/i,
+    /added.*severance.*choose what to monitor/i,
   );
   expect(writes).toEqual([
     {

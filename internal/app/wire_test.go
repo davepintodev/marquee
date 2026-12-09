@@ -117,7 +117,7 @@ func TestABadgeSaysStalledWhenBytesStopMoving(t *testing.T) {
 	if d := r.downloads()[0].(map[string]any); d["stalled"] != true {
 		t.Fatalf("the queue should call it stalled: %v", d)
 	}
-	if got := badgeOf(r.getTitle("movie-438631")); got["state"] != "stalled" || got["label"] != "Stalled" {
+	if got := badgeOf(r.getTitle("movie-438631")); got["state"] != "stalled" || got["label"] != "Stuck" {
 		t.Errorf("badge = %v", got)
 	}
 	wall := r.mustCall("GET", "/api/wall", "", 200)["items"].([]any)
@@ -136,7 +136,7 @@ func TestATitleCarriesItsHistoryAndASummaryOfIt(t *testing.T) {
 	r.enqueue(movieJob(r.cdn.Add("bad.mkv", debridfake.File{Data: notVideo}), "bad.mkv"))
 	r.waitHistory(1)
 	got := r.getTitle("movie-438631")
-	if got["historySummary"] != "Tried 1 release, 1 fake." {
+	if got["historySummary"] != "Tried 1 release, 1 not a video." {
 		t.Errorf("summary = %q", got["historySummary"])
 	}
 	hist := got["history"].([]any)
@@ -147,7 +147,7 @@ func TestATitleCarriesItsHistoryAndASummaryOfIt(t *testing.T) {
 	r.enqueue(movieJob(r.cdn.Add("good.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)}), "good.mkv"))
 	r.waitHistoryKind("imported", 1)
 	got = r.getTitle("movie-438631")
-	if got["historySummary"] != "Tried 2 releases, 1 fake." || len(got["history"].([]any)) != 2 {
+	if got["historySummary"] != "Tried 2 releases, 1 not a video." || len(got["history"].([]any)) != 2 {
 		t.Errorf("after an import: %v %v", got["historySummary"], got["history"])
 	}
 	// The series' history is its own.

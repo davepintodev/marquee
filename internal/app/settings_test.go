@@ -299,7 +299,7 @@ func TestADownloadCachingWhenSettingsAreSavedFinishesWithTheOldOnesAndTheNextGra
 	}
 	waitFor(t, "the next grab to fail on the new TorBox key", 10*time.Second, func() bool {
 		for _, e := range r.entries("failed") {
-			if strings.Contains(fmt.Sprint(e["message"]), "TorBox refused") {
+			if strings.Contains(fmt.Sprint(e["message"]), "TorBox did not accept") {
 				return true
 			}
 		}

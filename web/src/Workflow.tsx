@@ -66,7 +66,7 @@ function summaryOf(
       if (status === "failed")
         return when ? `Nothing found · next try ${when}` : "Nothing found";
       if (status === "now")
-        return when ? `Next search ${when}` : "Waiting for its turn";
+        return when ? `Next search ${when}` : "Queued for search";
       return null;
     case "release":
       if (status === "done" || status === "now")
@@ -74,9 +74,9 @@ function summaryOf(
       return null;
     case "download":
       if (status === "live")
-        return `${flow.phase === "caching" ? "Caching" : input.paused ? "Paused" : "Downloading"} ${percent}%`;
-      if (status === "failed") return "Stalled";
-      if (status === "skipped") return "Skipped: dry run";
+        return `${flow.phase === "caching" ? "Fetching on TorBox" : input.paused ? "Paused" : "Downloading"} ${percent}%`;
+      if (status === "failed") return "Stuck";
+      if (status === "skipped") return "Dry run: nothing downloaded";
       if (status === "done")
         return input.file
           ? bytesOf(input.file.sizeBytes)
@@ -85,10 +85,10 @@ function summaryOf(
             : "Done";
       return null;
     case "library":
-      if (status === "done") return "In the library";
+      if (status === "done") return "Added to library";
       if (status === "live")
         return input.download?.state === "importing"
-          ? "Moving it in"
+          ? "Adding to library"
           : "Checking the file";
       return null;
   }

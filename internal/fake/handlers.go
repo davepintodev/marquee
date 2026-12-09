@@ -183,8 +183,9 @@ func (f *Fake) historyFor(id string) []*historyEntry {
 }
 
 var reasonWords = map[string]string{
-	"stalled": "stalled", "not_video": "fake", "wrong_episode": "wrong episode",
-	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source down", "local_error": "local error", "duplicate_episode": "duplicate episode",
+	"stalled": "stuck", "not_video": "not a video", "wrong_episode": "wrong episode",
+	"too_small": "too small", "size_mismatch": "wrong size", "source_down": "source unavailable", "local_error": "disk error", "duplicate_episode": "duplicate episode",
+	"caching_timeout": "TorBox took too long",
 }
 
 func summarize(hs []*historyEntry, next *time.Time) string {
@@ -215,7 +216,7 @@ func summarize(hs []*historyEntry, next *time.Time) string {
 		}
 	}
 	if next != nil {
-		out += ", retrying in " + inWords(time.Until(*next))
+		out += ", next search in " + inWords(time.Until(*next))
 	}
 	return out + "."
 }
@@ -810,7 +811,7 @@ func (f *Fake) grab(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if slices.Contains(ungrabbable, rel.Drop) && (rel.Drop != "not_cached" || !f.opts.TorBox) {
-		fail(w, http.StatusConflict, "this release cannot be grabbed: "+rel.Message)
+		fail(w, http.StatusConflict, "this release cannot be downloaded: "+rel.Message)
 		return
 	}
 	if t.Kind == "movie" {
@@ -939,7 +940,7 @@ func (f *Fake) downloadOp(op func(*download) bool) func(http.ResponseWriter, *ht
 		}
 		d := f.downloads[i]
 		if !op(d) {
-			fail(w, http.StatusConflict, "this download is being verified or imported and can no longer be stopped")
+			fail(w, http.StatusConflict, "this download is being verified or added to the library and can no longer be stopped")
 			return
 		}
 		if slices.Contains(f.downloads, d) {
