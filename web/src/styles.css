@@ -400,6 +400,11 @@ button {
     filter var(--dur-enter) var(--ease-out);
 }
 
+.cell:focus-visible,
+.page .cell:focus-visible {
+  outline: none;
+}
+
 .cell:focus-visible .cell-art {
   outline: 2px solid var(--ring);
   outline-offset: 2px;

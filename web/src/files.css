@@ -133,7 +133,7 @@
   height: 100%;
   background: var(--fg);
   transform-origin: left center;
-  transition: transform 600ms linear;
+  transition: transform var(--dur-fill) linear;
 }
 
 .fr-bar[data-paused] i {

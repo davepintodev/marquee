@@ -98,9 +98,9 @@ test("radii come from tokens", () => {
 
 test("a shadow is a token, not a literal copy of one", () => {
   const raw = sheets.flatMap(({ f, css }) =>
-    [...strip(css).matchAll(/box-shadow:\s*(\d+px \d+px \d+px[^;]*);/g)]
-      .filter((m) => f !== "styles.css" || !/^--/.test(m[0]))
-      .map((m) => `${f}: ${m[1]}`),
+    [...strip(css).matchAll(/box-shadow:\s*(\d+px \d+px \d+px[^;]*);/g)].map(
+      (m) => `${f}: ${m[1]}`,
+    ),
   );
   expect(raw).toEqual([]);
 });
@@ -116,4 +116,20 @@ test("the service marks are named tokens", () => {
   const ts = strip(sheets.find((s) => s.f === "title-screen.css")!.css);
   for (const name of ["--imdb", "--tmdb", "--rt"])
     expect(ts).toContain(`${name}:`);
+});
+
+test("a library cell draws one focus ring, on its art, not also on the button", () => {
+  const css = sheets.find((s) => s.f === "styles.css")!.css;
+  const off = rules(css).filter(
+    (r) =>
+      /(^|,)\s*\.page \.cell:focus-visible\s*(,|$)/.test(r.selector) &&
+      /outline:\s*none/.test(r.body),
+  );
+  const bare = rules(css).filter(
+    (r) =>
+      /(^|,)\s*\.cell:focus-visible\s*(,|$)/.test(r.selector) &&
+      /outline:\s*none/.test(r.body),
+  );
+  expect(off).toHaveLength(1);
+  expect(bare).toHaveLength(1);
 });

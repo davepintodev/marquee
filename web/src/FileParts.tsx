@@ -495,6 +495,7 @@ export function SeasonNav({ p }: { p: FileProps }) {
         onKeyDown={onKey}
       >
         {p.seasons.map((x, i) => {
+          const short = x.number === 0 ? "SP" : `S${x.number}`;
           const n = countsOf(x);
           const aired = n.total - n.unaired;
           const sel = x.number === chosen;
@@ -511,10 +512,10 @@ export function SeasonNav({ p }: { p: FileProps }) {
               aria-selected={sel}
               aria-controls={sel ? SEASON_PANEL : undefined}
               tabIndex={sel ? 0 : -1}
-              aria-label={`${x.number === 0 ? "SP" : `S${x.number}`}, ${seasonName(x.number).toLowerCase()}, ${n.downloaded} of ${aired} downloaded`}
+              aria-label={`${short}, ${seasonName(x.number).toLowerCase()}, ${n.downloaded} of ${aired} downloaded`}
               onClick={() => p.onSeason(x.number)}
             >
-              {x.number === 0 ? "SP" : `S${x.number}`}
+              {short}
             </button>
           );
         })}

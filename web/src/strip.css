@@ -165,22 +165,22 @@
 
 /* Each glyph keeps its poster colour on dark. Those all but vanish on light, which takes the light theme's shade. */
 .state-glyph[data-state="downloading"] {
-  --on-dark: #6bb5ff;
+  --on-dark: var(--dark-info);
   --on-light: #1565c0;
 }
 
 .state-glyph[data-state="wanted"] {
-  --on-dark: #a3a3ae;
+  --on-dark: var(--dark-chip-mute);
   --on-light: #5f5f6b;
 }
 
 .state-glyph[data-state="attention"] {
-  --on-dark: #ffb547;
+  --on-dark: var(--dark-warn);
   --on-light: #a86400;
 }
 
 .state-glyph[data-state="missing"] {
-  --on-dark: #ff6b6b;
+  --on-dark: var(--dark-bad);
   --on-light: #c62828;
 }
 
