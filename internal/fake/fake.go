@@ -429,7 +429,8 @@ func (f *Fake) advance() {
 			finished = append(finished, d)
 		case "caching":
 			d.Percent = min(100, d.Percent+f.opts.Step)
-			if d.Percent == 100 {
+			if d.Percent == 100 && running[d.TitleID] < maxRunning {
+				running[d.TitleID]++
 				d.State, d.Percent = "downloading", 0
 			}
 		default:

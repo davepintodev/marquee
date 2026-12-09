@@ -1522,3 +1522,41 @@ func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
 		}
 	})
 }
+
+func TestCachingDownloadsNeverStartPastTheLimit(t *testing.T) {
+	_, router := loadSpec(t)
+	f := fake.New(fake.Options{Tick: time.Hour, Step: 50, TorBox: true})
+	srv := httptest.NewServer(f)
+	t.Cleanup(func() { f.Close(); srv.Close() })
+	const episodes = 5
+	for n := 1; n <= episodes; n++ {
+		body := fmt.Sprintf(`{"episode":"s01e%02d","replace":true}`, n)
+		exchange(t, srv, router, "POST", "/api/titles/series-1408/releases/rel-series-12/grab", body, 202)
+	}
+	counts := func() map[string]int {
+		counts := map[string]int{}
+		for _, d := range downloadsByID(exchange(t, srv, router, "GET", "/api/downloads", "", 200)) {
+			if d["titleId"] == "series-1408" {
+				counts[d["state"].(string)]++
+			}
+		}
+		return counts
+	}
+	if c := counts(); c["caching"] != episodes {
+		t.Fatalf("the grabs start as %v, want %d caching", c, episodes)
+	}
+	f.Advance()
+	f.Advance()
+	if c := counts(); c["downloading"] != 3 || c["caching"] != 2 {
+		t.Fatalf("once cached, 3 download and the other 2 wait in caching for a free slot: %v", c)
+	}
+	for tick := 3; counts()["caching"] > 0; tick++ {
+		if tick == 20 {
+			t.Fatalf("a cached download never gets a freed slot: %v", counts())
+		}
+		f.Advance()
+		if c := counts(); c["downloading"] > 3 {
+			t.Fatalf("tick %d: %v, want at most 3 downloading", tick, c)
+		}
+	}
+}
