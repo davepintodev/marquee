@@ -57,9 +57,13 @@
   stroke: none;
 }
 
-.ts-att-info:hover,
 .ts-att-info[aria-expanded="true"] {
   color: var(--fg);
+}
+@media (hover: hover) {
+  .ts-att-info:hover {
+    color: var(--fg);
+  }
 }
 
 .ts-att-info:focus-visible {
@@ -67,7 +71,6 @@
   outline-offset: 0;
 }
 
-.ts-att:not([data-dismissed]):hover .ts-att-tip,
 .ts-att:not([data-dismissed]):has(.ts-att-info:focus-visible) .ts-att-tip,
 .ts-att-tip[data-open] {
   opacity: 1;
@@ -75,6 +78,15 @@
   transform: none;
   transition-delay: 0s;
   pointer-events: auto;
+}
+@media (hover: hover) {
+  .ts-att:not([data-dismissed]):hover .ts-att-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+    pointer-events: auto;
+  }
 }
 
 /* On a phone the attempts tooltip spans the history summary instead of hanging off its trigger, which would push past the screen edge. */
@@ -223,7 +235,7 @@
   cursor: pointer;
   transition:
     color var(--dur-fast),
-    transform 0.08s;
+    transform var(--dur-press);
 }
 
 .rm-btn svg {
@@ -231,8 +243,10 @@
   height: 16px;
 }
 
-.rm-btn:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .rm-btn:hover {
+    color: var(--fg);
+  }
 }
 
 .rm-btn:active {
@@ -337,7 +351,7 @@
 
 ::view-transition-group(poster) {
   overflow: clip;
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   animation-duration: 0.45s;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

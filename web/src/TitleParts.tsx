@@ -3,6 +3,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -18,6 +19,44 @@ import {
 } from "./icons";
 import { useEscape } from "./useEscape";
 import { useHoldBack } from "./useHoldBack";
+
+// On a phone the overview is cut to a few lines; the button shows only while something is cut, and reads the rest out.
+export function Overview({ text }: { text: string }) {
+  const p = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const id = useId();
+  useLayoutEffect(() => {
+    const el = p.current;
+    if (!el) return;
+    const measure = () => {
+      if (!open) setCut(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [text, open]);
+  return (
+    <>
+      <p ref={p} id={id} className="ts-overview" data-open={open || undefined}>
+        {text}
+      </p>
+      {(cut || open) && (
+        <button
+          type="button"
+          className="link-btn ts-more"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </>
+  );
+}
 
 export function BackBar({
   title,

@@ -14,7 +14,7 @@
     background var(--dur-fast),
     border-color var(--dur-fast),
     color var(--dur-fast),
-    transform 0.08s;
+    transform var(--dur-press);
 }
 
 .ib svg {
@@ -22,9 +22,11 @@
   height: 18px;
 }
 
-.ib:hover {
-  background: var(--hover);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .ib:hover {
+    background: var(--hover);
+    border-color: var(--line-strong);
+  }
 }
 
 .ib:active {
@@ -36,8 +38,10 @@
   color: var(--mute);
 }
 
-.ib.quiet:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .ib.quiet:hover {
+    color: var(--fg);
+  }
 }
 
 .ib[aria-pressed="true"] {
@@ -64,13 +68,13 @@
   color: var(--mute);
   font-size: var(--text-sm);
   padding-block: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: linear-gradient(var(--ul, var(--fg)), var(--ul, var(--fg))) left
     bottom / 0% 1px no-repeat;
   transition:
     background-size 0.3s var(--ease-out),
     color var(--dur-fast),
-    transform 0.08s var(--ease-out);
+    transform var(--dur-press) var(--ease-out);
 }
 
 .ul-link::after {
@@ -83,10 +87,15 @@
   --ul: color-mix(in srgb, var(--bad) 80%, var(--fg));
 }
 
-.ul-link:hover,
 .ul-link:focus-visible {
   background-size: 100% 1px;
   color: var(--fg);
+}
+@media (hover: hover) {
+  .ul-link:hover {
+    background-size: 100% 1px;
+    color: var(--fg);
+  }
 }
 
 .ul-link:active {

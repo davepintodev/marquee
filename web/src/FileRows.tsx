@@ -22,12 +22,14 @@ import {
   nameOf,
   Releases,
   SearchNow,
+  SEASON_PANEL,
   SeasonNav,
   shown,
   type Slot,
   slotsOf,
   spokenOf,
   SubsGlyph,
+  tabId,
   waitingOf,
   Wrong,
 } from "./FileParts";
@@ -46,19 +48,28 @@ export function FileRows(p: FileProps) {
       aria-label={movie ? "File" : "Episodes"}
     >
       {!movie && <SeasonNav p={p} />}
-      <ul
-        className="fr-rows"
-        aria-label={
-          !movie && p.season
-            ? `${seasonName(p.season.number)} episodes`
-            : undefined
+      <div
+        className="fr-panel-wrap"
+        id={movie ? undefined : SEASON_PANEL}
+        role={movie ? undefined : "tabpanel"}
+        aria-labelledby={
+          !movie && p.season ? tabId(p.season.number) : undefined
         }
       >
-        {slots.map((s) => (
-          <Row key={s.id} p={p} slot={s} />
-        ))}
-      </ul>
-      <Empty p={p} slots={slots} />
+        <ul
+          className="fr-rows"
+          aria-label={
+            !movie && p.season
+              ? `${seasonName(p.season.number)} episodes`
+              : undefined
+          }
+        >
+          {slots.map((s) => (
+            <Row key={s.id} p={p} slot={s} />
+          ))}
+        </ul>
+        <Empty p={p} slots={slots} />
+      </div>
     </section>
   );
 }

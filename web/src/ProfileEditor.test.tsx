@@ -150,6 +150,8 @@ const chips = (page: HTMLElement, legend: string) => {
 };
 
 const ask = () => screen.findByRole("alertdialog");
+const askDiscard = () =>
+  screen.findByRole("group", { name: "Discard unsaved changes?" });
 
 function type(page: HTMLElement, label: string, text: string) {
   const box = within(page).getByRole("combobox", { name: label });
@@ -614,7 +616,7 @@ test("the breadcrumb with unsaved edits asks first; Keep editing keeps them and 
   const crumb = screen.getByRole("link", { name: "Profiles" });
   crumb.focus();
   fireEvent.click(crumb);
-  const q = await ask();
+  const q = await askDiscard();
   expect(q.textContent).toContain("Discard unsaved changes?");
   fireEvent.click(within(q).getByRole("button", { name: "Keep editing" }));
   expect(
@@ -627,7 +629,9 @@ test("the breadcrumb with unsaved edits asks first; Keep editing keeps them and 
   await waitFor(() => expect(document.activeElement).toBe(crumb));
 
   fireEvent.click(crumb);
-  fireEvent.click(within(await ask()).getByRole("button", { name: "Discard" }));
+  fireEvent.click(
+    within(await askDiscard()).getByRole("button", { name: "Discard" }),
+  );
   await screen.findByRole("heading", { level: 3, name: "Quality profiles" });
   await waitFor(() => expect(document.activeElement).toBe(row("spare")));
   expect(screen.queryByRole("button", { name: /unsaved changes/ })).toBeNull();
@@ -647,9 +651,13 @@ test("Esc on a clean profile page returns to the list; with edits it asks, and E
   ).getByLabelText("Smallest size (MB)");
   field.focus();
   fireEvent.keyDown(document.body, { key: "Escape" });
-  await ask();
+  await askDiscard();
   fireEvent.keyDown(document.body, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("group", { name: "Discard unsaved changes?" }),
+    ).toBeNull(),
+  );
   expect(screen.getByRole("region", { name: "spare" })).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(field));
 });
@@ -659,9 +667,11 @@ test("browser Back and a typed address with unsaved edits ask first and keep the
   await edit("spare");
   unsaved();
   window.history.back();
-  await ask();
+  await askDiscard();
   fireEvent.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
+    within(
+      screen.getByRole("group", { name: "Discard unsaved changes?" }),
+    ).getByRole("button", {
       name: "Keep editing",
     }),
   );
@@ -671,9 +681,11 @@ test("browser Back and a typed address with unsaved edits ask first and keep the
   expect(screen.getByRole("region", { name: "spare" })).toBeTruthy();
 
   window.location.hash = "#/settings/profile/kids";
-  await ask();
+  await askDiscard();
   fireEvent.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
+    within(
+      screen.getByRole("group", { name: "Discard unsaved changes?" }),
+    ).getByRole("button", {
       name: "Discard",
     }),
   );
@@ -684,7 +696,7 @@ test("browser Back and a typed address with unsaved edits ask first and keep the
     target: { value: "9" },
   });
   window.location.hash = "#/activity";
-  await ask();
+  await askDiscard();
   expect(screen.getByRole("region", { name: "kids" })).toBeTruthy();
 });
 
@@ -694,12 +706,12 @@ test("Close, a section tab and the search with unsaved edits ask first", async (
   unsaved();
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fireEvent.click(
-    within(await ask()).getByRole("button", { name: "Keep editing" }),
+    within(await askDiscard()).getByRole("button", { name: "Keep editing" }),
   );
 
   fireEvent.click(screen.getByRole("button", { name: /^Downloads/ }));
   fireEvent.click(
-    within(await ask()).getByRole("button", { name: "Keep editing" }),
+    within(await askDiscard()).getByRole("button", { name: "Keep editing" }),
   );
   expect(screen.getByRole("region", { name: "spare" })).toBeTruthy();
 
@@ -707,7 +719,7 @@ test("Close, a section tab and the search with unsaved edits ask first", async (
     target: { value: "r" },
   });
   fireEvent.click(
-    within(await ask()).getByRole("button", { name: "Keep editing" }),
+    within(await askDiscard()).getByRole("button", { name: "Keep editing" }),
   );
   expect(
     (
@@ -718,7 +730,9 @@ test("Close, a section tab and the search with unsaved edits ask first", async (
   ).toBe("");
 
   fireEvent.click(screen.getByRole("button", { name: /^Downloads/ }));
-  fireEvent.click(within(await ask()).getByRole("button", { name: "Discard" }));
+  fireEvent.click(
+    within(await askDiscard()).getByRole("button", { name: "Discard" }),
+  );
   await screen.findByRole("heading", { level: 2, name: "Downloads" });
 });
 

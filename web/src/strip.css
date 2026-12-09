@@ -112,7 +112,7 @@
     color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out),
-    transform 0.08s var(--ease-out);
+    transform var(--dur-press) var(--ease-out);
 }
 
 .fchip svg,
@@ -165,23 +165,23 @@
 
 /* Each glyph keeps its poster colour on dark. Those all but vanish on light, which takes the light theme's shade. */
 .state-glyph[data-state="downloading"] {
-  --on-dark: #6bb5ff;
-  --on-light: #1565c0;
+  --on-dark: var(--dark-info);
+  --on-light: var(--info);
 }
 
 .state-glyph[data-state="wanted"] {
-  --on-dark: #a3a3ae;
-  --on-light: #5f5f6b;
+  --on-dark: var(--dark-chip-mute);
+  --on-light: var(--mute);
 }
 
 .state-glyph[data-state="attention"] {
-  --on-dark: #ffb547;
-  --on-light: #a86400;
+  --on-dark: var(--dark-warn);
+  --on-light: var(--glyph-warn-light);
 }
 
 .state-glyph[data-state="missing"] {
-  --on-dark: #ff6b6b;
-  --on-light: #c62828;
+  --on-dark: var(--dark-bad);
+  --on-light: var(--bad);
 }
 
 .state-glyph {
@@ -232,7 +232,7 @@
   .seg button {
     min-height: 38px;
     padding: 0 8px;
-    font-size: 13px;
+    font-size: var(--text-xs);
   }
 
   .seg button span {
@@ -257,7 +257,7 @@
     max-width: 56px;
     height: 44px;
     padding: 0;
-    font-size: 13px;
+    font-size: var(--text-xs);
   }
 
   .state-pick[data-set] .pick-chev {

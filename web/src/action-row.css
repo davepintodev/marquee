@@ -38,23 +38,23 @@
 
 .ts-actions .btn-primary {
   padding: 0 22px;
-  border-radius: 8px;
+  border-radius: var(--radius-field);
 }
 
 .ts-actions .add-split > .btn-primary:not(:last-child) {
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--radius-field) 0 0 var(--radius-field);
 }
 
 .ts-actions .add-split .add-toggle {
   min-height: 48px;
   padding: 0 14px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-field) var(--radius-field) 0;
 }
 
 .ts-quiet {
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
   color: color-mix(in srgb, var(--fg) 76%, var(--mute));
   cursor: pointer;
@@ -69,14 +69,20 @@
   transition: text-decoration-color var(--dur-fast) var(--ease-out);
 }
 
-.ts-quiet:hover:not([aria-disabled="true"]),
 .ts-quiet[aria-expanded="true"],
 .ts-quiet[data-open] {
   color: var(--fg);
 }
+@media (hover: hover) {
+  .ts-quiet:hover:not([aria-disabled="true"]) {
+    color: var(--fg);
+  }
+}
 
-.ts-quiet:hover:not([aria-disabled="true"]) .ts-act-label {
-  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+@media (hover: hover) {
+  .ts-quiet:hover:not([aria-disabled="true"]) .ts-act-label {
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  }
 }
 
 .ts-quiet:active:not([aria-disabled="true"]) {
@@ -103,9 +109,13 @@
   height: 20px;
 }
 
-.ts-fold-panel > .ts-act-danger:hover:not([aria-disabled="true"]),
 .ts-fold-panel > .ts-act-danger:focus-visible {
   color: color-mix(in srgb, var(--bad) 82%, var(--fg));
+}
+@media (hover: hover) {
+  .ts-fold-panel > .ts-act-danger:hover:not([aria-disabled="true"]) {
+    color: color-mix(in srgb, var(--bad) 82%, var(--fg));
+  }
 }
 
 .ts-fold-panel > .ts-act-danger {
@@ -151,7 +161,7 @@
 
 .ts-fold[data-open] .ts-fold-panel {
   display: flex;
-  animation: ts-fold-in 150ms var(--ease-out) both;
+  animation: ts-fold-in var(--dur-quick) var(--ease-out) both;
 }
 
 @keyframes ts-fold-in {
@@ -181,13 +191,15 @@
   min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   color: color-mix(in srgb, var(--fg) 76%, var(--mute));
   font-size: var(--text-md);
 }
 
-.ts-fold-panel > .pp:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .ts-fold-panel > .pp:hover {
+    color: var(--fg);
+  }
 }
 
 .ts-fold-panel > .pp:not(:first-child) {

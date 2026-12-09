@@ -13,8 +13,10 @@
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 
-.pp:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .pp:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .pp:focus-within {

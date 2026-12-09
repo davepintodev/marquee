@@ -476,6 +476,11 @@ export function App({
       return { ids, undone: prev.undone + (hidden ? 0 : 1) };
     });
   }, []);
+  // A removed title may be on the shelves again, and the answer held was taken while it was in the library.
+  const askExploreAgain = useCallback(
+    () => setOffExplore((prev) => ({ ...prev, undone: prev.undone + 1 })),
+    [],
+  );
   const forgetMark = useCallback(
     (id: string) =>
       setOffExplore((prev) => {
@@ -768,6 +773,7 @@ export function App({
               monitored: undefined,
               badge: undefined,
             });
+            askExploreAgain();
             closePage();
             notify(
               deletedFiles

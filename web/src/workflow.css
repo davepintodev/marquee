@@ -32,7 +32,7 @@
   left: calc(var(--dot) + 4px);
   right: 4px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-bar);
 }
 
 .wkf-step:not(:last-child)::before {

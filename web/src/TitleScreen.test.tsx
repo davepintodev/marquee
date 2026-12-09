@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -219,20 +220,41 @@ test("the season strip switches seasons, with arrows too, and keeps Specials las
   const tabs = screen.getAllByRole("tab");
   expect(tabs.map((t) => t.textContent)).toEqual(["S3", "S4", "SP"]);
   expect(
-    screen
-      .getByRole("tab", { name: /^Season 4/ })
-      .getAttribute("aria-selected"),
+    screen.getByRole("tab", { name: /^S4,/ }).getAttribute("aria-selected"),
   ).toBe("true");
-  fireEvent.click(screen.getByRole("tab", { name: /^Season 3/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /^S3,/ }));
   expect(screen.getByRole("heading", { name: /Season 3/ })).toBeTruthy();
   expect(episodeList()).toHaveLength(1);
 
-  fireEvent.keyDown(screen.getByRole("tab", { name: /^Season 3/ }), {
+  fireEvent.keyDown(screen.getByRole("tab", { name: /^S3,/ }), {
     key: "End",
   });
   expect(screen.getByRole("heading", { name: /Specials/ })).toBeTruthy();
   expect(document.activeElement).toBe(
-    screen.getByRole("tab", { name: /^Specials/ }),
+    screen.getByRole("tab", { name: /^SP,/ }),
+  );
+});
+
+test("the season tabs name what they show, start with their visible letters, and own the episode list as their panel", async () => {
+  await open(house());
+
+  const selected = screen.getByRole("tab", { selected: true });
+  expect(
+    selected.getAttribute("aria-label")!.startsWith(selected.textContent!),
+  ).toBe(true);
+  expect(selected.getAttribute("aria-label")).toMatch(
+    /, season \d+, \d+ of \d+ downloaded$/,
+  );
+  const panel = screen.getByRole("tabpanel");
+  expect(selected.getAttribute("aria-controls")).toBe(panel.id);
+  expect(panel.getAttribute("aria-labelledby")).toBe(selected.id);
+  expect(within(panel).getAllByRole("listitem").length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole("tab", { name: /^S3,/ }));
+  const next = screen.getByRole("tab", { selected: true });
+  expect(next.id).not.toBe(selected.id);
+  expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
+    next.id,
   );
 });
 
@@ -252,7 +274,7 @@ test("the filter lists only what is still wanted, and gives the rest back", asyn
 
 test("a season with nothing missing says so under 'Missing'", async () => {
   await open(house());
-  fireEvent.click(screen.getByRole("tab", { name: /^Season 3/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /^S3,/ }));
   fireEvent.click(
     screen.getByRole("button", { name: "Only episodes not downloaded" }),
   );
@@ -1096,6 +1118,20 @@ test("the trailer modal closes with Esc without leaving the page, with its close
   fireEvent.click(dialog);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(window.location.hash).toBe("#/title/movie-1");
+});
+
+test("the trailer takes focus back to Close once its video loads, and the dialog says Esc may not reach the video", async () => {
+  await open(dune(), undefined, aboutOf({ trailerKey: "abc123" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
+  const dialog = screen.getByRole("dialog", { name: "Trailer: Dune" });
+  const close = screen.getByRole("button", { name: "Close trailer" });
+  expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
+  expect(dialog.textContent).toMatch(/Esc does not reach the video/);
+
+  act(() => frame()!.focus());
+  fireEvent.load(frame()!);
+
+  expect(document.activeElement).toBe(close);
 });
 
 test("a series in the library has the same Trailer button and modal", async () => {

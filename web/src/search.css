@@ -35,14 +35,16 @@
   transition: background var(--dur-fast);
 }
 
-.search:hover::after {
-  background: var(--line-strong);
+@media (hover: hover) {
+  .search:hover::after {
+    background: var(--line-strong);
+  }
 }
 
 .search::before {
   z-index: 1;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--ring);
   transform: scaleX(0);
   transition: transform var(--dur-med) var(--ease-out);
@@ -84,7 +86,7 @@
   border-radius: var(--radius-control);
   background: none;
   cursor: pointer;
-  transition: transform 0.08s var(--ease-out);
+  transition: transform var(--dur-press) var(--ease-out);
 }
 
 .search-clear svg {
@@ -97,8 +99,10 @@
   transition: stroke var(--dur-fast);
 }
 
-.search-clear:hover svg {
-  stroke: var(--fg);
+@media (hover: hover) {
+  .search-clear:hover svg {
+    stroke: var(--fg);
+  }
 }
 
 .search-clear:active {

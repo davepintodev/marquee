@@ -50,6 +50,12 @@ interface Props {
   onToast: (text: string) => void;
 }
 
+// A release name is one long word of dot-joined parts; a break opportunity after each dot wraps it between parts, not inside one.
+const atDots = (name: string) =>
+  name
+    .split(/(?<=\.)/)
+    .flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
+
 export function ReleaseList({
   api,
   titleId,
@@ -219,7 +225,7 @@ export function ReleaseList({
           <b>{q}</b>
         </span>
         <span className="rt-file" role="cell">
-          {r.name}
+          {atDots(r.name)}
           <span className="rt-marks">
             <Marks {...releaseMarks(r)} codec />
             {picked && <PickMark />}
@@ -399,7 +405,7 @@ export function ReleaseList({
             className="fold-btn rl-fold"
             data-fold="dropped"
             aria-expanded={folds.dropped}
-            aria-label={`Show ${dropped.length} rejected releases`}
+            aria-label={`Rejected releases, ${dropped.length}`}
             onClick={() => setFolds((f) => ({ ...f, dropped: !f.dropped }))}
           >
             Rejected releases

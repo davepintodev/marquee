@@ -109,7 +109,7 @@ async function openSeveranceFromExplore() {
   await screen.findByRole("heading", { name: "Severance", level: 1 });
 }
 
-test("Not interested sends the mark, goes back to Explore with the title gone from every shelf, and the toast offers Undo", async () => {
+test("Not interested sends the mark and keeps the page open, with the title gone from every shelf and the toast offering Undo", async () => {
   const { writes } = setupApp(serve(), "#/explore");
   await openSeveranceFromExplore();
 
@@ -117,15 +117,17 @@ test("Not interested sends the mark, goes back to Explore with the title gone fr
     await screen.findByRole("button", { name: "Not interested" }),
   );
 
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+  const toast = await findSaid("status");
   expect(writes).toContainEqual({
     method: "PUT",
     path: "/api/titles/series-2/not-interested",
     body: undefined,
   });
-  const toast = await findSaid("status");
+  expect(window.location.hash).toBe("#/title/series-2");
   expect(toast.textContent).toContain("Severance");
+  expect(toast.textContent).toContain("Undo is available");
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeTruthy();
+  window.location.hash = "#/explore";
   const trending = within(await row("Trending this week"));
   expect(trending.queryByRole("button", { name: /severance/i })).toBeNull();
   expect(
@@ -133,14 +135,18 @@ test("Not interested sends the mark, goes back to Explore with the title gone fr
   ).toBeNull();
 });
 
-test("Not interested chosen from the open More menu still goes back to Explore", async () => {
+test("Not interested chosen from the open More menu keeps the page open", async () => {
   setupApp(serve(), "#/explore");
   await openSeveranceFromExplore();
 
   fireEvent.click(screen.getByRole("button", { name: "More actions" }));
   fireEvent.click(screen.getByRole("button", { name: "Not interested" }));
 
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+  await findSaid("status");
+  expect(window.location.hash).toBe("#/title/series-2");
+  expect(
+    screen.getByRole("heading", { name: "Severance", level: 1 }),
+  ).toBeTruthy();
 });
 
 test("Undo in the toast sends the removal and the title is back on every shelf", async () => {
@@ -149,13 +155,11 @@ test("Undo in the toast sends the removal and the title is back on every shelf",
   fireEvent.click(
     await screen.findByRole("button", { name: "Not interested" }),
   );
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
-
-  fireEvent.click(
-    within(await findSaid("status")).getByRole("button", {
-      name: "Undo",
-    }),
-  );
+  const undo = within(await findSaid("status")).getByRole("button", {
+    name: "Undo",
+  });
+  window.location.hash = "#/explore";
+  fireEvent.click(undo);
 
   await waitFor(() =>
     expect(writes).toContainEqual({
@@ -183,7 +187,7 @@ test("a title marked earlier says so on its page when opened by its address, and
   fireEvent.click(
     await screen.findByRole("button", { name: "Not interested" }),
   );
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+  await findSaid("status");
   cleanup();
   first.writes.length = 0;
 
@@ -260,7 +264,7 @@ test("a marked title that is added and then removed is on the shelves again", as
   fireEvent.click(
     await screen.findByRole("button", { name: "Not interested" }),
   );
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
+  await findSaid("status");
 
   window.location.hash = "#/title/series-2";
   fireEvent.click(await screen.findByRole("button", { name: "Add" }));

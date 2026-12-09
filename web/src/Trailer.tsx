@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { IconClose } from "./icons";
 import { useEscape } from "./useEscape";
@@ -8,11 +8,20 @@ const embedUrl = (key: string) =>
   `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&rel=0`;
 
 // Nothing is requested from YouTube until the modal opens.
-function Player({ title, videoKey }: { title: string; videoKey: string }) {
+function Player({
+  title,
+  videoKey,
+  onLoad,
+}: {
+  title: string;
+  videoKey: string;
+  onLoad: () => void;
+}) {
   return (
     <iframe
       title={`Trailer: ${title}`}
       src={embedUrl(videoKey)}
+      onLoad={onLoad}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
@@ -35,6 +44,7 @@ export function TrailerModal({
   onClose: () => void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
+  const hint = useId();
   useEscape(true, onClose);
   useEffect(() => {
     const el = page.current;
@@ -53,9 +63,13 @@ export function TrailerModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Trailer: ${title}`}
+      aria-describedby={hint}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="ts-modal-box">
+        <p id={hint} className="sr">
+          Esc does not reach the video while it has focus. Close always works.
+        </p>
         <Tip text="Close trailer">
           <button
             ref={close}
@@ -68,7 +82,11 @@ export function TrailerModal({
           </button>
         </Tip>
         <div className="ts-modal-frame">
-          <Player title={title} videoKey={videoKey} />
+          <Player
+            title={title}
+            videoKey={videoKey}
+            onLoad={() => close.current?.focus({ preventScroll: true })}
+          />
         </div>
       </div>
     </div>,

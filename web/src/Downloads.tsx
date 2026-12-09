@@ -196,7 +196,7 @@ function Row({
           no={{ text: "Keep downloading", name: `Keep downloading ${label}` }}
           yes={{
             text: "Cancel download",
-            name: `Yes, cancel download of ${label}`,
+            name: `Cancel download of ${label}`,
           }}
           onNo={dismiss}
           onYes={() => {
@@ -232,6 +232,11 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
   const state =
     g.downloads.length === 0 ? (g.wait?.state ?? "queued") : groupState(g);
   const count = g.downloads.length;
+  const noun = g.downloads.some((d) => d.episode)
+    ? count === 1
+      ? "episode"
+      : "episodes"
+    : "downloads";
   return (
     <li className="grp" data-state={state}>
       <div className="grp-head">
@@ -308,15 +313,10 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
               className="dl-more"
               aria-expanded={open}
               aria-controls={rowsId}
-              aria-label={`${open ? "Hide" : "Show"} ${count} ${count === 1 ? "download" : "downloads"} of ${g.name}`}
+              aria-label={`${count} ${noun} of ${g.name}`}
               onClick={onToggle}
             >
-              {count}{" "}
-              {g.downloads.some((d) => d.episode)
-                ? count === 1
-                  ? "episode"
-                  : "episodes"
-                : "downloads"}
+              {count} {noun}
               <IconChevron open={open} />
             </button>
           </div>
@@ -332,7 +332,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
           }}
           yes={{
             text: "Cancel all",
-            name: `Yes, cancel all downloads of ${g.name}`,
+            name: `Cancel all, ${stoppable.length === 1 ? "the download" : `${stoppable.length} downloads`} of ${g.name}`,
           }}
           onNo={dismiss}
           onYes={() => {

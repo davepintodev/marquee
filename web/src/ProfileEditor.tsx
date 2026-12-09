@@ -623,8 +623,8 @@ export function ProfilePage({
         <div className="pe-sizes">
           {(
             [
-              ["minMb", "Smallest size (MB)", "sizeLimits.minMb", "Min"],
-              ["maxMb", "Largest size (MB)", "sizeLimits.maxMb", "Max"],
+              ["minMb", "Smallest size (MB)", "sizeLimits.minMb", "Smallest"],
+              ["maxMb", "Largest size (MB)", "sizeLimits.maxMb", "Largest"],
             ] as const
           ).map(([field, label, key, short], i) => (
             <span key={field} className="pe-size">
@@ -633,6 +633,9 @@ export function ProfilePage({
                   –
                 </span>
               )}
+              <label className="pe-size-word" htmlFor={`${id}-${field}`}>
+                {short}
+              </label>
               <input
                 id={`${id}-${field}`}
                 className="sg-input pe-size-input"
@@ -640,7 +643,6 @@ export function ProfilePage({
                 inputMode="numeric"
                 autoComplete="off"
                 aria-label={label}
-                placeholder={short}
                 aria-invalid={errors[key] ? true : undefined}
                 aria-describedby={[
                   `${id}-size-hint`,
@@ -699,7 +701,7 @@ export function ProfilePage({
             <button
               type="button"
               className="sg-save"
-              aria-label="Save profile"
+              aria-label={busy === "save" ? "Saving profile" : "Save profile"}
               aria-disabled={!dirty || busy !== null}
               onClick={() => {
                 if (dirty && busy === null) void save();
