@@ -406,22 +406,10 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 			s["credits"] = map[string]any{"cast": cast}
 		}
 		if slices.Contains(extras, "similar") {
-			similar := []map[string]any{}
-			for _, id := range t.Similar {
-				if o, ok := f.find(parts[0], strconv.Itoa(id)); ok {
-					similar = append(similar, f.summary(o, false))
-				}
-			}
-			s["similar"] = map[string]any{"results": similar}
+			s["similar"] = f.summaries(parts[0], t.Similar)
 		}
 		if slices.Contains(extras, "recommendations") {
-			recommended := []map[string]any{}
-			for _, id := range t.Recommended {
-				if o, ok := f.find(parts[0], strconv.Itoa(id)); ok {
-					recommended = append(recommended, f.summary(o, false))
-				}
-			}
-			s["recommendations"] = map[string]any{"results": recommended}
+			s["recommendations"] = f.summaries(parts[0], t.Recommended)
 		}
 		if slices.Contains(extras, "release_dates") && t.Kind == "movie" {
 			s["release_dates"] = map[string]any{"results": releaseDates(t)}
@@ -609,4 +597,14 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		fmt.Println("tmdbfake:", err)
 	}
+}
+
+func (f *Fake) summaries(kind string, ids []int) map[string]any {
+	results := []map[string]any{}
+	for _, id := range ids {
+		if o, ok := f.find(kind, strconv.Itoa(id)); ok {
+			results = append(results, f.summary(o, false))
+		}
+	}
+	return map[string]any{"results": results}
 }

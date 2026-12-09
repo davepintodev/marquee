@@ -49,19 +49,25 @@ var allowed = map[string]bool{
 }
 
 func isCode(s string) bool {
-	words := strings.Fields(s)
-	if len(words) == 1 && code.MatchString(words[0]) {
+	if strings.HasPrefix(s, "/") && !strings.ContainsAny(s, " \t\n") {
 		return true
 	}
+	if strings.HasSuffix(s, ".") {
+		return false
+	}
+	words := strings.Fields(s)
+	if len(words) == 1 {
+		return code.MatchString(words[0])
+	}
 	for _, w := range words {
-		if !strings.ContainsAny(w, "-_./:{}") {
+		if !code.MatchString(w) || !strings.ContainsAny(w, "-_./:{}") {
 			return false
 		}
 	}
 	return true
 }
 
-func check(t *testing.T, where, text string, found *[]string) {
+func check(where, text string, found *[]string) {
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" || isCode(text) || sql.MatchString(text) || route.MatchString(text) || allowed[text] || strings.HasPrefix(text, "json:") {
 		return
@@ -94,13 +100,12 @@ func TestNoRetiredWordIsShownToUsers(t *testing.T) {
 				return err
 			}
 			ast.Inspect(f, func(n ast.Node) bool {
-				if imp, ok := n.(*ast.ImportSpec); ok {
-					_ = imp
+				if _, ok := n.(*ast.ImportSpec); ok {
 					return false
 				}
 				if l, ok := n.(*ast.BasicLit); ok && l.Kind == token.STRING {
 					s, _ := strconv.Unquote(l.Value)
-					check(t, p+":"+strconv.Itoa(fset.Position(l.Pos()).Line), s, &found)
+					check(p+":"+strconv.Itoa(fset.Position(l.Pos()).Line), s, &found)
 				}
 				return true
 			})
@@ -117,7 +122,7 @@ func TestNoRetiredWordIsShownToUsers(t *testing.T) {
 			walk = func(v any) {
 				switch v := v.(type) {
 				case string:
-					check(t, p, v, &found)
+					check(p, v, &found)
 				case []any:
 					for _, e := range v {
 						walk(e)
@@ -137,5 +142,29 @@ func TestNoRetiredWordIsShownToUsers(t *testing.T) {
 	}
 	if len(found) > 0 {
 		t.Errorf("retired words in user-facing text:\n%s", strings.Join(found, "\n"))
+	}
+}
+
+func TestARetiredWordIsCaughtAloneHyphenatedOrWithAFullStop(t *testing.T) {
+	for text, want := range map[string]string{
+		"Dry-run":                     "Dry-run",
+		"Read-only":                   "Read only",
+		"Stalled.":                    "Stalled",
+		"Imported.":                   "Imported",
+		"dry-run is on":               "Dry-run",
+		"Its release is blocklisted.": "blocklisted",
+	} {
+		var found []string
+		check("x", text, &found)
+		if len(found) != 1 || !strings.Contains(found[0], "["+want+"]") {
+			t.Errorf("%q: %v, want %q", text, found, want)
+		}
+	}
+	for _, text := range []string{"stalled", "caching", "api_token", "sync/atomic", "/api/titles/{id}/releases/{releaseId}/grab", "json:\"stalled\""} {
+		var found []string
+		check("x", text, &found)
+		if len(found) != 0 {
+			t.Errorf("%q is code, not copy: %v", text, found)
+		}
 	}
 }

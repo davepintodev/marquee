@@ -23,6 +23,7 @@ const RETIRED: [string, RegExp][] = [
   ["Moving it in", /moving it in/i],
   ["Locked by", /locked by/i],
   ["Read only", /read[ -]only/i],
+  ["Environment", /^\s*environment\s*$/i],
   ["atomic", /\batomic/i],
   ["token", /(?<!API )\btoken\b/i],
   ["Something went wrong.", /something went wrong/i],
@@ -32,11 +33,19 @@ const RETIRED: [string, RegExp][] = [
   ],
 ];
 
+const CODE_WORD = /^[a-z0-9_.:/{}#$@-]+$/;
 const isCode = (s: string) => {
+  if (/^\/\S*$/.test(s)) return true;
+  if (s.endsWith(".")) return false;
   const words = s.split(" ");
-  if (words.length === 1 && /^[a-z0-9_.:/{}#$@-]+$/.test(s)) return true;
-  return words.every((w) => /[-_./:{}]/.test(w));
+  if (words.length === 1) return CODE_WORD.test(s);
+  return words.every((w) => CODE_WORD.test(w) && /[-_./:{}]/.test(w));
 };
+
+export const retiredIn = (text: string) =>
+  isCode(text)
+    ? []
+    : RETIRED.filter(([, re]) => re.test(text)).map(([name]) => name);
 
 const files = import.meta.glob<string>(
   [
@@ -90,7 +99,19 @@ test("no retired word from the glossary is shown to users", () => {
   const found: string[] = [];
   for (const [file, source] of Object.entries(files))
     for (const { line, text } of texts(file, source))
-      for (const [name, re] of RETIRED)
-        if (re.test(text)) found.push(`${file}:${line} [${name}] ${text}`);
+      for (const name of retiredIn(text))
+        found.push(`${file}:${line} [${name}] ${text}`);
   expect(found).toEqual([]);
+});
+
+test("a retired word is caught alone, hyphenated or with a full stop, and a code value is not", () => {
+  expect(retiredIn("Dry-run")).toEqual(["Dry-run"]);
+  expect(retiredIn("Read-only")).toEqual(["Read only"]);
+  expect(retiredIn("Stalled.")).toEqual(["Stalled"]);
+  expect(retiredIn("Imported.")).toEqual(["Imported"]);
+  expect(retiredIn("Environment")).toEqual(["Environment"]);
+  expect(retiredIn("Locked by MARQUEE_X")).toEqual(["Locked by"]);
+  expect(retiredIn("stalled")).toEqual([]);
+  expect(retiredIn("bd-sec bd-token")).toEqual([]);
+  expect(retiredIn("/api/titles/{id}/releases/{releaseId}/grab")).toEqual([]);
 });

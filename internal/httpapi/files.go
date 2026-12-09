@@ -29,7 +29,7 @@ func (a *api) checkDeletable(w http.ResponseWriter, r *http.Request, root string
 		case err == nil:
 		case errors.Is(err, importer.ErrUnsafePath):
 			a.Log.Warn("refusing to delete a path that is not a video in the library", "path", r.URL.Path)
-			fail(w, http.StatusConflict, "Will not delete "+p+" because it is not a video file inside the library folder")
+			fail(w, http.StatusConflict, "will not delete "+p+" because it is not a video file inside the library folder")
 			return false
 		default:
 			a.internal(w, r, err)
@@ -69,7 +69,7 @@ func (a *api) deleteTitleFiles(w http.ResponseWriter, r *http.Request, id string
 		}
 	}
 	if unknown > 0 {
-		fail(w, http.StatusConflict, fmt.Sprintf("The location of %d of this title's files is not recorded, so they cannot be deleted; rescan the title first, or remove it without deleting files", unknown))
+		fail(w, http.StatusConflict, fmt.Sprintf("the location of %d of this title's files is not recorded, so they cannot be deleted; rescan the title first, or remove it without deleting files", unknown))
 		return false
 	}
 	if !a.checkDeletable(w, r, root, paths...) {
@@ -143,7 +143,7 @@ func (a *api) wrongFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "there is no file to delete: it is already missing")
 		return
 	case f.Path == "":
-		fail(w, http.StatusConflict, "The location of this file is not recorded, so it cannot be deleted; rescan the title first")
+		fail(w, http.StatusConflict, "the location of this file is not recorded, so it cannot be deleted; rescan the title first")
 		return
 	}
 	root := a.libraryRoot(kind)
