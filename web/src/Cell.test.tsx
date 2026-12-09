@@ -9,7 +9,10 @@ import dotCss from "./dot.css?raw";
 
 const api = { imageUrl: (p: string) => `http://marquee.test${p}` } as Api;
 
-const parasite = (badge: Badge): TitleSummary => ({
+const parasite = (
+  badge: Badge,
+  nextSearchAt?: string | null,
+): TitleSummary => ({
   id: "movie-2",
   tmdbId: 2,
   kind: "movie",
@@ -21,6 +24,7 @@ const parasite = (badge: Badge): TitleSummary => ({
   inLibrary: true,
   monitored: true,
   badge,
+  nextSearchAt,
 });
 
 const BADGES: Record<string, Badge> = {
@@ -57,9 +61,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const draw = (badge: Badge, onSelect = vi.fn()) => {
+const draw = (
+  badge: Badge,
+  onSelect = vi.fn(),
+  nextSearchAt?: string | null,
+) => {
   const { container } = render(
-    <Cell api={api} title={parasite(badge)} onSelect={onSelect} />,
+    <Cell
+      api={api}
+      title={parasite(badge, nextSearchAt)}
+      onSelect={onSelect}
+    />,
   );
   const cell = container.querySelector<HTMLButtonElement>("button.cell")!;
   return {
@@ -209,4 +221,34 @@ test("the tip words name the state with its detail", () => {
 test("the searching arc holds still when motion is reduced", () => {
   const reduced = dotCss.slice(dotCss.indexOf("prefers-reduced-motion"));
   expect(reduced).toMatch(/\[data-shape="arc"\][^}]*animation:\s*none/);
+});
+
+const inHoursFromNow = (h: number) =>
+  new Date(Date.now() + h * 3600_000).toISOString();
+
+test("a not-found title names when it is searched next, in the tip and the cell's name", () => {
+  const { cell, disc } = draw(BADGES.not_found, vi.fn(), inHoursFromNow(6));
+  expect(cell.getAttribute("aria-label")).toBe(
+    "Parasite (2019), Not found · next try in 6h",
+  );
+  fireEvent.pointerEnter(disc!, mouse);
+  wait(400);
+  expect(pills()).toEqual(["Not found · next try in 6h"]);
+});
+
+test("the next try reads in minutes under an hour and shortly once due", () => {
+  const minutes = new Date(Date.now() + 25 * 60_000).toISOString();
+  expect(said(BADGES.not_found, minutes)).toBe("Not found · next try in 25m");
+  const due = new Date(Date.now() - 60_000).toISOString();
+  expect(said(BADGES.not_found, due)).toBe("Not found · next try shortly");
+});
+
+test("with no search scheduled the tip never names a time", () => {
+  expect(said(BADGES.not_found, null)).toBe("Not found · will search again");
+  expect(said(BADGES.not_found, undefined)).toBe(
+    "Not found · will search again",
+  );
+  expect(said(BADGES.wanted, inHoursFromNow(6))).toBe(
+    "Wanted · waiting for its next search",
+  );
 });

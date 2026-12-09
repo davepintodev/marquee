@@ -1,5 +1,6 @@
 import type { Badge, BadgeState } from "./api/types";
 import type { Shape } from "./Dot";
+import { inHours } from "./words";
 
 const SHAPE: Record<BadgeState, Shape | null> = {
   downloaded: null,
@@ -15,7 +16,11 @@ const SHAPE: Record<BadgeState, Shape | null> = {
 
 export const shapeOf = (state: BadgeState) => SHAPE[state];
 
-export function said(b: Badge): string {
+export function said(
+  b: Badge,
+  nextSearchAt?: string | null,
+  now = new Date(),
+): string {
   switch (b.state) {
     case "wanted":
       return "Wanted · waiting for its next search";
@@ -26,10 +31,16 @@ export function said(b: Badge): string {
     case "stalled":
       return "Stalled · no data for a while";
     case "not_found":
-      return "Not found · will search again";
+      if (!nextSearchAt) return "Not found · will search again";
+      return `Not found · next try ${nextTry(nextSearchAt, now)}`;
     case "missing":
       return "Not monitored";
     default:
       return b.label;
   }
+}
+
+function nextTry(iso: string, now: Date) {
+  const left = inHours(iso, now);
+  return left === "moments" ? "shortly" : `in ${left}`;
 }

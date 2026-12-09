@@ -13,7 +13,9 @@ const kindLabel = (t: Pick<TitleSummary, "kind">) =>
 export const metaOf = (t: Dated) =>
   [yearOf(t), kindLabel(t)].filter(Boolean).join(" · ");
 
-export function tileName(t: Pick<TitleSummary, "title" | "year" | "badge">) {
+export function tileName(
+  t: Pick<TitleSummary, "title" | "year" | "badge" | "nextSearchAt">,
+) {
   const named = t.year > 0 ? `${t.title} (${t.year})` : t.title;
-  return t.badge ? `${named}, ${said(t.badge)}` : named;
+  return t.badge ? `${named}, ${said(t.badge, t.nextSearchAt)}` : named;
 }

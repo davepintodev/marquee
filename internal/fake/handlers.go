@@ -14,17 +14,18 @@ import (
 )
 
 type summary struct {
-	ID           string `json:"id"`
-	TmdbID       int    `json:"tmdbId"`
-	Kind         string `json:"kind"`
-	Title        string `json:"title"`
-	Year         int    `json:"year"`
-	Overview     string `json:"overview"`
-	PosterPath   string `json:"posterPath"`
-	BackdropPath string `json:"backdropPath"`
-	InLibrary    bool   `json:"inLibrary"`
-	Monitored    *bool  `json:"monitored,omitempty"`
-	Badge        *badge `json:"badge,omitempty"`
+	ID           string     `json:"id"`
+	TmdbID       int        `json:"tmdbId"`
+	Kind         string     `json:"kind"`
+	Title        string     `json:"title"`
+	Year         int        `json:"year"`
+	Overview     string     `json:"overview"`
+	PosterPath   string     `json:"posterPath"`
+	BackdropPath string     `json:"backdropPath"`
+	InLibrary    bool       `json:"inLibrary"`
+	Monitored    *bool      `json:"monitored,omitempty"`
+	Badge        *badge     `json:"badge,omitempty"`
+	NextSearchAt *time.Time `json:"nextSearchAt,omitempty"`
 
 	SearchingEpisodes []string `json:"searchingEpisodes,omitempty"`
 }
@@ -159,6 +160,7 @@ func (f *Fake) summary(t *entry) summary {
 	}
 	if t.InLibrary {
 		s.Monitored = &t.monitored
+		s.NextSearchAt = f.nextSearch(t)
 		for _, se := range t.Seasons {
 			for _, e := range se.Episodes {
 				if st, _ := f.epState(t, se, e); e.monitored && (st == "searching" || waiting(st)) {

@@ -39,6 +39,9 @@ func TestAMonitoredMovieWaitingForItsSearchSaysWantedNotSearching(t *testing.T) 
 	v = r.mustCall("GET", "/api/titles/movie-438631", "", 200)
 	wantBadge(t, "after a search that found nothing", v, "not_found", "Not found")
 	wantNext(t, "the next try follows the backoff", v, at.Add(15*time.Minute))
+	for _, it := range r.mustCall("GET", "/api/titles", "", 200)["titles"].([]any) {
+		wantNext(t, "the library tile carries the next try", it.(map[string]any), at.Add(15*time.Minute))
+	}
 
 	r.advance(time.Hour)
 	v = r.mustCall("GET", "/api/titles/movie-438631", "", 200)
@@ -137,6 +140,11 @@ func TestMissingStillMeansNotMonitored(t *testing.T) {
 	wantBadge(t, "unmonitored", v, "missing", "Not monitored")
 	if v["nextSearchAt"] != nil {
 		t.Errorf("an unmonitored title is not searched: %v", v["nextSearchAt"])
+	}
+	for _, it := range r.mustCall("GET", "/api/titles", "", 200)["titles"].([]any) {
+		if next := it.(map[string]any)["nextSearchAt"]; next != nil {
+			t.Errorf("an unmonitored library tile has no next search: %v", next)
+		}
 	}
 }
 
