@@ -31,9 +31,6 @@ const (
 	// SearchGap is the least time between two searches of AIOStreams, each
 	// of which fans out to its addons and the debrid.
 	SearchGap = 5 * time.Second
-	// DailyBudget is how many scheduled searches one movie or episode gets a
-	// day; Search now and the search after a failed download are outside it.
-	DailyBudget = catalog.DailyBudget
 	// RefreshRetry is how long a failed TMDB refresh waits to be tried again.
 	RefreshRetry = time.Hour
 )
@@ -241,7 +238,7 @@ func (s *Scheduler) searchOne(ctx context.Context) {
 		s.logErr(ctx, "cannot look for what to search", err)
 		return
 	}
-	day := now.UTC().Format(time.DateOnly)
+	day := catalog.BudgetDay(now)
 	used := map[slot]int{}
 	waiting, err := s.torboxFull(ctx)
 	if err != nil {
@@ -257,7 +254,7 @@ func (s *Scheduler) searchOne(ctx context.Context) {
 			s.backOff(ctx, now, t, "")
 			continue
 		}
-		if !t.Forced && !t.FollowUp {
+		if catalog.CountsAgainstBudget(t.Forced, t.FollowUp) {
 			k := slot{t.TitleID, t.Season, t.Number}
 			n, ok := used[k]
 			if !ok {
@@ -267,7 +264,7 @@ func (s *Scheduler) searchOne(ctx context.Context) {
 				}
 				used[k] = n
 			}
-			if n >= DailyBudget {
+			if catalog.BudgetSpent(n) {
 				continue
 			}
 		}
@@ -330,7 +327,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 		s.logErr(ctx, "cannot record that the source answers", s.cat.SetSourceBackoff(ctx, 0, time.Time{}))
 	}
 	if !t.Forced && !t.FollowUp {
-		s.ignoreGone(s.cat.CountSearch(ctx, t.TitleID, t.Season, t.Number, now.UTC().Format(time.DateOnly)))
+		s.ignoreGone(s.cat.CountSearch(ctx, t.TitleID, t.Season, t.Number, catalog.BudgetDay(now)))
 	}
 	blocked, err := s.cat.Blocklist(ctx)
 	if err != nil {
@@ -426,7 +423,7 @@ func (s *Scheduler) deferTarget(ctx context.Context, t catalog.Target, now time.
 	s.deferred[slot{t.TitleID, t.Season, t.Number}] = true
 	s.cat.Hold(t.TitleID, t.Season, t.Number)
 	if !t.Forced && !t.FollowUp {
-		s.ignoreGone(s.cat.RefundSearch(ctx, t.TitleID, t.Season, t.Number, now.UTC().Format(time.DateOnly)))
+		s.ignoreGone(s.cat.RefundSearch(ctx, t.TitleID, t.Season, t.Number, catalog.BudgetDay(now)))
 	}
 	s.log.Info("an uncached release waits for a free place on TorBox", "title", t.TitleID)
 }

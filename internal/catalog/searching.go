@@ -6,10 +6,6 @@ import (
 	"time"
 )
 
-// DailyBudget is how many scheduled searches one movie or episode gets a
-// day; the catalog needs it to tell when a title's next search is tomorrow.
-const DailyBudget = 4
-
 // Searching records that the scheduler is searching for a movie (season
 // and number zero) or an episode, until the returned func is called. It
 // lives in memory only: a search does not outlast the process.
@@ -78,7 +74,7 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 	if err != nil {
 		return nil, err
 	}
-	tomorrow := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
+	tomorrow := NextBudgetDay(now)
 	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number, attempts, next_at, forced, follow_up FROM schedule
 		WHERE title_id IN (SELECT id FROM titles `+where+`)`, args...)
 	if err != nil {
@@ -104,7 +100,7 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 		case !s.isHeld(k):
 			p.nextAt, p.nothing = now, false
 		}
-		if !p.searchNow && followUp == 0 && spent[k] && p.nextAt.Before(tomorrow) {
+		if CountsAgainstBudget(p.searchNow, followUp == 1) && spent[k] && p.nextAt.Before(tomorrow) {
 			p.nextAt = tomorrow
 		}
 		out[k] = p
@@ -115,9 +111,9 @@ func (s *Store) schedules(ctx context.Context, q queryer, where string, args []a
 // budgetSpent lists the movies and episodes that used their whole daily
 // search budget today, which the scheduler leaves alone until the next UTC day.
 func budgetSpent(ctx context.Context, q queryer, where string, args []any, now time.Time) (map[target]bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number FROM search_budget
-		WHERE day = ? AND used >= ? AND title_id IN (SELECT id FROM titles `+where+`)`,
-		append([]any{now.UTC().Format(time.DateOnly), DailyBudget}, args...)...)
+	rows, err := q.QueryContext(ctx, `SELECT title_id, season, number, used FROM search_budget
+		WHERE day = ? AND title_id IN (SELECT id FROM titles `+where+`)`,
+		append([]any{BudgetDay(now)}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -125,10 +121,11 @@ func budgetSpent(ctx context.Context, q queryer, where string, args []any, now t
 	out := map[target]bool{}
 	for rows.Next() {
 		var k target
-		if err := rows.Scan(&k.titleID, &k.season, &k.number); err != nil {
+		var used int
+		if err := rows.Scan(&k.titleID, &k.season, &k.number, &used); err != nil {
 			return nil, err
 		}
-		out[k] = true
+		out[k] = BudgetSpent(used)
 	}
 	return out, rows.Err()
 }

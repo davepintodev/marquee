@@ -300,7 +300,7 @@ func TestATitleThatSpentTodaysSearchBudgetNextSearchesAtMidnightNotWhenItsBackof
 		t.Fatal(err)
 	}
 	defer func() { _ = store.Close() }()
-	for range 4 {
+	for range catalog.DailyBudget {
 		if err := store.CountSearch(t.Context(), "movie-438631", 0, 0, day); err != nil {
 			t.Fatal(err)
 		}
