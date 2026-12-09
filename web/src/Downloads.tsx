@@ -23,7 +23,7 @@ const stateWords: Record<Download["state"], string> = {
   caching: "Fetching on TorBox",
   downloading: "Downloading",
   verifying: "Verifying",
-  importing: "Importing",
+  importing: "Adding to library",
   paused: "Paused",
 };
 

@@ -50,7 +50,7 @@ const GROUPS = [
 type Group = (typeof GROUPS)[number];
 
 const SOURCE_WORD = {
-  env: "Environment",
+  env: "Server",
   saved: "Saved",
   file: "Config file",
   default: "Default",

@@ -216,7 +216,41 @@ test.each([
       dl("s01e02", { state: "caching", percent: 10 }),
     ],
     0,
-    "S01E02 caching · 1 paused",
+    "S01E02 fetching on TorBox · 1 paused",
+  ],
+  [
+    "an episode being added to the library",
+    [dl("s01e01", { state: "importing", percent: 100 })],
+    0,
+    "S01E01 adding to library",
+  ],
+  [
+    "a movie fetched on TorBox",
+    [
+      dl("m", {
+        episode: undefined,
+        state: "caching",
+        percent: 20,
+        titleId: "movie-1",
+        titleName: "Dune",
+      }),
+    ],
+    0,
+    "Fetching on TorBox",
+  ],
+  [
+    "a movie being added to the library",
+    [
+      dl("m", {
+        episode: undefined,
+        state: "importing",
+        percent: 100,
+        titleId: "movie-1",
+        titleName: "Dune",
+      }),
+    ],
+    0,
+    "Adding to library",
   ],
   [
     "a stalled and a verifying episode",

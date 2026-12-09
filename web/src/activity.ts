@@ -130,8 +130,16 @@ export const runningOf = (g: Group) =>
 
 const SHOWN = 3;
 
+const STATE_SAID: Partial<Record<Download["state"], string>> = {
+  caching: "fetching on TorBox",
+  importing: "adding to library",
+};
 const sayOf = (d: Download) =>
-  d.stalled ? "stuck" : d.state === "downloading" ? `${d.percent}%` : d.state;
+  d.stalled
+    ? "stuck"
+    : d.state === "downloading"
+      ? `${d.percent}%`
+      : (STATE_SAID[d.state] ?? d.state);
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // "S01E01 86% · S01E02 82% · 3 paused · 22 queued": what runs, then how many are held, then how many wait behind it.
