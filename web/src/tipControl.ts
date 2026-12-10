@@ -152,6 +152,8 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
       e.preventDefault();
       e.stopPropagation();
       close();
+      // A tip put away by Esc must not reopen at once for a pointer passing over its still-focused control.
+      group.closedAt = -Infinity;
     },
   };
 }

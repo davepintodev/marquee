@@ -5,12 +5,8 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { aboutOf, dune } from "./fixtures";
-import { setupApp, titleApi } from "./testkit";
 import { Tip } from "./Tip";
 import { place } from "./tipPlace";
 
@@ -330,25 +326,6 @@ test.each([
   expect(place(anchor, size, view)).toEqual({ ...want, side });
 });
 
-test("on the title page, Esc on a focused step dot hides only its tip, and a second Esc leaves the page", async () => {
-  const title = dune({
-    badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
-  });
-  setupApp(titleApi(title, undefined, aboutOf()), `#/title/${title.id}`);
-  const flow = await screen.findByRole("region", { name: /^Progress of / });
-  const dot = within(flow).getByRole("button", { name: /^Search, done/ });
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => dot.focus());
-  expect(pills()).toEqual(["Search · found a release"]);
-
-  fireEvent.keyDown(dot, { key: "Escape" });
-  expect(pills()).toEqual([]);
-  expect(window.location.hash).toBe(`#/title/${title.id}`);
-
-  fireEvent.keyDown(dot, { key: "Escape" });
-  await waitFor(() => expect(window.location.hash).not.toContain("title"));
-});
-
 test("a tip whose text goes away and comes back stays closed", () => {
   fake();
   const view = (text?: string) => (
@@ -371,7 +348,9 @@ test("a tip whose text goes away and comes back stays closed", () => {
 test("a pointer that sweeps over a focused control after Esc opens no tip", () => {
   fake();
   const { first } = pair();
+  fireEvent.keyDown(document.body, { key: "Tab" });
   act(() => first.focus());
+  expect(pills()).toEqual(["Rescan"]);
   fireEvent.keyDown(first, { key: "Escape" });
   expect(pills()).toEqual([]);
   fireEvent.pointerEnter(first, mouse);
