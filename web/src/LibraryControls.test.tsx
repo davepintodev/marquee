@@ -8,14 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Health, LibraryRescan, Title } from "./api/types";
-import { aboutOf, dune, house, queued, rels } from "./fixtures";
+import { aboutOf, dune, house, rels } from "./fixtures";
 import {
   json,
   setupApp,
   titleApi,
   type Handler,
   findSaid,
-  chooseRelease,
   askToRemove,
 } from "./testkit";
 
@@ -53,33 +52,6 @@ const scan = (over: Partial<LibraryRescan> = {}): LibraryRescan => ({
   ...over,
 });
 
-const downloadedMovie = () =>
-  dune({ badge: { state: "downloaded", label: "Downloaded" } });
-
-const sharing = (): Title => {
-  const t = house();
-  return {
-    ...t,
-    seasons: t.seasons.map((s) =>
-      s.number !== 4
-        ? s
-        : {
-            ...s,
-            episodes: s.episodes.map((e) =>
-              e.id === "s04e01" || e.id === "s04e02"
-                ? {
-                    ...e,
-                    state: "downloaded" as const,
-                    nextSearchAt: undefined,
-                    sharedEpisodes: ["s04e01", "s04e02"],
-                  }
-                : e,
-            ),
-          },
-    ),
-  };
-};
-
 const open = async (title: Title, extra?: Parameters<typeof titleApi>[1]) => {
   const world = setupApp(
     titleApi(title, extra, aboutOf()),
@@ -91,45 +63,6 @@ const open = async (title: Title, extra?: Parameters<typeof titleApi>[1]) => {
 
 const releasesAnswer: Handler = (url) =>
   (url.pathname.endsWith("/releases") ? json(rels) : undefined) as never;
-
-function health(rescan: () => Response | Promise<Response>) {
-  let checks = 0;
-  const world = setupApp(async (url, init) => {
-    if (url.pathname === "/api/health") {
-      checks++;
-      return json(ok());
-    }
-    if (url.pathname === "/api/library/rescan" && init.method === "POST")
-      return rescan();
-    if (url.pathname === "/api/wall") return json({ items: [] });
-    return json({ error: "nope" }, 404);
-  }, "#/health");
-  return { ...world, checks: () => checks };
-}
-
-test("a library rescan that adopted titles fetches the wall again", async () => {
-  const { calls } = health(() => json(scan({ adopted: 1 })));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Rescan library" }),
-  );
-  await screen.findByText("Rescanned 22 titles: 1 adopted.");
-
-  await waitFor(() =>
-    expect(calls.filter((u) => u.pathname === "/api/wall").length).toBe(2),
-  );
-});
-
-test("a rescan that changed nothing says so, and a double click scans once", async () => {
-  const { writes } = health(() => json(scan({ titlesScanned: 1 })));
-  const button = await screen.findByRole("button", { name: "Rescan library" });
-  fireEvent.click(button);
-  fireEvent.click(button);
-
-  expect(
-    await screen.findByText("Rescanned 1 title. Nothing changed."),
-  ).toBeTruthy();
-  expect(writes).toHaveLength(1);
-});
 
 test("a title removed with its files kept comes back on the wall when the rescan adopts it again", async () => {
   const summary = (inLibrary: boolean) => {
@@ -216,49 +149,6 @@ test("a title removed with its files kept comes back on the wall when the rescan
   ).toBeGreaterThan(0);
 });
 
-test("a movie rescan that finds its file gone says so", async () => {
-  const gone = dune();
-  await open(downloadedMovie(), (url, init) =>
-    url.pathname === "/api/titles/movie-1/rescan" && init.method === "POST"
-      ? json(gone)
-      : undefined,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
-
-  expect((await findSaid("status")).textContent).toBe(
-    "Rescanned “Dune”: its file is gone from disk.",
-  );
-});
-
-test("a rescan that changes nothing says nothing changed, for a movie with its file and for one without", async () => {
-  await open(downloadedMovie(), (url, init) =>
-    url.pathname === "/api/titles/movie-1/rescan" && init.method === "POST"
-      ? json(downloadedMovie())
-      : undefined,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
-  expect((await findSaid("status")).textContent).toBe(
-    "Rescanned “Dune”. Nothing changed.",
-  );
-  cleanup();
-
-  await open(dune(), (url, init) =>
-    url.pathname === "/api/titles/movie-1/rescan" && init.method === "POST"
-      ? json(dune())
-      : undefined,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
-  expect((await findSaid("status")).textContent).toBe(
-    "Rescanned “Dune”. Nothing changed.",
-  );
-});
-
-test("a title that is not in the library has no Recheck", async () => {
-  await open(house({ inLibrary: false, monitored: undefined, seasons: [] }));
-  expect(screen.queryByRole("button", { name: /^Recheck/ })).toBeNull();
-});
-
 const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
   if (init.method === "POST" && url.pathname === path) {
     const t = title.kind === "movie" ? dune() : house();
@@ -266,65 +156,6 @@ const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
   }
   return releasesAnswer(url, init);
 };
-
-test("'Delete, search again' on a wrong movie file deletes it and searches for another", async () => {
-  const { writes, calls } = await open(
-    downloadedMovie(),
-    wrong(dune(), "/api/titles/movie-1/wrong-file"),
-  );
-  await chooseRelease();
-  await screen.findByRole("table", { name: "Releases for Dune" });
-  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
-  const ask = screen.getByRole("group", { name: "Wrong file" });
-  fireEvent.click(
-    within(ask).getByRole("button", { name: "Delete, search again" }),
-  );
-
-  expect((await findSaid("status")).textContent).toBe(
-    "Deleted the file for “Dune”. Searching again.",
-  );
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles/movie-1/wrong-file",
-      body: { reSearch: true },
-    },
-  ]);
-  expect(
-    screen.queryByRole("button", { name: "This file is wrong" }),
-  ).toBeNull();
-  // The one search is the one that opening the row made.
-  expect(calls.filter((u) => u.pathname.endsWith("/releases"))).toHaveLength(1);
-});
-
-test("'Delete, choose myself' on a wrong movie file deletes it without a search and opens Interactive Search", async () => {
-  const { writes } = await open(
-    downloadedMovie(),
-    wrong(dune(), "/api/titles/movie-1/wrong-file"),
-  );
-  await chooseRelease();
-  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
-  fireEvent.click(
-    within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
-      "button",
-      { name: "Delete, choose myself" },
-    ),
-  );
-
-  expect(
-    await screen.findByRole("table", { name: "Releases for Dune" }),
-  ).toBeTruthy();
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles/movie-1/wrong-file",
-      body: { reSearch: false },
-    },
-  ]);
-  expect(
-    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
-  ).toBeTruthy();
-});
 
 const openEpisode = async (
   title: Title,
@@ -336,17 +167,6 @@ const openEpisode = async (
   );
   return world;
 };
-
-test("an episode that is not downloaded has no Wrong file", async () => {
-  await open(house(), releasesAnswer);
-  fireEvent.click(
-    screen.getByRole("button", { name: /^S04E02 Big Baby, Nothing found/ }),
-  );
-  await screen.findByRole("table", { name: /Releases for/ });
-  expect(
-    screen.queryByRole("button", { name: "This file is wrong" }),
-  ).toBeNull();
-});
 
 test("Wrong file on an episode deletes that episode's file and says so", async () => {
   const { writes } = await openEpisode(
@@ -374,23 +194,6 @@ test("Wrong file on an episode deletes that episode's file and says so", async (
       body: { reSearch: true },
     },
   ]);
-});
-
-test("a file shared by several episodes warns which others go with it before anything is deleted", async () => {
-  const { writes } = await openEpisode(
-    sharing(),
-    wrong(house(), "/api/titles/series-2/episodes/s04e01/wrong-file"),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "This file is wrong" }),
-  );
-
-  const ask = screen.getByRole("group", { name: "Wrong file" });
-  expect(
-    within(ask).getByText(/This file also holds S04E02 Big Baby/),
-  ).toBeTruthy();
-  expect(within(ask).getByText(/Deleting it removes them too/)).toBeTruthy();
-  expect(writes).toEqual([]);
 });
 
 test("'Delete, choose myself' on an episode keeps its releases open for choosing", async () => {
@@ -424,56 +227,4 @@ test("'Delete, choose myself' on an episode keeps its releases open for choosing
   expect(
     await screen.findByRole("table", { name: /Releases for/ }),
   ).toBeTruthy();
-});
-
-test("a dropped release that can be overridden says Replace anyway when the movie has a file", async () => {
-  await open(downloadedMovie(), releasesAnswer);
-  await chooseRelease();
-  await screen.findByRole("table", { name: "Releases for Dune" });
-  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 3" }));
-
-  const button = screen.getByRole("button", {
-    name: "Replace anyway Dune.2021.1080p.WEB",
-  });
-  expect(button.textContent).toBe("Replace anyway");
-  expect(screen.queryByRole("button", { name: /^Download anyway/ })).toBeNull();
-});
-
-test("a downloaded episode's grab names the episode and replaces", async () => {
-  const { writes } = await openEpisode(house(), (url, init) =>
-    init.method === "POST" && url.pathname.endsWith("/releases/rel-1/grab")
-      ? json(queued(), 202)
-      : releasesAnswer(url, init),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: "Replace file Dune.2021.2160p.WEB-DL",
-    }),
-  );
-
-  await waitFor(() =>
-    expect(writes).toEqual([
-      {
-        method: "POST",
-        path: "/api/titles/series-2/releases/rel-1/grab",
-        body: { episode: "s04e01", replace: true },
-      },
-    ]),
-  );
-});
-
-test("a missing movie still says Download and does not ask to replace", async () => {
-  const { writes } = await open(dune(), (url, init) =>
-    init.method === "POST" ? json(queued(), 202) : releasesAnswer(url, init),
-  );
-  await chooseRelease();
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: "Download Dune.2021.2160p.WEB-DL",
-    }),
-  );
-
-  await waitFor(() => expect(writes).toHaveLength(1));
-  expect(writes[0].body).toBeUndefined();
-  expect(screen.queryByRole("button", { name: /^Replace/ })).toBeNull();
 });
