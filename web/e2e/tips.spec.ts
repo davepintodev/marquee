@@ -41,9 +41,7 @@ test("a control with a longer name keeps it; a mouse press puts its tip away, th
   await more.hover();
   await expect(pill(page)).toHaveText("More");
   await more.click();
-  await expect(
-    main.getByRole("button", { name: "Choose release" }),
-  ).toBeVisible();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
   await expect(more).toBeFocused();
   await page.waitForTimeout(600);
   await expect(pill(page)).toHaveCount(0);
