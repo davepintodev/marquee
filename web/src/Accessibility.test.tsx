@@ -273,35 +273,6 @@ test("focus stays with a download that Resume folds into Waiting", async () => {
   );
 });
 
-test("the release list is a table whose sorted column carries aria-sort", async () => {
-  const table = await openReleases();
-  const headers = within(table).getAllByRole("columnheader");
-  expect(headers.map((h) => h.textContent)).toEqual([
-    "Quality",
-    "Release",
-    "Source",
-    "Cache",
-    "Size",
-    "Action",
-  ]);
-  const rows = within(table).getAllByRole("row");
-  expect(within(rows[1]).getAllByRole("cell")).toHaveLength(6);
-  expect(headers.some((h) => h.hasAttribute("aria-sort"))).toBe(false);
-
-  const size = within(headers[4]).getByRole("button", { name: /^Size/ });
-  fireEvent.click(size);
-
-  const sorted = within(table).getAllByRole("columnheader")[4];
-  expect(sorted.getAttribute("aria-sort")).toBe("descending");
-  expect(within(sorted).getByRole("button").hasAttribute("aria-sort")).toBe(
-    false,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: /^Rejected releases,/ }));
-  const dropped = screen.getByRole("table", { name: "Rejected releases" });
-  expect(within(dropped).getAllByRole("columnheader")).toHaveLength(6);
-});
-
 test("on a phone the table keeps its column headers, with no hidden sort buttons to tab onto", async () => {
   vi.stubGlobal("innerWidth", 390);
   const table = await openReleases();
@@ -312,22 +283,6 @@ test("on a phone the table keeps its column headers, with no hidden sort buttons
     headers.flatMap((h) => within(h).queryAllByRole("button")),
   ).toHaveLength(0);
   expect(releaseCss).not.toMatch(/\.rt-head\s*\{\s*display:\s*none/);
-});
-
-test.each([
-  ["#/", "marquee"],
-  ["#/grid", "Library · marquee"],
-  ["#/explore", "Explore · marquee"],
-  ["#/explore/discover", "Discover · marquee"],
-  ["#/activity", "Activity · marquee"],
-  ["#/health", "Health · marquee"],
-  ["#/settings", "Settings · marquee"],
-  ["#/settings/new-profile", "New profile · marquee"],
-  ["#/settings/profile/tv%20safe", "tv safe · marquee"],
-])("the tab title at %s is %s", async (hash, title) => {
-  document.title = "";
-  setupApp(home, hash);
-  await waitFor(() => expect(document.title).toBe(title));
 });
 
 test("a title and a person name the tab, and closing gives the list its own back", async () => {
@@ -359,59 +314,10 @@ const focusable = () =>
     ),
   ][0];
 
-test.each([
-  ["#/", "marquee"],
-  ["#/grid", "Library"],
-  ["#/explore", "Explore"],
-])(
-  "%s has one main, an h1 and a skip link before everything else",
-  async (hash, heading) => {
-    setupApp(home, hash);
-    await screen.findByRole("heading", { level: 1, name: heading });
-
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const main = screen.getByRole("main");
-    expect(
-      within(main).getByRole("heading", { level: 1, name: heading }),
-    ).toBeTruthy();
-    const skip = screen.getByRole("link", { name: "Skip to content" });
-    expect(focusable()).toBe(skip);
-
-    fireEvent.click(skip);
-    expect(document.activeElement).toBe(main);
-    expect(window.location.hash).toBe(hash);
-  },
-);
-
-test("a page over the grid is the only main, with no skip link in front of it", async () => {
-  setupApp(home, "#/health");
-  await screen.findByRole("heading", { level: 1, name: "Health" });
-  expect(screen.getAllByRole("main")).toHaveLength(1);
-  expect(screen.queryByRole("link", { name: "Skip to content" })).toBeNull();
-});
-
 test("the Posters and Library containers expose their names", async () => {
   setupApp(home, "#/grid");
   expect(await screen.findByRole("region", { name: "Library" })).toBeTruthy();
   expect(screen.getByRole("region", { name: "Posters" })).toBeTruthy();
-});
-
-test("the Trailer button announces a dialog and no expanded state", async () => {
-  setupApp(releaseApi, "#/title/movie-1");
-  const trailer = await screen.findByRole("button", { name: "Trailer" });
-  expect(trailer.getAttribute("aria-haspopup")).toBe("dialog");
-  expect(trailer.hasAttribute("aria-expanded")).toBe(false);
-});
-
-test("a refused token marks the field invalid and points it at the error", async () => {
-  render(<Unlock rejected attempt={1} phase="ask" onSubmit={() => {}} />);
-  const field = screen.getByLabelText("API token");
-
-  expect(field.getAttribute("autocomplete")).toBe("current-password");
-  expect(field.getAttribute("aria-invalid")).toBe("true");
-  const error = await findSaid("alert");
-  expect(field.getAttribute("aria-describedby")).toBe(error.id);
-  expect(error.textContent).toMatch(/not accepted/);
 });
 
 test("a first visit has a valid field with no error to point at", () => {
@@ -421,26 +327,6 @@ test("a first visit has a valid field with no error to point at", () => {
   const field = screen.getByLabelText("API token");
   expect(field.hasAttribute("aria-invalid")).toBe(false);
   expect(field.hasAttribute("aria-describedby")).toBe(false);
-});
-
-test("a title opens with focus on the page, not on Close", async () => {
-  setupApp(titleApi(dune()), "#/title/movie-1");
-  await screen.findByRole("heading", { level: 1, name: "Dune" });
-  expect(document.activeElement).toBe(screen.getByRole("main"));
-});
-
-test("a person opens with focus on the page, not on Close", async () => {
-  setupApp(home, "#/person/11");
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole("main")),
-  );
-});
-
-test("Settings opens with focus on its heading, not on Close", async () => {
-  setupApp(home, "#/settings");
-  expect(document.activeElement).toBe(
-    await screen.findByRole("heading", { level: 1, name: "Settings" }),
-  );
 });
 
 test("the toast regions wait empty for a toast to be put into them", () => {

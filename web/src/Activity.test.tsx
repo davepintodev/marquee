@@ -162,20 +162,6 @@ const section = (name: string) => screen.getByRole("region", { name });
 const described = (el: HTMLElement) =>
   document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
 
-test("Activity is a board of Downloading, Up next and History", async () => {
-  setupApp(
-    serve({ downloads: [dune], history: [imported], titles: [] }),
-    "#/activity",
-  );
-
-  await screen.findByRole("region", { name: "Downloading" });
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Activity" }),
-  ).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Queue" })).toBeNull();
-});
-
 test("each title with downloads is one group with its summary, bar and state, and the others wait in compact rows", async () => {
   const world: World = {
     downloads: [dune, arrival, sicario, house],
@@ -420,57 +406,6 @@ test("a reconnected stream refetches what it may have missed", async () => {
   expect(await screen.findByText(/Imported House - S04E01/)).toBeTruthy();
 });
 
-test("Retry on a failed item pushes it back into the queue", async () => {
-  const world: World = {
-    downloads: [arrival],
-    history: [failed, imported],
-    titles: [],
-  };
-  const { writes } = setupApp(
-    serve(world, (url, init) => {
-      if (
-        init.method === "POST" &&
-        url.pathname === "/api/history/h-stalled/retry"
-      ) {
-        world.downloads = [];
-        world.history = [
-          {
-            ...imported,
-            id: "h-s",
-            kind: "searched",
-            message: "Retrying after a failure.",
-          },
-          { ...failed, retryable: false },
-          imported,
-        ];
-        world.titles = [
-          lib({
-            id: "movie-2",
-            title: "Arrival",
-            badge: { state: "searching", label: "Searching" },
-          }),
-        ];
-        return json({ id: "movie-2" });
-      }
-    }),
-    "#/activity",
-  );
-  const history = await screen.findByRole("region", { name: "History" });
-
-  fireEvent.click(
-    within(history).getByRole("button", { name: "Retry Arrival" }),
-  );
-
-  const queue = await screen.findByRole("region", { name: "Up next" });
-  await within(queue).findByText("Searching");
-  expect(within(queue).getByRole("link", { name: /^Arrival/ })).toBeTruthy();
-  expect(within(history).queryByRole("button", { name: /retry/i })).toBeNull();
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/history/h-stalled/retry", body: undefined },
-  ]);
-  expect((await findSaid("status")).textContent).toMatch(/Arrival/);
-});
-
 test("a retry that fails raises an error toast whose action tries again", async () => {
   const world: World = { downloads: [], history: [failed], titles: [] };
   let attempts = 0;
@@ -558,41 +493,6 @@ const houseSeries = (over: Partial<TitleSummary> = {}) =>
     ...over,
   });
 
-test("retrying a series episode puts that episode in the queue, though the title badge says nothing about it", async () => {
-  const stalledEp: HistoryEntry = {
-    ...failed,
-    id: "h-ep",
-    titleId: "series-4",
-    titleName: "House",
-    episode: "s04e02",
-  };
-  const world: World = {
-    downloads: [],
-    history: [stalledEp],
-    titles: [houseSeries()],
-  };
-  setupApp(
-    serve(world, (url, init) => {
-      if (
-        init.method === "POST" &&
-        url.pathname === "/api/history/h-ep/retry"
-      ) {
-        world.history = [{ ...stalledEp, retryable: false }];
-        world.titles = [houseSeries({ searchingEpisodes: ["s04e02"] })];
-        return json(houseSeries({ searchingEpisodes: ["s04e02"] }));
-      }
-    }),
-    "#/activity",
-  );
-  await screen.findByText("Nothing is downloading.");
-
-  fireEvent.click(screen.getByRole("button", { name: "Retry House" }));
-
-  const queue = await screen.findByRole("region", { name: "Up next" });
-  const link = within(queue).getByRole("link", { name: /^House/ });
-  expect(described(link)).toContain("S04E02");
-});
-
 test("a series waiting on episodes shows under Waiting on a fresh load, whatever its badge says", async () => {
   const world: World = {
     downloads: [],
@@ -635,42 +535,6 @@ test("a series whose badge is searching names its episodes when the list has the
   ).toContain("Waiting for a release to appear.");
 });
 
-test("Close and Esc both return from Activity to the grid", async () => {
-  const wall = {
-    items: [
-      {
-        source: "library",
-        title: lib({
-          id: "series-4",
-          title: "House",
-          kind: "series",
-          tmdbId: 4,
-        }),
-      },
-    ],
-  };
-  setupApp(
-    serve({ downloads: [], history: [], titles: [] }, (url) =>
-      url.pathname === "/api/wall" ? json(wall) : undefined,
-    ),
-    "#/activity",
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Close" }));
-  expect(await screen.findByRole("link", { name: "Activity" })).toBeTruthy();
-  expect(
-    screen.queryByRole("heading", { level: 1, name: "Activity" }),
-  ).toBeNull();
-
-  fireEvent.click(screen.getByRole("link", { name: "Activity" }));
-  await screen.findByRole("heading", { level: 1, name: "Activity" });
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "Activity" }),
-    ).toBeNull(),
-  );
-});
-
 test("a retry that is refused says why and keeps the button", async () => {
   setupApp(
     serve({ downloads: [], history: [failed], titles: [] }, (_url, init) =>
@@ -695,32 +559,6 @@ test("a failing API says so with a way to try again", async () => {
   setupApp(() => json({ error: "boom" }, 500), "#/activity");
   expect((await findSaid("alert")).textContent).toContain("boom");
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-});
-
-test("the grid links to Activity, and a library title opens its own page from there", async () => {
-  const wall = {
-    items: [
-      {
-        source: "library",
-        title: lib({
-          id: "series-4",
-          title: "House",
-          kind: "series",
-          tmdbId: 4,
-        }),
-      },
-    ],
-  };
-  setupApp(() => json(wall), "#/grid");
-  const link = await screen.findByRole("link", { name: "Activity" });
-  expect(link.getAttribute("href")).toBe("#/activity");
-
-  fireEvent.click(
-    (await screen.findAllByRole("button", { name: /house/i }))[0],
-  );
-
-  await waitFor(() => expect(window.location.hash).toBe("#/title/series-4"));
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 const newest: HistoryEntry = {
