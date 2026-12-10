@@ -1,7 +1,28 @@
-import { expect, go, refuse, test } from "./fixtures";
+import { expect, go, refuse, test, type Errors, type Page } from "./fixtures";
 
 const WALL = /\/api\/wall(\?|$)/;
-const toast = (page: import("./fixtures").Page) => page.locator(".toast");
+const toast = (page: Page) => page.locator(".toast");
+
+// Once the page has its data, the reads that follow a refusal fail too, so
+// only the page's own revert can bring a row back.
+// The fake's live stream moves downloads on its own; silenced, it cannot
+// redraw a row either.
+const quietStream = (page: Page) =>
+  page.route(/\/api\/events$/, (r) =>
+    r.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: "retry: 600000\n\n",
+    }),
+  );
+
+async function freezeActivity(page: Page, errors: Errors) {
+  for (const url of [
+    /\/api\/downloads$/,
+    /\/api\/history(\?|$)/,
+    /\/api\/titles$/,
+  ])
+    await refuse(page, errors, url, 503, "marquee is restarting.", "GET");
+}
 
 test("a wall that failed says why on the front, and Try again reloads it", async ({
   page,
@@ -36,13 +57,22 @@ test("a failed wall on the grid says why, search still works, and Try again brin
   await expect(page.locator(".cell img").first()).toBeVisible();
 });
 
-test("an empty wall shows still placeholders, and an empty library still has its search bar", async ({
+test("the wall holds still placeholders while it loads, an empty one leaves the page plain, and the library keeps its search bar", async ({
   page,
 }) => {
-  await page.route(WALL, (r) => r.fulfill({ json: { items: [] } }));
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route(WALL, async (r) => {
+    await held;
+    await r.fulfill({ json: { items: [] } });
+  });
   await go(page, "");
-  await expect(page.locator(".ptile").first()).toBeVisible();
-  await expect(page.locator(".ptile img")).toHaveCount(0);
+  const wall = page.getByRole("region", { name: "Posters" });
+  await expect(wall).toHaveAttribute("aria-busy", "true");
+  await expect(wall.locator(".pplaceholder").first()).toBeVisible();
+  answer();
+  await expect(wall).toHaveAttribute("aria-busy", "false");
+  await expect(wall.locator(".ptile")).toHaveCount(0);
   await go(page, "#/grid");
   await expect(page.getByRole("searchbox")).toBeVisible();
 });
@@ -191,20 +221,32 @@ test("a pause the server refuses puts the row back and its toast tries again", a
 }) => {
   const pause = /\/api\/downloads\/[^/]+\/pause$/;
   await refuse(page, errors, pause, 409, "That download is finishing.");
+  await quietStream(page);
   await go(page, "#/activity");
   await page.getByRole("button", { name: /^\d+ episodes of Friends$/ }).click();
-  const row = page
-    .getByRole("list", { name: "Friends downloads" })
-    .getByRole("listitem")
-    .first();
-  const pauseButton = row.getByRole("button", { name: /^Pause / });
-  await pauseButton.click();
+  await freezeActivity(page, errors);
+  const list = page.getByRole("list", { name: "Friends downloads" });
+  const pauseName = (await list
+    .getByRole("button", { name: /^Pause / })
+    .first()
+    .getAttribute("aria-label"))!;
+  const resumeName = pauseName.replace(/^Pause/, "Resume");
+  await list.getByRole("button", { name: pauseName, exact: true }).click();
   await expect(toast(page)).toContainText("That download is finishing.");
-  await expect(row.getByRole("button", { name: /^Pause / })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: pauseName, exact: true }),
+  ).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: resumeName, exact: true }),
+  ).toHaveCount(0);
   await page.unroute(pause);
   await toast(page).getByRole("button", { name: "Try again" }).click();
-  await expect(row.getByRole("button", { name: /^Resume / })).toBeVisible();
-  await row.getByRole("button", { name: /^Resume / }).click();
+  const resume = list.getByRole("button", { name: resumeName, exact: true });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(
+    list.getByRole("button", { name: pauseName, exact: true }),
+  ).toBeVisible();
 });
 
 test("a refused Cancel all brings the group back, and a refused global Pause all unsays itself", async ({
@@ -225,7 +267,12 @@ test("a refused Cancel all brings the group back, and a refused global Pause all
     500,
     "Could not pause.",
   );
+  await quietStream(page);
   await go(page, "#/activity");
+  await expect(
+    page.getByRole("heading", { level: 3, name: "Friends" }),
+  ).toBeVisible();
+  await freezeActivity(page, errors);
   await page
     .getByRole("button", { name: "Cancel all downloads of Friends" })
     .click();
@@ -628,6 +675,14 @@ test("a failed removal is said in words and the title stays; a refused profile c
   await main.getByRole("button", { name: "More actions" }).click();
   const picker = main.getByRole("combobox", { name: "Quality profile" });
   const before = await picker.inputValue();
+  await refuse(
+    page,
+    errors,
+    /\/api\/titles\/movie-329865(\/about)?$/,
+    503,
+    "marquee is restarting.",
+    "GET",
+  );
   await picker.selectOption(before === "everything" ? "default" : "everything");
   await expect(page.getByText("That profile is gone.")).toBeVisible();
   await expect(picker).toHaveValue(before);

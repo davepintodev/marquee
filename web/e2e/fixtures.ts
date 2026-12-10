@@ -11,8 +11,6 @@ export async function go(page: Page, hash: string) {
 
 type Allowed = { status: number; url: RegExp };
 
-// The API's answer to one call is replaced by an error in the contract's
-// shape, and the test is allowed to see that status.
 export async function refuse(
   page: Page,
   errors: Errors,
