@@ -29,11 +29,12 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
+      testIgnore: "phone.spec.ts",
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
       name: "mobile",
-      testMatch: "smoke.spec.ts",
+      testMatch: ["smoke.spec.ts", "phone.spec.ts"],
       use: { viewport: { width: 390, height: 844 } },
     },
   ],

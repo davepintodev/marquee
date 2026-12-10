@@ -214,3 +214,49 @@ test("a wall tile whose title has no release year is named by the title alone", 
   }
   expect(labels.filter((l) => / \(0\)/.test(l))).toEqual([]);
 });
+
+test("a touch pointer and the pointer over the words themselves leave the words' colour as it was", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
+  const slot = page.locator(".slot-text");
+  const hue = () =>
+    slot.evaluate((e) => (e as HTMLElement).style.getPropertyValue("--th"));
+  await expect.poll(hue).not.toBe("");
+  const rest = await hue();
+  const wall = page.getByRole("region", { name: "Posters" });
+  const view = page.viewportSize()!;
+
+  let other: { x: number; y: number } | null = null;
+  const frames = page.locator(".ptile[data-shape] .ptile-frame");
+  for (let i = 0; i < (await frames.count()) && !other; i++) {
+    const b = await frames.nth(i).boundingBox();
+    if (!b || b.x < 0 || b.y < 0 || b.x + b.width > view.width) continue;
+    if (b.y + b.height > view.height) continue;
+    const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(150);
+    if ((await hue()) !== rest) other = at;
+  }
+  expect(other, "a poster with another hue").not.toBeNull();
+  await wall.dispatchEvent("pointerout", {
+    pointerType: "mouse",
+    relatedTarget: null,
+  });
+  await expect.poll(hue).toBe(rest);
+
+  await wall.dispatchEvent("pointermove", {
+    pointerType: "touch",
+    clientX: other!.x,
+    clientY: other!.y,
+  });
+  await slot.hover();
+  await slot.dispatchEvent("pointermove", {
+    pointerType: "mouse",
+    clientX: other!.x,
+    clientY: other!.y,
+  });
+  await page.waitForTimeout(150);
+  expect(await hue()).toBe(rest);
+});

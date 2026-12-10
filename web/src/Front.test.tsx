@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FakeEventSource, json, setupApp, type Handler } from "./testkit";
 import type { TitleSummary } from "./api/types";
@@ -79,10 +73,6 @@ const serve =
       : extra(url, init);
 
 const front = () => document.querySelector<HTMLElement>(".front")!;
-const words = () =>
-  within(front()).getByRole("button", {
-    name: /what are we watching tonight\?/i,
-  });
 const posters = () =>
   Array.from(front().querySelectorAll<HTMLButtonElement>(".ptile"));
 
@@ -167,41 +157,6 @@ test("progress for the opened title does not fetch it again, and the progress ju
   await new Promise((r) => setTimeout(r, 30));
   expect(loads()).toBe(before);
   expect(screen.getByText("Downloading 30%", { selector: "b" })).toBeTruthy();
-});
-
-const hueOf = (slot: HTMLElement) =>
-  parseFloat(slot.style.getPropertyValue("--th"));
-const rect = (el: HTMLElement) => ({
-  x: parseFloat(el.style.left),
-  y: parseFloat(el.style.top),
-  w: parseFloat(el.style.width),
-  h: parseFloat(el.style.height),
-});
-const srcOf = (tile: HTMLElement) =>
-  tile.querySelector("img")!.getAttribute("src")!;
-
-test("a touch pointer and the pointer over the words themselves leave the colour as it was", async () => {
-  await wallUp();
-  const slot = front().querySelector<HTMLElement>(".slot-text")!;
-  await waitFor(() => expect(slot.style.getPropertyValue("--th")).not.toBe(""));
-  const rest = hueOf(slot);
-  const wallEl = screen.getByLabelText("Posters");
-  const other = posters().find((t) => swatch(srcOf(t)).h !== rest)!;
-  const r = rect(other);
-
-  fireEvent.pointerMove(wallEl, {
-    pointerType: "touch",
-    clientX: r.x + 5,
-    clientY: r.y + 5,
-  });
-  fireEvent.pointerMove(words(), {
-    pointerType: "mouse",
-    clientX: r.x + 5,
-    clientY: r.y + 5,
-  });
-  await new Promise((done) => setTimeout(done, 20));
-
-  expect(hueOf(slot)).toBe(rest);
 });
 
 test("posters whose colour cannot be read leave the words in their default colour", async () => {
