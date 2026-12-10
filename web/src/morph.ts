@@ -67,7 +67,12 @@ export function morphRoute(prev: Route, next: Route, commit: () => void) {
       mark(to, true);
     }
   });
-  run.finished.finally(() => {
+  // A newer transition (the next Esc, a quick Back) skips this one, and
+  // each of its promises then rejects; one left unobserved is an uncaught error.
+  const ignore = () => {};
+  run.ready.catch(ignore);
+  run.updateCallbackDone.catch(ignore);
+  run.finished.catch(ignore).finally(() => {
     mark(to, false);
     delete root.dataset.morph;
   });

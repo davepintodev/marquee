@@ -8,7 +8,11 @@ const doc = document as unknown as Doc;
 let finish: () => void;
 const start = vi.fn((update: () => void) => {
   update();
-  return { finished: new Promise<void>((done) => (finish = done)) };
+  return {
+    finished: new Promise<void>((done) => (finish = done)),
+    ready: Promise.resolve(),
+    updateCallbackDone: Promise.resolve(),
+  };
 });
 
 function motion(reduce: boolean) {
@@ -58,7 +62,11 @@ test("the clicked poster is named for the transition while the old screen is cap
       art.style.viewTransitionName ||
       art.style.getPropertyValue("view-transition-name");
     update();
-    return { finished: Promise.resolve() };
+    return {
+      finished: Promise.resolve(),
+      ready: Promise.resolve(),
+      updateCallbackDone: Promise.resolve(),
+    };
   });
 
   morphRoute(grid, title, () => {});
@@ -114,4 +122,27 @@ test("leaving a title carries the poster back to its tile", () => {
   return vi.waitFor(() =>
     expect(art.style.getPropertyValue("view-transition-name")).toBe(""),
   );
+});
+
+test("a transition a newer one skips leaves no unhandled rejection and clears the page mark", async () => {
+  const skipped = () =>
+    Promise.reject(new DOMException("Transition was skipped"));
+  doc.startViewTransition = vi.fn((update: () => void) => {
+    update();
+    return {
+      ready: skipped(),
+      updateCallbackDone: skipped(),
+      finished: skipped(),
+    };
+  });
+  const unhandled = vi.fn();
+  process.on("unhandledRejection", unhandled);
+  try {
+    morphRoute(grid, title, vi.fn());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.morph).toBeUndefined();
+  } finally {
+    process.off("unhandledRejection", unhandled);
+  }
 });
