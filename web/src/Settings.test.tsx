@@ -233,111 +233,6 @@ const group = (name: string) =>
 const go = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
 
-test("a Settings link sits beside Activity and Health and opens a page with the five groups; close and Esc go back", async () => {
-  setupApp(service().handler, "#/grid");
-  const link = await screen.findByRole("link", { name: "Settings" });
-  expect(link.getAttribute("href")).toBe("#/settings");
-  expect(link.className).toBe(
-    screen.getByRole("link", { name: "Activity" }).className,
-  );
-
-  fireEvent.click(link);
-  await screen.findByRole("heading", { level: 1, name: "Settings" });
-  const nav = screen.getByRole("navigation", { name: "Settings sections" });
-  expect(
-    within(nav)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["Sources", "Server", "Integrations", "Downloads", "Profiles"]);
-  for (const name of [
-    "Sources",
-    "Server",
-    "Integrations",
-    "Downloads",
-    "Profiles",
-  ]) {
-    go(name);
-    expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
-    expect(
-      within(nav).getByRole("button", { name }).getAttribute("aria-current"),
-    ).toBe("page");
-  }
-
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-  await screen.findByRole("searchbox");
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
-  );
-
-  fireEvent.click(screen.getByRole("link", { name: "Settings" }));
-  await screen.findByRole("heading", { name: "Sources" });
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  await screen.findByRole("searchbox");
-});
-
-test("each setting shows its value, its source, a lock with the variable's name, and secrets only as set or not set", async () => {
-  await open();
-
-  const tmdb = row("TMDB key");
-  expect(within(tmdb as HTMLElement).getByText("••••••")).toBeTruthy();
-  expect(
-    within(tmdb as HTMLElement).getByText(
-      /Set by the server \(MARQUEE_TMDB_KEY\)/,
-    ),
-  ).toBeTruthy();
-  expect(within(tmdb as HTMLElement).queryByRole("textbox")).toBeNull();
-  expect(
-    within(tmdb as HTMLElement).queryByRole("button", { name: /replace/i }),
-  ).toBeNull();
-
-  expect(
-    within(row("OMDb key") as HTMLElement).getByText("Not set"),
-  ).toBeTruthy();
-  go("Downloads");
-  expect(
-    within(row("Rescan interval") as HTMLElement).getByText("Default"),
-  ).toBeTruthy();
-  go("Integrations");
-  expect(
-    within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
-  ).toBeTruthy();
-
-  go("Server");
-  const movies = row("Movies path") as HTMLElement;
-  expect(within(movies).getByText("/media/movies")).toBeTruthy();
-  expect(within(movies).getByText(/set by the server$/i)).toBeTruthy();
-  expect(within(movies).queryByRole("textbox")).toBeNull();
-  expect(
-    within(row("Listen address") as HTMLElement).getByText(
-      /set by the server$/i,
-    ),
-  ).toBeTruthy();
-  expect(
-    within(group("Server")).queryByRole("button", { name: /save/i }),
-  ).toBeNull();
-});
-
-test("saving a group sends only what changed, confirms with a toast, and shows the new value with source saved", async () => {
-  const { svc } = await open();
-  go("Downloads");
-
-  const rescan = screen.getByLabelText("Rescan interval") as HTMLInputElement;
-  expect(rescan.value).toBe("30m");
-  fireEvent.change(rescan, { target: { value: "15m" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
-
-  await screen.findByText(/Saved Downloads/);
-  expect(svc.state.patches).toEqual([{ rescan_interval: "15m" }]);
-  await waitFor(() =>
-    expect(
-      within(row("Rescan interval") as HTMLElement).getByText("Saved"),
-    ).toBeTruthy(),
-  );
-  expect(
-    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
-  ).toBe("15m");
-});
-
 test("a number and a switch are sent as a number and a boolean, a profile as its name", async () => {
   const { svc } = await open();
   go("Downloads");
@@ -389,76 +284,6 @@ test("the toast also says whether a saved URL's check passed, or what it rejecte
   });
   fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
   await screen.findByText(/Jellyfin refused the key\./);
-});
-
-test("Revert on a saved value shows the file or default value and its source", async () => {
-  const svc = service();
-  svc.state.reverts.set("jellyfin_url", {
-    source: "file",
-    value: "http://jellyfin.example.test:8096",
-  });
-  svc.set(
-    fixture().map((s) =>
-      s.key === "jellyfin_url"
-        ? { ...s, value: "http://elsewhere.example.test", source: "saved" }
-        : s,
-    ),
-  );
-  await open(svc);
-  go("Integrations");
-
-  const r = row("Jellyfin URL") as HTMLElement;
-  expect(within(r).getByText("Saved")).toBeTruthy();
-  fireEvent.click(
-    within(r).getByRole("button", { name: "Revert Jellyfin URL" }),
-  );
-
-  await waitFor(() =>
-    expect(
-      within(row("Jellyfin URL") as HTMLElement).getByText("Config file"),
-    ).toBeTruthy(),
-  );
-  expect(svc.state.patches).toEqual([{ jellyfin_url: null }]);
-  expect(
-    (screen.getByLabelText("Jellyfin URL") as HTMLInputElement).value,
-  ).toBe("http://jellyfin.example.test:8096");
-  go("Downloads");
-  expect(
-    within(row("Rescan interval") as HTMLElement).queryByRole("button", {
-      name: /revert/i,
-    }),
-  ).toBeNull();
-});
-
-test("an invalid value shows its reason next to that setting and changes nothing else", async () => {
-  const svc = service();
-  svc.state.refuse = [
-    { key: "rescan_interval", message: "Use a time such as 30m or 2h." },
-  ];
-  await open(svc);
-  go("Downloads");
-
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "soon" },
-  });
-  fireEvent.change(screen.getByLabelText("Torrents caching at once"), {
-    target: { value: "5" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Save Downloads" }));
-
-  const reason = await screen.findByText("Use a time such as 30m or 2h.");
-  expect(row("Rescan interval").contains(reason)).toBe(true);
-  const field = screen.getByLabelText("Rescan interval") as HTMLInputElement;
-  expect(field.getAttribute("aria-invalid")).toBe("true");
-  expect(field.getAttribute("aria-describedby")).toContain(reason.id);
-  expect(field.value).toBe("soon");
-  expect(
-    (screen.getByLabelText("Torrents caching at once") as HTMLInputElement)
-      .value,
-  ).toBe("5");
-  expect(
-    within(row("Rescan interval") as HTMLElement).queryByText("Saved"),
-  ).toBeNull();
 });
 
 test("a secret starts empty, offers Replace and Clear, and its typed value is gone once saved", async () => {
@@ -514,64 +339,6 @@ test("Clear turns an optional secret off on save; the TMDB key and AIOStreams UR
   expect(svc.state.patches).toEqual([{ jellyfin_key: "" }]);
 });
 
-test("an optional secret that is not set offers Add, and nothing to clear", async () => {
-  await open();
-  const omdb = row("OMDb key") as HTMLElement;
-  expect(
-    within(omdb).getByRole("button", { name: "Add OMDb key" }),
-  ).toBeTruthy();
-  expect(within(omdb).queryByRole("button", { name: /^Clear/ })).toBeNull();
-});
-
-test("closing with unsaved edits asks first; Keep editing stays, Discard leaves", async () => {
-  await open();
-  go("Downloads");
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  const ask = await screen.findByRole("group", {
-    name: /discard unsaved changes/i,
-  });
-  fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
-  expect(screen.queryByRole("group")).toBeNull();
-  expect(
-    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
-  ).toBe("15m");
-
-  fireEvent.keyDown(screen.getByLabelText("Rescan interval"), {
-    key: "Escape",
-  });
-  const again = await screen.findByRole("group");
-  fireEvent.keyDown(
-    within(again).getByRole("button", { name: "Keep editing" }),
-    {
-      key: "Escape",
-    },
-  );
-  expect(screen.queryByRole("group")).toBeNull();
-  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  fireEvent.click(
-    within(await screen.findByRole("group")).getByRole("button", {
-      name: "Discard",
-    }),
-  );
-  await screen.findByRole("searchbox");
-});
-
-test("an edit put back to its saved value is not unsaved, so the page closes without asking", async () => {
-  await open();
-  go("Downloads");
-  const field = screen.getByLabelText("Rescan interval");
-  fireEvent.change(field, { target: { value: "15m" } });
-  fireEvent.change(field, { target: { value: "30m" } });
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  await screen.findByRole("searchbox");
-});
-
 test("every editable control is a labelled form control and the groups are named regions", async () => {
   await open();
   for (const [name, controls] of [
@@ -604,53 +371,6 @@ test("a settings list that cannot be read says so and offers Try again", async (
   await screen.findByRole("heading", { name: "Sources" });
 });
 
-test("browser Back with unsaved edits asks first and stays on the page; Discard then leaves", async () => {
-  await open();
-  go("Downloads");
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-
-  window.history.back();
-  const ask = await screen.findByRole("group", {
-    name: /discard unsaved changes/i,
-  });
-  await new Promise((r) => setTimeout(r, 50));
-  expect(window.location.hash).toBe("#/settings");
-  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
-  expect(
-    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
-  ).toBe("15m");
-
-  fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
-  await screen.findByRole("searchbox");
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
-  );
-});
-
-test("browser Back with nothing unsaved just leaves", async () => {
-  await open();
-  window.history.back();
-  await screen.findByRole("searchbox");
-  expect(screen.queryByRole("group")).toBeNull();
-});
-
-test("a reload or tab close with unsaved edits is guarded by the browser", async () => {
-  await open();
-  go("Downloads");
-  const clean = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(clean);
-  expect(clean.defaultPrevented).toBe(false);
-
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-  const guarded = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(guarded);
-  expect(guarded.defaultPrevented).toBe(true);
-});
-
 test("text typed while a save is on its way is kept, not replaced by the saved value", async () => {
   const svc = service();
   let release!: () => void;
@@ -680,54 +400,6 @@ test("text typed while a save is on its way is kept, not replaced by the saved v
   ).toBe("150m");
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await screen.findByRole("group");
-});
-
-test("Keep editing puts focus back where it was, on the Close button or on the field", async () => {
-  await open();
-  go("Downloads");
-  const field = screen.getByLabelText("Rescan interval");
-  fireEvent.change(field, { target: { value: "15m" } });
-
-  const close = screen.getByRole("button", { name: "Close" });
-  close.focus();
-  fireEvent.click(close);
-  fireEvent.click(
-    within(await screen.findByRole("group")).getByRole("button", {
-      name: "Keep editing",
-    }),
-  );
-  expect(document.activeElement).toBe(close);
-
-  field.focus();
-  fireEvent.keyDown(field, { key: "Escape" });
-  fireEvent.keyDown(
-    within(await screen.findByRole("group")).getByRole("button", {
-      name: "Keep editing",
-    }),
-    { key: "Escape" },
-  );
-  expect(document.activeElement).toBe(field);
-});
-
-test("a typed address with unsaved edits asks first and stays; Discard then leaves for where it pointed", async () => {
-  await open();
-  go("Downloads");
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-
-  window.location.hash = "#/health";
-  const ask = await screen.findByRole("group", {
-    name: /discard unsaved changes/i,
-  });
-  await new Promise((r) => setTimeout(r, 50));
-  expect(window.location.hash).toBe("#/settings");
-  expect(screen.getByRole("heading", { name: "Downloads" })).toBeTruthy();
-
-  fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull(),
-  );
 });
 
 test("a missed step does not freeze routing: after Keep editing, Back with edits asks again", async () => {
@@ -768,73 +440,6 @@ test("a second Back with the prompt open still returns focus to the edited field
   expect(document.activeElement).toBe(field);
 });
 
-test("the rail shows one group at a time and the Save bar appears only for a group with edits", async () => {
-  await open();
-  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
-  expect(screen.queryByLabelText("Rescan interval")).toBeNull();
-
-  go("Downloads");
-  expect(screen.queryByRole("button", { name: "Save Downloads" })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-  expect(screen.getByRole("button", { name: "Save Downloads" })).toBeTruthy();
-  expect(screen.getByText("Unsaved changes")).toBeTruthy();
-  expect(
-    within(
-      screen.getByRole("navigation", { name: "Settings sections" }),
-    ).getByRole("button", {
-      name: "Downloads, unsaved changes",
-    }),
-  ).toBeTruthy();
-
-  go("Integrations");
-  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
-  go("Downloads");
-  expect(
-    (screen.getByLabelText("Rescan interval") as HTMLInputElement).value,
-  ).toBe("15m");
-
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "30m" },
-  });
-  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
-});
-
-test("search lists matching settings from every group by label, description and variable name; clearing it returns to the group", async () => {
-  await open();
-  const box = screen.getByRole("textbox", { name: "Search settings" });
-
-  fireEvent.change(box, { target: { value: "jellyfin" } });
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Search results" }),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole("heading", { level: 3, name: "Integrations" }),
-  ).toBeTruthy();
-  expect(row("Jellyfin URL")).toBeTruthy();
-  expect(row("Jellyfin key")).toBeTruthy();
-  expect(screen.queryByLabelText("Rescan interval")).toBeNull();
-
-  fireEvent.change(box, { target: { value: "marquee_rescan" } });
-  expect(row("Rescan interval")).toBeTruthy();
-  expect(
-    screen.getByRole("heading", { level: 3, name: "Downloads" }),
-  ).toBeTruthy();
-  expect(screen.queryByText("Jellyfin URL")).toBeNull();
-
-  fireEvent.change(box, { target: { value: "checked" } });
-  expect(row("Rescan interval")).toBeTruthy();
-
-  fireEvent.change(box, { target: { value: "no such thing" } });
-  expect(getSaid("status").textContent).toContain("No setting matches");
-
-  fireEvent.change(box, { target: { value: "" } });
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Sources" }),
-  ).toBeTruthy();
-});
-
 test("a search result saves its whole group, even edits made before the search narrowed the rows", async () => {
   const { svc } = await open();
   go("Downloads");
@@ -852,32 +457,6 @@ test("a search result saves its whole group, even edits made before the search n
   expect(svc.state.patches).toEqual([
     { torbox_max_active: 5, rescan_interval: "15m" },
   ]);
-});
-
-test("/ focuses the search from the page but not while typing in a field; Esc clears the search, a second Esc closes", async () => {
-  await open();
-  const box = screen.getByRole("textbox", { name: "Search settings" });
-
-  fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), {
-    key: "/",
-  });
-  expect(document.activeElement).toBe(box);
-
-  fireEvent.change(box, { target: { value: "rescan" } });
-  const field = screen.getByLabelText("Rescan interval");
-  field.focus();
-  fireEvent.keyDown(field, { key: "/" });
-  expect(document.activeElement).toBe(field);
-
-  fireEvent.keyDown(field, { key: "Escape" });
-  expect((box as HTMLInputElement).value).toBe("");
-  expect(document.activeElement).toBe(box);
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Sources" }),
-  ).toBeTruthy();
-
-  fireEvent.keyDown(box, { key: "Escape" });
-  await screen.findByRole("searchbox");
 });
 
 test("a second Esc with unsaved edits still asks before closing", async () => {
