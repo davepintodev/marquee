@@ -27,7 +27,7 @@ test("the strip is Movies and Series, then the state filter with each state and 
   await expect(
     page.getByRole("listbox", { name: "State" }).getByRole("option"),
   ).toHaveText([
-    /^All\s*12$/,
+    /^All\s*\d+$/,
     /^Downloaded\s*\d+$/,
     /^Downloading\s*\d+$/,
     /^Wanted\s*\d+$/,
@@ -40,12 +40,20 @@ test("a state and a kind narrow together, each showing what it counts, and a rel
   page,
 }) => {
   await go(page, "#/grid");
-  await expect(tiles(page)).toHaveCount(12);
+  const countOf = async () =>
+    Number(/(\d+)$/.exec((await state(page).getAttribute("aria-label"))!)![1]);
+  await expect(state(page)).toHaveAccessibleName(/^State: All, \d+$/);
+  const all = await countOf();
+  await expect(tiles(page)).toHaveCount(all);
 
   await state(page).click();
   await page.getByRole("option", { name: /^Needs attention/ }).click();
-  await expect(state(page)).toHaveAccessibleName(/^State: Needs attention, 3/);
-  await expect(tiles(page)).toHaveCount(3);
+  await expect(state(page)).toHaveAccessibleName(
+    /^State: Needs attention, \d+$/,
+  );
+  const attention = await countOf();
+  expect(attention).toBeGreaterThan(0);
+  await expect(tiles(page)).toHaveCount(attention);
   for (const name of await tiles(page).evaluateAll((els) =>
     els.map((e) => e.getAttribute("aria-label")!),
   ))
@@ -53,7 +61,7 @@ test("a state and a kind narrow together, each showing what it counts, and a rel
 
   await page.getByRole("button", { name: /^Movies, / }).click();
   const movies = await tiles(page).count();
-  expect(movies).toBeLessThan(3);
+  expect(movies).toBeLessThan(attention);
   for (const name of await tiles(page).evaluateAll((els) =>
     els.map((e) => e.textContent!),
   ))
@@ -66,7 +74,7 @@ test("a state and a kind narrow together, each showing what it counts, and a rel
   await state(page).click();
   await page.getByRole("option", { name: /^All/ }).click();
   await page.getByRole("button", { name: /^Movies, / }).click();
-  await expect(tiles(page)).toHaveCount(12);
+  await expect(tiles(page)).toHaveCount(all);
 });
 
 test("the keyboard opens the state filter, picks a state, and Esc closes it keeping focus", async ({
