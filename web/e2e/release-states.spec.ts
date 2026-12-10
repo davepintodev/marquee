@@ -1,5 +1,5 @@
 import { queued, release, rels } from "../src/fixtures";
-import { outside, reshape } from "./reshape";
+import { reshape } from "./reshape";
 import { expect, go, test, type Locator, type Page } from "./fixtures";
 
 const RELEASES = /\/api\/titles\/[^/]+\/releases$/;
@@ -8,8 +8,7 @@ async function serveReleases(page: Page, body: unknown) {
   await page.route(RELEASES, (r) => r.fulfill({ json: body }));
 }
 
-async function choose(page: Page, id = "movie-438631") {
-  await outside(page, id);
+async function choose(page: Page, id = "movie-1233413") {
   await go(page, `#/title/${id}`);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
@@ -156,7 +155,7 @@ test("a release rejected for its audio language says why and can be downloaded a
     return r.fulfill({
       status: 202,
       json: queued({
-        titleId: "movie-438631",
+        titleId: "movie-1233413",
         releaseName: "Dune.2021.LATINO.1080p.WEB-DL",
       }),
     });
@@ -185,7 +184,7 @@ test("a release rejected for its audio language says why and can be downloaded a
   await expect(page.locator(".toast")).toHaveText(
     "Downloading soon: Dune.2021.LATINO.1080p.WEB-DL",
   );
-  expect(grabs).toEqual(["/api/titles/movie-438631/releases/rel-5/grab"]);
+  expect(grabs).toEqual(["/api/titles/movie-1233413/releases/rel-5/grab"]);
 });
 
 test("when every release was rejected it says so and keeps the rejected fold", async ({
@@ -216,7 +215,7 @@ test("an uncached candidate is badged Uncached beside the Cached ones and can be
     return r.fulfill({
       status: 202,
       json: queued({
-        titleId: "movie-438631",
+        titleId: "movie-1233413",
         releaseName: "Dune.2021.720p.HDTV",
       }),
     });
@@ -235,7 +234,7 @@ test("an uncached candidate is badged Uncached beside the Cached ones and can be
     .click();
   await expect
     .poll(() => grabs)
-    .toEqual(["/api/titles/movie-438631/releases/rel-6/grab"]);
+    .toEqual(["/api/titles/movie-1233413/releases/rel-6/grab"]);
   await expect(
     main.getByRole("button", { name: "This file is wrong" }),
   ).toHaveCount(0);

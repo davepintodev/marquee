@@ -1,5 +1,5 @@
 import { rels } from "../src/fixtures";
-import { outside, reshape, serveQueue } from "./reshape";
+import { reshape, serveQueue } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
 const library = (page: Page) =>
@@ -260,8 +260,7 @@ test("Esc on the releases of a title not yet added gives focus back to More acti
   page,
 }) => {
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
-  await outside(page, "movie-438631");
-  await go(page, "#/title/movie-438631");
+  await go(page, "#/title/movie-1233413");
   const main = page.getByRole("main");
   const more = main.getByRole("button", { name: "More actions" });
   await more.click();
@@ -346,8 +345,7 @@ test("on a phone the release table keeps its headers, with no sort buttons in th
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
-  await outside(page, "movie-438631");
-  await go(page, "#/title/movie-438631");
+  await go(page, "#/title/movie-1233413");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "More actions" }).click();
   await main.getByRole("button", { name: "Choose release" }).click();
@@ -377,7 +375,7 @@ test("picking a release moves focus to its Queued mark, and dismissing the toast
       status: 202,
       json: {
         id: "dl-x",
-        titleId: "movie-438631",
+        titleId: "movie-1233413",
         titleName: "Dune",
         releaseName: "Dune.2021.2160p.WEB-DL",
         state: "queued",
@@ -389,8 +387,7 @@ test("picking a release moves focus to its Queued mark, and dismissing the toast
       },
     }),
   );
-  await outside(page, "movie-438631");
-  await go(page, "#/title/movie-438631");
+  await go(page, "#/title/movie-1233413");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "More actions" }).click();
   await main.getByRole("button", { name: "Choose release" }).click();
