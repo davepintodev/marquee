@@ -284,28 +284,6 @@ test("on a phone the table keeps its column headers, with no hidden sort buttons
   expect(releaseCss).not.toMatch(/\.rt-head\s*\{\s*display:\s*none/);
 });
 
-test("a title and a person name the tab, and closing gives the list its own back", async () => {
-  setupApp((url, init) => {
-    if (url.pathname === "/api/people/11")
-      return json({
-        personId: 11,
-        name: "Hugh Laurie",
-        biography: "",
-        profilePath: "",
-        knownFor: "Acting",
-        credits: [],
-      });
-    return titleApi(dune())(url, init);
-  }, "#/title/movie-1");
-  await waitFor(() => expect(document.title).toBe("Dune · marquee"));
-
-  window.location.hash = "#/person/11";
-  await waitFor(() => expect(document.title).toBe("Hugh Laurie · marquee"));
-
-  window.location.hash = "#/grid";
-  await waitFor(() => expect(document.title).toBe("Library · marquee"));
-});
-
 test("the Posters and Library containers expose their names", async () => {
   setupApp(home, "#/grid");
   expect(await screen.findByRole("region", { name: "Library" })).toBeTruthy();

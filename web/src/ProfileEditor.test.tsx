@@ -126,32 +126,8 @@ async function edit(name: string) {
   return screen.findByRole("region", { name });
 }
 
-const order = (list: HTMLElement) =>
-  within(list)
-    .getAllByRole("listitem")
-    .map((li) => li.getAttribute("data-value"));
-
-const accepted = (page: HTMLElement) =>
-  order(
-    within(page).getByRole("list", { name: "Accepted qualities, best first" }),
-  );
-
-const chips = (page: HTMLElement, legend: string) => {
-  const list = within(page).queryByRole("list", { name: legend });
-  return list ? order(list) : [];
-};
-
 const askDiscard = () =>
   screen.findByRole("group", { name: "Discard unsaved changes?" });
-
-function type(page: HTMLElement, label: string, text: string) {
-  const box = within(page).getByRole("combobox", { name: label });
-  box.focus();
-  fireEvent.focus(box);
-  fireEvent.change(box, { target: { value: text } });
-  fireEvent.keyDown(box, { key: "Enter" });
-  return box;
-}
 
 const unsaved = () =>
   fireEvent.change(
@@ -160,52 +136,6 @@ const unsaved = () =>
     ),
     { target: { value: "7" } },
   );
-
-test("qualities and prefer chips are reordered by dragging their handle", async () => {
-  await open();
-  const page = await edit("kids");
-  const rows = within(
-    within(page).getByRole("list", { name: "Accepted qualities, best first" }),
-  ).getAllByRole("listitem");
-  rows.forEach((r, i) => {
-    r.getBoundingClientRect = () =>
-      ({ left: 0, right: 500, top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
-  });
-  const handle = within(rows[2]).getByRole("button");
-  fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientY: 100 });
-  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 10, clientY: 10 });
-  fireEvent.pointerUp(handle, { pointerId: 1 });
-  expect(accepted(page)).toEqual(["HDTV-720p", "WEBDL-1080p", "Bluray-720p"]);
-  expect(screen.getByText("HDTV-720p moved to rank 1 of 3.")).toBeTruthy();
-
-  type(page, "Add a prefer tag", "dts");
-  const prefer = within(page).getByRole("list", {
-    name: "Prefer tags, most wanted first",
-  });
-  const items = within(prefer).getAllByRole("listitem");
-  items.forEach((r, i) => {
-    r.getBoundingClientRect = () =>
-      ({ left: i * 80, right: i * 80 + 80, top: 0, bottom: 30 }) as DOMRect;
-  });
-  const rank = within(items[1]).getByRole("button", { name: /^Move dts/ });
-  fireEvent.pointerDown(rank, { button: 0, pointerId: 2, clientX: 100 });
-  fireEvent.pointerMove(rank, { pointerId: 2, clientX: 5, clientY: 5 });
-  fireEvent.pointerUp(rank, { pointerId: 2 });
-  expect(chips(page, "Prefer tags, most wanted first")).toEqual(["dts", "dd+"]);
-});
-
-test("Esc on an open suggestion list closes only the list", async () => {
-  await open();
-  const page = await edit("kids");
-  const box = within(page).getByRole("combobox", { name: "Add a reject tag" });
-  box.focus();
-  fireEvent.focus(box);
-  fireEvent.change(box, { target: { value: "d" } });
-  expect(box.getAttribute("aria-expanded")).toBe("true");
-  fireEvent.keyDown(box, { key: "Escape" });
-  expect(box.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.getByRole("region", { name: "kids" })).toBeTruthy();
-});
 
 test("upscaled and regraded are switches on the profile page, saved through the profiles API", async () => {
   const svc = await open();

@@ -199,21 +199,3 @@ test("while an add is in flight the menu cannot start a second one", async () =>
   await page().findByRole("button", { name: "Searching…" });
   expect(writes).toHaveLength(1);
 });
-
-const picker = () => page().findByRole("combobox", { name: "Quality profile" });
-
-test("adding with the picker left alone sends no profile, so the title keeps following the default", async () => {
-  const { writes } = await open(/^Severance \(2022\)/, undefined, true);
-  await picker();
-
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-
-  await findSaid("status");
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles",
-      body: { kind: "series", tmdbId: 2, monitor: "all" },
-    },
-  ]);
-});

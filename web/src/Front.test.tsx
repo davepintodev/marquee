@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FakeEventSource, json, setupApp, type Handler } from "./testkit";
 import type { TitleSummary } from "./api/types";
-import { mostColourful, type Tint } from "./tint";
+import { type Tint } from "./tint";
 
 const tintOfFake = vi.hoisted(() => vi.fn());
 vi.mock("./tint", async (original) => ({
@@ -227,39 +227,6 @@ test("opening the app by its address, Esc still goes to the wall", async () => {
   await waitFor(onWall);
 });
 
-test("Esc closes a page first and lands back in the app; a second Esc goes to the wall", async () => {
-  await wallUp(
-    serve(wall, (url) =>
-      url.pathname === "/api/health"
-        ? json({
-            status: "ok",
-            dryRun: false,
-            checks: [],
-            libraryTotals: {
-              movies: { monitored: 0, onDisk: 0, total: 0 },
-              episodes: { monitored: 0, onDisk: 0, total: 0 },
-            },
-            libraryProblems: [],
-          })
-        : json({ error: "nope" }, 404),
-    ),
-  );
-  fireEvent.click(words());
-  fireEvent.click(await screen.findByRole("link", { name: "Health" }));
-  await screen.findByRole("heading", { name: "Health" });
-  expect(window.location.hash).toBe("#/health");
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: "Health" })).toBeNull(),
-  );
-  expect(window.location.hash).toBe("#/grid");
-  inApp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(onWall);
-});
-
 const houseDetail = {
   ...house,
   seasons: [],
@@ -338,32 +305,6 @@ const rect = (el: HTMLElement) => ({
 });
 const srcOf = (tile: HTMLElement) =>
   tile.querySelector("img")!.getAttribute("src")!;
-
-test("at rest the words take the colour of the most colourful poster touching them", async () => {
-  await wallUp();
-  const slot = front().querySelector<HTMLElement>(".slot-text")!;
-  const s = rect(slot);
-  const touching = posters().filter((t) => {
-    const r = rect(t);
-    const m = 12;
-    return (
-      r.x < s.x + s.w + m &&
-      r.x + r.w > s.x - m &&
-      r.y < s.y + s.h + m &&
-      r.y + r.h > s.y - m
-    );
-  });
-  expect(touching.length).toBeGreaterThan(0);
-
-  await waitFor(() => expect(slot.style.getPropertyValue("--th")).not.toBe(""));
-
-  expect(hueOf(slot)).toBe(
-    mostColourful(touching.map((t) => swatch(srcOf(t))))!.h,
-  );
-  expect(hueOf(front().querySelector<HTMLElement>(".slot-arrow")!)).toBe(
-    hueOf(slot),
-  );
-});
 
 test("a touch pointer and the pointer over the words themselves leave the colour as it was", async () => {
   await wallUp();

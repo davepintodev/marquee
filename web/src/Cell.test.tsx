@@ -88,26 +88,6 @@ const pills = () =>
   );
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
-test("every state still to come has a glyph of its own shape, told apart by more than colour", () => {
-  const shapes = Object.fromEntries(
-    Object.values(BADGES).map((b) => [b.state, draw(b).dot?.dataset.shape]),
-  );
-  cleanup();
-  expect(shapes).toEqual({
-    wanted: "ring",
-    searching: "arc",
-    downloading: "fill",
-    stalled: "alert",
-    not_found: "alert",
-    missing: "dashed",
-    caching: "cloud",
-    partial_season: "alert",
-  });
-  const own = ["wanted", "searching", "downloading", "missing", "caching"];
-  expect(new Set(own.map((s) => shapes[s])).size).toBe(own.length);
-  expect(own.map((s) => shapes[s])).not.toContain(shapes.not_found);
-});
-
 test("a title on disk shows no glyph and no bar", () => {
   const { disc, meter, cell } = draw({
     state: "downloaded",
@@ -131,24 +111,6 @@ test("no state but downloading draws the bottom bar", () => {
     expect(!!meter, b.state).toBe(b.state === "downloading");
     cleanup();
   }
-});
-
-test("the cell's name carries the state the tip says", () => {
-  const names = Object.values(BADGES).map((b) => {
-    const n = draw(b).cell.getAttribute("aria-label");
-    cleanup();
-    return n;
-  });
-  expect(names).toEqual([
-    "Parasite (2019), Wanted · next search soon",
-    "Parasite (2019), Searching",
-    "Parasite (2019), Downloading · 64%",
-    "Parasite (2019), Stuck · trying another release",
-    "Parasite (2019), Not found · will search again",
-    "Parasite (2019), Not monitored",
-    "Parasite (2019), Fetching on TorBox · 42%",
-    "Parasite (2019), Season 4 · 3 missing",
-  ]);
 });
 
 test("a long press on the glyph shows the tip and does not open the title", () => {

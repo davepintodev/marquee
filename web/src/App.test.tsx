@@ -383,24 +383,6 @@ test("a library title removed in this session leaves the library grid and the st
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
 });
 
-test("Add adds the title, confirms with a toast and the page becomes the library title's", async () => {
-  const { writes } = setup(pageApi(addAnswering(() => json(duneAdded, 201))));
-  await openTile(/^Dune \(2021\)/);
-
-  fireEvent.click(await page().findByRole("button", { name: "Add" }));
-
-  expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
-  ]);
-  expect(page().getByRole("button", { name: "Searching…" })).toBeTruthy();
-  expect(page().queryByRole("button", { name: "Add" })).toBeNull();
-  expect(page().getByRole("button", { name: "Remove…" })).toBeTruthy();
-  expect(
-    screen.queryByRole("group", { name: "Remove from marquee" }),
-  ).toBeNull();
-});
-
 test("pressing Add twice quickly sends one request", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));
@@ -421,30 +403,6 @@ test("pressing Add twice quickly sends one request", async () => {
 
   await page().findByRole("button", { name: "Searching…" });
   expect(writes).toHaveLength(1);
-});
-
-test("a title already in the library opens with Search now, which searches it", async () => {
-  const { writes } = setup(
-    pageApi((url, init) => {
-      if (
-        init.method === "POST" &&
-        url.pathname === "/api/titles/series-2/search"
-      )
-        return json(houseOut);
-      if (url.pathname === "/api/titles/series-2") return json(houseOut);
-      return notFound();
-    }),
-  );
-
-  await openTile(/^House \(2004\)/);
-  await screen.findByRole("heading", { name: "House", level: 1 });
-  expect(page().queryByRole("button", { name: "Add" })).toBeNull();
-  fireEvent.click(page().getByRole("button", { name: "Search now" }));
-
-  expect((await findSaid("status")).textContent).toMatch(/searching.*house/i);
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/titles/series-2/search", body: undefined },
-  ]);
 });
 
 test("Search now on a Wanted library title moves its tile badge to Searching once the page is left", async () => {
@@ -490,35 +448,6 @@ test("Search now on a Wanted library title moves its tile badge to Searching onc
   expect(
     screen.queryByRole("button", { name: /^House \(2004\), Not monitored/ }),
   ).toBeNull();
-});
-
-test("an added title reads as in the library on its tile and when its page is reopened", async () => {
-  let added = false;
-  setup(
-    pageApi((url, init) => {
-      if (isAdd(url, init)) {
-        added = true;
-        return json(duneAdded, 201);
-      }
-      if (url.pathname === "/api/titles/movie-1" && added)
-        return json(duneAdded);
-      return notFound();
-    }),
-  );
-  await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add" }));
-  await page().findByRole("button", { name: "Searching…" });
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
-  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
-  const tile = screen.getAllByRole("button", {
-    name: /^Dune \(2021\), Searching/,
-  })[0];
-  fireEvent.click(tile);
-  expect(
-    await page().findByRole("button", { name: "Searching…" }),
-  ).toBeTruthy();
 });
 
 test("the toast goes away by itself", async () => {

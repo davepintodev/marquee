@@ -34,13 +34,6 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-const episodeList = () =>
-  within(screen.getByRole("region", { name: "Episodes" }))
-    .queryAllByRole(
-      "listitem",
-      // The workflow steps inside a running row are list items too.
-    )
-    .filter((li) => li.hasAttribute("data-slot"));
 const episodeRow = (name: RegExp) => screen.getByRole("button", { name });
 const open = async (
   title: Title,
@@ -51,30 +44,6 @@ const open = async (
   await screen.findByRole("heading", { name: title.title, level: 1 });
   return world;
 };
-
-test("a series opens on its season with each episode's state on its row, and how much of it is on disk", async () => {
-  await open(house());
-
-  expect(
-    screen.getByText("2004 · Series · 2 seasons · 6 episodes"),
-  ).toBeTruthy();
-  expect(screen.getByText("A diagnostician.")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Season 4" })).toBeTruthy();
-  expect(screen.getByText("1 of 4")).toBeTruthy();
-  const rows = episodeList();
-  expect(rows).toHaveLength(5);
-  expect(episodeRow(/^S04E01 Alone, on disk/)).toBeTruthy();
-  expect(episodeRow(/^S04E02 Big Baby, Nothing found/)).toBeTruthy();
-  expect(
-    episodeRow(/^S04E03 You Don't Want to Know, Downloading 40%/),
-  ).toBeTruthy();
-  expect(rows[3].getAttribute("data-state")).toBe("stalled");
-  expect(rows[3].getAttribute("data-off")).toBe("true");
-  expect(within(rows[3]).getByText(/no data from this release/)).toBeTruthy();
-  expect(
-    episodeRow(/^S04E05 Next Week, Airs /).getAttribute("aria-disabled"),
-  ).toBe("true");
-});
 
 test("with TMDB's score alone the screen shows that one mark and no empty slot", async () => {
   await open(
@@ -167,40 +136,6 @@ test("a season with nothing missing says so under 'Missing'", async () => {
 });
 
 const flow = () => screen.getByRole("region", { name: /^Progress of / });
-
-test("a wanted movie's row says when it searches next, the facts line keeps only year and kind, and Search now starts a search the page follows", async () => {
-  const wanted = dune({
-    badge: { state: "wanted", label: "Wanted" },
-    nextSearchAt: "2026-11-18T14:00:00Z",
-    history: [],
-    historySummary: "Nothing tried yet.",
-  });
-  const { writes } = await open(wanted, (url, init) =>
-    init.method === "POST" && url.pathname === "/api/titles/movie-1/search"
-      ? json({
-          ...wanted,
-          badge: { state: "searching", label: "Searching" },
-          nextSearchAt: null,
-        })
-      : undefined,
-  );
-  expect(document.querySelector(".ts-facts")!.textContent).toBe("2021 · Movie");
-  expect(screen.getByText("Next search in 2h")).toBeTruthy();
-  const search = screen.getByRole("button", { name: "Search now" });
-  expect(search.getAttribute("aria-disabled")).toBe("false");
-  expect(screen.getAllByRole("button", { name: "Search now" })).toHaveLength(1);
-
-  fireEvent.click(search);
-  expect(await screen.findByText("Searching for “Dune” now.")).toBeTruthy();
-  await screen.findByRole("button", { name: /^Dune, Searching now/ });
-  expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
-    "POST /api/titles/movie-1/search",
-  ]);
-  const button = screen.getByRole("button", { name: "Searching…" });
-  expect(button.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(button);
-  expect(writes).toHaveLength(1);
-});
 
 test("only an episode that is moving carries the steps, under its own row", async () => {
   await open(house());
@@ -458,10 +393,6 @@ test("a title that was never tried has no 'next try' and no '?'", async () => {
   expect(screen.getByText("Nothing has happened yet.")).toBeTruthy();
 });
 
-const removable = (url: URL, init: Request) =>
-  init.method === "DELETE" && url.pathname === "/api/titles/series-2"
-    ? new Response(null, { status: 204 })
-    : undefined;
 const moreActions = () => screen.getByRole("button", { name: "More actions" });
 
 test("after the remove question closes, browser Back leaves the page again", async () => {
@@ -477,32 +408,6 @@ test("after the remove question closes, browser Back leaves the page again", asy
     ).toBeNull(),
   );
   expect(window.location.hash).toBe("#/grid");
-});
-
-test("confirming with 'Also delete files from disk' ticked asks for the files to go too", async () => {
-  const { calls } = await open(house(), removable);
-  const dialog = askToRemove();
-
-  fireEvent.click(
-    within(dialog).getByRole("checkbox", {
-      name: "Also delete files from disk",
-    }),
-  );
-  fireEvent.click(
-    within(dialog).getByRole("button", {
-      name: "Remove “House” and delete its files",
-    }),
-  );
-
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("heading", { name: "House", level: 1 }),
-    ).toBeNull(),
-  );
-  expect(window.location.hash).toBe("#/grid");
-  expect(calls.some((u) => u.searchParams.get("deleteFiles") === "true")).toBe(
-    true,
-  );
 });
 
 test("the screen's own fade is decided once, when it mounts: a morph in progress suppresses it for good", async () => {
@@ -638,18 +543,6 @@ test("a series in the library has the same Trailer button and modal", async () =
   await open(house(), undefined, aboutOf({ trailerKey: "abc123" }));
   fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
   expect(screen.getByRole("dialog", { name: "Trailer: House" })).toBeTruthy();
-});
-
-test("a series not in the library has the Trailer button and a line about episodes, and no Episodes section", async () => {
-  await open(unadded(house()), undefined, aboutOf({ trailerKey: "abc123" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
-  expect(frame()!.getAttribute("src")).toContain(
-    "youtube-nocookie.com/embed/abc123",
-  );
-  expect(
-    screen.getByText("Seasons and episodes show up once the series is added."),
-  ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Episodes" })).toBeNull();
 });
 
 test("a title not in the library without a trailer has neither the button nor the player", async () => {

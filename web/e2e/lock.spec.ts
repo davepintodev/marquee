@@ -20,6 +20,21 @@ test("the lock asks for the token, refuses a wrong one, opens on the right one a
   await page.keyboard.press("Escape");
   await expect(locked(page)).toBeVisible();
 
+  await field(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Unlock" })).toBeFocused();
+
+  await field(page).fill("   ");
+  await expect(page.getByRole("button", { name: "Unlock" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await field(page).press("Enter");
+  await expect(
+    page.getByRole("alert").filter({ hasText: /token/i }),
+  ).toHaveCount(0);
+  await expect(locked(page)).toBeVisible();
+
   await field(page).fill("wrong");
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("alert")).toContainText(/token/i);

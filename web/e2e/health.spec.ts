@@ -125,3 +125,13 @@ test("without a token the API token section says none is set", async ({
     "No API token is set.",
   );
 });
+
+test("/health still works as a path: it opens Health over the app", async ({
+  page,
+}) => {
+  await page.goto("/health");
+  await expect(
+    page.getByRole("heading", { name: "Health", level: 1 }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#\/health$/);
+});

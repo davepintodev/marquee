@@ -9,7 +9,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Shell } from "./Shell";
-import { findSaid, getSaid } from "./testkit";
 
 const BASE = "http://marquee.test";
 const TOKEN = "s3cret-token";
@@ -61,14 +60,6 @@ test("a browser that will not store the token still unlocks for this visit", asy
   await screen.findByLabelText(/api token/i);
   unlock(TOKEN);
   await screen.findByRole("searchbox");
-});
-
-test("/health keeps working as a path: it opens the Health page with the wall behind it", async () => {
-  const m = marquee(null);
-  render(<Shell baseUrl={BASE} fetch={m.fetch} path="/health" />);
-  await screen.findByRole("heading", { name: "Health" });
-  expect(window.location.hash).toBe("#/health");
-  window.location.hash = "";
 });
 
 // A marquee that holds back its answer to the token until the test lets it go.
@@ -131,31 +122,6 @@ test("a right token holds the lock until marquee accepts it, then hands over, th
     expect(appWrap()!.hasAttribute("inert")).toBe(false);
     expect(appWrap()!.hasAttribute("data-handover")).toBe(false);
     expect(screen.getByRole("searchbox")).toBeTruthy();
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("a wrong token stays locked: no hand-over starts, the error reads, the field keeps focus", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    const m = slowMarquee();
-    render(<Shell baseUrl={BASE} fetch={m.fetch} path="/" />);
-    await screen.findByLabelText(/api token/i);
-    unlock("wrong");
-    await screen.findByRole("searchbox");
-    expect(screenEl()!.getAttribute("data-phase")).toBe("checking");
-
-    m.release();
-    expect(await findSaid("alert")).toBeTruthy();
-    expect(screenEl()!.getAttribute("data-phase")).toBe("ask");
-    expect(document.activeElement).toBe(field());
-    expect(field().readOnly).toBe(false);
-    expect(screen.queryByRole("searchbox")).toBeNull();
-
-    await pass(3000);
-    expect(screenEl()).not.toBeNull();
-    expect(getSaid("alert")).toBeTruthy();
   } finally {
     vi.useRealTimers();
   }

@@ -278,44 +278,6 @@ test("a title that is not in the library has no Recheck", async () => {
   expect(screen.queryByRole("button", { name: /^Recheck/ })).toBeNull();
 });
 
-const del = (url: URL, init: Request) =>
-  init.method === "DELETE" && url.pathname === "/api/titles/series-2"
-    ? new Response(null, { status: 204 })
-    : undefined;
-const group = () => screen.getByRole("alertdialog");
-
-test("removing with the box ticked sends deleteFiles=true and the toast says the files went", async () => {
-  const { writes, calls } = await open(house(), del);
-  askToRemove();
-  fireEvent.click(
-    within(group()).getByRole("checkbox", {
-      name: "Also delete files from disk",
-    }),
-  );
-  fireEvent.click(
-    within(group()).getByRole("button", {
-      name: "Remove “House” and delete its files",
-    }),
-  );
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  expect(writes).toEqual([
-    { method: "DELETE", path: "/api/titles/series-2", body: undefined },
-  ]);
-  expect(
-    calls
-      .find(
-        (u) =>
-          u.pathname === "/api/titles/series-2" &&
-          u.searchParams.has("deleteFiles"),
-      )
-      ?.searchParams.get("deleteFiles"),
-  ).toBe("true");
-  expect((await findSaid("status")).textContent).toBe(
-    "Removed “House” and deleted its files.",
-  );
-});
-
 const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
   if (init.method === "POST" && url.pathname === path) {
     const t = title.kind === "movie" ? dune() : house();

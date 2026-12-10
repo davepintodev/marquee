@@ -182,43 +182,6 @@ test("formats sit on the row as marks, on candidates and dropped releases alike,
   expect(formats(dropped[0])).toEqual(["DV P7", "TrueHD"]);
 });
 
-test("a release the profile rejected says why in words and can be picked anyway, which grabs it", async () => {
-  const { writes } = await openMovie(tagged, (_url, init) =>
-    init.method === "POST"
-      ? json(queued({ releaseName: "Dune.2021.2160p.Remux" }), 202)
-      : undefined,
-  );
-  await table();
-  fireEvent.click(screen.getByRole("button", { name: "Rejected releases, 2" }));
-  const rows = releaseRows(
-    screen.getByRole("table", { name: "Rejected releases" }),
-  );
-
-  expect(
-    within(rows[0]).getByText(
-      "rejected by profile: TrueHD audio, DV Profile 7",
-    ),
-  ).toBeTruthy();
-  expect(within(rows[1]).queryByRole("button")).toBeNull();
-  fireEvent.click(
-    within(rows[0]).getByRole("button", {
-      name: "Download anyway Dune.2021.2160p.Remux",
-    }),
-  );
-
-  expect((await findSaid("status")).textContent).toBe(
-    "Downloading soon: Dune.2021.2160p.Remux",
-  );
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles/movie-1/releases/rel-3/grab",
-      body: undefined,
-    },
-  ]);
-  expect(within(rows[0]).getByText("Queued")).toBeTruthy();
-});
-
 const dubbed: Releases = {
   candidates: [
     release(

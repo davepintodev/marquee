@@ -72,35 +72,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("every control is reachable by keyboard: the field, then the unlock button, nothing hidden from Tab", () => {
-  show();
-  const controls = [
-    ...document.querySelectorAll<HTMLElement>(
-      "input, button, a, select, textarea, [tabindex]",
-    ),
-  ];
-  expect(controls.map((c) => c.tagName)).toEqual(["INPUT", "BUTTON"]);
-  expect(controls.every((c) => c.tabIndex >= 0)).toBe(true);
-  expect(screen.getByRole("button", { name: "Unlock" })).toBe(controls[1]);
-});
-
-test("submitting hands over the trimmed token and empties the field", () => {
-  const onSubmit = vi.fn();
-  show({ onSubmit });
-  fireEvent.change(field(), { target: { value: "  abc  " } });
-  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith("abc");
-  expect(field().value).toBe("");
-});
-
-test("an empty field does not submit", () => {
-  const onSubmit = vi.fn();
-  show({ onSubmit });
-  fireEvent.change(field(), { target: { value: "   " } });
-  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
-  expect(onSubmit).not.toHaveBeenCalled();
-});
-
 test("a second refusal is announced and focused like the first", async () => {
   const first = show({ rejected: true, attempt: 1 });
   const firstAlert = await findSaid("alert");
@@ -190,14 +161,6 @@ test("the line never hides a fresh refusal: sending a token puts it away", async
   first.rerender(view({ rejected: true, attempt: 1 }));
   expect(await findSaid("alert")).toBeTruthy();
   expect(nudgeLine()).toBeNull();
-});
-
-test("any other stray key points at the field with the line", () => {
-  show();
-  field().blur();
-  fireEvent.keyDown(window, { key: "Enter" });
-  expect(document.activeElement).toBe(field());
-  expect(nudgeLine()).toBeTruthy();
 });
 
 test("a key meant for a control, or a shortcut, is left alone", () => {

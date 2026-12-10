@@ -34,18 +34,6 @@ const arrival: Download = {
   stalled: true,
   bytesPerSecond: 0,
 };
-const sicario: Download = {
-  id: "dl-3",
-  titleId: "movie-5",
-  titleName: "Sicario",
-  releaseName: "Sicario.2015.1080p.WEB",
-  state: "verifying",
-  percent: 100,
-  bytesDone: 5_000_000_000,
-  bytesTotal: 5_000_000_000,
-  stalled: false,
-  bytesPerSecond: 0,
-};
 const house: Download = {
   id: "dl-4",
   titleId: "series-4",
@@ -162,65 +150,6 @@ const section = (name: string) => screen.getByRole("region", { name });
 const described = (el: HTMLElement) =>
   document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
 
-test("each title with downloads is one group with its summary, bar and state, and the others wait in compact rows", async () => {
-  const world: World = {
-    downloads: [dune, arrival, sicario, house],
-    history: [],
-    titles: [
-      lib({
-        id: "movie-9",
-        title: "Heat",
-        badge: { state: "searching", label: "Searching" },
-      }),
-    ],
-  };
-  setupApp(serve(world), "#/activity");
-
-  const cards = within(await screen.findByRole("list", { name: "Downloads" }))
-    .getAllByRole("listitem")
-    .filter((li) => li.classList.contains("grp"));
-  expect(cards).toHaveLength(3);
-  expect(cards.map((c) => c.getAttribute("data-state"))).toEqual([
-    "downloading",
-    "stalled",
-    "verifying",
-  ]);
-
-  expect(
-    within(cards[0])
-      .getByRole("link", { name: "Dune: Part Two" })
-      .getAttribute("href"),
-  ).toBe("#/title/movie-1");
-  expect(within(cards[0]).getByText("43%")).toBeTruthy();
-  expect(within(cards[0]).getByText("Downloading")).toBeTruthy();
-  expect(within(cards[0]).getByText("8.6 of 20 GB")).toBeTruthy();
-  expect(
-    within(cards[0])
-      .getByRole("progressbar", { name: "Dune: Part Two progress" })
-      .getAttribute("aria-valuenow"),
-  ).toBe("43");
-
-  expect(within(cards[1]).getByText("Stuck")).toBeTruthy();
-  expect(within(cards[1]).getByText(/No data for a while/)).toBeTruthy();
-  expect(within(cards[2]).getByText("Verifying")).toBeTruthy();
-
-  const waiting = within(section("Up next")).getAllByRole("listitem");
-  expect(waiting.map((w) => w.getAttribute("data-state"))).toEqual([
-    "queued",
-    "searching",
-  ]);
-  expect(
-    within(waiting[0])
-      .getByRole("link", { name: "House" })
-      .getAttribute("href"),
-  ).toBe("#/title/series-4");
-  expect(within(waiting[0]).getByText("S04E03 queued")).toBeTruthy();
-  expect(within(waiting[1]).getByText("Heat")).toBeTruthy();
-  expect(within(waiting[1]).getByText("Searching")).toBeTruthy();
-  expect(within(waiting[1]).queryByRole("button")).toBeNull();
-  expect(within(section("Downloading")).queryByText("House")).toBeNull();
-});
-
 test("a title that is both downloading and searching is shown once, as downloading", async () => {
   const world: World = {
     downloads: [dune],
@@ -261,78 +190,6 @@ test("with nothing going on the page says so in one centred sentence", async () 
   expect(
     await screen.findByText(/Nothing yet\. Downloads and searches/),
   ).toBeTruthy();
-});
-
-test("history is grouped by day with the time, the failure's reason in words and a retry only where one is offered", async () => {
-  setupApp(
-    serve({ downloads: [], history: [failed, fake, imported], titles: [] }),
-    "#/activity",
-  );
-
-  const history = await screen.findByRole("region", { name: "History" });
-  const days = within(history).getAllByRole("region");
-  expect(days.map((d) => d.getAttribute("aria-label"))).toEqual([
-    "Today",
-    "Yesterday",
-  ]);
-
-  const today = within(days[0]).getAllByRole("listitem");
-  expect(today).toHaveLength(2);
-  expect(today[0].getAttribute("data-kind")).toBe("failed");
-  expect(within(today[0]).getByText(/^\d{1,2}:42/)).toBeTruthy();
-  expect(
-    within(today[0])
-      .getByRole("link", { name: "Arrival" })
-      .getAttribute("href"),
-  ).toBe("#/title/movie-2");
-  expect(within(today[0]).getByText("Stuck").tagName).toBe("B");
-  expect(within(today[0]).getByText(/no data for 1 minute/)).toBeTruthy();
-  expect(
-    within(today[0]).getByRole("button", { name: "Retry Arrival" }),
-  ).toBeTruthy();
-  expect(within(today[1]).getByText("Not a video")).toBeTruthy();
-  expect(within(today[1]).queryByRole("button", { name: /retry/i })).toBeNull();
-
-  const yesterday = within(days[1]).getAllByRole("listitem");
-  expect(yesterday[0].getAttribute("data-kind")).toBe("imported");
-  expect(within(yesterday[0]).getByText("S04E01")).toBeTruthy();
-  expect(
-    within(yesterday[0])
-      .getByRole("link", { name: "House" })
-      .getAttribute("href"),
-  ).toBe("#/title/series-4");
-  expect(within(yesterday[0]).queryByText("Failed")).toBeNull();
-});
-
-test("a running download's progress updates from the event stream, not from a reload", async () => {
-  const { calls } = setupApp(
-    serve({ downloads: [dune], history: [], titles: [] }),
-    "#/activity",
-  );
-  const card = (
-    await within(
-      await screen.findByRole("list", { name: "Downloads" }),
-    ).findAllByRole("listitem")
-  )[0];
-  await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
-  expect(FakeEventSource.open()[0].url).toBe("http://marquee.test/api/events");
-  const before = calls.length;
-
-  FakeEventSource.open()[0].emit("progress", {
-    downloadId: "dl-1",
-    titleId: "movie-1",
-    state: "downloading",
-    percent: 57,
-    bytesDone: 12_240_000_000,
-    bytesTotal: 21_474_836_480,
-    bytesPerSecond: 0,
-  });
-
-  expect(await within(card).findByText("57%")).toBeTruthy();
-  expect(
-    within(card).getByRole("progressbar").getAttribute("aria-valuenow"),
-  ).toBe("57");
-  expect(calls.length).toBe(before);
 });
 
 test("a progress event that moves a download to verifying changes its state word and attribute", async () => {

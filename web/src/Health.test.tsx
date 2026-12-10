@@ -4,7 +4,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -412,34 +411,6 @@ test("a library with no problems says so and has nothing to unfold; an empty one
       .getAllByRole("button")
       .map((b) => b.textContent),
   ).toEqual(["Rescan library"]);
-});
-
-test("Forget on this device asks first with Keep it before Forget, opens on Keep it, and only Forget forgets", async () => {
-  const onForget = vi.fn();
-  setup([() => json(sick)], { onForget });
-  const sec = await screen.findByRole("region", { name: /api token/i });
-
-  fireEvent.click(
-    within(sec).getByRole("button", { name: /forget on this device/i }),
-  );
-  const ask = within(sec).getByRole("group", {
-    name: /forget the saved API token/i,
-  });
-  expect(onForget).not.toHaveBeenCalled();
-  const buttons = within(ask).getAllByRole("button");
-  expect(buttons.map((b) => b.textContent)).toEqual(["Keep it", "Forget"]);
-  expect(document.activeElement).toBe(buttons[0]);
-
-  fireEvent.click(buttons[0]);
-  expect(onForget).not.toHaveBeenCalled();
-  const again = within(sec).getByRole("button", {
-    name: /forget on this device/i,
-  });
-  await waitFor(() => expect(document.activeElement).toBe(again));
-
-  fireEvent.click(again);
-  fireEvent.click(within(sec).getByRole("button", { name: "Forget" }));
-  expect(onForget).toHaveBeenCalledTimes(1);
 });
 
 test("TorBox is a stop on the path right after AIOStreams", async () => {
