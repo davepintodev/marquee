@@ -1,7 +1,12 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 export { expect };
-export type { Page };
+export type { Locator, Page };
 
 export async function go(page: Page, hash: string) {
   // A navigation that only changes the hash keeps the old page's state.

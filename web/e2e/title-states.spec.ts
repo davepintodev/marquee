@@ -1,5 +1,5 @@
 import { reshape } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { expect, go, test, type Locator, type Page } from "./fixtures";
 
 const about = (id: string) => new RegExp(`/api/titles/${id}/about$`);
 const title = (id: string) => new RegExp(`/api/titles/${id}$`);
@@ -268,7 +268,7 @@ test("a series has the Trailer button and dialog; a title without a trailer has 
   }
 });
 
-const actions = (main: import("@playwright/test").Locator) =>
+const actions = (main: Locator) =>
   main
     .locator(".ts-actions button:not(.ts-fold-panel button)")
     .evaluateAll((bs) =>
