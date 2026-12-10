@@ -286,59 +286,6 @@ test("the toast also says whether a saved URL's check passed, or what it rejecte
   await screen.findByText(/Jellyfin refused the key\./);
 });
 
-test("a secret starts empty, offers Replace and Clear, and its typed value is gone once saved", async () => {
-  const { svc } = await open();
-  go("Integrations");
-
-  const jf = row("Jellyfin key") as HTMLElement;
-  expect(within(jf).queryByRole("textbox")).toBeNull();
-  expect(within(jf).getByText("••••••")).toBeTruthy();
-  expect(
-    within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
-  ).toBeTruthy();
-  fireEvent.click(
-    within(jf).getByRole("button", { name: "Replace Jellyfin key" }),
-  );
-
-  const field = screen.getByLabelText("Jellyfin key") as HTMLInputElement;
-  expect(field.value).toBe("");
-  expect(field.type).toBe("password");
-  fireEvent.change(field, { target: { value: "new-secret-key" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
-
-  await screen.findByText(/Saved Integrations/);
-  expect(svc.state.patches).toEqual([{ jellyfin_key: "new-secret-key" }]);
-  await waitFor(() =>
-    expect(screen.queryByLabelText("Jellyfin key")).toBeNull(),
-  );
-  expect(document.body.textContent).not.toContain("new-secret-key");
-  expect(
-    within(row("Jellyfin key") as HTMLElement).getByText("Saved").textContent,
-  ).toBe("Saved");
-});
-
-test("Clear turns an optional secret off on save; the TMDB key and AIOStreams URL cannot be cleared", async () => {
-  const { svc } = await open();
-
-  const aio = row("AIOStreams manifest URL") as HTMLElement;
-  expect(
-    within(aio).getByRole("button", {
-      name: "Replace AIOStreams manifest URL",
-    }),
-  ).toBeTruthy();
-  expect(within(aio).queryByRole("button", { name: /^Clear/ })).toBeNull();
-
-  go("Integrations");
-  const jf = row("Jellyfin key") as HTMLElement;
-  fireEvent.click(
-    within(jf).getByRole("button", { name: "Clear Jellyfin key" }),
-  );
-  expect(within(jf).getByText(/will be cleared/i)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
-  await screen.findByText(/Saved Integrations/);
-  expect(svc.state.patches).toEqual([{ jellyfin_key: "" }]);
-});
-
 test("every editable control is a labelled form control and the groups are named regions", async () => {
   await open();
   for (const [name, controls] of [

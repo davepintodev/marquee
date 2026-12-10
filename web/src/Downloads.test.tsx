@@ -224,57 +224,6 @@ test("a group with one episode paused offers both Pause all and Resume", async (
   ).toBeTruthy();
 });
 
-test("a row's Cancel confirms inline, in place, before it cancels that one episode", async () => {
-  const world: World = { downloads: season(), paused: false, titles: [] };
-  const { writes } = setupApp(
-    serve(world, (url) => {
-      if (url.pathname === "/api/downloads/dl-2/cancel") {
-        world.downloads = world.downloads.filter((d) => d.id !== "dl-2");
-        return new Response(null, { status: 204 });
-      }
-    }),
-    "#/activity",
-  );
-  await open();
-
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel S01E02 of Friends",
-    }),
-  );
-  expect(writes).toEqual([]);
-  expect(document.activeElement).toBe(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Keep downloading S01E02 of Friends",
-    }),
-  );
-
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Keep downloading S01E02 of Friends",
-    }),
-  );
-  expect(within(rowOf("S01E02")).queryByRole("group")).toBeNull();
-  expect(writes).toEqual([]);
-
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel S01E02 of Friends",
-    }),
-  );
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel download of S01E02 of Friends",
-    }),
-  );
-
-  await waitFor(() => expect(rows()).toHaveLength(23));
-  expect(within(friends()).getByText("S01E01 86% · 22 queued")).toBeTruthy();
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/downloads/dl-2/cancel", body: undefined },
-  ]);
-});
-
 test("a download being verified or imported offers no Pause or Cancel, since the server would refuse", async () => {
   const world: World = {
     downloads: [

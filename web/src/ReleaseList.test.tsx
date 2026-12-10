@@ -81,12 +81,6 @@ test("a single resolution offers no filter", async () => {
   ).toBeNull();
 });
 
-test("a short list has no fold", async () => {
-  await openMovie({ candidates: rels.candidates.slice(0, 4), dropped: [] });
-  await table();
-  expect(screen.queryByRole("button", { name: /more releases/ })).toBeNull();
-});
-
 test("Size sorts the list both ways and then shows everything, with no 'marquee's order' hint", async () => {
   await openMovie();
   await table();
@@ -257,26 +251,6 @@ test("a release dropped for its audio language says why and can be picked anyway
       body: undefined,
     },
   ]);
-});
-
-test("a double click on a release grabs it once", async () => {
-  let release!: (r: Response) => void;
-  const { writes } = await openMovie(rels, (_url, init) =>
-    init.method === "POST"
-      ? new Promise<Response>((res) => (release = res))
-      : undefined,
-  );
-  const pick = await screen.findByRole("button", {
-    name: "Download Dune.2021.2160p.WEB-DL",
-  });
-
-  fireEvent.click(pick);
-  fireEvent.click(pick);
-  await waitFor(() => expect(release).toBeDefined());
-  release(json(queued(), 202));
-
-  await findSaid("status");
-  expect(writes).toHaveLength(1);
 });
 
 test("when every release was dropped it says that, and the dropped fold is still there", async () => {

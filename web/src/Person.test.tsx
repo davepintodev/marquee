@@ -57,15 +57,12 @@ const full = (t: TitleSummary): Title => ({
   history: [],
 });
 
-function serve(
-  person: () => Response = () => json(hugh),
-  personId = 11,
-): Handler {
+function serve(): Handler {
   const everyone = [alien, heat, stray];
   return (url, init) => {
     if (url.pathname === "/api/wall")
       return json({ items: [{ source: "library", title: alien }] });
-    if (url.pathname === `/api/people/${personId}`) return person();
+    if (url.pathname === "/api/people/11") return json(hugh);
     if (/\/about$/.test(url.pathname)) return json(aboutOf({ similar: [] }));
     const one = /^\/api\/titles\/([^/]+)$/.exec(url.pathname);
     const t = everyone.find((x) => x.id === one?.[1]);

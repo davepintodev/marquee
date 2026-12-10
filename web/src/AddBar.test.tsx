@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
-import { profiles } from "./fixtures";
 import { json, setupApp, findSaid } from "./testkit";
 
 const severance: TitleSummary = {
@@ -47,10 +46,8 @@ afterEach(() => {
 function serve(
   post: (init: Request) => Response | Promise<Response> = () =>
     json(added(severance), 201),
-  withProfiles = false,
 ) {
   return (url: URL, init: Request) => {
-    if (withProfiles && url.pathname === "/api/profiles") return json(profiles);
     if (url.pathname === "/api/wall")
       return json({
         items: [
@@ -64,12 +61,8 @@ function serve(
   };
 }
 
-async function open(
-  name: RegExp,
-  post?: Parameters<typeof serve>[0],
-  withProfiles = false,
-) {
-  const app = setupApp(serve(post, withProfiles), "#/");
+async function open(name: RegExp, post?: Parameters<typeof serve>[0]) {
+  const app = setupApp(serve(post), "#/");
   fireEvent.click((await screen.findAllByRole("button", { name }))[0]);
   await screen.findByRole("main");
   return app;

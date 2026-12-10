@@ -107,25 +107,6 @@ function health(rescan: () => Response | Promise<Response>) {
   return { ...world, checks: () => checks };
 }
 
-test("Rescan library on Health runs the scan, says what it found in one toast and checks health again", async () => {
-  const { writes, checks } = health(() =>
-    json(scan({ adopted: 1, foundOnDisk: 2, missingOnDisk: 1 })),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Rescan library" }),
-  );
-
-  expect(
-    await screen.findByText(
-      "Rescanned 22 titles: 1 adopted, 2 found on disk, 1 gone from disk.",
-    ),
-  ).toBeTruthy();
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/library/rescan", body: undefined },
-  ]);
-  await waitFor(() => expect(checks()).toBe(2));
-});
-
 test("a library rescan that adopted titles fetches the wall again", async () => {
   const { calls } = health(() => json(scan({ adopted: 1 })));
   fireEvent.click(

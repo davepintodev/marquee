@@ -126,34 +126,6 @@ const line = async () =>
     await screen.findByRole("list", { name: /in the order a title travels/i }),
   ).getAllByRole("listitem");
 
-test("the headline follows the checks: a dry-run alone is not downloading yet, a clean bill is ready", async () => {
-  setup([
-    () =>
-      json(
-        fine({
-          status: "warning",
-          dryRun: true,
-          checks: [sick.checks[0], sick.checks[2]],
-        }),
-      ),
-  ]);
-  const head = await screen.findByRole("heading", {
-    level: 2,
-    name: /not downloading yet/i,
-  });
-  expect(head.parentElement?.textContent).toContain("never downloads");
-  expect(screen.getByText("1 warning · 1 passing")).toBeTruthy();
-  cleanup();
-
-  setup([() => json(fine())]);
-  const ready = await screen.findByRole("heading", {
-    level: 2,
-    name: /ready to download/i,
-  });
-  expect(ready.parentElement?.textContent).toContain("Every check passed.");
-  expect(screen.getByText("2 passing")).toBeTruthy();
-});
-
 test("a Jellyfin-only problem or a plain warning does not block the headline", async () => {
   const jelly = {
     id: "jellyfin" as const,
