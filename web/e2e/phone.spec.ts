@@ -11,7 +11,7 @@ async function swipe(page: Page, from: number, to: number, dy = 10) {
   });
 }
 
-test("a swipe on a title steps: left for the next title, right for the previous one, and a mostly vertical one stays", async ({
+test("a swipe on a title steps: left for the next title, right for the previous one, and a short or mostly vertical one stays", async ({
   page,
 }) => {
   await go(page, "#/grid");
@@ -40,6 +40,10 @@ test("a swipe on a title steps: left for the next title, right for the previous 
   expect(page.url()).toBe(at);
 
   await swipe(page, 300, 120, 200);
+  await page.waitForTimeout(300);
+  await shows(second);
+  expect(page.url()).toBe(at);
+  await swipe(page, 300, 280);
   await page.waitForTimeout(300);
   await shows(second);
   expect(page.url()).toBe(at);

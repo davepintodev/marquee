@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TitleSummary } from "./api/types";
 import { Notice } from "./Notice";
@@ -77,34 +70,6 @@ test("Discover's count lands in a status region mounted empty before the titles"
     return el!;
   });
   expect(empty).toContain(said);
-});
-
-function Raised({ gone }: { gone?: boolean }) {
-  return (
-    <>
-      <main data-landing tabIndex={-1}>
-        page
-      </main>
-      {!gone && <button type="button">trigger</button>}
-      <Toaster
-        toast={{ n: 1, text: "Added.", kind: "ok" }}
-        onDismiss={() => {}}
-      />
-    </>
-  );
-}
-
-test("a toast whose trigger is gone hands focus to the page, on Esc too", () => {
-  render(<Raised gone />);
-  const dismiss = screen.getByRole("button", { name: "Dismiss" });
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => dismiss.focus());
-  // The first Esc only puts the button's tip away.
-  fireEvent.keyDown(dismiss, { key: "Escape" });
-  expect(document.activeElement).toBe(dismiss);
-  fireEvent.keyDown(dismiss, { key: "Escape" });
-
-  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
 test("a newer toast replacing a focused one does not drop focus", () => {

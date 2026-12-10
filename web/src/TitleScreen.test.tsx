@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleAbout } from "./api/types";
 import { aboutOf, dune, house, queued } from "./fixtures";
-import { createApi } from "./api/client";
-import { BASE, FakeEventSource, json, setupApp, titleApi } from "./testkit";
-import { TitleScreen } from "./TitleScreen";
+import { FakeEventSource, json, setupApp, titleApi } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -138,37 +130,6 @@ test("the screen's own fade is decided once, when it mounts: a morph in progress
   window.location.hash = "";
   await open(house());
   expect(screen.getByRole("main").hasAttribute("data-enter")).toBe(true);
-});
-
-test("the facts line of the title still loading shows no year 0 either", () => {
-  const seed = {
-    id: "movie-9",
-    tmdbId: 9,
-    kind: "movie" as const,
-    title: "Marley",
-    year: 0,
-    overview: "",
-    posterPath: "",
-    backdropPath: "",
-    inLibrary: false,
-  };
-  const api = createApi({
-    baseUrl: BASE,
-    fetch: (() => new Promise(() => {})) as unknown as typeof fetch,
-  });
-  render(
-    <TitleScreen
-      api={api}
-      id={seed.id}
-      seed={seed}
-      onClose={() => {}}
-      onChanged={() => {}}
-      onRemoved={() => {}}
-      onToast={() => {}}
-      onHidden={() => {}}
-    />,
-  );
-  expect(document.querySelector(".ts-facts")!.textContent).toBe("Movie");
 });
 
 const downloading = () =>

@@ -490,3 +490,27 @@ test("a downloaded episode shows its file's marks, size and pick on the row", as
     page.getByText("House - S01E01 - Pilot [Bluray-1080p].mkv"),
   ).toBeVisible();
 });
+
+test("a searching tile's arc holds still when motion is reduced, and spins otherwise", async ({
+  page,
+}) => {
+  await reshape(page, /\/api\/wall(\?|$)/, (w) => {
+    const items = w.items as {
+      source: string;
+      title: Record<string, unknown>;
+    }[];
+    const first = items.find((i) => i.source === "library")!;
+    first.title = {
+      ...first.title,
+      badge: { state: "searching", label: "Searching" },
+    };
+    return w;
+  });
+  const arc = page.locator('.cell .state-dot[data-shape="arc"]').first();
+  const spin = () => arc.evaluate((e) => getComputedStyle(e).animationName);
+  await go(page, "#/grid");
+  await expect(arc).toBeVisible();
+  expect(await spin()).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(spin).toBe("none");
+});

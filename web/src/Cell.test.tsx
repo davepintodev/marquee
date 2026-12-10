@@ -5,7 +5,6 @@ import type { Api } from "./api/client";
 import type { Badge, TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
 import { said, shapeOf } from "./cellState";
-import dotCss from "./dot.css?raw";
 
 const api = { imageUrl: (p: string) => `http://marquee.test${p}` } as Api;
 
@@ -103,11 +102,6 @@ test("the tip words name the state with its detail", () => {
     "Downloading · 0%",
   );
   expect(shapeOf("downloaded")).toBeNull();
-});
-
-test("the searching arc holds still when motion is reduced", () => {
-  const reduced = dotCss.slice(dotCss.indexOf("prefers-reduced-motion"));
-  expect(reduced).toMatch(/\[data-shape="arc"\][^}]*animation:\s*none/);
 });
 
 const inHoursFromNow = (h: number) =>

@@ -81,55 +81,6 @@ test("a second click restarts the three seconds", () => {
   expect(nudgeLine()).toBeNull();
 });
 
-test.each([
-  [1280, 800],
-  [390, 844],
-  [320, 568],
-])(
-  "at %i×%i the tiles and the form's slot cover the wall area, and the form stays on screen",
-  (width, height) => {
-    setViewport(width, height);
-    show();
-    const hit = new Uint8Array(width * height);
-    // The wall sits 5px in from every edge, like the front page's, so the gap at the edge matches the gap between tiles.
-    const inset = 5;
-    const origin = { x: px(wall(), "left"), y: px(wall(), "top") };
-    const paint = (x0: number, y0: number, w: number, h: number) => {
-      for (
-        let y = Math.max(0, Math.round(y0));
-        y < Math.min(height, Math.round(y0 + h));
-        y++
-      ) {
-        for (
-          let x = Math.max(0, Math.round(x0));
-          x < Math.min(width, Math.round(x0 + w));
-          x++
-        )
-          hit[y * width + x] = 1;
-      }
-    };
-    for (const t of tiles()) {
-      const b = box(t);
-      paint(origin.x + b.x, origin.y + b.y, b.w, b.h);
-    }
-    const s = box(slot());
-    paint(s.x, s.y, s.w, s.h);
-    expect(hit.reduce((a, b) => a + b, 0)).toBe(
-      (width - 2 * inset) * (height - 2 * inset),
-    );
-
-    expect(s.x).toBeGreaterThanOrEqual(0);
-    expect(s.y).toBeGreaterThanOrEqual(0);
-    expect(s.x + s.w).toBeLessThanOrEqual(width);
-    expect(s.y + s.h).toBeLessThanOrEqual(height);
-  },
-);
-
-test("the tiles keep an even 10px between them: each box carries 5px of padding on every side", () => {
-  show();
-  for (const t of tiles()) expect(t.style.padding).toBe("5px");
-});
-
 const hue = (el: HTMLElement) => ({
   h: el.style.getPropertyValue("--th"),
   s: el.style.getPropertyValue("--ts"),

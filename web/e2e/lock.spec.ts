@@ -333,3 +333,27 @@ test("Esc while unlocking onto a page does not close the page", async ({
     page.getByRole("heading", { name: "Health", level: 1 }),
   ).toBeVisible();
 });
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [320, 568],
+])
+  test(`at ${width}×${height} the form stays on screen and every tile carries 5px of padding`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(locked(page)).toBeVisible();
+    const form = (await page.locator(".uslot").boundingBox())!;
+    expect(form.x).toBeGreaterThanOrEqual(0);
+    expect(form.y).toBeGreaterThanOrEqual(0);
+    expect(form.x + form.width).toBeLessThanOrEqual(width);
+    expect(form.y + form.height).toBeLessThanOrEqual(height);
+    const pads = await page
+      .locator(".utile")
+      .evaluateAll((ts) => [
+        ...new Set(ts.map((t) => getComputedStyle(t).padding)),
+      ]);
+    expect(pads).toEqual(["5px"]);
+  });

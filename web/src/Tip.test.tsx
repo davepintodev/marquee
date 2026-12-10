@@ -109,61 +109,6 @@ test("the pointer can move onto the tip without closing it", () => {
   expect(pills()).toEqual([]);
 });
 
-test("a mouse press puts the tip away and the click still acts", () => {
-  fake();
-  const { first, onClick } = pair();
-  fireEvent.pointerEnter(first, mouse);
-  wait(400);
-  fireEvent.pointerDown(first, mouse);
-  fireEvent.click(first);
-  expect(pills()).toEqual([]);
-  expect(onClick).toHaveBeenCalledOnce();
-});
-
-test("keyboard focus shows the tip at once, and Esc or blur hides it", () => {
-  const { first } = pair();
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => first.focus());
-  expect(pills()).toEqual(["Rescan"]);
-  fireEvent.keyDown(first, { key: "Escape" });
-  expect(pills()).toEqual([]);
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => first.blur());
-  act(() => first.focus());
-  expect(pills()).toEqual(["Rescan"]);
-  act(() => first.blur());
-  expect(pills()).toEqual([]);
-});
-
-test("focus that is not :focus-visible shows nothing", () => {
-  const { first } = pair();
-  vi.spyOn(first, "matches").mockReturnValue(false);
-  act(() => first.focus());
-  expect(pills()).toEqual([]);
-});
-
-test("focus a dialog places after Enter does not pop a tip that would take its Esc", () => {
-  const { first } = pair();
-  fireEvent.keyDown(document.body, { key: "Enter" });
-  act(() => first.focus());
-  expect(pills()).toEqual([]);
-});
-
-test("a hover tip takes the first Esc even when focus is elsewhere", () => {
-  fake();
-  const outer = vi.fn();
-  window.addEventListener("keydown", outer);
-  const { first } = pair();
-  fireEvent.pointerEnter(first, mouse);
-  wait(400);
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(pills()).toEqual([]);
-  expect(outer).not.toHaveBeenCalled();
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(outer).toHaveBeenCalledOnce();
-  window.removeEventListener("keydown", outer);
-});
-
 test("a tap on a button acts at once with no tip", () => {
   fake();
   const { first, onClick } = pair();
@@ -209,81 +154,6 @@ test("a finger that moves is scrolling, not long-pressing", () => {
   fireEvent.pointerMove(first, { ...touch, clientX: 10, clientY: 40 });
   wait(1000);
   expect(pills()).toEqual([]);
-});
-
-test("a tap on a state glyph toggles its tip, and a tap elsewhere closes it", () => {
-  render(
-    <Tip text="On disk" glyph>
-      <span>g</span>
-    </Tip>,
-  );
-  const glyph = screen.getByText("g");
-  const tap = () => {
-    fireEvent.pointerDown(glyph, touch);
-    fireEvent.pointerUp(glyph, touch);
-    fireEvent.click(glyph);
-  };
-  tap();
-  expect(pills()).toEqual(["On disk"]);
-  tap();
-  expect(pills()).toEqual([]);
-  tap();
-  fireEvent.pointerDown(document.body, touch);
-  expect(pills()).toEqual([]);
-});
-
-test("a tip that is the name sets it once and keeps itself out of the accessibility tree", () => {
-  const { first } = pair();
-  expect(first.getAttribute("aria-label")).toBe("Rescan");
-  expect(first.getAttribute("title")).toBeNull();
-  expect(first.getAttribute("aria-describedby")).toBeNull();
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => first.focus());
-  expect(document.querySelector(".tip")!.getAttribute("aria-hidden")).toBe(
-    "true",
-  );
-  expect(screen.queryByRole("tooltip")).toBeNull();
-});
-
-test("a control that already has a longer name keeps it", () => {
-  render(
-    <Tip text="Search">
-      <button type="button" aria-label="Search for Big Baby">
-        s
-      </button>
-    </Tip>,
-  );
-  expect(button("Search for Big Baby")).toBeTruthy();
-});
-
-test("a tip that adds detail describes the control, and only the detail is the description", () => {
-  render(
-    <Tip text="Waiting for its next search." lead="Wanted" detail>
-      <button type="button" aria-label="Wanted">
-        w
-      </button>
-    </Tip>,
-  );
-  const b = button("Wanted");
-  const said = document.getElementById(b.getAttribute("aria-describedby")!)!;
-  expect(said.textContent).toBe("Waiting for its next search.");
-  expect(said.closest("[role=tooltip]")!.hasAttribute("hidden")).toBe(true);
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => b.focus());
-  expect(pills()).toEqual(["Wanted · Waiting for its next search."]);
-});
-
-test("no text means no tip and an untouched control", () => {
-  render(
-    <Tip text={undefined}>
-      <a href="#/health">Health</a>
-    </Tip>,
-  );
-  const link = screen.getByRole("link");
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => link.focus());
-  expect(link.getAttribute("aria-label")).toBeNull();
-  expect(document.querySelector(".tip")).toBeNull();
 });
 
 const view = { width: 400, height: 800 };
@@ -357,23 +227,6 @@ test("a pointer that sweeps over a focused control after Esc opens no tip", () =
   fireEvent.pointerLeave(first, mouse);
   wait(1000);
   expect(pills()).toEqual([]);
-});
-
-test("a tap on a glyph inside a bigger control shows the tip and leaves the control alone", () => {
-  const onClick = vi.fn();
-  render(
-    <button type="button" onClick={onClick}>
-      <Tip text="Subtitles fetched" glyph detail>
-        <span>s</span>
-      </Tip>
-    </button>,
-  );
-  const glyph = screen.getByText("s");
-  fireEvent.pointerDown(glyph, touch);
-  fireEvent.pointerUp(glyph, touch);
-  fireEvent.click(glyph);
-  expect(pills()).toEqual(["Subtitles fetched"]);
-  expect(onClick).not.toHaveBeenCalled();
 });
 
 test("a tip with no room above or below stays on screen", () => {

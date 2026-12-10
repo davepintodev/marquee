@@ -214,3 +214,51 @@ for (const [how, out] of [
     await expect(page).toHaveURL(/#\/explore$/);
     await expect.poll(() => shown(page.locator(".explore"))).toBe(true);
   });
+
+test("a toast whose trigger left with its page hands focus to the screen underneath on Esc", async ({
+  page,
+}) => {
+  await page.route(/\/api\/titles\/[^/]+\/not-interested$/, (r) =>
+    r.fulfill({ status: 204 }),
+  );
+  await go(page, "#/explore");
+  await page
+    .getByRole("list", { name: "Trending this week" })
+    .getByRole("button", { name: /^Oppenheimer \(2023\)/ })
+    .click();
+  const title = page.getByRole("main", { name: "Oppenheimer" });
+  await title.getByRole("button", { name: "More actions" }).click();
+  await title.getByRole("button", { name: "Not interested" }).click();
+  const dismiss = page.getByRole("button", { name: "Dismiss" });
+  await expect(dismiss).toBeVisible();
+  await title.getByRole("button", { name: "Back" }).click();
+  await expect(title).toHaveCount(0);
+
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await dismiss.focus();
+  await page.keyboard.press("Escape");
+  if (await dismiss.evaluate((e) => e === document.activeElement))
+    await page.keyboard.press("Escape");
+  await expect(dismiss).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("the facts line of a title still loading shows no year 0", async ({
+  page,
+}) => {
+  let id = "";
+  await reshape(page, WALL, (w) => {
+    const items = (w.items as Item[]).filter((i) => i.source === "library");
+    items[0].title = { ...items[0].title, year: 0, kind: "movie" };
+    id = items[0].title.id as string;
+    return { ...w, items };
+  });
+  await page.route(/\/api\/titles\/[^/]+$/, (r) =>
+    r.request().method() === "GET" && r.request().url().endsWith(`/${id}`)
+      ? undefined
+      : r.fallback(),
+  );
+  await go(page, "#/grid");
+  await cells(page).first().click();
+  await expect(page.locator(".ts-facts")).toHaveText("Movie");
+});

@@ -184,6 +184,38 @@ test("the logo is the outlined wordmark, a link home by its name", async ({
   await expect(logo.locator("svg path").first()).toBeAttached();
 });
 
+for (const scheme of ["light", "dark"] as const)
+  test(`in the ${scheme} theme the logo's letters take the text colour and its dot the accent, and only the link names marquee`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await go(page, "#/grid");
+    const logo = page.getByRole("link", { name: "marquee, home" });
+    await expect(logo).toBeVisible();
+    const marks = logo.locator("svg");
+    await expect(marks).toHaveCount(2);
+    for (const m of await marks.all())
+      await expect(m).toHaveAttribute("aria-hidden", "true");
+    const paint = await logo.evaluate((a) => {
+      const fill = (sel: string) =>
+        getComputedStyle(a.querySelector(sel)!).fill;
+      const probe = document.createElement("i");
+      probe.style.color = "var(--acc)";
+      a.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        text: getComputedStyle(a).color,
+        letters: fill("svg path"),
+        dot: fill(".mark-dot"),
+        accent,
+      };
+    });
+    expect(paint.letters).toBe(paint.text);
+    expect(paint.dot).toBe(paint.accent);
+    expect(paint.dot).not.toBe(paint.text);
+  });
+
 for (const key of [" ", "/"])
   test(`${JSON.stringify(key)} on the wall opens the app screen with an empty search`, async ({
     page,

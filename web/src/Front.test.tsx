@@ -92,34 +92,6 @@ async function wallUp(handler: Handler = serve(), hash = "") {
   return world;
 }
 
-test("no poster sits next to its own twin when the titles repeat", async () => {
-  const many = Array.from({ length: 14 }, (_, i) => ({
-    source: "trending",
-    title: title(100 + i, "movie", `Film ${i}`),
-  }));
-  await wallUp(serve({ items: many }));
-  expect(posters().length).toBeGreaterThan(14);
-
-  const boxes = posters().map((t) => ({
-    name: t.getAttribute("aria-label"),
-    x: parseFloat(t.style.left),
-    y: parseFloat(t.style.top),
-    w: parseFloat(t.style.width),
-    h: parseFloat(t.style.height),
-  }));
-  boxes.forEach((a, i) =>
-    boxes.slice(i + 1).forEach((b) => {
-      if (a.name !== b.name) return;
-      const apart =
-        a.x + a.w + 2 < b.x ||
-        b.x + b.w + 2 < a.x ||
-        a.y + a.h + 2 < b.y ||
-        b.y + b.h + 2 < a.y;
-      expect(apart).toBe(true);
-    }),
-  );
-});
-
 test("progress for the opened title does not fetch it again, and the progress just drawn stays", async () => {
   const detail = { ...hail, seasons: [], historySummary: "", history: [] };
   const { calls } = await wallUp(

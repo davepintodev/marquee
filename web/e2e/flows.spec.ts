@@ -509,9 +509,18 @@ for (const s of screens.slice(0, 2)) {
     const tp = await touch.newPage();
     await errors.watch(tp);
     await openApp(tp);
-    await tp.locator(".cell-dot").first().tap();
-    await expect(tp.locator(".tip:not([hidden])")).toHaveText(state);
+    const glyph = tp.locator(".cell-dot").first();
+    const shown = tp.locator(".tip:not([hidden])");
+    await glyph.tap();
+    await expect(shown).toHaveText(state);
     await expect(tp.getByRole("searchbox")).toBeVisible();
+    await glyph.tap();
+    await expect(shown).toHaveCount(0);
+    await glyph.tap();
+    await expect(shown).toHaveText(state);
+    await tp.getByRole("searchbox").tap();
+    await expect(shown).toHaveCount(0);
+    expect(tp.url()).toMatch(/#\/grid$/);
     await touch.close();
   });
 }

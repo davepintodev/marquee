@@ -11,16 +11,6 @@ const dot = (svg: string) => /<circle[^>]*>/.exec(svg)?.[0];
 const attr = (tag: string | undefined, name: string) =>
   new RegExp(`${name}="([^"]+)"`).exec(tag ?? "")?.[1];
 
-test("the letters take the page's text colour and the dot its accent, so both themes read", () => {
-  const { container } = render(<Wordmark />);
-
-  const letters = container.querySelector("path")!;
-  expect(letters.getAttribute("fill")).toBe("currentColor");
-  expect(container.querySelector("circle")!.getAttribute("class")).toBe(
-    "mark-dot",
-  );
-});
-
 test("the inline wordmark is the same drawing as the standalone SVG", () => {
   const { container } = render(<Wordmark />);
   const circle = container.querySelector("circle")!;
@@ -34,16 +24,6 @@ test("the inline wordmark is the same drawing as the standalone SVG", () => {
   expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe(
     attr(/<svg[^>]*>/.exec(wordmarkFile)?.[0], "viewBox"),
   );
-});
-
-test("both marks are hidden from screen readers, so the home link alone names marquee", () => {
-  for (const mark of [<Wordmark key="w" />, <QMark key="q" />]) {
-    const { container } = render(mark);
-    expect(container.querySelector("svg")!.getAttribute("aria-hidden")).toBe(
-      "true",
-    );
-    cleanup();
-  }
 });
 
 test("the Q mark is cut from the wordmark, dot and all", () => {
