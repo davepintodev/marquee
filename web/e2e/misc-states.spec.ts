@@ -346,3 +346,37 @@ test("a marquee with no token has nothing to forget", async ({ page }) => {
     page.getByRole("button", { name: /forget on this device/i }),
   ).toHaveCount(0);
 });
+
+test("picking a release moves focus to its Queued mark, and dismissing the toast gives focus back to it", async ({
+  page,
+}) => {
+  await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
+  await page.route(/\/releases\/[^/]+\/grab$/, (r) =>
+    r.fulfill({
+      status: 202,
+      json: {
+        id: "dl-x",
+        titleId: "movie-438631",
+        titleName: "Dune",
+        releaseName: "Dune.2021.2160p.WEB-DL",
+        state: "queued",
+        percent: 0,
+        bytesDone: 0,
+        bytesTotal: 1,
+        stalled: false,
+        bytesPerSecond: 0,
+      },
+    }),
+  );
+  await go(page, "#/title/movie-438631");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "More actions" }).click();
+  await main.getByRole("button", { name: "Choose release" }).click();
+  await main
+    .getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" })
+    .click();
+  const mark = main.getByText("Queued", { exact: true });
+  await expect(mark).toBeFocused();
+  await page.locator(".toast").getByRole("button", { name: "Dismiss" }).click();
+  await expect(mark).toBeFocused();
+});

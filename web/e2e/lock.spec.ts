@@ -104,3 +104,25 @@ test("Health's Forget on this device asks first, Keep it keeps it, Forget locks 
   await page.reload();
   await expect(locked(page)).toBeVisible();
 });
+
+test("the lock asks the network for no art, and a second refusal is announced and focused like the first", async ({
+  page,
+}) => {
+  const art: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/images\/|\.(jpe?g|png|webp)$/.test(r.url())) art.push(r.url());
+  });
+  await page.goto("/");
+  await expect(locked(page)).toBeVisible();
+  expect(art).toEqual([]);
+
+  for (const attempt of [1, 2]) {
+    await field(page).fill(`wrong-${attempt}`);
+    await page.getByRole("button", { name: "Unlock" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /token/i }),
+    ).toBeVisible();
+    await expect(field(page)).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  }
+});

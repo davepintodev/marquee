@@ -10,16 +10,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, TitleSummary } from "./api/types";
-import { aboutOf, dune, queued, rels } from "./fixtures";
 import { Notice } from "./Notice";
 import { ErrorState } from "./State";
-import {
-  json,
-  setupApp,
-  titleApi,
-  type Handler,
-  chooseRelease,
-} from "./testkit";
+import { json, setupApp, type Handler } from "./testkit";
 import { Toaster } from "./Toast";
 import { Unlock } from "./Unlock";
 
@@ -111,22 +104,6 @@ const activity = (downloads: Download[]): Handler => {
   };
 };
 
-const releaseApi = titleApi(
-  dune(),
-  (url) => {
-    if (url.pathname.endsWith("/releases")) return json(rels);
-    if (url.pathname.endsWith("/grab")) return json(queued(), 202);
-    return undefined;
-  },
-  aboutOf({ trailerKey: "abc" }),
-);
-
-async function openReleases() {
-  setupApp(releaseApi, "#/title/movie-1");
-  await chooseRelease();
-  return screen.findByRole("table", { name: "Releases for Dune" });
-}
-
 const statuses = () => screen.queryAllByRole("status");
 
 test("Discover's count lands in a status region mounted empty before the titles", async () => {
@@ -147,31 +124,6 @@ test("Discover's count lands in a status region mounted empty before the titles"
     return el!;
   });
   expect(empty).toContain(said);
-});
-
-test("picking a release moves focus to its Queued mark", async () => {
-  const table = await openReleases();
-  const pick = within(table).getAllByRole("button", { name: /^Download / })[0];
-  pick.focus();
-  fireEvent.click(pick);
-
-  await waitFor(() =>
-    expect(document.activeElement?.textContent).toBe("Queued"),
-  );
-});
-
-test("dismissing the toast sends focus back to what raised it", async () => {
-  const table = await openReleases();
-  const pick = within(table).getAllByRole("button", { name: /^Download / })[0];
-  pick.focus();
-  fireEvent.click(pick);
-  const dismiss = await screen.findByRole("button", { name: "Dismiss" });
-  const queuedMark = document.activeElement;
-
-  dismiss.focus();
-  fireEvent.click(dismiss);
-
-  expect(document.activeElement).toBe(queuedMark);
 });
 
 function Raised({ gone }: { gone?: boolean }) {

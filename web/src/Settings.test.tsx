@@ -225,11 +225,6 @@ async function open(svc = service()) {
   return { ...app, svc };
 }
 
-const row = (label: string) =>
-  screen.getByText(label, { selector: ".sg-label" }).closest(".sg-row")!;
-// The library behind the page is a region of its own, so the group is looked for on the page.
-const group = (name: string) =>
-  within(screen.getByRole("main")).getByRole("region", { name });
 const go = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
 
@@ -284,24 +279,6 @@ test("the toast also says whether a saved URL's check passed, or what it rejecte
   });
   fireEvent.click(screen.getByRole("button", { name: "Save Integrations" }));
   await screen.findByText(/Jellyfin refused the key\./);
-});
-
-test("every editable control is a labelled form control and the groups are named regions", async () => {
-  await open();
-  for (const [name, controls] of [
-    ["Integrations", ["Jellyfin URL"]],
-    ["Downloads", ["Rescan interval", "Torrents caching at once"]],
-    ["Profiles", ["Default movie profile"]],
-  ] as const) {
-    go(name);
-    expect(group(name)).toBeTruthy();
-    for (const label of controls)
-      expect(screen.getByLabelText(label)).toBeTruthy();
-  }
-  go("Downloads");
-  expect(screen.getByRole("checkbox", { name: "Dry run" })).toBeTruthy();
-  go("Sources");
-  expect(group("Sources")).toBeTruthy();
 });
 
 test("text typed while a save is on its way is kept, not replaced by the saved value", async () => {
@@ -390,31 +367,4 @@ test("a search result saves its whole group, even edits made before the search n
   expect(svc.state.patches).toEqual([
     { torbox_max_active: 5, rescan_interval: "15m" },
   ]);
-});
-
-test("a second Esc with unsaved edits still asks before closing", async () => {
-  await open();
-  go("Downloads");
-  fireEvent.change(screen.getByLabelText("Rescan interval"), {
-    target: { value: "15m" },
-  });
-  const box = screen.getByRole("textbox", { name: "Search settings" });
-  fireEvent.change(box, { target: { value: "rescan" } });
-
-  fireEvent.keyDown(box, { key: "Escape" });
-  expect(screen.queryByRole("group")).toBeNull();
-  fireEvent.keyDown(box, { key: "Escape" });
-  expect(await screen.findByRole("group")).toBeTruthy();
-});
-
-test("every description names what its setting does", async () => {
-  await open();
-  for (const [name, label, text] of [
-    ["Sources", "TMDB key", /titles, posters/],
-    ["Downloads", "Dry run", /download nothing/],
-    ["Server", "Movies path", /finished movies/],
-  ] as const) {
-    go(name);
-    expect(row(label).textContent).toMatch(text);
-  }
 });

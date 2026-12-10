@@ -72,17 +72,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("a second refusal is announced and focused like the first", async () => {
-  const first = show({ rejected: true, attempt: 1 });
-  const firstAlert = await findSaid("alert");
-  (document.activeElement as HTMLElement).blur();
-
-  first.rerender(view({ rejected: true, attempt: 2 }));
-
-  expect(await findSaid("alert")).not.toBe(firstAlert);
-  expect(document.activeElement).toBe(field());
-});
-
 test("while the token is being checked the field cannot be changed and a second submit is ignored", () => {
   const onSubmit = vi.fn();
   show({ phase: "checking", onSubmit });
@@ -187,14 +176,6 @@ test("with reduced motion the click shows the line and the field does not shake"
   expect(
     document.querySelector(".unlock")!.getAttribute("data-nudge"),
   ).toBeNull();
-});
-
-test("the wall asks the network for nothing: no images, no art files", () => {
-  show();
-  expect(document.querySelectorAll("img, video, picture, canvas")).toHaveLength(
-    0,
-  );
-  for (const t of tiles()) expect(t.getAttribute("style")).not.toMatch(/url\(/);
 });
 
 test.each([
