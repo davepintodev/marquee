@@ -1,6 +1,6 @@
 import { queued, rels } from "../src/fixtures";
 import { reshape } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { chooseRelease, expect, go, test, type Page } from "./fixtures";
 
 const scan = (over: Record<string, number> = {}) => ({
   titlesScanned: 22,
@@ -184,10 +184,7 @@ test("a missing movie says Download and does not ask to replace", async ({
       json: queued({ titleId: "movie-1233413" }),
     });
   });
-  await go(page, "#/title/movie-1233413");
-  const main = page.getByRole("main");
-  await main.getByRole("button", { name: "More actions" }).click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page);
   await main
     .getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" })
     .click();
@@ -263,4 +260,100 @@ test("an episode that is not downloaded has no Wrong file", async ({
   await expect(
     main.getByRole("button", { name: "This file is wrong" }),
   ).toHaveCount(0);
+});
+
+test("a title removed with its files kept leaves the grid and its counts, and comes back when a rescan adopts it again", async ({
+  page,
+}) => {
+  const tile = page.getByRole("button", {
+    name: /^A Charlie Brown Christmas \(1965\)/,
+  });
+  await page.route(/\/api\/titles\/movie-13187$/, (r) =>
+    r.request().method() === "DELETE"
+      ? r.fulfill({ status: 204 })
+      : r.fallback(),
+  );
+  await rescanAnswers(page, scan({ adopted: 1 }));
+  await go(page, "#/grid");
+  const movies = page
+    .getByRole("group", { name: "Filter the library" })
+    .getByRole("button", { name: /^Movies, \d+$/ });
+  const all = page.getByRole("combobox", { name: /^State: All, \d+$/ });
+  const count = async (el: typeof movies) =>
+    Number(/(\d+)$/.exec((await el.getAttribute("aria-label"))!)![1]);
+  await expect(movies).toBeVisible();
+  const before = { movies: await count(movies), all: await count(all) };
+  await tile.first().click();
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "More actions" }).click();
+  await main.getByRole("button", { name: "Remove…" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove “A Charlie Brown Christmas”" })
+    .click();
+  await expect(page.locator(".toast")).toHaveText(
+    /Its files are still on disk/,
+  );
+  await expect(page).toHaveURL(/#\/grid$/);
+  await expect(tile).toHaveCount(0);
+  await expect(movies).toHaveAccessibleName(`Movies, ${before.movies - 1}`);
+  await expect(all).toHaveAccessibleName(`State: All, ${before.all - 1}`);
+
+  await page.getByRole("link", { name: "Health" }).click();
+  await page.getByRole("button", { name: "Rescan library" }).click();
+  await expect(page.locator(".toast")).toHaveText(
+    "Rescanned 22 titles: 1 adopted.",
+  );
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(/#\/grid$/);
+  await expect(tile.first()).toBeVisible();
+});
+
+async function wrongEpisode(page: Page) {
+  const sent: unknown[] = [];
+  await page.route(/\/episodes\/s04e01\/wrong-file$/, async (r) => {
+    sent.push(r.request().postDataJSON());
+    const title = await (
+      await page.request.get("/api/titles/series-1408")
+    ).json();
+    return r.fulfill({ json: title });
+  });
+  let lists = 0;
+  await page.route(/\/releases(\?|$)/, (r) => {
+    lists++;
+    return r.fulfill({ json: rels });
+  });
+  await go(page, "#/title/series-1408");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /^S04E01 Alone, on disk/ }).click();
+  await expect(
+    main.getByRole("table", { name: /^Releases for/ }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "This file is wrong" }).click();
+  const ask = main.getByRole("group", { name: "Wrong file" });
+  await expect(ask).toContainText(/Delete S04E01 Alone and its subtitles/);
+  return { main, ask, sent, lists: () => lists };
+}
+
+test("Delete, search again on an episode's wrong file deletes that file and says so", async ({
+  page,
+}) => {
+  const { ask, sent } = await wrongEpisode(page);
+  await ask.getByRole("button", { name: "Delete, search again" }).click();
+  await expect(page.locator(".toast")).toHaveText(
+    "Deleted the file for S04E01 Alone. Searching again.",
+  );
+  expect(sent).toEqual([{ reSearch: true }]);
+});
+
+test("Delete, choose myself on an episode's wrong file keeps its releases open for choosing", async ({
+  page,
+}) => {
+  const { main, ask, sent, lists } = await wrongEpisode(page);
+  await ask.getByRole("button", { name: "Delete, choose myself" }).click();
+  await expect.poll(lists).toBe(2);
+  expect(sent).toEqual([{ reSearch: false }]);
+  await expect(
+    main.getByRole("table", { name: /^Releases for/ }),
+  ).toBeVisible();
 });

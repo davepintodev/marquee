@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, HistoryEntry, TitleSummary } from "./api/types";
-import { FakeEventSource, json, setupApp, findSaid } from "./testkit";
+import { FakeEventSource, json, setupApp } from "./testkit";
 
 const dune: Download = {
   id: "dl-1",
@@ -174,28 +174,6 @@ test("a reconnected stream refetches what it may have missed", async () => {
   es.open();
 
   expect(await screen.findByText(/Imported House - S04E01/)).toBeTruthy();
-});
-
-test("the page shows a skeleton of the board while it loads, then the board", async () => {
-  let release: (r: Response) => void = () => {};
-  const pending = new Promise<Response>((r) => (release = r));
-  setupApp(
-    (url, init) =>
-      url.pathname === "/api/downloads"
-        ? pending
-        : serve({ downloads: [dune], history: [imported], titles: [] })(
-            url,
-            init,
-          ),
-    "#/activity",
-  );
-
-  expect((await findSaid("status")).textContent).toBe("Loading activity");
-  expect(document.querySelectorAll(".sk").length).toBeGreaterThan(0);
-
-  release(json({ downloads: [dune], paused: false }));
-  await screen.findByRole("region", { name: "Downloading" });
-  expect(document.querySelectorAll(".sk")).toHaveLength(0);
 });
 
 const newest: HistoryEntry = {

@@ -14,22 +14,6 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-const serve =
-  (
-    releases: Releases | Response | (() => Promise<Response>),
-    extra?: Parameters<typeof titleApi>[1],
-  ) =>
-  (url: URL, init: Request) => {
-    if (url.pathname.endsWith("/releases"))
-      return typeof releases === "function"
-        ? releases()
-        : releases instanceof Response
-          ? releases
-          : json(releases);
-    return extra?.(url, init);
-  };
-
-// The first row of a release table is its column headers.
 test("leaving an episode closes its list, and a late answer for it never lands in the next episode's list", async () => {
   let lateE02!: (r: Response) => void;
   const other: Releases = {
@@ -81,32 +65,4 @@ test("leaving an episode closes its list, and a late answer for it never lands i
       .getByRole("button", { name: /S04E02 Big Baby/ })
       .getAttribute("aria-expanded"),
   ).toBe("false");
-});
-
-const marksIn = (el: HTMLElement) =>
-  [...el.querySelectorAll(".fmt")].map((m) => m.textContent);
-
-test("a downloaded episode shows its file's marks, size and pick on the row", async () => {
-  const series = house();
-  series.seasons[0].episodes[0].file = {
-    name: "House - S03E01 - Meaning [Bluray-1080p].mkv",
-    sizeBytes: 3 * 1024 ** 3,
-    release: "House.S03E01.1080p.BluRay.DTS-HD.x264-GRP",
-    quality: "BluRay",
-    resolution: "1080p",
-    tags: ["dts-hd", "avc"],
-    pick: true,
-  };
-  series.seasons = [series.seasons[0]];
-  setupApp(titleApi(series, serve(rels), aboutOf()), `#/title/${series.id}`);
-  const row = await screen.findByRole("button", {
-    name: "S03E01 Meaning, 1080p, BluRay, DTS-HD, 3 GB, marquee’s pick. Releases",
-  });
-
-  expect(marksIn(row)).toEqual(["1080p", "BluRay", "DTS-HD"]);
-  expect(row.textContent).toContain("3 GB");
-  fireEvent.click(row);
-  expect(
-    await screen.findByText("House - S03E01 - Meaning [Bluray-1080p].mkv"),
-  ).toBeTruthy();
 });

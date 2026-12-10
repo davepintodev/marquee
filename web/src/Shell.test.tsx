@@ -204,21 +204,3 @@ test("while the screen is over it, the app underneath ignores the keyboard", asy
     window.location.hash = "";
   }
 });
-
-test("Esc while unlocking onto a page does not close the page", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  window.location.hash = "#/health";
-  try {
-    const m = slowMarquee();
-    render(<Shell baseUrl={BASE} fetch={m.fetch} path="/" />);
-    await screen.findByLabelText(/api token/i);
-    unlock(TOKEN);
-    await screen.findByRole("searchbox");
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(window.location.hash).toBe("#/health");
-  } finally {
-    vi.useRealTimers();
-    window.location.hash = "";
-  }
-});

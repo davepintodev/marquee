@@ -14,6 +14,15 @@ export async function go(page: Page, hash: string) {
   await page.goto(`/${hash}`);
 }
 
+export async function chooseRelease(page: Page, id = "movie-1233413") {
+  await go(page, `#/title/${id}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  await main.getByRole("button", { name: "More actions" }).click();
+  await main.getByRole("button", { name: "Choose release" }).click();
+  return main;
+}
+
 type Allowed = { status: number; url: RegExp };
 
 export async function refuse(

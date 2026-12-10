@@ -47,7 +47,6 @@ const BADGES: Record<string, Badge> = {
   },
 };
 
-const mouse = { pointerType: "mouse" };
 const touch = { pointerType: "touch" };
 let clock = Date.now();
 
@@ -96,21 +95,6 @@ test("a long press on the glyph shows the tip and does not open the title", () =
   fireEvent.pointerUp(disc!, touch);
   fireEvent.click(disc!);
   expect(onSelect).not.toHaveBeenCalled();
-});
-
-test("a tap on the poster away from the glyph still opens the title", () => {
-  const { cell, onSelect } = draw(BADGES.wanted);
-  fireEvent.click(cell.querySelector(".cell-art")!);
-  expect(onSelect).toHaveBeenCalledTimes(1);
-  expect(pills()).toEqual([]);
-});
-
-test("a mouse click on the glyph opens the title like the rest of the poster", () => {
-  const { disc, onSelect } = draw(BADGES.not_found);
-  fireEvent.pointerDown(disc!, mouse);
-  fireEvent.pointerUp(disc!, mouse);
-  fireEvent.click(disc!);
-  expect(onSelect).toHaveBeenCalledTimes(1);
 });
 
 test("the tip words name the state with its detail", () => {

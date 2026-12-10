@@ -82,21 +82,6 @@ const serve = (url: URL) => {
 const filters = () =>
   within(screen.getByRole("group", { name: "Filter the library" }));
 const control = () => filters().getByRole("combobox", { name: /^State: / });
-const open = () => {
-  fireEvent.click(control());
-  return within(screen.getByRole("listbox", { name: "State" }));
-};
-// Until the downloads are read, no title counts as downloading.
-const ready = async () => {
-  await screen.findByRole("group", { name: "Filter the library" });
-  fireEvent.click(control());
-  await screen.findByRole(
-    "option",
-    { name: "Downloading, 2" },
-    { timeout: 3000 },
-  );
-  fireEvent.click(control());
-};
 
 test("a stalled download whose bytes resume moves to Downloading", async () => {
   let stalled = true;
@@ -137,17 +122,3 @@ test("a stalled download whose bytes resume moves to Downloading", async () => {
     { timeout: 3000 },
   );
 });
-
-test.each(["popstate", "hashchange"])(
-  "the open menu closes on %s, as when the browser goes back",
-  async (type) => {
-    setupApp(serve, "#/grid");
-    await ready();
-    open();
-
-    act(() => void window.dispatchEvent(new Event(type)));
-
-    expect(screen.queryByRole("listbox")).toBeNull();
-    expect(control().getAttribute("aria-expanded")).toBe("false");
-  },
-);

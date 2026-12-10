@@ -78,24 +78,13 @@ const serve =
         : json(items)
       : extra(url, init);
 
-const onlyPages = serve(wall, (url) =>
-  url.pathname.startsWith("/api/titles/")
-    ? json({ error: "no such title in the library" }, 404)
-    : json({ results: [dune] }),
-);
-
 const front = () => document.querySelector<HTMLElement>(".front")!;
-const app = () => document.querySelector<HTMLElement>(".app")!;
 const words = () =>
   within(front()).getByRole("button", {
     name: /what are we watching tonight\?/i,
   });
-const searchbox = () =>
-  screen.getByRole("searchbox", { name: /search movies and series/i });
 const posters = () =>
   Array.from(front().querySelectorAll<HTMLButtonElement>(".ptile"));
-const onWall = () => expect(app().dataset.screen).toBe("front");
-const inApp = () => expect(app().dataset.screen).toBe("grid");
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -112,26 +101,6 @@ async function wallUp(handler: Handler = serve(), hash = "") {
   await waitFor(() => expect(posters().length).toBeGreaterThan(5));
   return world;
 }
-
-test("a wall tile whose title has no release year is named by the title alone", async () => {
-  const marley = title(7, "movie", "Marley", {
-    year: 0,
-    inLibrary: true,
-    badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
-  });
-  const bare = title(8, "movie", "Bare", { year: 0 });
-  await wallUp(
-    serve({
-      items: [marley, bare].map((t) => ({
-        source: t.inLibrary ? "library" : "trending",
-        title: t,
-      })),
-    }),
-  );
-
-  const names = new Set(posters().map((t) => t.getAttribute("aria-label")));
-  expect(names).toEqual(new Set(["Marley, Downloading · 40%", "Bare"]));
-});
 
 test("no poster sits next to its own twin when the titles repeat", async () => {
   const many = Array.from({ length: 14 }, (_, i) => ({
@@ -160,18 +129,6 @@ test("no poster sits next to its own twin when the titles repeat", async () => {
     }),
   );
 });
-
-test.each([" ", "/"])(
-  "%j opens the app screen with an empty search",
-  async (key) => {
-    await wallUp();
-
-    fireEvent.keyDown(window, { key });
-
-    inApp();
-    expect((searchbox() as HTMLInputElement).value).toBe("");
-  },
-);
 
 test("progress for the opened title does not fetch it again, and the progress just drawn stays", async () => {
   const detail = { ...hail, seasons: [], historySummary: "", history: [] };
@@ -257,58 +214,4 @@ test("posters whose colour cannot be read leave the words in their default colou
       .querySelector<HTMLElement>(".slot-text")!
       .style.getPropertyValue("--th"),
   ).toBe("");
-});
-
-const logo = () =>
-  screen.getByRole("link", { name: "marquee, home", hidden: true });
-
-test("a modified click on the logo is left to the browser", async () => {
-  await wallUp();
-  fireEvent.click(words());
-
-  fireEvent.click(screen.getByRole("link", { name: "marquee, home" }), {
-    ctrlKey: true,
-  });
-
-  inApp();
-});
-
-test("the logo from a title's page lands on the wall, with the page closed", async () => {
-  await wallUp(onlyPages);
-  fireEvent.click(
-    posters().find((t) => /^Dune/.test(t.getAttribute("aria-label")!))!,
-  );
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-
-  fireEvent.click(logo());
-
-  await waitFor(onWall);
-  expect(screen.queryByRole("heading", { name: "Dune", level: 1 })).toBeNull();
-  expect(front().hasAttribute("inert")).toBe(false);
-});
-
-test("the logo from Activity lands on the wall, with Activity closed", async () => {
-  await wallUp(
-    serve(wall, () => json({ downloads: [], waiting: [], history: [] })),
-  );
-  fireEvent.click(words());
-  fireEvent.click(await screen.findByRole("link", { name: "Activity" }));
-  await screen.findByRole("heading", { name: "Activity", level: 1 });
-
-  fireEvent.click(logo());
-
-  await waitFor(onWall);
-  expect(
-    screen.queryByRole("heading", { name: "Activity", level: 1 }),
-  ).toBeNull();
-  expect(window.location.hash).toBe("#/");
-});
-
-test("the logo with the wall already showing leaves it showing", async () => {
-  await wallUp();
-
-  fireEvent.click(logo());
-
-  onWall();
-  expect(posters().length).toBeGreaterThan(5);
 });

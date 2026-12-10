@@ -1,21 +1,18 @@
 import { queued, release, rels } from "../src/fixtures";
 import { reshape } from "./reshape";
-import { expect, go, test, type Locator, type Page } from "./fixtures";
+import {
+  chooseRelease,
+  expect,
+  go,
+  test,
+  type Locator,
+  type Page,
+} from "./fixtures";
 
 const RELEASES = /\/api\/titles\/[^/]+\/releases$/;
 
 async function serveReleases(page: Page, body: unknown) {
   await page.route(RELEASES, (r) => r.fulfill({ json: body }));
-}
-
-async function choose(page: Page, id = "movie-1233413") {
-  await go(page, `#/title/${id}`);
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
-  const more = main.getByRole("button", { name: "More actions" });
-  await more.click();
-  await main.getByRole("button", { name: "Choose release" }).click();
-  return main;
 }
 
 const table = (main: Locator) =>
@@ -33,7 +30,7 @@ test("one resolution offers no filter; Size sorts both ways with no order hint; 
   page,
 }) => {
   await serveReleases(page, rels);
-  const main = await choose(page);
+  const main = await chooseRelease(page);
   const list = table(main);
   await expect(rows(list)).toHaveCount(3);
   await expect(main.getByRole("button", { name: "Show 2 more" })).toBeVisible();
@@ -61,7 +58,7 @@ test("one resolution offers no filter; Size sorts both ways with no order hint; 
     ],
     dropped: [],
   });
-  const again = await choose(page);
+  const again = await chooseRelease(page);
   await expect(rows(table(again))).toHaveCount(2);
   await expect(
     again.getByRole("group", { name: "Filter by resolution" }),
@@ -102,7 +99,7 @@ test("formats sit on the row as marks, on candidates and rejected releases alike
       },
     ],
   });
-  const main = await choose(page);
+  const main = await chooseRelease(page);
   const formats = (row: Locator) =>
     row
       .locator(".fmt:is([data-kind=format], [data-kind=codec])")
@@ -160,7 +157,7 @@ test("a release rejected for its audio language says why and can be downloaded a
       }),
     });
   });
-  const main = await choose(page);
+  const main = await chooseRelease(page);
   await main.getByRole("button", { name: "Rejected releases, 2" }).click();
   const rejected = rows(main.getByRole("table", { name: "Rejected releases" }));
   await expect(
@@ -191,7 +188,7 @@ test("when every release was rejected it says so and keeps the rejected fold", a
   page,
 }) => {
   await serveReleases(page, { candidates: [], dropped: [rels.dropped[2]] });
-  const main = await choose(page);
+  const main = await chooseRelease(page);
   await expect(main.getByText(/None of the releases for/)).toBeVisible();
   await expect(table(main)).toHaveCount(0);
   await expect(
@@ -220,7 +217,7 @@ test("an uncached candidate is badged Uncached beside the Cached ones and can be
       }),
     });
   });
-  const main = await choose(page);
+  const main = await chooseRelease(page);
   const list = rows(table(main));
   await expect(list.nth(0).getByText("Cached", { exact: true })).toBeVisible();
   await expect(list.nth(1).getByText("Uncached")).toBeVisible();

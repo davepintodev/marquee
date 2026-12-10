@@ -1,4 +1,4 @@
-import { serveQueue } from "./reshape";
+import { serveQueue, type Queue } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
 const GB = 1024 ** 3;
@@ -245,7 +245,7 @@ test("Esc closes an open Cancel question first, from its button or another row, 
 test("the summary counts paused downloads as paused, and with everything paused says so", async ({
   page,
 }) => {
-  await serveQueue(page, {
+  const world: Queue = {
     downloads: [
       running(1, 86),
       running(2, 82),
@@ -254,7 +254,8 @@ test("the summary counts paused downloads as paused, and with everything paused 
       episode(5, { state: "paused" }),
       episode(6),
     ],
-  });
+  };
+  await serveQueue(page, world);
   await go(page, "#/activity");
   await expect(
     page.getByText("2 downloading · 3 paused · 1 queued"),
@@ -263,15 +264,12 @@ test("the summary counts paused downloads as paused, and with everything paused 
     friends(page).getByText("S01E01 86% · S01E02 82% · 3 paused · 1 queued"),
   ).toBeVisible();
 
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-  await serveQueue(page, {
-    downloads: [
-      running(1, 86, { state: "paused" }),
-      episode(2, { state: "paused", percent: 10 }),
-      ...Array.from({ length: 3 }, (_, i) => episode(i + 3)),
-    ],
-    paused: true,
-  });
+  world.downloads = [
+    running(1, 86, { state: "paused" }),
+    episode(2, { state: "paused", percent: 10 }),
+    ...Array.from({ length: 3 }, (_, i) => episode(i + 3)),
+  ];
+  world.paused = true;
   await go(page, "#/activity");
   await expect(page.getByText("Downloads paused · 3 queued")).toBeVisible();
   await expect(page.getByText(/downloading ·/)).toHaveCount(0);
@@ -485,4 +483,98 @@ test("a caching download says Fetching on TorBox with its own percent and bar, n
       .nth(1)
       .getByRole("progressbar", { name: "Blade Runner 2049 progress" }),
   ).toHaveAttribute("aria-valuenow", "42");
+});
+
+test("an empty board is quiet: its note is no alert and offers nothing to press", async ({
+  page,
+}) => {
+  await serveQueue(page, { downloads: [] });
+  await go(page, "#/activity");
+  const empty = page.locator(".page-activity .state");
+  await expect(empty).toContainText(/^Nothing yet\. Downloads and searches/);
+  await expect(empty.getByRole("alert")).toHaveCount(0);
+  await expect(empty.getByRole("button")).toHaveCount(0);
+});
+
+test("nothing downloading and nothing in history are quiet notes, not alerts", async ({
+  page,
+}) => {
+  const world: Queue = { downloads: [], history: [failed] };
+  await serveQueue(page, world);
+  await go(page, "#/activity");
+  await expect(page.getByText("Nothing is downloading.")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Nothing is downloading." }),
+  ).toHaveCount(0);
+
+  world.downloads = [movie({})];
+  world.history = [];
+  await go(page, "#/activity");
+  await expect(page.getByText("Nothing has happened yet.")).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Nothing has happened yet." }),
+  ).toHaveCount(0);
+});
+
+test("the page shows a skeleton of the board while it loads, then the board", async ({
+  page,
+}) => {
+  await serveQueue(page, { downloads: [movie({})] });
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/downloads$/, async (r) => {
+    await held;
+    return r.fallback();
+  });
+  await go(page, "#/activity");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Loading activity" }),
+  ).toBeAttached();
+  await expect(page.locator(".page-activity .sk").first()).toBeVisible();
+  release();
+  await expect(
+    page.getByRole("list", { name: "Downloads", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".page-activity .sk")).toHaveCount(0);
+});
+
+async function pausable(page: Page, world: Queue) {
+  await serveQueue(page, world);
+  await page.route(/\/api\/downloads\/dl-dune\/(pause|resume)$/, (r) => {
+    const pause = r.request().url().endsWith("/pause");
+    world.downloads = world.downloads.map((d) => ({
+      ...d,
+      state: pause
+        ? "paused"
+        : (d.percent as number) > 0
+          ? "downloading"
+          : "queued",
+    }));
+    return r.fulfill({ json: world.downloads[0] });
+  });
+  await go(page, "#/activity");
+}
+
+test("pausing and resuming keeps focus on the download's own button", async ({
+  page,
+}) => {
+  await pausable(page, { downloads: [movie({})] });
+  await page.getByRole("button", { name: "Pause Dune" }).click();
+  await expect(page.getByRole("button", { name: "Resume Dune" })).toBeFocused();
+  await page.getByRole("button", { name: "Resume Dune" }).click();
+  await expect(page.getByRole("button", { name: "Pause Dune" })).toBeFocused();
+});
+
+test("focus stays with a download that Resume folds into Up next", async ({
+  page,
+}) => {
+  await pausable(page, {
+    downloads: [movie({ state: "paused", percent: 0, bytesDone: 0 })],
+  });
+  await page.getByRole("button", { name: "Resume Dune" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Up next" })
+      .getByRole("button", { name: "Pause all downloads of Dune" }),
+  ).toBeFocused();
 });

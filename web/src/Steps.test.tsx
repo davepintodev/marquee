@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { aboutOf, rels } from "./fixtures";
-import { json, setupApp, type Handler, chooseRelease } from "./testkit";
+import { json, setupApp, type Handler } from "./testkit";
 
 const summary = (
   tmdbId: number,
@@ -107,8 +101,6 @@ const tile = async (name: string) =>
   );
 const heading = (name: string) =>
   screen.findByRole("heading", { name, level: 1 });
-const press = (key: string, target: Element | Window = window) =>
-  fireEvent.keyDown(target, { key });
 
 test("a swipe on a phone steps: left for the next title, right for the previous one", async () => {
   setupApp(serve(), "#/grid");
@@ -131,48 +123,4 @@ test("a swipe on a phone steps: left for the next title, right for the previous 
   swipe(300, 120, 200);
   swipe(300, 280);
   expect(window.location.hash).toBe("#/title/series-2");
-});
-
-test("arrow keys in a text field or the real release list move its cursor and the page stays", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-  const page = screen.getByRole("main");
-  const field = document.createElement("textarea");
-  page.append(field);
-  await chooseRelease();
-  const control = await waitFor(() => {
-    const c = document.querySelector<HTMLElement>(".rl button");
-    if (!c) throw new Error("the release list is not open yet");
-    return c;
-  });
-
-  control.focus();
-  press("ArrowRight", control);
-  press("ArrowLeft", control);
-  press("ArrowRight", field);
-  expect(window.location.hash).toBe("#/title/movie-1");
-
-  press("ArrowRight", page);
-  await heading("Blade Runner Series");
-});
-
-test("Back after stepping to a title that is on two shelves returns to the shelf the owner opened from", async () => {
-  setupApp(serve(), "#/explore");
-  const other = within(
-    await screen.findByRole("list", { name: "Another shelf" }),
-  );
-  fireEvent.click(other.getByRole("button", { name: "Ran (2020)" }));
-  await heading("Ran");
-  press("ArrowRight");
-  await heading("Stray");
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute("data-tid")).toBe("movie-7"),
-  );
-  expect(
-    document.activeElement?.closest("[aria-label='Another shelf']"),
-  ).toBeTruthy();
 });

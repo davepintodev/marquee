@@ -1,5 +1,5 @@
 import { reshape } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { expect, go, refuse, test, type Locator, type Page } from "./fixtures";
 
 const WALL = /\/api\/wall(\?|$)/;
 type Item = { source: string; title: Record<string, unknown> };
@@ -101,3 +101,116 @@ test("Search now on a title not yet found moves its tile to Searching once the p
       .first(),
   ).toBeVisible();
 });
+
+async function holdWall(page: Page, body?: unknown) {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(WALL, async (r) => {
+    await held;
+    return body ? r.fulfill({ json: body }) : r.fallback();
+  });
+  return release;
+}
+
+const busy = (page: Page) => [
+  page.locator(".grid-screen [aria-label='Library']"),
+  page.locator("[aria-label='Posters']"),
+];
+
+test("the library shows a skeleton and reads as loading only while the wall loads, not once it is empty", async ({
+  page,
+}) => {
+  const release = await holdWall(page, { items: [] });
+  await go(page, "#/grid");
+  const stage = page.locator(".library-stage");
+  await expect(stage.locator(".sk").first()).toBeVisible();
+  await expect(stage.getByRole("status")).toHaveText("Loading the library");
+  await expect(stage).not.toContainText(/loading…|searching…/i);
+  for (const el of busy(page))
+    await expect(el).toHaveAttribute("aria-busy", "true");
+
+  release();
+  await expect(page.getByText(/your library is empty/i)).toBeVisible();
+  await expect(stage.locator(".sk")).toHaveCount(0);
+  for (const el of busy(page))
+    await expect(el).toHaveAttribute("aria-busy", "false");
+});
+
+test("a failed wall stops reading as loading", async ({ page, errors }) => {
+  await refuse(page, errors, WALL, 502, "down");
+  await go(page, "#/grid");
+  await expect(
+    page.locator(".library-stage").getByRole("alert"),
+  ).not.toBeEmpty();
+  for (const el of busy(page))
+    await expect(el).toHaveAttribute("aria-busy", "false");
+});
+
+test("the library's skeleton gives way to the titles", async ({ page }) => {
+  const release = await holdWall(page);
+  await go(page, "#/grid");
+  const stage = page.locator(".library-stage");
+  await expect(stage.locator(".sk").first()).toBeVisible();
+  release();
+  await expect(cells(page).first()).toBeVisible();
+  await expect(stage.locator(".sk")).toHaveCount(0);
+});
+
+test("search shows skeleton placeholders while results are loading", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/search/, async (r) => {
+    await held;
+    return r.fallback();
+  });
+  await go(page, "#/grid");
+  await expect(cells(page).first()).toBeVisible();
+  await page.getByRole("searchbox").fill("dune");
+  const panel = page.locator(".search-panel");
+  await expect(panel.locator(".sk").first()).toBeVisible();
+  release();
+  await expect(page.getByRole("list", { name: /results/i })).toBeVisible();
+  await expect(panel.locator(".sk")).toHaveCount(0);
+});
+
+// The front covers the grid by fading it out, so "hidden" means an ancestor
+// at opacity 0 as well as display or visibility.
+const shown = (el: Locator) =>
+  el.evaluate((e) => {
+    for (let n: Element | null = e; n; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (
+        s.opacity === "0" ||
+        s.visibility === "hidden" ||
+        s.display === "none"
+      )
+        return false;
+    }
+    return true;
+  });
+
+for (const [how, out] of [
+  ["Esc", (page: Page) => page.keyboard.press("Escape")],
+  ["browser Back", (page: Page) => page.goBack()],
+] as const)
+  test(`the wall reached from Explore by ${how} shows none of Explore's shelves, and the invite brings them back`, async ({
+    page,
+  }) => {
+    await go(page, "");
+    await page.evaluate(() => (window.location.hash = "#/explore"));
+    const shelf = page.getByRole("heading", { name: "Trending this week" });
+    await expect(shelf).toBeVisible();
+
+    await out(page);
+    await expect(page.locator(".app")).toHaveAttribute("data-screen", "front");
+    await expect.poll(() => shown(page.locator(".explore"))).toBe(false);
+    await expect.poll(() => shown(shelf)).toBe(false);
+
+    await page
+      .getByRole("button", { name: /what are we watching tonight\?/i })
+      .click();
+    await expect(page).toHaveURL(/#\/explore$/);
+    await expect.poll(() => shown(page.locator(".explore"))).toBe(true);
+  });

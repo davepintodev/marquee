@@ -1,3 +1,4 @@
+import { reshape } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
 const screen = (page: Page) => page.locator(".app");
@@ -105,6 +106,19 @@ test("the logo returns to the wall from the grid, with the search cleared", asyn
   await expect(page.getByRole("searchbox")).toHaveValue("");
 });
 
+test("a modified click on the logo is left to the browser", async ({
+  page,
+  errors,
+}) => {
+  await go(page, "#/grid");
+  const opened = page.context().waitForEvent("page");
+  await page
+    .getByRole("link", { name: "marquee, home" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await errors.watch(await opened);
+  await expect(screen(page)).toHaveAttribute("data-screen", "grid");
+});
+
 test("modified keys and keys that are not characters leave the wall alone", async ({
   page,
 }) => {
@@ -168,4 +182,35 @@ test("the logo is the outlined wordmark, a link home by its name", async ({
   const logo = page.getByRole("link", { name: "marquee, home" });
   await expect(logo).toHaveAttribute("href", "#/");
   await expect(logo.locator("svg path").first()).toBeAttached();
+});
+
+for (const key of [" ", "/"])
+  test(`${JSON.stringify(key)} on the wall opens the app screen with an empty search`, async ({
+    page,
+  }) => {
+    await wall(page);
+    await page.keyboard.press(key === " " ? "Space" : "Slash");
+    await expect(screen(page)).toHaveAttribute("data-screen", "grid");
+    await expect(page.getByRole("searchbox")).toHaveValue("");
+  });
+
+test("a wall tile whose title has no release year is named by the title alone", async ({
+  page,
+}) => {
+  let names: string[] = [];
+  await reshape(page, /\/api\/wall(\?|$)/, (w) => {
+    const items = w.items as { title: Record<string, unknown> }[];
+    for (const i of items.slice(0, 2)) i.title.year = 0;
+    names = items.slice(0, 2).map((i) => i.title.title as string);
+    return w;
+  });
+  await wall(page);
+  const labels = await page
+    .locator(".ptile[data-shape]")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
+  for (const name of names) {
+    const mine = labels.filter((l) => l === name || l.startsWith(`${name},`));
+    expect(mine.length, name).toBeGreaterThan(0);
+  }
+  expect(labels.filter((l) => / \(0\)/.test(l))).toEqual([]);
 });

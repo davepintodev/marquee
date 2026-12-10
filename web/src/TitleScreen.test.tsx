@@ -5,7 +5,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleAbout } from "./api/types";
@@ -34,31 +33,6 @@ const open = async (
   await screen.findByRole("heading", { name: title.title, level: 1 });
   return world;
 };
-
-const flow = () => screen.getByRole("region", { name: /^Progress of / });
-
-test("only an episode that is moving carries the steps, under its own row", async () => {
-  await open(house());
-  expect(
-    screen
-      .getAllByRole("region", { name: /^Progress of / })
-      .map((r) => r.getAttribute("aria-label")),
-  ).toEqual([
-    "Progress of S04E03 You Don't Want to Know",
-    "Progress of S04E04 Sex Kills",
-  ]);
-  const first = screen.getByRole("region", {
-    name: "Progress of S04E03 You Don't Want to Know",
-  });
-  expect(
-    within(first)
-      .getAllByRole("listitem")
-      .find((li) =>
-        li.querySelector(".wkf-label")!.textContent!.startsWith("Download"),
-      )!
-      .getAttribute("data-status"),
-  ).toBe("live");
-});
 
 test("download progress moves the episode without a reload", async () => {
   const { calls } = await open(house());
@@ -215,25 +189,6 @@ const transfers =
     return undefined;
   };
 
-test("a Resume the server leaves paused (Pause all is on) keeps Resume and the strip's Paused in step", async () => {
-  await open(
-    downloading(),
-    transfers(() => "paused"),
-  );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
-
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Resume" }).getAttribute("aria-busy"),
-    ).toBe("false"),
-  );
-  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-  expect(
-    screen.getByRole("button", { name: /^Dune, Paused at 40%/ }),
-  ).toBeTruthy();
-});
-
 test("a download paused elsewhere turns Pause into Resume when the title's live event arrives", async () => {
   let state: "downloading" | "paused" = "downloading";
   await open(
@@ -265,20 +220,4 @@ test("a paused title whose queue can no longer be read falls back to Pause, not 
   FakeEventSource.open()[0].emit("title", { titleId: "movie-1" });
 
   await screen.findByRole("button", { name: "Pause" });
-});
-
-test("a title opened while its download is paused leads with Resume and reads Paused", async () => {
-  await open(
-    downloading(),
-    transfers(() => "paused"),
-  );
-
-  await screen.findByRole("button", { name: "Resume" });
-  expect(
-    screen.getByRole("button", { name: /^Dune, Paused at 40%/ }),
-  ).toBeTruthy();
-  expect(
-    within(flow()).getByText("Paused", { selector: "[aria-live]" }),
-  ).toBeTruthy();
-  expect(within(flow()).queryByText(/Downloading/)).toBeNull();
 });

@@ -169,3 +169,70 @@ test("a profile page with edits asks before the breadcrumb, Esc and browser Back
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/#\/settings$/);
 });
+
+test("after Keep editing on a typed address, Back with edits asks again", async ({
+  page,
+}) => {
+  await editDownloads(page);
+  await page.evaluate(() => (window.location.hash = "#/health"));
+  await ask(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(ask(page)).toHaveCount(0);
+
+  await page.goBack();
+  await expect(ask(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/settings$/);
+});
+
+test("a second Back with the question open still gives focus back to the edited field on Keep editing", async ({
+  page,
+}) => {
+  const { field } = await editDownloads(page);
+  await page.goBack();
+  const keep = ask(page).getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeFocused();
+
+  await page.goBack();
+  await expect(ask(page)).toBeVisible();
+  await keep.click();
+  await expect(field).toBeFocused();
+  await expect(settingsOpen(page)).toBeVisible();
+});
+
+test("the toast also says whether a saved URL's check passed, or what it rejected", async ({
+  page,
+}) => {
+  let checks: unknown[] = [];
+  await page.route(/\/api\/settings$/, async (r) => {
+    if (r.request().method() !== "PATCH") return r.fallback();
+    const current = await (await page.request.get("/api/settings")).json();
+    return r.fulfill({ json: { ...current, checks } });
+  });
+  await go(page, "#/settings");
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Integrations" })
+    .click();
+  const url = page.getByRole("textbox", { name: "Jellyfin URL" });
+  const save = page.getByRole("button", { name: "Save Integrations" });
+
+  checks = [
+    { id: "jellyfin", name: "Jellyfin", status: "ok", message: "Reachable." },
+  ];
+  await url.fill("http://jellyfin.example.test:9000");
+  await save.click();
+  await expect(page.locator(".toast")).toHaveText(
+    /Saved Integrations\. Jellyfin check passed\./,
+  );
+
+  checks = [
+    {
+      id: "jellyfin",
+      name: "Jellyfin",
+      status: "error",
+      message: "Jellyfin refused the key.",
+    },
+  ];
+  await url.fill("http://jellyfin.example.test:9001");
+  await save.click();
+  await expect(page.locator(".toast")).toHaveText(/Jellyfin refused the key\./);
+});

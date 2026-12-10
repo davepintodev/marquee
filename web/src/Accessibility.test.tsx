@@ -6,15 +6,13 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Download, TitleSummary } from "./api/types";
+import type { TitleSummary } from "./api/types";
 import { Notice } from "./Notice";
 import { ErrorState } from "./State";
 import { json, setupApp, type Handler } from "./testkit";
 import { Toaster } from "./Toast";
-import { Unlock } from "./Unlock";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -48,20 +46,6 @@ const fresh = found.map((t) => ({
   badge: undefined,
 }));
 
-const download = (over: Partial<Download> = {}): Download => ({
-  id: "dl-1",
-  titleId: "movie-1",
-  titleName: "Dune",
-  releaseName: "Dune.2021.2160p",
-  state: "downloading",
-  percent: 43,
-  bytesDone: 4,
-  bytesTotal: 9,
-  stalled: false,
-  bytesPerSecond: 0,
-  ...over,
-});
-
 const home: Handler = (url) => {
   if (url.pathname === "/api/wall")
     return json({
@@ -71,37 +55,6 @@ const home: Handler = (url) => {
   if (url.pathname === "/api/explore") return json({ shelves: [] });
   if (url.pathname === "/api/health") return json({ checks: [] });
   return json({ error: "nope" }, 404);
-};
-
-const activity = (downloads: Download[]): Handler => {
-  let list = downloads;
-  return (url, init) => {
-    if (url.pathname === "/api/wall") return json({ items: [] });
-    if (url.pathname === "/api/titles") return json({ titles: [] });
-    if (url.pathname === "/api/history") return json({ history: [] });
-    if (url.pathname === "/api/downloads")
-      return json({ downloads: list, paused: false });
-    const one = /^\/api\/downloads\/([^/]+)\/(pause|resume)$/.exec(
-      url.pathname,
-    );
-    if (one && init.method === "POST") {
-      list = list.map((d) =>
-        d.id !== one[1]
-          ? d
-          : {
-              ...d,
-              state:
-                one[2] === "pause"
-                  ? "paused"
-                  : d.percent > 0
-                    ? "downloading"
-                    : "queued",
-            },
-      );
-      return json(list.find((d) => d.id === one[1]));
-    }
-    return json({ error: "nope" }, 404);
-  };
 };
 
 const statuses = () => screen.queryAllByRole("status");
@@ -173,45 +126,6 @@ test("a newer toast replacing a focused one does not drop focus", () => {
   view.rerender(ui(2));
 
   expect(document.activeElement).toBe(trigger);
-});
-
-test("pausing and resuming keeps focus on the download's own button", async () => {
-  setupApp(activity([download()]), "#/activity");
-  const pause = await screen.findByRole("button", { name: "Pause Dune" });
-  pause.focus();
-  fireEvent.click(pause);
-
-  const resume = await screen.findByRole("button", { name: "Resume Dune" });
-  await waitFor(() => expect(document.activeElement).toBe(resume));
-  fireEvent.click(resume);
-
-  const again = await screen.findByRole("button", { name: "Pause Dune" });
-  await waitFor(() => expect(document.activeElement).toBe(again));
-});
-
-test("focus stays with a download that Resume folds into Waiting", async () => {
-  setupApp(activity([download({ state: "paused", percent: 0 })]), "#/activity");
-  const resume = await screen.findByRole("button", { name: "Resume Dune" });
-  resume.focus();
-  fireEvent.click(resume);
-
-  const waiting = await screen.findByRole("list", { name: "Up next" });
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      within(waiting).getByRole("button", {
-        name: "Pause all downloads of Dune",
-      }),
-    ),
-  );
-});
-
-test("a first visit has a valid field with no error to point at", () => {
-  render(
-    <Unlock rejected={false} attempt={0} phase="ask" onSubmit={() => {}} />,
-  );
-  const field = screen.getByLabelText("API token");
-  expect(field.hasAttribute("aria-invalid")).toBe(false);
-  expect(field.hasAttribute("aria-describedby")).toBe(false);
 });
 
 test("the toast regions wait empty for a toast to be put into them", () => {

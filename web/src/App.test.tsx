@@ -11,10 +11,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { colsOf, Library } from "./Library";
 import { createApi } from "./api/client";
-import type { Badge, Explore, TitleSummary, Wall } from "./api/types";
-import stylesCss from "./styles.css?raw";
-import exploreCss from "./explore.css?raw";
-import { findSaid, getSaid, querySaid, askToRemove } from "./testkit";
+import type { Badge, TitleSummary, Wall } from "./api/types";
+import { findSaid, querySaid } from "./testkit";
 
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 const BASE = "http://marquee.test";
@@ -104,7 +102,6 @@ const grid = () => within(document.querySelector<HTMLElement>(".grid-screen")!);
 const bar = () =>
   screen.getByRole("searchbox", { name: /search movies and series/i });
 const type = (v: string) => fireEvent.change(bar(), { target: { value: v } });
-const root = () => document.querySelector("[data-mode]") as HTMLElement;
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -112,20 +109,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-const strip = () =>
-  within(grid().getByRole("group", { name: /filter the library/i }));
-const stripNames = () =>
-  strip()
-    .getAllByRole("button")
-    .map((c) => c.getAttribute("aria-label"));
-
-const severance = title({
-  tmdbId: 9,
-  kind: "series",
-  title: "Severance",
-  year: 2022,
 });
 
 test("a slow answer to an old query never replaces the newer results", async () => {
@@ -151,46 +134,6 @@ test("a slow answer to an old query never replaces the newer results", async () 
   const results = screen.getByRole("list", { name: /results/i });
   expect(within(results).getAllByRole("listitem")).toHaveLength(1);
   expect(within(results).queryByText("House")).toBeNull();
-});
-
-test("the library reads as loading only while it loads, not when it is empty or failed", async () => {
-  let answer!: () => void;
-  const held = new Promise<void>((r) => (answer = r));
-  setup(async (url) => {
-    if (url.pathname !== "/api/wall") return json({ checks: [] });
-    await held;
-    return json({ items: [] });
-  });
-  expect(grid().getByLabelText("Library").getAttribute("aria-busy")).toBe(
-    "true",
-  );
-  expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
-    "true",
-  );
-
-  answer();
-  await grid().findByText(/your library is empty/i);
-  expect(grid().getByLabelText("Library").getAttribute("aria-busy")).toBe(
-    "false",
-  );
-  expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
-    "false",
-  );
-});
-
-test("a failed wall stops reading as loading", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall"
-      ? json({ error: "down" }, 502)
-      : json({ checks: [] }),
-  );
-  await findSaid("alert");
-  expect(grid().getByLabelText("Library").getAttribute("aria-busy")).toBe(
-    "false",
-  );
-  expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
-    "false",
-  );
 });
 
 test("a new query never shows the old query's results while its own answer is pending", async () => {
@@ -250,11 +193,6 @@ test("a library tile whose image failed tries the new image when its title gets 
 });
 
 const dunePage = { ...dune, overview: "Paul Atreides leads the Fremen." };
-const houseOut = {
-  ...house,
-  seasons: [],
-  historySummary: "Nothing tried yet.",
-};
 const duneAdded = {
   ...dunePage,
   inLibrary: true,
@@ -302,31 +240,6 @@ const openTile = async (name: RegExp) => {
 };
 const page = () => within(screen.getByRole("main"));
 
-test("a library title removed in this session leaves the library grid and the strip counts", async () => {
-  const gone = (url: URL, init: Request) => {
-    if (init.method === "DELETE" && url.pathname === "/api/titles/series-2")
-      return new Response(null, { status: 204 });
-    if (url.pathname === "/api/titles/series-2") return json(houseOut);
-    return notFound();
-  };
-  setup(pageApi(gone));
-  fireEvent.click(
-    await grid().findByRole("button", { name: /^House \(2004\)/ }),
-  );
-  await screen.findByRole("button", { name: "More actions" });
-  fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Remove “House”" }),
-  );
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-
-  expect(grid().getByRole("button", { name: "Library 0" })).toBeTruthy();
-  expect(stripNames()).toEqual(["Movies, 0", "Series, 0"]);
-  expect(
-    strip().getByRole("combobox", { name: "State: All, 0" }).textContent,
-  ).toBe("All, 0");
-  expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
-});
-
 test("pressing Add twice quickly sends one request", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));
@@ -365,118 +278,7 @@ test("the toast goes away by itself", async () => {
   }
 });
 
-test("the library shows a skeleton while the wall loads, then the titles", async () => {
-  let resolveWall: (r: Response) => void = () => {};
-  const pending = new Promise<Response>((r) => (resolveWall = r));
-  setup((url) =>
-    url.pathname === "/api/wall" ? pending : json({ error: "nope" }, 404),
-  );
-
-  const stage = document.querySelector<HTMLElement>(".library-stage")!;
-  await waitFor(() =>
-    expect(stage.querySelectorAll(".sk").length).toBeGreaterThan(0),
-  );
-  expect(getSaid("status", stage).textContent).toBe("Loading the library");
-  expect(stage.textContent).not.toMatch(/loading…|searching…/i);
-
-  resolveWall(json(wall));
-  await grid().findAllByRole("button", { name: /house/i });
-  expect(stage.querySelectorAll(".sk")).toHaveLength(0);
-});
-
 test("colsOf caps grid column calculation at 1760px to match the stage max-width", () => {
   expect(colsOf(3200)).toBe(colsOf(1760));
   expect(colsOf(2400)).toBe(colsOf(1760));
 });
-
-test("search shows skeleton placeholders while results are loading", async () => {
-  let resolveSearch: (r: Response) => void = () => {};
-  const pending = new Promise<Response>((r) => (resolveSearch = r));
-  setup((url) => {
-    if (url.pathname === "/api/wall") return json(wall);
-    if (url.pathname === "/api/search") return pending;
-    return json({ checks: [] });
-  });
-  await grid().findAllByRole("button", { name: /house/i });
-
-  type("dune");
-
-  await waitFor(() => expect(root().dataset.mode).toBe("search"));
-  const resultsStage = document.querySelector<HTMLElement>(".search-panel")!;
-  expect(resultsStage.querySelectorAll(".sk").length).toBeGreaterThan(0);
-
-  resolveSearch(json({ results: [dune] }));
-  await screen.findByRole("list", { name: /results/i });
-  expect(resultsStage.querySelectorAll(".sk")).toHaveLength(0);
-});
-
-const explored: Explore = {
-  shelves: [
-    {
-      id: "because",
-      label: "More like your library",
-      reason: "Close to what you keep",
-      items: [severance],
-    },
-  ],
-};
-
-// The front is told apart from the grid by these sheets alone, so the test reads them as the browser does.
-function useSheets() {
-  const style = document.createElement("style");
-  style.textContent = stylesCss + exploreCss;
-  document.head.append(style);
-  return () => style.remove();
-}
-
-const shown = (el: Element | null) => {
-  for (let n = el; n; n = n.parentElement) {
-    const s = getComputedStyle(n);
-    if (s.opacity === "0" || s.visibility === "hidden" || s.display === "none")
-      return false;
-  }
-  return true;
-};
-
-const serveExplore = (url: URL) =>
-  url.pathname === "/api/wall"
-    ? json(wall)
-    : url.pathname === "/api/explore"
-      ? json(explored)
-      : json({ error: "nope" }, 404);
-
-test.each([
-  ["Esc", () => fireEvent.keyDown(window, { key: "Escape" })],
-  ["browser Back", () => (window.location.hash = "#/")],
-])(
-  "the wall reached from Explore by %s shows none of Explore's shelves, and the invite brings them back",
-  async (_, out) => {
-    const drop = useSheets();
-    try {
-      setup(serveExplore, "#/explore");
-      const heading = await screen.findByRole("heading", {
-        name: "More like your library",
-      });
-      expect(shown(heading)).toBe(true);
-
-      out();
-      await waitFor(() =>
-        expect(
-          document.querySelector<HTMLElement>("[data-screen]")!.dataset.screen,
-        ).toBe("front"),
-      );
-
-      const explore = document.querySelector(".explore")!;
-      expect(shown(explore)).toBe(false);
-      expect(shown(heading)).toBe(false);
-
-      fireEvent.click(
-        screen.getByRole("button", { name: /what are we watching/i }),
-      );
-      await waitFor(() => expect(window.location.hash).toBe("#/explore"));
-      expect(shown(document.querySelector(".explore"))).toBe(true);
-    } finally {
-      drop();
-    }
-  },
-);

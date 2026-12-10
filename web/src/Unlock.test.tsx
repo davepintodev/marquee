@@ -7,27 +7,13 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Unlock, type UnlockPhase } from "./Unlock";
-import { findSaid } from "./testkit";
+import { Unlock } from "./Unlock";
 
-interface Opts {
-  rejected?: boolean;
-  attempt?: number;
-  phase?: UnlockPhase;
-  onSubmit?: (token: string) => void;
-}
+const show = () =>
+  render(
+    <Unlock rejected={false} attempt={0} phase="ask" onSubmit={() => {}} />,
+  );
 
-const view = (o: Opts = {}) => (
-  <Unlock
-    rejected={o.rejected ?? false}
-    attempt={o.attempt ?? 0}
-    phase={o.phase ?? "ask"}
-    onSubmit={o.onSubmit ?? (() => {})}
-  />
-);
-const show = (o: Opts = {}) => render(view(o));
-
-const field = () => screen.getByLabelText(/api token/i) as HTMLInputElement;
 const wall = () => document.querySelector<HTMLElement>(".uwall")!;
 const tiles = () => [...document.querySelectorAll<HTMLElement>(".utile")];
 const slot = () => document.querySelector<HTMLElement>(".uslot")!;
@@ -53,9 +39,9 @@ function setViewport(width: number, height: number) {
   });
 }
 
-function reduceMotion(on: boolean) {
+function noReducedMotion() {
   vi.stubGlobal("matchMedia", (q: string) => ({
-    matches: on && q.includes("prefers-reduced-motion"),
+    matches: false,
     media: q,
     addEventListener() {},
     removeEventListener() {},
@@ -64,50 +50,12 @@ function reduceMotion(on: boolean) {
 
 beforeEach(() => {
   setViewport(1280, 800);
-  reduceMotion(false);
+  noReducedMotion();
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-});
-
-test("while the token is being checked the field cannot be changed and a second submit is ignored", () => {
-  const onSubmit = vi.fn();
-  show({ phase: "checking", onSubmit });
-  expect(field().readOnly).toBe(true);
-  expect(
-    screen
-      .getByRole("button", { name: "Unlocking…" })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
-  fireEvent.submit(field().form!);
-  expect(onSubmit).not.toHaveBeenCalled();
-});
-
-test("once accepted the button says so", () => {
-  show({ phase: "open" });
-  expect(screen.getByRole("button", { name: "Unlocked" })).toBeTruthy();
-  expect(document.querySelector(".screen")!.getAttribute("data-phase")).toBe(
-    "open",
-  );
-});
-
-test("a second click shakes the field again", () => {
-  show();
-  fireEvent.click(tiles()[0]);
-  const first = document.querySelector(".unlock")!.getAttribute("data-nudge");
-  fireEvent.click(tiles()[1]);
-  expect(
-    document.querySelector(".unlock")!.getAttribute("data-nudge"),
-  ).not.toBe(first);
-});
-
-test("a click inside the form does not nudge", () => {
-  show();
-  fireEvent.click(screen.getByRole("heading"));
-  fireEvent.click(field());
-  expect(nudgeLine()).toBeNull();
 });
 
 test("the line goes away after three seconds", () => {
@@ -131,51 +79,6 @@ test("a second click restarts the three seconds", () => {
   expect(nudgeLine()).toBeTruthy();
   act(() => void vi.advanceTimersByTime(1100));
   expect(nudgeLine()).toBeNull();
-});
-
-test("typing clears the line at once", () => {
-  show();
-  fireEvent.click(tiles()[0]);
-  fireEvent.change(field(), { target: { value: "a" } });
-  expect(nudgeLine()).toBeNull();
-});
-
-test("the line never hides a fresh refusal: sending a token puts it away", async () => {
-  const first = show();
-  fireEvent.change(field(), { target: { value: "wrong" } });
-  fireEvent.click(tiles()[0]);
-  expect(nudgeLine()).toBeTruthy();
-  fireEvent.submit(field().form!);
-  first.rerender(view({ phase: "checking" }));
-  first.rerender(view({ rejected: true, attempt: 1 }));
-  expect(await findSaid("alert")).toBeTruthy();
-  expect(nudgeLine()).toBeNull();
-});
-
-test("a key meant for a control, or a shortcut, is left alone", () => {
-  show();
-  const button = screen.getByRole("button", { name: "Unlock" });
-  button.focus();
-  fireEvent.keyDown(button, { key: "Enter" });
-  expect(document.activeElement).toBe(button);
-  expect(nudgeLine()).toBeNull();
-
-  (document.activeElement as HTMLElement).blur();
-  fireEvent.keyDown(window, { key: "r", ctrlKey: true });
-  fireEvent.keyDown(window, { key: "Tab" });
-  expect(document.activeElement).toBe(document.body);
-  expect(nudgeLine()).toBeNull();
-});
-
-test("with reduced motion the click shows the line and the field does not shake", () => {
-  reduceMotion(true);
-  show();
-  fireEvent.click(tiles()[0]);
-  expect(nudgeLine()).toBeTruthy();
-  expect(document.activeElement).toBe(field());
-  expect(
-    document.querySelector(".unlock")!.getAttribute("data-nudge"),
-  ).toBeNull();
 });
 
 test.each([
@@ -252,67 +155,6 @@ test("at rest the last word takes the most colourful tile beside the words", () 
   const got = hue(slot());
   expect(parseInt(got.s)).toBe(most);
   expect(beside.map((t) => hue(t).h)).toContain(got.h);
-});
-
-test("with a mouse the words follow the tile under the pointer, then go back to rest", () => {
-  show();
-  const rest = hue(slot());
-  const s = box(slot());
-  const o = { x: px(wall(), "left"), y: px(wall(), "top") };
-  const apart = (t: HTMLElement) => {
-    const b = box(t);
-    return (
-      o.x + b.x + b.w <= s.x ||
-      s.x + s.w <= o.x + b.x ||
-      o.y + b.y + b.h <= s.y ||
-      s.y + s.h <= o.y + b.y
-    );
-  };
-  const target = tiles().find((t) => apart(t) && hue(t).h !== rest.h)!;
-  const b = box(target);
-
-  fireEvent.pointerMove(screen.getByRole("heading").closest(".screen")!, {
-    pointerType: "mouse",
-    clientX: b.x + b.w / 2,
-    clientY: b.y + b.h / 2,
-  });
-  expect(hue(slot()).h).toBe(hue(target).h);
-
-  fireEvent.pointerLeave(document.querySelector(".screen")!, {
-    pointerType: "mouse",
-  });
-  expect(hue(slot())).toEqual(rest);
-});
-
-test("a touch pointer and the pointer over the form itself leave the colour as it was", () => {
-  show();
-  const rest = hue(slot());
-  const other = tiles().find((t) => hue(t).h !== rest.h)!;
-  const b = box(other);
-  fireEvent.pointerMove(document.querySelector(".screen")!, {
-    pointerType: "touch",
-    clientX: b.x + 5,
-    clientY: b.y + 5,
-  });
-  fireEvent.pointerMove(screen.getByRole("heading"), {
-    pointerType: "mouse",
-    clientX: b.x + 5,
-    clientY: b.y + 5,
-  });
-  expect(hue(slot())).toEqual(rest);
-});
-
-test("a bare modifier press is not a stray key: Shift and CapsLock leave focus and the line alone", () => {
-  show();
-  field().blur();
-  for (const key of ["Shift", "CapsLock", "Control", "Alt", "Meta"])
-    fireEvent.keyDown(window, { key });
-  expect(document.activeElement).toBe(document.body);
-  expect(nudgeLine()).toBeNull();
-
-  fireEvent.keyDown(window, { key: "A", shiftKey: true });
-  expect(document.activeElement).toBe(field());
-  expect(nudgeLine()).toBeNull();
 });
 
 test("the words keep their resting colour when the tile that was hovered leaves on resize", () => {

@@ -1,7 +1,5 @@
 import type { Page } from "./fixtures";
 
-// The fake answers one way; these pages are drawn from answers the test
-// shapes, on top of the fake's own.
 export async function reshape(
   page: Page,
   url: RegExp,
@@ -34,8 +32,6 @@ export type Queue = {
   titles?: Record<string, unknown>[];
 };
 
-// Activity drawn from a queue, history and library the test writes, with
-// the live stream quiet so nothing else moves them.
 export async function serveQueue(page: Page, world: Queue) {
   await quietStream(page);
   const get = (url: RegExp, body: () => unknown) =>

@@ -317,3 +317,57 @@ test("a downloaded episode wears subfit's state and opening it spells out the re
     main.getByRole("button", { name: "Subtitles synced" }),
   ).toBeVisible();
 });
+
+const added = (page: Page) =>
+  page.waitForRequest(
+    (r) => r.method() === "POST" && /\/api\/titles$/.test(r.url()),
+  );
+
+test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async ({
+  page,
+}) => {
+  const main = await open(page, "series-126308");
+  const sent = added(page);
+  await main.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await sent).postDataJSON()).toEqual({
+    kind: "series",
+    tmdbId: 126308,
+    monitor: "all",
+  });
+  await expect(page.locator(".toast")).toHaveText(
+    /added.*Shōgun.*all episodes/i,
+  );
+  await expect(
+    main.getByRole("button", { name: "Monitored", exact: true }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: "Choose what to monitor" }),
+  ).toHaveCount(0);
+  await page.request.delete("/api/titles/series-126308");
+});
+
+test("Select seasons and episodes adds the series with nothing monitored and stays on its page, ready to tick episodes", async ({
+  page,
+}) => {
+  const main = await open(page, "series-249042");
+  await main.getByRole("button", { name: "Choose what to monitor" }).click();
+  const sent = added(page);
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: "Select seasons and episodes…" })
+    .click();
+  expect((await sent).postDataJSON()).toEqual({
+    kind: "series",
+    tmdbId: 249042,
+    monitor: "none",
+  });
+  await expect(page.locator(".toast")).toHaveText(
+    /added.*Adolescence.*choose what to monitor/i,
+  );
+  await expect(page).toHaveURL(/#\/title\/series-249042$/);
+  await expect(
+    main.getByRole("heading", { name: "Adolescence", level: 1 }),
+  ).toBeVisible();
+  await expect(main.getByRole("region", { name: "Episodes" })).toBeVisible();
+  await page.request.delete("/api/titles/series-249042");
+});

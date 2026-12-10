@@ -54,6 +54,15 @@ export default defineConfig({
       timeout: 30_000,
       gracefulShutdown,
     },
+    // TorBox's settings and Health check only show with TorBox configured.
+    {
+      command: "../bin/marquee --fake",
+      env: { MARQUEE_LISTEN: servers.torbox, MARQUEE_FAKE_TORBOX: "1" },
+      url: health(servers.torbox),
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
     // The real service with TMDB, AIOStreams, the debrid file server, TorBox,
     // Jellyfin and subfit faked.
     {

@@ -8,18 +8,10 @@ const row = (page: Page, label: string) =>
   });
 
 async function open(page: Page) {
-  const patches: unknown[] = [];
-  await page.route(/\/api\/settings$/, async (r) => {
-    if (r.request().method() !== "PATCH") return r.fallback();
-    patches.push(r.request().postDataJSON());
-    const current = await (await page.request.get("/api/settings")).json();
-    return r.fulfill({ json: current });
-  });
   await go(page, "#/settings");
   await expect(
     page.getByRole("heading", { level: 1, name: "Settings" }),
   ).toBeVisible();
-  return patches;
 }
 
 test("each description names what its setting does", async ({ page }) => {

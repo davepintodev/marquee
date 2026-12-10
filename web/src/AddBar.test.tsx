@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
-import { json, setupApp, findSaid } from "./testkit";
+import { json, setupApp } from "./testkit";
 
 const severance: TitleSummary = {
   id: "series-2",
@@ -71,55 +71,6 @@ async function open(name: RegExp, post?: Parameters<typeof serve>[0]) {
 const page = () => within(screen.getByRole("main"));
 const toggle = () =>
   page().getByRole("button", { name: "Choose what to monitor" });
-test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async () => {
-  const { writes } = await open(/^Severance \(2022\)/);
-
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-
-  expect((await findSaid("status")).textContent).toMatch(
-    /added.*severance.*all episodes/i,
-  );
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles",
-      body: { kind: "series", tmdbId: 2, monitor: "all" },
-    },
-  ]);
-  expect(
-    await page().findByRole("button", { name: "Searching…" }),
-  ).toBeTruthy();
-  expect(
-    page().queryByRole("button", { name: "Choose what to monitor" }),
-  ).toBeNull();
-});
-
-test("Select seasons and episodes adds the series with nothing monitored and stays on its page, ready to tick episodes", async () => {
-  const { writes } = await open(/^Severance \(2022\)/);
-  fireEvent.click(toggle());
-
-  fireEvent.click(
-    within(screen.getByRole("menu")).getByRole("menuitem", {
-      name: "Select seasons and episodes…",
-    }),
-  );
-
-  expect((await findSaid("status")).textContent).toMatch(
-    /added.*severance.*choose what to monitor/i,
-  );
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles",
-      body: { kind: "series", tmdbId: 2, monitor: "none" },
-    },
-  ]);
-  expect(window.location.hash).toBe("#/title/series-2");
-  expect(
-    screen.getByRole("heading", { name: "Severance", level: 1 }),
-  ).toBeTruthy();
-});
-
 test("while an add is in flight the menu cannot start a second one", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));

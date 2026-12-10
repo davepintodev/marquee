@@ -1,6 +1,6 @@
 import { queued } from "../src/fixtures";
 import { reshape } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { chooseRelease, expect, go, test, type Page } from "./fixtures";
 
 type Check = { id: string; status: string };
 
@@ -65,11 +65,7 @@ test("Rescan library says what it found in one toast and checks health again", a
 });
 
 async function releases(page: Page) {
-  await go(page, "#/title/movie-1233413");
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
-  await main.getByRole("button", { name: "More actions" }).click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page);
   await expect(
     main.getByRole("table", { name: /^Releases for/ }),
   ).toBeVisible();

@@ -1,6 +1,6 @@
 import { rels } from "../src/fixtures";
 import { reshape, serveQueue } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { chooseRelease, expect, go, test, type Page } from "./fixtures";
 
 const library = (page: Page) =>
   page.getByRole("list", { name: "Library titles" });
@@ -260,16 +260,14 @@ test("Esc on the releases of a title not yet added gives focus back to More acti
   page,
 }) => {
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
-  await go(page, "#/title/movie-1233413");
-  const main = page.getByRole("main");
-  const more = main.getByRole("button", { name: "More actions" });
-  await more.click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page);
   await expect(
     main.getByRole("table", { name: /^Releases for/ }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
+  await expect(
+    main.getByRole("button", { name: "More actions" }),
+  ).toBeFocused();
 });
 
 test("a cell on disk wears no glyph or bar; a downloading one fills its ring and draws the byte bar", async ({
@@ -345,10 +343,7 @@ test("on a phone the release table keeps its headers, with no sort buttons in th
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
-  await go(page, "#/title/movie-1233413");
-  const main = page.getByRole("main");
-  await main.getByRole("button", { name: "More actions" }).click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page);
   const headers = main
     .getByRole("table", { name: /^Releases for/ })
     .getByRole("columnheader");
@@ -387,10 +382,7 @@ test("picking a release moves focus to its Queued mark, and dismissing the toast
       },
     }),
   );
-  await go(page, "#/title/movie-1233413");
-  const main = page.getByRole("main");
-  await main.getByRole("button", { name: "More actions" }).click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page);
   await main
     .getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" })
     .click();
@@ -398,4 +390,103 @@ test("picking a release moves focus to its Queued mark, and dismissing the toast
   await expect(mark).toBeFocused();
   await page.locator(".toast").getByRole("button", { name: "Dismiss" }).click();
   await expect(mark).toBeFocused();
+});
+
+test("arrow keys in the release list move its cursor and the page stays; on the page they step", async ({
+  page,
+}) => {
+  const main = await fromGrid(page, /^Project Hail Mary/);
+  await main
+    .getByRole("button", { name: /^Project Hail Mary, .*\. Releases$/ })
+    .click();
+  const table = main.getByRole("table", { name: /^Releases for/ });
+  await expect(table).toBeVisible();
+  const url = page.url();
+  await table.getByRole("button").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  expect(page.url()).toBe(url);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Project Hail Mary",
+  );
+
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press("ArrowRight");
+  await expect(main.getByRole("heading", { level: 1 })).not.toHaveText(
+    "Project Hail Mary",
+  );
+});
+
+test("a click on a poster, on its art or its state glyph, opens the title", async ({
+  page,
+}) => {
+  await go(page, "#/grid");
+  const cell = library(page)
+    .getByRole("button", { name: /^Blade Runner 2049 \(2017\), Not found/ })
+    .first();
+  const heading = page
+    .getByRole("main")
+    .getByRole("heading", { name: "Blade Runner 2049", level: 1 });
+  for (const part of [".cell-art", ".cell-dot"]) {
+    await cell.locator(part).click();
+    await expect(heading).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Back" }).click();
+    await expect(heading).toHaveCount(0);
+  }
+  await expect(page.locator(".tip:not([hidden])")).toHaveCount(0);
+});
+
+async function houseWithAlone(page: Page) {
+  const asked: string[] = [];
+  await page.route(/\/releases(\?|$)/, (r) => {
+    asked.push(r.request().url());
+    return r.fulfill({ json: { candidates: [], dropped: [] } });
+  });
+  await go(page, "#/title/series-1408");
+  const main = page.getByRole("main");
+  const alone = main.getByRole("button", { name: /^S04E01 Alone/ });
+  await alone.click();
+  await expect(main.getByText(/No releases for/)).toBeVisible();
+  const filter = main.getByRole("button", {
+    name: "Only episodes not downloaded",
+  });
+  return { main, alone, filter, asked };
+}
+
+test("a row the filter hides is closed, so Esc then leaves the page", async ({
+  page,
+}) => {
+  const { alone, filter } = await houseWithAlone(page);
+  await filter.click();
+  await expect(alone).toHaveCount(0);
+  await page.locator("body").focus();
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/#\/title\/series-1408$/);
+});
+
+test("clearing the filter shows the row it hid shut, without asking for releases again", async ({
+  page,
+}) => {
+  const { alone, filter, asked } = await houseWithAlone(page);
+  await filter.click();
+  await expect(alone).toHaveCount(0);
+  await filter.click();
+  await expect(alone).toHaveAttribute("aria-expanded", "false");
+  expect(asked).toHaveLength(1);
+});
+
+test("a downloaded episode shows its file's marks, size and pick on the row", async ({
+  page,
+}) => {
+  await go(page, "#/title/series-1408");
+  await page.getByRole("tab", { name: /^S1, season 1/ }).click();
+  const row = page.getByRole("main").getByRole("button", {
+    name: /^S01E01 Pilot, 1080p, BluRay, DTS-HD, [\d.]+ GB, marquee’s pick\. Releases$/,
+  });
+  await expect(row.locator(".fmt")).toHaveText(["1080p", "BluRay", "DTS-HD"]);
+  await expect(row).toContainText(/[\d.]+ GB/);
+  await row.click();
+  await expect(
+    page.getByText("House - S01E01 - Pilot [Bluray-1080p].mkv"),
+  ).toBeVisible();
 });

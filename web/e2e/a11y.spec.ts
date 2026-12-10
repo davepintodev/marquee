@@ -1,4 +1,4 @@
-import { expect, go, test } from "./fixtures";
+import { chooseRelease, expect, go, test } from "./fixtures";
 
 for (const [hash, title] of [
   ["#/", "marquee"],
@@ -91,10 +91,7 @@ test("the Trailer button announces a dialog and no expanded state", async ({
 test("the release list is a table whose sorted column carries aria-sort", async ({
   page,
 }) => {
-  await go(page, "#/title/movie-1064213");
-  const main = page.getByRole("main");
-  await main.getByRole("button", { name: "More actions" }).click();
-  await main.getByRole("button", { name: "Choose release" }).click();
+  const main = await chooseRelease(page, "movie-1064213");
   const table = main.getByRole("table", { name: /^Releases for/ });
   await table.getByRole("button", { name: /^Size/ }).click();
   await expect(

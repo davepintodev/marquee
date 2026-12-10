@@ -1,3 +1,4 @@
+import { queued, rels } from "../src/fixtures";
 import { quietStream, reshape } from "./reshape";
 import { expect, go, test, type Locator, type Page } from "./fixtures";
 
@@ -438,4 +439,275 @@ test("a downloading movie names its release, shows its progress, leads with Paus
   await expect(main.getByRole("region", { name: /^Progress of / })).toHaveCount(
     0,
   );
+});
+
+const steps = (main: Locator) =>
+  main
+    .getByRole("region", { name: /^Progress of / })
+    .getByRole("list", { name: "Steps" })
+    .getByRole("listitem");
+
+test("a running download names every step and where it is among them", async ({
+  page,
+}) => {
+  await moving(page, "movie-157336", "Interstellar", {
+    state: "downloading",
+    label: "Downloading 40%",
+    percent: 40,
+  });
+  const main = await open(page, "movie-157336");
+  await expect(steps(main).locator(".wkf-label")).toHaveText([
+    /^Search, done · /,
+    /^Release, done · /,
+    "Download, in progress",
+    "Library, not yet",
+  ]);
+});
+
+test("each step is a button named for what happened there: a tap opens its tip, Esc or blur puts it away, a second Esc leaves the page", async ({
+  page,
+}) => {
+  await moving(page, "movie-157336", "Interstellar", {
+    state: "downloading",
+    label: "Downloading 40%",
+    percent: 40,
+  });
+  const main = await open(page, "movie-157336");
+  const dot = main
+    .getByRole("region", { name: /^Progress of / })
+    .getByRole("button", { name: /^Search, done · / });
+  const tip = page.locator(".tip:not([hidden])");
+  await dot.click();
+  await expect(tip).toHaveText(/^Search · /);
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/title\/movie-157336$/);
+
+  await dot.click();
+  await expect(tip).toHaveCount(1);
+  await main.getByRole("heading", { level: 1 }).click();
+  await expect(tip).toHaveCount(0);
+
+  await dot.focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/#\/title\//);
+});
+
+test("a title that is not moving shows no steps", async ({ page }) => {
+  const main = await open(page, "movie-27205");
+  await expect(
+    main.getByRole("button", { name: "More actions" }),
+  ).toBeVisible();
+  await expect(main.getByRole("list", { name: "Steps" })).toHaveCount(0);
+});
+
+test("a title opened while its download is paused leads with Resume and reads Paused", async ({
+  page,
+}) => {
+  await moving(
+    page,
+    "movie-157336",
+    "Interstellar",
+    { state: "downloading", label: "Downloading 40%", percent: 40 },
+    { state: "paused" },
+  );
+  const main = await open(page, "movie-157336");
+  await expect(
+    main.getByRole("button", { name: "Resume", exact: true }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: /^Interstellar, Paused at 40%/ }),
+  ).toBeVisible();
+  const progress = main.getByRole("region", { name: /^Progress of / });
+  await expect(progress.locator("[aria-live]")).toHaveText("Paused");
+  await expect(progress.getByText(/Downloading/)).toHaveCount(0);
+});
+
+test("a Resume the server leaves paused (Pause all is on) keeps Resume and the row's Paused in step", async ({
+  page,
+}) => {
+  await moving(
+    page,
+    "movie-157336",
+    "Interstellar",
+    { state: "downloading", label: "Downloading 40%", percent: 40 },
+    { state: "paused" },
+  );
+  await page.route(/\/api\/titles\/movie-157336\/downloads\/resume$/, (r) =>
+    r.fulfill({
+      json: {
+        downloads: [
+          {
+            id: "dl-own",
+            titleId: "movie-157336",
+            titleName: "Interstellar",
+            releaseName: "Interstellar.2160p.WEB-DL",
+            state: "paused",
+            percent: 40,
+            bytesDone: 4 * GB,
+            bytesTotal: 10 * GB,
+            stalled: false,
+            bytesPerSecond: 0,
+          },
+        ],
+      },
+    }),
+  );
+  const main = await open(page, "movie-157336");
+  const resume = main.getByRole("button", { name: "Resume", exact: true });
+  await resume.click();
+  await expect(resume).toHaveAttribute("aria-busy", "false");
+  await expect(
+    main.getByRole("button", { name: "Pause", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    main.getByRole("button", { name: /^Interstellar, Paused at 40%/ }),
+  ).toBeVisible();
+});
+
+type Ep = Record<string, unknown>;
+
+// House's season 4 with the named episodes set to a state, and a queue the
+// test writes, so nothing else moves them.
+async function season(page: Page, over: Record<string, Ep>, downloads: Ep[]) {
+  await quietStream(page);
+  await reshape(page, title("series-1408"), (t) => {
+    for (const s of t.seasons as { number: number; episodes: Ep[] }[])
+      if (s.number === 4)
+        s.episodes = s.episodes.map((e) => ({
+          ...e,
+          ...over[e.id as string],
+        }));
+    return t;
+  });
+  await page.route(/\/api\/downloads$/, (r) =>
+    r.request().method() === "GET"
+      ? r.fulfill({ json: { paused: false, downloads } })
+      : r.fallback(),
+  );
+  return open(page, "series-1408");
+}
+
+const episodeDl = (episode: string, over: Ep = {}): Ep => ({
+  id: `dl-${episode}`,
+  titleId: "series-1408",
+  titleName: "House",
+  episode,
+  releaseName: `House.${episode.toUpperCase()}-GRP`,
+  state: "downloading",
+  percent: 40,
+  bytesDone: 4 * GB,
+  bytesTotal: 10 * GB,
+  stalled: false,
+  bytesPerSecond: 1024 ** 2,
+  ...over,
+});
+const inFlight = (percent = 40): Ep => ({ state: "downloading", percent });
+const episodes = (main: Locator) =>
+  main.getByRole("region", { name: "Episodes" });
+
+test("only an episode that is moving carries the steps, under its own row", async ({
+  page,
+}) => {
+  const main = await season(page, { s04e03: inFlight(), s04e04: inFlight() }, [
+    episodeDl("s04e03"),
+    episodeDl("s04e04"),
+  ]);
+  const flows = main.getByRole("region", { name: /^Progress of / });
+  await expect(flows).toHaveCount(2);
+  expect(
+    await flows.evaluateAll((r) => r.map((e) => e.getAttribute("aria-label"))),
+  ).toEqual([
+    "Progress of S04E03 You Don't Want to Know",
+    "Progress of S04E04 Sex Kills",
+  ]);
+  await expect(
+    flows
+      .first()
+      .getByRole("listitem")
+      .filter({ hasText: /^Download/ }),
+  ).toHaveAttribute("data-status", "live");
+});
+
+test("every episode a multi-episode file covers shows its download, and the stalled ones can try another", async ({
+  page,
+}) => {
+  const cancels: string[] = [];
+  await page.route(/\/api\/downloads\/[^/]+\/cancel$/, (r) => {
+    cancels.push(new URL(r.request().url()).pathname);
+    return r.fulfill({ status: 204 });
+  });
+  const stalled = { state: "stalled" };
+  const main = await season(page, { s04e02: stalled, s04e03: stalled }, [
+    episodeDl("s04e02", {
+      covers: ["s04e02", "s04e03"],
+      stalled: true,
+      bytesPerSecond: 0,
+    }),
+  ]);
+  for (const code of ["S04E02", "S04E03"]) {
+    const flow = episodes(main).getByRole("region", {
+      name: new RegExp(`^Progress of ${code} `),
+    });
+    await expect(flow.locator(".fr-release")).toHaveText("House.S04E02-GRP");
+    await expect(flow.getByText(/4 of 10 GB/)).toBeVisible();
+  }
+  await episodes(main)
+    .getByRole("region", { name: /^Progress of S04E03 / })
+    .getByRole("button", { name: "Try another" })
+    .click();
+  await expect.poll(() => cancels).toEqual(["/api/downloads/dl-s04e02/cancel"]);
+});
+
+test("a paused episode reads paused and its downloading neighbour does not", async ({
+  page,
+}) => {
+  const main = await season(
+    page,
+    { s04e02: inFlight(30), s04e03: inFlight(60) },
+    [
+      episodeDl("s04e02", { state: "paused", percent: 30, bytesPerSecond: 0 }),
+      episodeDl("s04e03", { percent: 60 }),
+    ],
+  );
+  await expect(episodes(main).getByText("Paused at 30%")).toBeVisible();
+  await expect(episodes(main).getByText("Downloading 60%")).toBeVisible();
+  const bars = episodes(main).getByRole("progressbar", { name: "Download" });
+  await expect(bars).toHaveCount(2);
+  expect(
+    await bars.evaluateAll((b) =>
+      b.map((e) => e.closest(".fr-bar")?.getAttribute("data-paused") ?? null),
+    ),
+  ).toEqual(["true", null]);
+});
+
+test("a replacement in flight over a file on disk is grabbed as a replacement, which the API demands", async ({
+  page,
+}) => {
+  await moving(page, "movie-687163", "Project Hail Mary", {
+    state: "downloading",
+    label: "Downloading 50%",
+    percent: 50,
+  });
+  await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
+  const grabs: unknown[] = [];
+  await page.route(/\/releases\/[^/]+\/grab$/, (r) => {
+    grabs.push(r.request().postDataJSON());
+    return r.fulfill({
+      status: 202,
+      json: queued({ titleId: "movie-687163" }),
+    });
+  });
+  const main = await open(page, "movie-687163");
+  await expect(
+    main.getByRole("region", { name: "Progress of Project Hail Mary" }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: /\. Releases$/ }).click();
+  await main.getByRole("button", { name: "Choose release" }).click();
+  await main
+    .getByRole("button", { name: "Replace file Dune.2021.2160p.WEB-DL" })
+    .click();
+  await expect.poll(() => grabs).toEqual([{ replace: true }]);
+  await expect(main.getByText("Queued", { exact: true })).toBeVisible();
 });

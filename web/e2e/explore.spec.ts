@@ -1,4 +1,4 @@
-import { expect, go, test, type Page } from "./fixtures";
+import { expect, go, test, type Errors, type Page } from "./fixtures";
 
 const library = (page: Page) => page.getByRole("region", { name: "Library" });
 const shelves = (page: Page) =>
@@ -117,11 +117,13 @@ test("Not interested takes a title off every shelf with Undo in the toast, and U
   const toast = page.locator(".toast");
   await expect(toast).toBeVisible();
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/#\/title\//);
 
   await main.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
 
   await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(toast).toHaveCount(0);
   await expect(
     acclaimed.getByRole("button", { name, exact: true }),
   ).toBeVisible();
@@ -212,4 +214,166 @@ test("a cast member opens their page; a filmography poster opens its title and B
   await expect(
     page.getByRole("heading", { name: "Dune: Part Two", level: 1 }),
   ).toBeVisible();
+});
+
+const poster = (page: Page, name: RegExp) =>
+  library(page).getByRole("button", { name }).first();
+
+test("a title added from its page is on no shelf when the owner is back", async ({
+  page,
+}) => {
+  const oppenheimer = /^Oppenheimer \(2023\)/;
+  await go(page, "#/explore");
+  await poster(page, oppenheimer).click();
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    main.getByRole("button", { name: "Monitored", exact: true }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/#\/explore$/);
+  await expect(
+    page.getByRole("list", { name: "Trending this week" }),
+  ).toBeVisible();
+  await expect(
+    library(page).getByRole("button", { name: oppenheimer }),
+  ).toHaveCount(0);
+
+  await page.request.delete("/api/titles/movie-872585");
+});
+
+test("a title marked Not interested, then added and removed, is on the shelves again", async ({
+  page,
+}) => {
+  const name = /^Everything Everywhere All at Once \(2022\)/;
+  await go(page, "#/explore");
+  await poster(page, name).click();
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "More actions" }).click();
+  await main.getByRole("button", { name: "Not interested" }).click();
+  await expect(page.locator(".toast")).toBeVisible();
+
+  await main.getByRole("button", { name: "Add", exact: true }).click();
+  await main.getByRole("button", { name: "More actions" }).click();
+  await main.getByRole("button", { name: "Remove…" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", {
+      name: "Remove “Everything Everywhere All at Once”",
+    })
+    .click();
+  await expect(page).not.toHaveURL(/#\/title\//);
+  await page.evaluate(() => (window.location.hash = "#/explore"));
+  await expect(poster(page, name)).toBeVisible();
+});
+
+async function holdExplore(page: Page, errors: Errors) {
+  errors.allow(500, /\/api\/explore$/);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let calls = 0;
+  await page.route(/\/api\/explore$/, async (r) => {
+    if (++calls > 1) return r.fallback();
+    await held;
+    return r.fulfill({ status: 500, json: { error: "TMDB is down" } });
+  });
+  return release;
+}
+
+test("while Explore loads there are skeleton rows, and a failure shows the usual error with a way to retry", async ({
+  page,
+  errors,
+}) => {
+  const release = await holdExplore(page, errors);
+  await go(page, "#/explore");
+  await expect(page.locator("[aria-busy='true'] .sk").first()).toBeVisible();
+  await expect(page.getByText("Loading Explore")).toBeAttached();
+
+  release();
+  const failed = library(page).getByRole("alert");
+  await expect(failed).toContainText(/TMDB is down/i);
+  await expect(page.locator(".shelves[aria-busy='true']")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByRole("list", { name: "Trending this week" }),
+  ).toBeVisible();
+  await expect(page.getByText(/TMDB is down/i)).toHaveCount(0);
+});
+
+test("the end of Discover's grid loads the next page once, and a title on two pages shows once", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/discover/.test(r.url()))
+      asked.push(new URL(r.url()).searchParams.get("page") ?? "1");
+  });
+  let first: unknown;
+  await page.route(/\/api\/discover/, async (r) => {
+    const answer = await r.fetch();
+    const body = await answer.json();
+    if (body.page === 1) first = body.results[0];
+    else body.results = [first, ...body.results];
+    return r.fulfill({ response: answer, json: body });
+  });
+  await go(page, "#/explore/discover");
+  const results = page
+    .getByRole("list", { name: "Discover results" })
+    .getByRole("button");
+  await expect(results.first()).toBeVisible();
+  await results.last().scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 4000);
+  await expect.poll(() => asked).toEqual(["1", "2"]);
+  await expect(results.filter({ hasText: /^Parasite/ })).toHaveCount(1);
+  const names = await results.evaluateAll((b) =>
+    b.map((e) => e.getAttribute("aria-label")),
+  );
+  expect(new Set(names).size).toBe(names.length);
+
+  await page.mouse.wheel(0, 4000);
+  await page.waitForTimeout(300);
+  expect(asked).toEqual(["1", "2"]);
+});
+
+test("switching kind keeps the filters that fit, matches runtime, and switching back restores a dropped one", async ({
+  page,
+}) => {
+  const filters =
+    "decade=2010&maxRuntime=90&minScore=7&language=ja&release=upcoming";
+  await go(page, `#/explore/discover?genre=horror&${filters}`);
+  const kinds = page.getByRole("group", { name: "Movies or series" });
+  const hash = () => new URL(page.url()).hash;
+  const pick = (name: string) =>
+    page
+      .getByRole("group", { name: "Discover filters" })
+      .getByRole("combobox", { name: new RegExp(`, ${name}$`) });
+
+  await kinds.getByRole("button", { name: "Series" }).click();
+  await expect
+    .poll(hash)
+    .toBe(
+      `#/explore/discover?kind=series&${filters.replace("maxRuntime=90", "maxRuntime=30")}`,
+    );
+  await expect(pick("Runtime")).toHaveText("Under 30 min");
+  await expect(pick("Release")).toHaveText("Coming soon");
+  await pick("Genre").click();
+  const genres = page.getByRole("listbox", { name: "Genre" });
+  await expect(genres.getByRole("option", { name: "Comedy" })).toBeVisible();
+  await expect(genres.getByRole("option", { name: "Horror" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await kinds.getByRole("button", { name: "Movies" }).click();
+  await expect.poll(hash).toBe(`#/explore/discover?genre=horror&${filters}`);
+
+  await kinds.getByRole("button", { name: "Series" }).click();
+  await pick("Score").click();
+  await page
+    .getByRole("listbox", { name: "Score" })
+    .getByRole("option", { name: "Score 8+" })
+    .click();
+  await kinds.getByRole("button", { name: "Movies" }).click();
+  await expect
+    .poll(hash)
+    .toBe(`#/explore/discover?${filters.replace("minScore=7", "minScore=8")}`);
 });

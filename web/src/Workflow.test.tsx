@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, Episode, ProgressEvent, Title } from "./api/types";
 import { aboutOf, dune, house } from "./fixtures";
@@ -25,57 +18,9 @@ afterEach(() => {
   watched = /^Progress of /;
 });
 
-const open = async (title: Title) => {
-  setupApp(titleApi(title, undefined, aboutOf()), `#/title/${title.id}`);
-  await screen.findByRole("heading", { name: title.title, level: 1 });
-};
-
 // A series can have several episodes in flight; a test names the one it watches.
 let watched = /^Progress of /;
 const flow = () => screen.getByRole("region", { name: watched });
-const steps = () =>
-  within(within(flow()).getByRole("list", { name: "Steps" })).getAllByRole(
-    "listitem",
-  );
-
-const downloading = dune({
-  badge: { state: "downloading", label: "Downloading 40%", percent: 40 },
-});
-
-test("a running download names every step and where it is among them", async () => {
-  await open(downloading);
-  expect(
-    steps().map((li) => li.querySelector(".wkf-label")!.textContent),
-  ).toEqual([
-    "Search, done · found a release",
-    "Release, done · Chosen",
-    "Download, in progress",
-    "Library, not yet",
-  ]);
-});
-
-test("each step behind a title is a button named for what happened there, and a tap opens its tip", async () => {
-  await open(downloading);
-  const dots = within(flow()).getAllByRole("button", { name: / · / });
-  expect(dots[0].textContent).toBe("Search, done · found a release");
-
-  const pill = () => document.querySelector(".tip")?.textContent ?? null;
-  fireEvent.click(dots[0]);
-  expect(pill()).toBe("Search · found a release");
-  fireEvent.keyDown(dots[0], { key: "Escape" });
-  expect(pill()).toBeNull();
-  fireEvent.click(dots[0]);
-  fireEvent.blur(dots[0]);
-  expect(pill()).toBeNull();
-});
-
-test("a title that is not moving shows no steps", async () => {
-  await open(
-    dune({ badge: { state: "wanted", label: "Wanted" }, history: [] }),
-  );
-  expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
-});
-
 const GB = 1024 ** 3;
 
 const fetching = (over: Partial<Download> = {}): Download => ({
@@ -382,59 +327,6 @@ test("progress of one episode moves its row alone and reads nothing", async () =
   expect(reads()).toBe(1);
 });
 
-test("every episode a multi-episode file covers shows its download, and the stalled ones can try another", async () => {
-  const stalled: Partial<Episode> = { state: "stalled" };
-  const { writes } = setupApp(
-    titleApi(
-      season4({ s04e02: stalled, s04e03: stalled }),
-      (url, init) => {
-        if (url.pathname === "/api/downloads")
-          return json({
-            paused: false,
-            downloads: [
-              episodeDl("s04e02", {
-                covers: ["s04e02", "s04e03"],
-                stalled: true,
-                bytesPerSecond: 0,
-              }),
-            ],
-          });
-        if (init.method === "POST" && url.pathname.endsWith("/cancel"))
-          return new Response(null, { status: 204 });
-        return undefined;
-      },
-      aboutOf(),
-    ),
-    "#/title/series-2",
-  );
-  await screen.findByRole("heading", { name: "House", level: 1 });
-
-  for (const code of ["S04E02", "S04E03"]) {
-    const row = await within(rows()).findByRole("region", {
-      name: new RegExp(`^Progress of ${code} `),
-    });
-    await within(row).findByText("House.S04E02-GRP", {
-      selector: ".fr-release",
-    });
-    expect(within(row).getByText(/4 of 10 GB/)).toBeTruthy();
-  }
-
-  fireEvent.click(
-    within(episodeFlow(/^Progress of S04E03 /)).getByRole("button", {
-      name: "Try another",
-    }),
-  );
-  await waitFor(() =>
-    expect(writes).toEqual([
-      {
-        method: "POST",
-        path: "/api/downloads/dl-s04e02/cancel",
-        body: undefined,
-      },
-    ]),
-  );
-});
-
 test("progress of a multi-episode download moves every episode it covers", async () => {
   await watchSeason(
     season4({ s04e02: moving(), s04e03: moving() }),
@@ -456,18 +348,4 @@ test("progress of a multi-episode download moves every episode it covers", async
       within(episodeFlow(/^Progress of S04E03 /)).getByText(/6 of 10 GB/),
     ).toBeTruthy(),
   );
-});
-
-test("a paused episode reads paused and its downloading neighbour does not", async () => {
-  await watchSeason(season4({ s04e02: moving(30), s04e03: moving(60) }), [
-    episodeDl("s04e02", { state: "paused", percent: 30, bytesPerSecond: 0 }),
-    episodeDl("s04e03", { percent: 60 }),
-  ]);
-
-  expect(await head("Paused at 30%")).toBeTruthy();
-  expect(head("Downloading 60%")).toBeTruthy();
-  const bars = within(rows()).getAllByRole("progressbar", { name: "Download" });
-  expect(
-    bars.map((b) => b.closest(".fr-bar")?.getAttribute("data-paused") ?? null),
-  ).toEqual(["true", null]);
 });

@@ -171,3 +171,15 @@ test("a title opened by its typed address has no previous or next", async ({
   await page.keyboard.press("ArrowRight");
   await expect(title(page)).toHaveText("Arrival");
 });
+
+test("the open state menu closes when the browser goes back", async ({
+  page,
+}) => {
+  await go(page, "#/grid");
+  await page.evaluate(() => history.pushState(null, "", "#/grid"));
+  await state(page).click();
+  await expect(page.getByRole("listbox", { name: "State" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("listbox", { name: "State" })).toHaveCount(0);
+  await expect(state(page)).toHaveAttribute("aria-expanded", "false");
+});
