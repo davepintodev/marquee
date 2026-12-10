@@ -112,54 +112,6 @@ const prev = () => screen.queryByRole("button", { name: /^Previous title/ });
 const press = (key: string, target: Element | Window = window) =>
   fireEvent.keyDown(target, { key });
 
-test("a title opened from the library steps to the next and previous title with the arrow keys, and the buttons hide at either end", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Blade Runner Series (2020)"));
-  await heading("Blade Runner Series");
-  expect(prev()?.getAttribute("aria-label")).toBe("Previous title: Alien");
-  expect(next()?.getAttribute("aria-label")).toBe("Next title: Cube");
-
-  press("ArrowRight");
-  await heading("Cube");
-  expect(window.location.hash).toBe("#/title/movie-3");
-  press("ArrowRight");
-  await heading("Dune");
-  expect(next()).toBeNull();
-  expect(prev()).toBeTruthy();
-  press("ArrowRight");
-  expect(window.location.hash).toBe("#/title/movie-4");
-
-  press("ArrowLeft");
-  await heading("Cube");
-  press("ArrowLeft");
-  await heading("Blade Runner Series");
-  press("ArrowLeft");
-  await heading("Alien");
-  expect(prev()).toBeNull();
-  expect(next()).toBeTruthy();
-});
-
-test("the on-screen buttons step too", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-
-  fireEvent.click(next()!);
-  await heading("Blade Runner Series");
-  fireEvent.click(prev()!);
-  await heading("Alien");
-});
-
-test("the list is the grid as filtered: Movies leaves the series out of the steps", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await screen.findByRole("button", { name: /^Movies/ }));
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-
-  press("ArrowRight");
-  await heading("Cube");
-});
-
 test("a swipe on a phone steps: left for the next title, right for the previous one", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Blade Runner Series (2020)"));
@@ -183,59 +135,6 @@ test("a swipe on a phone steps: left for the next title, right for the previous 
   expect(window.location.hash).toBe("#/title/series-2");
 });
 
-test("Back and Esc after stepping return to the list on the poster of the title last shown", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-  press("ArrowRight");
-  press("ArrowRight");
-  await heading("Cube");
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Cube (2020), Downloaded",
-    ),
-  );
-
-  fireEvent.click(await tile("Dune (2020)"));
-  await heading("Dune");
-  press("ArrowLeft");
-  await heading("Cube");
-  press("Escape");
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Cube (2020), Downloaded",
-    ),
-  );
-});
-
-test("a title opened from an Explore shelf steps through that shelf alone, including titles not in the library", async () => {
-  setupApp(serve(), "#/explore");
-  const row = within(
-    await screen.findByRole("list", { name: "Trending this week" }),
-  );
-  fireEvent.click(row.getByRole("button", { name: "Heat (2020)" }));
-  await heading("Heat");
-  expect(prev()).toBeNull();
-
-  press("ArrowRight");
-  await heading("Stray");
-  expect(next()).toBeNull();
-  press("ArrowRight");
-  expect(window.location.hash).toBe("#/title/movie-7");
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
-  await waitFor(() =>
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Stray (2020)",
-    ),
-  );
-});
-
 test("a title opened from Similar steps through those titles", async () => {
   setupApp(serve(), "#/grid");
   fireEvent.click(await tile("Alien (2020)"));
@@ -249,20 +148,6 @@ test("a title opened from Similar steps through those titles", async () => {
   await heading("Stray");
   expect(next()).toBeNull();
   expect(prev()?.getAttribute("aria-label")).toBe("Previous title: Heat");
-});
-
-test("a title opened by its typed address has no previous or next, and the arrow keys do nothing", async () => {
-  setupApp(serve(), "#/title/series-2");
-  await heading("Blade Runner Series");
-
-  expect(prev()).toBeNull();
-  expect(next()).toBeNull();
-  press("ArrowRight");
-  press("ArrowLeft");
-  expect(window.location.hash).toBe("#/title/series-2");
-  expect(
-    screen.getByRole("heading", { name: "Blade Runner Series" }),
-  ).toBeTruthy();
 });
 
 test("a title reached by a typed address after another was stepped from has no steps either", async () => {

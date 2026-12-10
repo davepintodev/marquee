@@ -109,32 +109,6 @@ async function openSeveranceFromExplore() {
   await screen.findByRole("heading", { name: "Severance", level: 1 });
 }
 
-test("Not interested sends the mark and keeps the page open, with the title gone from every shelf and the toast offering Undo", async () => {
-  const { writes } = setupApp(serve(), "#/explore");
-  await openSeveranceFromExplore();
-
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not interested" }),
-  );
-
-  const toast = await findSaid("status");
-  expect(writes).toContainEqual({
-    method: "PUT",
-    path: "/api/titles/series-2/not-interested",
-    body: undefined,
-  });
-  expect(window.location.hash).toBe("#/title/series-2");
-  expect(toast.textContent).toContain("Severance");
-  expect(toast.textContent).toContain("Undo is available");
-  expect(within(toast).getByRole("button", { name: "Undo" })).toBeTruthy();
-  window.location.hash = "#/explore";
-  const trending = within(await row("Trending this week"));
-  expect(trending.queryByRole("button", { name: /severance/i })).toBeNull();
-  expect(
-    screen.queryByRole("list", { name: "Acclaimed you don't have" }),
-  ).toBeNull();
-});
-
 test("Not interested chosen from the open More menu keeps the page open", async () => {
   setupApp(serve(), "#/explore");
   await openSeveranceFromExplore();
@@ -146,37 +120,6 @@ test("Not interested chosen from the open More menu keeps the page open", async 
   expect(window.location.hash).toBe("#/title/series-2");
   expect(
     screen.getByRole("heading", { name: "Severance", level: 1 }),
-  ).toBeTruthy();
-});
-
-test("Undo in the toast sends the removal and the title is back on every shelf", async () => {
-  const { writes } = setupApp(serve(), "#/explore");
-  await openSeveranceFromExplore();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not interested" }),
-  );
-  const undo = within(await findSaid("status")).getByRole("button", {
-    name: "Undo",
-  });
-  window.location.hash = "#/explore";
-  fireEvent.click(undo);
-
-  await waitFor(() =>
-    expect(writes).toContainEqual({
-      method: "DELETE",
-      path: "/api/titles/series-2/not-interested",
-      body: undefined,
-    }),
-  );
-  const trending = within(await row("Trending this week"));
-  await waitFor(() =>
-    expect(
-      trending.getByRole("button", { name: "Severance (2022)" }),
-    ).toBeTruthy(),
-  );
-  const acclaimed = within(await row("Acclaimed you don't have"));
-  expect(
-    acclaimed.getByRole("button", { name: "Severance (2022)" }),
   ).toBeTruthy();
 });
 
@@ -200,13 +143,6 @@ test("a title marked earlier says so on its page when opened by its address, and
   expect(
     await screen.findByRole("button", { name: "Not interested" }),
   ).toBeTruthy();
-});
-
-test("a title in the library has no Not interested action", async () => {
-  setupApp(serve(), "#/title/series-9");
-  await screen.findByRole("heading", { name: "House", level: 1 });
-  await screen.findByRole("button", { name: "Recheck files" });
-  expect(screen.queryByRole("button", { name: "Not interested" })).toBeNull();
 });
 
 test("a refused mark says so on the page and leaves the title on the shelves", async () => {

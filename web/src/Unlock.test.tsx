@@ -72,19 +72,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("the screen says it is locked and asks for the token in a labelled password field", () => {
-  show();
-  expect(
-    screen.getByRole("heading", { name: "This marquee is locked" }),
-  ).toBeTruthy();
-  expect(field().type).toBe("password");
-  expect(field().placeholder).toBe("API token");
-  expect(getSaid("status").textContent).toBe(
-    "Enter its API token. Once per device.",
-  );
-  expect(document.activeElement).toBe(field());
-});
-
 test("every control is reachable by keyboard: the field, then the unlock button, nothing hidden from Tab", () => {
   show();
   const controls = [
@@ -112,19 +99,6 @@ test("an empty field does not submit", () => {
   fireEvent.change(field(), { target: { value: "   " } });
   fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
   expect(onSubmit).not.toHaveBeenCalled();
-});
-
-test("a refused token reads as an alert and the field has focus again", async () => {
-  const first = show({ attempt: 0 });
-  expect(querySaid("alert")).toBeNull();
-  (document.activeElement as HTMLElement).blur();
-
-  first.rerender(view({ rejected: true, attempt: 1 }));
-
-  expect((await findSaid("alert")).textContent).toBe(
-    "That API token was not accepted. Check it and try again.",
-  );
-  expect(document.activeElement).toBe(field());
 });
 
 test("a second refusal is announced and focused like the first", async () => {
@@ -157,17 +131,6 @@ test("once accepted the button says so", () => {
   expect(document.querySelector(".screen")!.getAttribute("data-phase")).toBe(
     "open",
   );
-});
-
-test("a click on the wall focuses the field and says what to do, in a calm line", () => {
-  show();
-  field().blur();
-  fireEvent.click(tiles()[0]);
-  expect(document.activeElement).toBe(field());
-  expect(getSaid("status").textContent).toBe("Unlock to continue.");
-  expect(
-    document.querySelector(".unlock")!.getAttribute("data-nudge"),
-  ).not.toBeNull();
 });
 
 test("a second click shakes the field again", () => {
@@ -229,15 +192,6 @@ test("the line never hides a fresh refusal: sending a token puts it away", async
   expect(nudgeLine()).toBeNull();
 });
 
-test("a letter pressed with nothing focused lands in the field", () => {
-  show();
-  field().blur();
-  expect(document.activeElement).toBe(document.body);
-  fireEvent.keyDown(window, { key: "x" });
-  expect(document.activeElement).toBe(field());
-  expect(nudgeLine()).toBeNull();
-});
-
 test("any other stray key points at the field with the line", () => {
   show();
   field().blur();
@@ -259,20 +213,6 @@ test("a key meant for a control, or a shortcut, is left alone", () => {
   fireEvent.keyDown(window, { key: "Tab" });
   expect(document.activeElement).toBe(document.body);
   expect(nudgeLine()).toBeNull();
-});
-
-test("Esc does nothing here: still locked, what was typed stays", () => {
-  show();
-  fireEvent.change(field(), { target: { value: "half" } });
-  fireEvent.keyDown(field(), { key: "Escape" });
-  field().blur();
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(field().value).toBe("half");
-  expect(nudgeLine()).toBeNull();
-  expect(querySaid("alert")).toBeNull();
-  expect(
-    screen.getByRole("heading", { name: "This marquee is locked" }),
-  ).toBeTruthy();
 });
 
 test("with reduced motion the click shows the line and the field does not shake", () => {

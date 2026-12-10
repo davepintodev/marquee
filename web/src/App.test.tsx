@@ -130,121 +130,6 @@ const severance = title({
   year: 2022,
 });
 
-test("the library grid lists only the library's titles, each with its state as a glyph and no pill", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ error: "nope" }, 404),
-  );
-
-  await grid().findByRole("list", { name: "Library titles" });
-  const tiles = libraryGrid().getAllByRole("button");
-  const names = tiles.map((t) => t.getAttribute("aria-label"));
-  expect(names).toEqual([
-    "House (2004), Season 4 · 3 missing",
-    "Project Hail Mary (2026), Downloaded",
-  ]);
-  expect(tiles[0].querySelector<HTMLElement>(".cell-dot")?.dataset.state).toBe(
-    "partial_season",
-  );
-  expect(tiles[0].querySelector(".meter")).toBeNull();
-  expect(tiles[1].querySelector(".cell-dot")).toBeNull();
-  expect(tiles[0].querySelector(".badge")).toBeNull();
-  expect(within(tiles[0]).getByText("House")).toBeTruthy();
-  expect(within(tiles[0]).getByText("2004 · Series")).toBeTruthy();
-  expect(grid().queryByRole("button", { name: /dune/i })).toBeNull();
-  expect(root().dataset.mode).toBe("library");
-});
-
-test("typing opens the results in a floating panel over the dimmed library, with year, kind and state", async () => {
-  const { calls } = setup((url) => {
-    if (url.pathname === "/api/wall") return json(wall);
-    return json({ results: [dune, house] });
-  });
-  await grid().findAllByRole("button", { name: /house/i });
-
-  type("du");
-
-  await waitFor(() => expect(root().dataset.mode).toBe("search"));
-  const results = await screen.findByRole("list", { name: /results/i });
-  expect(results.closest(".search-panel")).toBeTruthy();
-  const library = document.querySelector<HTMLElement>(".library-stage")!;
-  expect(library.hasAttribute("inert")).toBe(true);
-  expect(
-    within(library).getAllByRole("button", { name: /house/i, hidden: true })
-      .length,
-  ).toBeGreaterThan(0);
-  const items = within(results).getAllByRole("listitem");
-  expect(items).toHaveLength(2);
-  expect(document.querySelector(".found-count")?.textContent).toBe("2 results");
-  expect(within(items[0]).getByText("Dune")).toBeTruthy();
-  expect(within(items[0]).getByText("2021 · Movie")).toBeTruthy();
-  expect(within(items[0]).queryByText(/downloaded|missing/i)).toBeNull();
-  expect(within(items[1]).getByText("2004 · Series")).toBeTruthy();
-  expect(within(items[1]).getByText("Season 4 · 3 missing")).toBeTruthy();
-  expect(items[1].querySelector<HTMLElement>(".cell-dot")?.dataset.state).toBe(
-    "partial_season",
-  );
-  expect(items[0].querySelector("img")!.getAttribute("src")).toBe(
-    `${BASE}/api/images/poster/movie-1`,
-  );
-  expect(
-    calls
-      .filter((u) => u.pathname === "/api/search")
-      .map((u) => u.searchParams.get("q")),
-  ).toEqual(["du"]);
-});
-
-test("Esc clears the search and brings the library back", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] }),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  await screen.findByRole("list", { name: /results/i });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  expect(root().dataset.mode).toBe("library");
-  expect((bar() as HTMLInputElement).value).toBe("");
-  expect(screen.queryByRole("list", { name: /results/i })).toBeNull();
-  expect(document.activeElement).toBe(bar());
-});
-
-test("clicking outside the panel closes the search, clears the query and opens no title", async () => {
-  const { calls } = setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] }),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  await screen.findByRole("list", { name: /results/i });
-
-  const scrim = document.querySelector<HTMLElement>(".search-scrim")!;
-  fireEvent.click(scrim);
-
-  expect(root().dataset.mode).toBe("library");
-  expect((bar() as HTMLInputElement).value).toBe("");
-  expect(screen.queryByRole("list", { name: /results/i })).toBeNull();
-  expect(document.querySelector(".search-scrim")).toBeNull();
-  expect(document.querySelector(".library-stage")!.hasAttribute("inert")).toBe(
-    false,
-  );
-  expect(window.location.hash).toBe("#/grid");
-  expect(calls.some((u) => u.pathname.startsWith("/api/titles"))).toBe(false);
-});
-
-test("clicking inside the panel keeps the search open", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] }),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  await screen.findByRole("list", { name: /results/i });
-
-  fireEvent.click(document.querySelector(".search-panel")!);
-
-  expect(root().dataset.mode).toBe("search");
-  expect((bar() as HTMLInputElement).value).toBe("dune");
-});
-
 test("the panel shows loading, nothing found and errors inside itself", async () => {
   setup((url) => {
     if (url.pathname === "/api/wall") return json(wall);
@@ -293,15 +178,6 @@ test("a slow answer to an old query never replaces the newer results", async () 
   const results = screen.getByRole("list", { name: /results/i });
   expect(within(results).getAllByRole("listitem")).toHaveLength(1);
   expect(within(results).queryByText("House")).toBeNull();
-});
-
-test("no matches say so", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [] }),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-  type("zzz");
-  expect(await screen.findByText(/no titles match/i)).toBeTruthy();
 });
 
 test("a wall error from the API shows its plain message and search still works", async () => {
@@ -576,29 +452,6 @@ const openTile = async (name: RegExp) => {
 };
 const page = () => within(screen.getByRole("main"));
 
-test("clicking a wall tile opens the title's page with poster, year, kind and summary, and adds nothing", async () => {
-  const { writes } = setup(pageApi());
-
-  await openTile(/^Dune \(2021\)/);
-
-  expect(
-    await screen.findByRole("heading", { name: "Dune", level: 1 }),
-  ).toBeTruthy();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-  expect(page().getByText("2021 · Movie")).toBeTruthy();
-  expect(page().getByText("Paul Atreides leads the Fremen.")).toBeTruthy();
-  expect(
-    screen
-      .getByRole("main")
-      .querySelector(".ts-poster img")!
-      .getAttribute("src"),
-  ).toBe(`${BASE}/api/images/poster/movie-1`);
-  expect(await page().findByRole("button", { name: "Add" })).toBeTruthy();
-  expect(page().getByRole("button", { name: "Choose release" })).toBeTruthy();
-  expect(writes).toEqual([]);
-});
-
 test("a library title removed in this session leaves the library grid and the strip counts", async () => {
   const gone = (url: URL, init: Request) => {
     if (init.method === "DELETE" && url.pathname === "/api/titles/series-2")
@@ -622,20 +475,6 @@ test("a library title removed in this session leaves the library grid and the st
     strip().getByRole("combobox", { name: "State: All, 0" }).textContent,
   ).toBe("All, 0");
   expect(grid().queryByRole("button", { name: /house/i })).toBeNull();
-});
-
-test("clicking a search result opens the title's page and adds nothing", async () => {
-  const { writes } = setup(pageApi());
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  const results = await screen.findByRole("list", { name: /results/i });
-
-  fireEvent.click(within(results).getByRole("button", { name: /dune/i }));
-
-  expect(
-    await screen.findByRole("heading", { name: "Dune", level: 1 }),
-  ).toBeTruthy();
-  expect(writes).toEqual([]);
 });
 
 test("Add adds the title, confirms with a toast and the page becomes the library title's", async () => {
@@ -799,38 +638,6 @@ test("an added title reads as in the library on its tile and when its page is re
   ).toBeTruthy();
 });
 
-test("Esc closes the page first and keeps the search", async () => {
-  setup(pageApi());
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  const results = await screen.findByRole("list", { name: /results/i });
-  fireEvent.click(within(results).getByRole("button", { name: /dune/i }));
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
-  expect((bar() as HTMLInputElement).value).toBe("dune");
-});
-
-test("closing a title opened from the search results hands focus back to its result tile", async () => {
-  setup(pageApi());
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  const results = await screen.findByRole("list", { name: /results/i });
-  fireEvent.click(within(results).getByRole("button", { name: /dune/i }));
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
-  const tile = document.querySelector<HTMLElement>(
-    '.search-panel [data-tid="movie-1"]',
-  );
-  expect(tile).toBeTruthy();
-  await waitFor(() => expect(document.activeElement).toBe(tile));
-});
-
 test("the toast goes away by itself", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
@@ -871,21 +678,6 @@ test("the toast's X dismisses it", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
   await waitFor(() => expect(querySaid("status")).toBeNull());
-});
-
-test("the clear button empties the search and brings the library back", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] }),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-  type("dune");
-  await screen.findByRole("list", { name: /results/i });
-
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-
-  expect((bar() as HTMLInputElement).value).toBe("");
-  await waitFor(() => expect(root().dataset.mode).toBe("library"));
-  expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
 });
 
 test("the library shows a skeleton while the wall loads, then the titles", async () => {

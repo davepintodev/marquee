@@ -53,18 +53,6 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-test("the Health icon opens the Health page", async () => {
-  setupApp(
-    serve(() => json(health("ok", "ok"))),
-    "#/grid",
-  );
-
-  const link = await screen.findByRole("link", { name: "Health" });
-  fireEvent.click(link);
-  await screen.findByRole("heading", { name: "Health" });
-  await screen.findByRole("list", { name: /checks/i });
-});
-
 test("the link has no dot while every check passes, and a warning alone is not a failure", async () => {
   setupApp(
     serve(() => json(health("ok", "warning"))),

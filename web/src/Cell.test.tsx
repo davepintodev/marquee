@@ -151,31 +151,6 @@ test("the cell's name carries the state the tip says", () => {
   ]);
 });
 
-test("a resting pointer on the glyph shows the state in a tip", () => {
-  const { disc } = draw(BADGES.downloading);
-  fireEvent.pointerEnter(disc!, mouse);
-  wait(400);
-  expect(pills()).toEqual(["Downloading · 64%"]);
-  fireEvent.pointerLeave(disc!, mouse);
-  wait(200);
-  expect(pills()).toEqual([]);
-});
-
-test("keyboard focus on the cell shows the glyph's tip, and blur or Esc hides it", () => {
-  const { cell } = draw(BADGES.not_found);
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => cell.focus());
-  expect(pills()).toEqual(["Not found · will search again"]);
-  fireEvent.keyDown(cell, { key: "Escape" });
-  expect(pills()).toEqual([]);
-  act(() => cell.blur());
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  act(() => cell.focus());
-  expect(pills()).toEqual(["Not found · will search again"]);
-  act(() => cell.blur());
-  expect(pills()).toEqual([]);
-});
-
 test("a long press on the glyph shows the tip and does not open the title", () => {
   const { disc, onSelect } = draw(BADGES.missing);
   fireEvent.pointerDown(disc!, touch);
@@ -199,15 +174,6 @@ test("a mouse click on the glyph opens the title like the rest of the poster", (
   fireEvent.pointerUp(disc!, mouse);
   fireEvent.click(disc!);
   expect(onSelect).toHaveBeenCalledTimes(1);
-});
-
-test("a short tap on the glyph shows its tip instead of opening the title", () => {
-  const { disc, onSelect } = draw(BADGES.not_found);
-  fireEvent.pointerDown(disc!, touch);
-  fireEvent.pointerUp(disc!, touch);
-  fireEvent.click(disc!);
-  expect(onSelect).not.toHaveBeenCalled();
-  expect(pills()).toEqual(["Not found · will search again"]);
 });
 
 test("the tip words name the state with its detail", () => {

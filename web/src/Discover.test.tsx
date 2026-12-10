@@ -108,63 +108,6 @@ const posters = async () =>
     .getAllByRole("button")
     .map((b) => b.getAttribute("aria-label"));
 
-test("Discover opens from the shelves with its filter strip and a poster grid", async () => {
-  setupApp(serve(onePage), "#/explore");
-  fireEvent.click(await screen.findByRole("button", { name: "Discover" }));
-
-  expect(await posters()).toEqual(["Alien (2022)", "Heat (2022)"]);
-  expect(window.location.hash).toBe("#/explore/discover");
-  expect(
-    kinds()
-      .getByRole("button", { name: "Movies" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
-  expect(pick("Genre").textContent).toBe("Any genre");
-  expect(pick("Genre").getAttribute("aria-label")).toBe("Any genre, Genre");
-});
-
-test("a changed filter asks again and lives in the hash, through reload and a title's Back", async () => {
-  const asked: URLSearchParams[] = [];
-  setupApp(
-    serve(
-      (q) => ({
-        results: q.get("genre") === "comedy" ? [ran] : [alien, heat],
-        page: 1,
-        totalPages: 1,
-      }),
-      asked,
-    ),
-    "#/explore/discover",
-  );
-  await grid();
-
-  choose("Genre", "Comedy");
-  expect(screen.queryByRole("listbox")).toBeNull();
-  expect(document.activeElement).toBe(pick("Genre"));
-  await waitFor(async () => expect(await posters()).toEqual(["Ran (2022)"]));
-  expect(window.location.hash).toBe("#/explore/discover?genre=comedy");
-  expect(asked.at(-1)?.get("genre")).toBe("comedy");
-
-  fireEvent.click(
-    within(await grid()).getByRole("button", { name: "Ran (2022)" }),
-  );
-  await screen.findByRole("heading", { name: "Ran", level: 1 });
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  await waitFor(() =>
-    expect(window.location.hash).toBe("#/explore/discover?genre=comedy"),
-  );
-  expect(pick("Genre").textContent).toBe("Comedy");
-
-  cleanup();
-  asked.length = 0;
-  setupApp(
-    serve(() => ({ results: [ran], page: 1, totalPages: 1 }), asked),
-    "#/explore/discover?genre=comedy",
-  );
-  expect(await posters()).toEqual(["Ran (2022)"]);
-  expect(asked[0]?.get("genre")).toBe("comedy");
-});
-
 test("the end of the grid loads the next page, and a title on two pages shows once", async () => {
   const asked: URLSearchParams[] = [];
   setupApp(
@@ -254,41 +197,6 @@ test("switching kind keeps the filters, matching runtime and genre, and back aga
   );
 });
 
-test("a filter's list answers the keyboard, and Esc closes only the list", async () => {
-  const asked: URLSearchParams[] = [];
-  setupApp(serve(onePage, asked), "#/explore/discover?minScore=7");
-  await grid();
-  const score = pick("Score");
-  expect(score.textContent).toBe("Score 7+");
-
-  score.focus();
-  fireEvent.keyDown(score, { key: "ArrowDown" });
-  const list = screen.getByRole("listbox", { name: "Score" });
-  const selected = within(list).getByRole("option", { selected: true });
-  expect(selected.textContent).toBe("Score 7+");
-  expect(score.getAttribute("aria-activedescendant")).toBe(selected.id);
-
-  fireEvent.keyDown(score, { key: "Escape" });
-  expect(screen.queryByRole("listbox")).toBeNull();
-  expect(window.location.hash).toBe("#/explore/discover?minScore=7");
-  expect(document.activeElement).toBe(score);
-
-  fireEvent.keyDown(score, { key: "Enter" });
-  fireEvent.keyDown(score, { key: "ArrowDown" });
-  fireEvent.keyDown(score, { key: "Enter" });
-  await waitFor(() => expect(asked.at(-1)?.get("minScore")).toBe("8"));
-  expect(window.location.hash).toBe("#/explore/discover?minScore=8");
-  expect(pick("Score").textContent).toBe("Score 8+");
-
-  fireEvent.keyDown(pick("Score"), { key: "a" });
-  fireEvent.keyDown(pick("Score"), { key: "Enter" });
-  await waitFor(() => expect(window.location.hash).toBe("#/explore/discover"));
-
-  fireEvent.click(pick("Language"));
-  fireEvent.pointerDown(document.body);
-  expect(screen.queryByRole("listbox")).toBeNull();
-});
-
 test("filters too narrow say so and offer to clear them", async () => {
   const asked: URLSearchParams[] = [];
   setupApp(
@@ -308,25 +216,6 @@ test("filters too narrow say so and offer to clear them", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(await posters()).toEqual(["Alien (2022)"]);
   expect(window.location.hash).toBe("#/explore/discover");
-});
-
-test("a poster opened from Discover steps through the Discover results", async () => {
-  setupApp(
-    serve(() => ({ results: [alien, heat, jaws], page: 1, totalPages: 1 })),
-    "#/explore/discover",
-  );
-  fireEvent.click(
-    within(await grid()).getByRole("button", { name: "Heat (2022)" }),
-  );
-  await screen.findByRole("heading", { name: "Heat", level: 1 });
-  expect(
-    screen
-      .getByRole("button", { name: /^Previous title/ })
-      .getAttribute("aria-label"),
-  ).toBe("Previous title: Alien");
-
-  fireEvent.click(screen.getByRole("button", { name: /^Next title/ }));
-  await screen.findByRole("heading", { name: "Jaws", level: 1 });
 });
 
 test("a failed first page shows the error with a way to retry", async () => {

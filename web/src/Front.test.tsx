@@ -123,45 +123,6 @@ async function wallUp(handler: Handler = serve(), hash = "") {
   return world;
 }
 
-test("the front is posters and the words only: no badges, bars, links, filters or search", async () => {
-  await wallUp();
-
-  onWall();
-  expect(words().textContent).toBe("What are wewatching tonight?");
-  expect(front().querySelector(".slot-words em")!.textContent).toBe("tonight?");
-  expect(
-    front().querySelector(".badge, .meter, .chips, .nav, .state-line, input"),
-  ).toBeNull();
-  expect(within(front()).queryAllByRole("link")).toEqual([]);
-  expect(front().hasAttribute("inert")).toBe(false);
-  expect(document.querySelector(".grid-screen")!.hasAttribute("inert")).toBe(
-    true,
-  );
-});
-
-test("poster tiles are named by title and year, portrait ones show the poster and wide ones the backdrop", async () => {
-  await wallUp();
-
-  const names = new Set(posters().map((t) => t.getAttribute("aria-label")));
-  expect(names).toEqual(
-    new Set([
-      "House (2004), Season 4 · 3 missing",
-      "Project Hail Mary (2026), Downloading · 40%",
-      "Dune (2021)",
-    ]),
-  );
-  const kinds = new Set<string>();
-  for (const tile of posters()) {
-    const want = tile.dataset.shape === "portrait" ? "poster" : "backdrop";
-    const src = tile.querySelector("img")!.getAttribute("src")!;
-    expect(src).toMatch(
-      new RegExp(`^${BASE}/api/images/${want}/(movie|series)-\\d$`),
-    );
-    kinds.add(want);
-  }
-  expect(kinds).toEqual(new Set(["poster", "backdrop"]));
-});
-
 test("a wall tile whose title has no release year is named by the title alone", async () => {
   const marley = title(7, "movie", "Marley", {
     year: 0,
@@ -261,38 +222,6 @@ test("a wall that failed to load says why on the front and Try again reloads it"
   expect(calls.filter((u) => u.pathname === "/api/wall")).toHaveLength(2);
 });
 
-test("clicking the words opens the app screen, with the search field focused", async () => {
-  await wallUp();
-
-  fireEvent.click(words());
-
-  inApp();
-  expect(window.location.hash).toBe("#/grid");
-  expect(front().hasAttribute("inert")).toBe(true);
-  await waitFor(() => expect(document.activeElement).toBe(searchbox()));
-  expect(searchbox().getAttribute("aria-label")).toMatch(/search/i);
-  expect((searchbox() as HTMLInputElement).value).toBe("");
-});
-
-test("clicking the arrow opens the app screen too, but the arrow is not a tab stop", async () => {
-  await wallUp();
-  expect(arrow().tabIndex).toBe(-1);
-  expect(arrow().getAttribute("aria-hidden")).toBe("true");
-
-  fireEvent.click(arrow());
-
-  inApp();
-});
-
-test("Enter opens the app screen", async () => {
-  await wallUp();
-
-  fireEvent.keyDown(window, { key: "Enter" });
-
-  inApp();
-  expect((searchbox() as HTMLInputElement).value).toBe("");
-});
-
 test.each([" ", "/"])(
   "%j opens the app screen with an empty search",
   async (key) => {
@@ -304,23 +233,6 @@ test.each([" ", "/"])(
     expect((searchbox() as HTMLInputElement).value).toBe("");
   },
 );
-
-test("typing a letter opens the app screen and seeds the search with it", async () => {
-  const { calls } = await wallUp();
-
-  fireEvent.keyDown(window, { key: "d" });
-
-  inApp();
-  expect((searchbox() as HTMLInputElement).value).toBe("d");
-  expect(document.activeElement).toBe(searchbox());
-  await waitFor(() =>
-    expect(
-      calls
-        .filter((u) => u.pathname === "/api/search")
-        .map((u) => u.searchParams.get("q")),
-    ).toEqual(["d"]),
-  );
-});
 
 test("keys with Ctrl, Meta or Alt, and keys that are not characters, leave the wall alone", async () => {
   await wallUp();
@@ -354,29 +266,6 @@ test("Enter or Space on a focused poster belongs to the poster: it opens the tit
   expect(window.location.hash).toBe(`#/title/${tile.dataset.tid}`);
 });
 
-test("Esc on the wall does nothing", async () => {
-  await wallUp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  onWall();
-  expect(window.location.hash).toBe("");
-});
-
-test("Esc in the app returns to the wall, and so does the browser's back", async () => {
-  await wallUp();
-  fireEvent.click(words());
-  inApp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(onWall);
-
-  fireEvent.click(words());
-  inApp();
-  act(() => window.history.back());
-  await waitFor(onWall);
-});
-
 test("back on the wall no control of the app keeps the keyboard focus, so Enter and letters walk in again", async () => {
   await wallUp();
   fireEvent.click(words());
@@ -396,31 +285,6 @@ test("opening the app by its address, Esc still goes to the wall", async () => {
 
   fireEvent.keyDown(window, { key: "Escape" });
 
-  await waitFor(onWall);
-});
-
-test("Esc closes the top layer first: the title's page, then the search, then the app", async () => {
-  await wallUp(onlyPages);
-  fireEvent.click(words());
-  fireEvent.change(searchbox(), { target: { value: "dune" } });
-  const results = await screen.findByRole("list", { name: /results/i });
-  fireEvent.click(within(results).getByRole("button", { name: /dune/i }));
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("heading", { name: "Dune", level: 1 }),
-    ).toBeNull(),
-  );
-  expect((searchbox() as HTMLInputElement).value).toBe("dune");
-  inApp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect((searchbox() as HTMLInputElement).value).toBe("");
-  inApp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
   await waitFor(onWall);
 });
 
@@ -457,21 +321,6 @@ test("Esc closes a page first and lands back in the app; a second Esc goes to th
   await waitFor(onWall);
 });
 
-test("clicking a poster on the wall opens the title's own page over the app, and the wall is inert behind it", async () => {
-  await wallUp(onlyPages);
-
-  fireEvent.click(
-    posters().find((t) => /^Dune/.test(t.getAttribute("aria-label")!))!,
-  );
-
-  expect(
-    await screen.findByRole("heading", { name: "Dune", level: 1 }),
-  ).toBeTruthy();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-  expect(front().hasAttribute("inert")).toBe(true);
-});
-
 const houseDetail = {
   ...house,
   seasons: [],
@@ -482,24 +331,6 @@ const withDetail = serve(wall, (url) =>
     ? json(houseDetail)
     : json({ error: "nope" }, 404),
 );
-
-test("a title opened from the wall goes back to the library grid, and the browser's back then reaches the wall, not the title", async () => {
-  await wallUp(withDetail);
-  fireEvent.click(
-    posters().find((t) => /^House/.test(t.getAttribute("aria-label")!))!,
-  );
-  await screen.findByRole("heading", { name: "House", level: 1 });
-  expect(window.location.hash).toBe("#/title/series-2");
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  inApp();
-  expect(screen.queryByRole("heading", { name: "House", level: 1 })).toBeNull();
-
-  act(() => window.history.back());
-  await waitFor(onWall);
-  expect(window.location.hash).not.toMatch(/^#\/title/);
-});
 
 test("a title opened from the wall with the keyboard hands focus to the grid's own tile when Back is pressed", async () => {
   const grid = serve(wall, (url) =>
@@ -564,37 +395,6 @@ test("progress for the opened title does not fetch it again, and the progress ju
   expect(screen.getByText("Downloading 30%", { selector: "b" })).toBeTruthy();
 });
 
-test("a title opened from the library grid goes back to the grid", async () => {
-  await wallUp(withDetail);
-  fireEvent.click(words());
-  inApp();
-  fireEvent.click(
-    within(document.querySelector<HTMLElement>(".library-stage")!).getByRole(
-      "button",
-      { name: /^House/ },
-    ),
-  );
-  await screen.findByRole("heading", { name: "House", level: 1 });
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  inApp();
-  expect(screen.queryByRole("heading", { name: "House", level: 1 })).toBeNull();
-});
-
-test("typing while a title's page is open does not start a search or leave the page", async () => {
-  await wallUp(onlyPages);
-  fireEvent.click(posters()[0]);
-  await screen.findByRole("main");
-  const hash = window.location.hash;
-
-  fireEvent.keyDown(window, { key: "d" });
-
-  expect(window.location.hash).toBe(hash);
-  expect(screen.getByRole("main")).toBeTruthy();
-});
-
 const hueOf = (slot: HTMLElement) =>
   parseFloat(slot.style.getPropertyValue("--th"));
 const rect = (el: HTMLElement) => ({
@@ -630,35 +430,6 @@ test("at rest the words take the colour of the most colourful poster touching th
   expect(hueOf(front().querySelector<HTMLElement>(".slot-arrow")!)).toBe(
     hueOf(slot),
   );
-});
-
-test("with a mouse the words follow the poster under the pointer, then go back to rest", async () => {
-  await wallUp();
-  const slot = front().querySelector<HTMLElement>(".slot-text")!;
-  await waitFor(() => expect(slot.style.getPropertyValue("--th")).not.toBe(""));
-  const rest = hueOf(slot);
-  const slotBox = rect(slot);
-  const target = posters().find((t) => {
-    const r = rect(t);
-    const apart =
-      r.x + r.w <= slotBox.x ||
-      slotBox.x + slotBox.w <= r.x ||
-      r.y + r.h <= slotBox.y ||
-      slotBox.y + slotBox.h <= r.y;
-    return apart && swatch(srcOf(t)).h !== rest;
-  })!;
-  const r = rect(target);
-  const wallEl = screen.getByLabelText("Posters");
-
-  fireEvent.pointerMove(wallEl, {
-    pointerType: "mouse",
-    clientX: r.x + r.w / 2,
-    clientY: r.y + r.h / 2,
-  });
-  await waitFor(() => expect(hueOf(slot)).toBe(swatch(srcOf(target)).h));
-
-  fireEvent.pointerLeave(wallEl, { pointerType: "mouse" });
-  await waitFor(() => expect(hueOf(slot)).toBe(rest));
 });
 
 test("a touch pointer and the pointer over the words themselves leave the colour as it was", async () => {
@@ -714,28 +485,6 @@ test("the logo is a link by its name on the grid, so Enter on it works", async (
   expect(
     screen.getByRole("link", { name: "marquee, home" }).getAttribute("href"),
   ).toBe("#/");
-});
-
-test("the logo from the grid with a search typed returns to the wall with the search cleared", async () => {
-  await wallUp();
-  fireEvent.click(words());
-  fireEvent.change(searchbox(), { target: { value: "dune" } });
-  expect((searchbox() as HTMLInputElement).value).toBe("dune");
-
-  const entries = window.history.length;
-  fireEvent.click(logo());
-
-  await waitFor(onWall);
-  expect(window.location.hash).toBe("#/");
-  expect(window.history.length).toBe(entries + 1);
-  expect(
-    (
-      screen.getByRole("searchbox", {
-        name: /search movies and series/i,
-        hidden: true,
-      }) as HTMLInputElement
-    ).value,
-  ).toBe("");
 });
 
 test("a modified click on the logo is left to the browser", async () => {

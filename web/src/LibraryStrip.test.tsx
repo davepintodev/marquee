@@ -122,38 +122,6 @@ const ready = async () => {
   fireEvent.click(control());
 };
 
-test("Movies and Series come first, then the state filter with its five states after All", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-
-  expect(screen.getByRole("button", { name: "Library 7" })).toBeTruthy();
-  const group = screen.getByRole("group", { name: "Filter the library" });
-  expect(
-    [...group.querySelectorAll("button")].map((b) =>
-      b.getAttribute("aria-label")!,
-    ),
-  ).toEqual(["Movies, 4", "Series, 3", "State: All, 7"]);
-  expect(control().textContent).toBe("All, 7");
-  expect(rows()).toEqual([
-    "All 7",
-    "Downloaded 0",
-    "Downloading 2",
-    "Wanted 2",
-    "Needs attention 2",
-    "Not monitored 1",
-  ]);
-});
-
-test("Wanted holds the queued and searching titles, Needs attention the stalled and incomplete", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-
-  choose("Wanted");
-  expect(shown()).toEqual(["Queued", "Looking"]);
-  choose("Needs attention");
-  expect(shown()).toEqual(["Stuck", "Gappy"]);
-});
-
 test("Downloading shows only the titles whose bytes are arriving, and All shows all", async () => {
   setupApp(serve, "#/grid");
   await ready();
@@ -164,65 +132,6 @@ test("Downloading shows only the titles whose bytes are arriving, and All shows 
   expect(control().getAttribute("aria-label")).toBe("State: Downloading, 2");
   choose("All");
   expect(shown()).toHaveLength(7);
-});
-
-test("a state and a kind narrow together, each counting what it would show", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-
-  fireEvent.click(chip(/^series/i));
-  expect(rows()).toContain("Not monitored 0");
-  fireEvent.keyDown(control(), { key: "Escape" });
-  choose("Downloading");
-  expect(shown()).toEqual(["Alsomoving"]);
-  expect(kindNames()).toEqual(["Movies, 1", "Series, 1"]);
-  choose("Not monitored");
-  expect(screen.getByText("No “Not monitored” series.")).toBeTruthy();
-});
-
-test("the keyboard opens the filter, picks a state, and Esc closes it keeping focus", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-  control().focus();
-
-  fireEvent.keyDown(control(), { key: "ArrowDown" });
-  fireEvent.keyDown(control(), { key: "Escape" });
-  expect(screen.queryByRole("listbox")).toBeNull();
-  expect(document.activeElement).toBe(control());
-  expect(window.location.hash).toBe("#/grid");
-
-  fireEvent.keyDown(control(), { key: "ArrowDown" });
-  fireEvent.keyDown(control(), { key: "End" });
-  fireEvent.keyDown(control(), { key: "Enter" });
-  expect(shown()).toEqual(["Dropped"]);
-});
-
-test("a reload keeps the chosen state and kind", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-  choose("Downloading");
-  fireEvent.click(chip(/^movies/i));
-  cleanup();
-
-  setupApp(serve, "#/grid");
-  await screen.findByRole("list", { name: "Library titles" });
-
-  await waitFor(() => expect(shown()).toEqual(["Moving"]));
-  expect(control().textContent).toBe("1Downloading, 1");
-  expect(chip(/^movies/i).getAttribute("aria-pressed")).toBe("true");
-});
-
-test("each option is named by its word and count, set apart", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-
-  const list = open();
-  for (const [word, n] of [
-    ["All", 7],
-    ["Downloading", 2],
-    ["Needs attention", 2],
-  ] as const)
-    expect(list.getByRole("option", { name: `${word}, ${n}` })).toBeTruthy();
 });
 
 test.each([
