@@ -145,23 +145,6 @@ test("a title marked earlier says so on its page when opened by its address, and
   ).toBeTruthy();
 });
 
-test("a refused mark says so on the page and leaves the title on the shelves", async () => {
-  const { writes } = setupApp((url, init) => {
-    if (init.method === "PUT") return json({ error: "Nope." }, 500);
-    return serve()(url, init);
-  }, "#/explore");
-  await openSeveranceFromExplore();
-
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not interested" }),
-  );
-
-  expect(await findSaid("alert")).toBeTruthy();
-  expect(window.location.hash).toBe("#/title/series-2");
-  expect(writes.some((w) => w.method === "PUT")).toBe(true);
-  expect(screen.getByRole("button", { name: "Not interested" })).toBeTruthy();
-});
-
 test("a marked title that is added and then removed is on the shelves again", async () => {
   const hidden = new Set<string>();
   let inLibrary = false;

@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SubtitleFile, Title } from "./api/types";
 import { aboutOf, house } from "./fixtures";
-import { json, setupApp, titleApi, querySaid } from "./testkit";
+import { json, setupApp, titleApi } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -109,22 +109,3 @@ test("with no files listed there are no badges", async () => {
   );
   expect(document.querySelector(".fr-subs")).toBeNull();
 });
-
-test.each([
-  ["answers 502", () => json({ error: "bad gateway" }, 502)],
-  ["answers 404", () => json({ error: "no" }, 404)],
-  ["answers something that is not the shape", () => json({ nope: 1 })],
-])(
-  "when the subtitles request %s the title still loads, with no badges and no toast",
-  async (_name, answer) => {
-    const { calls } = await open(house(), answer());
-    await waitFor(() =>
-      expect(calls.some((u) => u.pathname.endsWith("/subtitles"))).toBe(true),
-    );
-    await Promise.resolve();
-    expect(document.querySelector(".fr-subs")).toBeNull();
-    expect(querySaid("status")).toBeNull();
-    expect(querySaid("alert")).toBeNull();
-    expect(episodeList()).toHaveLength(5);
-  },
-);

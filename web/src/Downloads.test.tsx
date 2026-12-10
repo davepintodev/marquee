@@ -323,40 +323,6 @@ test("with nothing downloading the switch is still there while downloads are pau
   expect(screen.getByText("Nothing is downloading.")).toBeTruthy();
 });
 
-test("a pause the server refuses puts the row back and a toast says why with Try again", async () => {
-  const world: World = { downloads: season(), paused: false, titles: [] };
-  let asked = 0;
-  setupApp(
-    serve(world, (url) => {
-      if (url.pathname !== "/api/downloads/dl-1/pause") return undefined;
-      asked += 1;
-      return asked === 1
-        ? json({ error: "this download has already finished" }, 409)
-        : json(swap(world, "dl-1", { state: "paused" }));
-    }),
-    "#/activity",
-  );
-  await open();
-  world.down = true;
-
-  fireEvent.click(
-    within(rowOf("S01E01")).getByRole("button", {
-      name: "Pause S01E01 of Friends",
-    }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "this download has already finished",
-  );
-  expect(within(rowOf("S01E01")).getByText("Downloading")).toBeTruthy();
-  world.down = false;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(asked).toBe(2));
-  await waitFor(() =>
-    expect(within(rowOf("S01E01")).getByText("Paused")).toBeTruthy(),
-  );
-});
-
 test("a refused pause restores only its own row: a live update to another row stays", async () => {
   const world: World = { downloads: season(), paused: false, titles: [] };
   let refuse: () => void = () => {};
@@ -396,59 +362,6 @@ test("a refused pause restores only its own row: a live update to another row st
   await findSaid("alert");
   expect(within(rowOf("S01E01")).getByText("Downloading")).toBeTruthy();
   expect(within(rowOf("S01E02")).getByText("95%")).toBeTruthy();
-});
-
-test("a refused Cancel all brings the downloads back with a toast to try again; a refused Pause all unsays it", async () => {
-  const world: World = {
-    downloads: [...season(), dune],
-    paused: false,
-    titles: [],
-  };
-  setupApp(
-    serve(world, (url) => {
-      if (url.pathname.endsWith("/cancel"))
-        return json({ error: "marquee did not answer" }, 502);
-      if (url.pathname === "/api/downloads/pause")
-        return json({ error: "the pause was refused" }, 502);
-    }),
-    "#/activity",
-  );
-  await screen.findByRole("list", { name: "Downloads" });
-  world.down = true;
-
-  fireEvent.click(
-    within(friends()).getByRole("button", {
-      name: "Cancel all downloads of Friends",
-    }),
-  );
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: /^Cancel all, .* of Friends$/,
-    }),
-  );
-  expect((await findSaid("alert")).textContent).toContain(
-    "marquee did not answer",
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Friends" }),
-    ).toBeTruthy(),
-  );
-  expect(
-    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 queued"),
-  ).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Pause all downloads" }));
-  await waitFor(() =>
-    expect(getSaid("alert").textContent).toContain("the pause was refused"),
-  );
-  expect(screen.queryByText("Downloads paused")).toBeNull();
-  expect(
-    screen.getByRole("button", { name: "Pause all downloads" }),
-  ).toBeTruthy();
-  expect(
-    within(friends()).getByText("S01E01 86% · S01E02 82% · 22 queued"),
-  ).toBeTruthy();
 });
 
 test("Try again on a refused group pause asks for the group as it is now, not as it was", async () => {

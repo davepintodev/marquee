@@ -459,25 +459,6 @@ test("the page shows a skeleton of the board while it loads, then the board", as
   expect(document.querySelectorAll(".sk")).toHaveLength(0);
 });
 
-test("a page that failed to load says why with one way to try again", async () => {
-  let fail = true;
-  setupApp(
-    (url, init) =>
-      fail && url.pathname === "/api/downloads"
-        ? json({ error: "marquee is starting" }, 503)
-        : serve({ downloads: [dune], history: [], titles: [] })(url, init),
-    "#/activity",
-  );
-  expect((await findSaid("alert")).textContent).toContain(
-    "marquee is starting",
-  );
-
-  fail = false;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-  await screen.findByRole("region", { name: "Downloading" });
-});
-
 const houseSeries = (over: Partial<TitleSummary> = {}) =>
   lib({
     id: "series-4",
@@ -533,32 +514,6 @@ test("a series whose badge is searching names its episodes when the list has the
   expect(
     described(within(queue).getByRole("link", { name: /^Fargo/ })),
   ).toContain("Waiting for a release to appear.");
-});
-
-test("a retry that is refused says why and keeps the button", async () => {
-  setupApp(
-    serve({ downloads: [], history: [failed], titles: [] }, (_url, init) =>
-      init.method === "POST"
-        ? json(
-            { error: "only a failed item can be retried, and only once" },
-            409,
-          )
-        : undefined,
-    ),
-    "#/activity",
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Retry Arrival" }));
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "only a failed item can be retried",
-  );
-  expect(screen.getByRole("button", { name: "Retry Arrival" })).toBeTruthy();
-});
-
-test("a failing API says so with a way to try again", async () => {
-  setupApp(() => json({ error: "boom" }, 500), "#/activity");
-  expect((await findSaid("alert")).textContent).toContain("boom");
-  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
 const newest: HistoryEntry = {

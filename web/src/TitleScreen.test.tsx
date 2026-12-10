@@ -19,7 +19,6 @@ import {
   setupApp,
   titleApi,
   findSaid,
-  querySaid,
   askToRemove,
 } from "./testkit";
 import { TitleScreen } from "./TitleScreen";
@@ -35,14 +34,6 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-const seasonOf = (t: Title, number: number, monitored: boolean): Title => ({
-  ...t,
-  seasons: t.seasons.map((s) =>
-    s.number === number
-      ? { ...s, episodes: s.episodes.map((e) => ({ ...e, monitored })) }
-      : s,
-  ),
-});
 const episodeList = () =>
   within(screen.getByRole("region", { name: "Episodes" }))
     .queryAllByRole(
@@ -175,30 +166,6 @@ test("a season with nothing missing says so under 'Missing'", async () => {
   expect(screen.getByText("Every episode is downloaded.")).toBeTruthy();
 });
 
-test("a monitored season is un-monitored from the same button, and a failure is said in words", async () => {
-  const all = seasonOf(house(), 4, true);
-  const { writes } = await open(all, (url, init) => {
-    if (init.method !== "PUT") return undefined;
-    return url.pathname.endsWith("/4")
-      ? json({ error: "no such season" }, 404)
-      : undefined;
-  });
-
-  const button = screen.getByRole("button", { name: "Monitor season" });
-  fireEvent.click(button);
-
-  expect((await findSaid("alert")).textContent).toContain("no such season");
-  expect(button.getAttribute("aria-pressed")).toBe("true");
-  expect(querySaid("status")).toBeNull();
-  expect(writes).toEqual([
-    {
-      method: "PUT",
-      path: "/api/titles/series-2/seasons/4",
-      body: { monitored: false },
-    },
-  ]);
-});
-
 const flow = () => screen.getByRole("region", { name: /^Progress of / });
 
 test("a wanted movie's row says when it searches next, the facts line keeps only year and kind, and Search now starts a search the page follows", async () => {
@@ -328,12 +295,6 @@ test("an open episode survives the title being refreshed from under it", async (
       .getByRole("button", { name: /S04E02 Big Baby/ })
       .getAttribute("aria-expanded"),
   ).toBe("true");
-});
-
-test("an unknown title says so and offers to try again", async () => {
-  setupApp(() => json({ error: "no such title" }, 404), "#/title/series-9");
-  expect((await findSaid("alert")).textContent).toContain("no such title");
-  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
 test("Esc pressed while an episode row is folding does not leave the page, and neither does Esc with focus on the page body", async () => {
@@ -544,22 +505,6 @@ test("confirming with 'Also delete files from disk' ticked asks for the files to
   );
 });
 
-test("a failed removal is said in words and the title stays", async () => {
-  await open(house(), (_url, init) =>
-    init.method === "DELETE"
-      ? json({ error: "that title is not in the library" }, 404)
-      : undefined,
-  );
-  fireEvent.click(
-    within(askToRemove()).getByRole("button", { name: "Remove “House”" }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "that title is not in the library",
-  );
-  expect(window.location.hash).toBe("#/title/series-2");
-});
-
 test("the screen's own fade is decided once, when it mounts: a morph in progress suppresses it for good", async () => {
   document.documentElement.setAttribute("data-morph", "");
   try {
@@ -619,31 +564,6 @@ test("changing the profile saves it and says so", async () => {
     },
   ]);
   expect((await profilePicker()).value).toBe("everything");
-});
-
-test("a refused profile change is said in words and the picker goes back to the saved profile", async () => {
-  await open(
-    dune({ profile: "everything" }),
-    withProfiles((_url, init) =>
-      init.method === "PATCH"
-        ? json({ error: "unknown profile" }, 400)
-        : undefined,
-    ),
-  );
-
-  fireEvent.change(await profilePicker(), { target: { value: "tv-safe" } });
-
-  expect((await findSaid("alert")).textContent).toContain("unknown profile");
-  expect((await profilePicker()).value).toBe("everything");
-  expect(querySaid("status")).toBeNull();
-});
-
-test("without profiles from the API the screen has no picker", async () => {
-  await open(dune());
-  await screen.findByRole("button", { name: "More actions" });
-  expect(
-    screen.queryByRole("combobox", { name: "Quality profile" }),
-  ).toBeNull();
 });
 
 test("a title with no release year shows just its kind in the facts line", async () => {

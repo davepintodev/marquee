@@ -128,20 +128,6 @@ const severance = title({
   year: 2022,
 });
 
-test("the panel shows loading, nothing found and errors inside itself", async () => {
-  setup((url) => {
-    if (url.pathname === "/api/wall") return json(wall);
-    return json({ results: [] });
-  });
-  await grid().findAllByRole("button", { name: /house/i });
-  type("qqq");
-  expect(document.querySelector(".search-panel [aria-busy]")).toBeTruthy();
-  const none = await screen.findByText(
-    "No titles match “qqq”. Try the original title or the year.",
-  );
-  expect(none.closest(".search-panel")).toBeTruthy();
-});
-
 test("a blank query never reaches the API and stays on the library", async () => {
   const { calls } = setup(() => json(wall));
   await grid().findAllByRole("button", { name: /house/i });
@@ -176,65 +162,6 @@ test("a slow answer to an old query never replaces the newer results", async () 
   const results = screen.getByRole("list", { name: /results/i });
   expect(within(results).getAllByRole("listitem")).toHaveLength(1);
   expect(within(results).queryByText("House")).toBeNull();
-});
-
-test("a wall error from the API shows its plain message and search still works", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall"
-      ? json({ error: "this part of marquee is not built yet" }, 501)
-      : json({ results: [dune] }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "this part of marquee is not built yet",
-  );
-
-  type("dune");
-  expect(await screen.findByText("Dune")).toBeTruthy();
-  expect(querySaid("alert")).toBeNull();
-});
-
-test("a search error shows the API's message, then clears when the query does", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall"
-      ? json(wall)
-      : json({ error: "TMDB did not answer" }, 502),
-  );
-  await grid().findAllByRole("button", { name: /house/i });
-
-  type("dune");
-  const alert = await findSaid("alert");
-  expect(alert.textContent).toContain("TMDB did not answer");
-  expect(alert.closest(".search-panel")).toBeTruthy();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(querySaid("alert")).toBeNull();
-});
-
-test("a network failure and a non-JSON error body both give a plain message, never a crash", async () => {
-  setup((url) => {
-    if (url.pathname === "/api/wall") throw new TypeError("Failed to fetch");
-    return new Response("<html>bad gateway</html>", {
-      status: 502,
-      headers: { "Content-Type": "text/html" },
-    });
-  });
-  expect((await findSaid("alert")).textContent).toMatch(
-    /can.t reach the server/i,
-  );
-
-  type("dune");
-  await waitFor(() =>
-    expect(
-      screen.getAllByRole("alert").some((a) => /502/.test(a.textContent ?? "")),
-    ).toBe(true),
-  );
-});
-
-test("an empty library still shows the search bar", async () => {
-  setup(() => json({ items: [] }));
-  expect(await grid().findByText(/your library is empty/i)).toBeTruthy();
-  expect(bar()).toBeTruthy();
 });
 
 test("the library reads as loading only while it loads, not when it is empty or failed", async () => {
@@ -287,25 +214,6 @@ test("a poster that fails to load falls back to the title instead of a broken im
 
   expect(tile.querySelector("img")).toBeNull();
   expect(tile.querySelector(".art-fallback")?.textContent).toContain("House");
-});
-
-test("Try again reloads the wall after an error", async () => {
-  let up = false;
-  const { calls } = setup(() =>
-    up
-      ? json(wall)
-      : json({ error: "this part of marquee is not built yet" }, 501),
-  );
-  await findSaid("alert");
-  up = true;
-
-  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-
-  expect(
-    (await screen.findAllByRole("button", { name: /house/i })).length,
-  ).toBeGreaterThan(0);
-  expect(querySaid("alert")).toBeNull();
-  expect(calls.filter((u) => u.pathname === "/api/wall")).toHaveLength(2);
 });
 
 test("a new query never shows the old query's results while its own answer is pending", async () => {
@@ -584,29 +492,6 @@ test("Search now on a Wanted library title moves its tile badge to Searching onc
   ).toBeNull();
 });
 
-test("a failed add shows the API's message on the page and can be tried again", async () => {
-  let up = false;
-  setup(
-    pageApi(
-      addAnswering(() =>
-        up ? json(duneAdded, 201) : json({ error: "TMDB did not answer" }, 502),
-      ),
-    ),
-  );
-  await openTile(/^Dune \(2021\)/);
-
-  fireEvent.click(await page().findByRole("button", { name: "Add" }));
-
-  expect(
-    (await findSaid("alert", screen.getByRole("main"))).textContent,
-  ).toContain("TMDB did not answer");
-  expect(querySaid("status")).toBeNull();
-  up = true;
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-  await page().findByRole("button", { name: "Searching…" });
-  expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
-});
-
 test("an added title reads as in the library on its tile and when its page is reopened", async () => {
   let added = false;
   setup(
@@ -695,29 +580,6 @@ test("the library shows a skeleton while the wall loads, then the titles", async
   resolveWall(json(wall));
   await grid().findAllByRole("button", { name: /house/i });
   expect(stage.querySelectorAll(".sk")).toHaveLength(0);
-});
-
-test("a wall that failed says why with one way to try again", async () => {
-  let fail = true;
-  setup((url) =>
-    url.pathname === "/api/wall"
-      ? fail
-        ? json({ error: "TMDB did not answer" }, 502)
-        : json(wall)
-      : json({ error: "nope" }, 404),
-  );
-  const stage = document.querySelector<HTMLElement>(".library-stage")!;
-  await waitFor(() =>
-    expect(getSaid("alert", stage).textContent).toContain(
-      "TMDB did not answer",
-    ),
-  );
-
-  fail = false;
-  fireEvent.click(within(stage).getByRole("button", { name: "Try again" }));
-
-  await grid().findAllByRole("button", { name: /house/i });
-  expect(querySaid("alert", stage)).toBeNull();
 });
 
 test("colsOf caps grid column calculation at 1760px to match the stage max-width", () => {

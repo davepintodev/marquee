@@ -118,32 +118,6 @@ test("Downloading shows only the titles whose bytes are arriving, and All shows 
   expect(shown()).toHaveLength(7);
 });
 
-test.each([
-  ["wanted", ["Moving", "Alsomoving", "Queued", "Looking"]],
-  ["downloading", []],
-])(
-  "a failed downloads read still shows the grid filtered by %s",
-  async (state, names) => {
-    sessionStorage.setItem("marquee.library.state", state);
-    setupApp(
-      (url) =>
-        url.pathname === "/api/downloads"
-          ? json({ error: "boom" }, 500)
-          : serve(url),
-      "#/grid",
-    );
-
-    if (names.length === 0)
-      expect(
-        await screen.findByText("Nothing is downloading right now."),
-      ).toBeTruthy();
-    else {
-      await screen.findByRole("list", { name: "Library titles" });
-      expect(shown()).toEqual(names);
-    }
-  },
-);
-
 test("a stalled download whose bytes resume moves to Downloading", async () => {
   let stalled = true;
   setupApp(

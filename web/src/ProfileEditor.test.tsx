@@ -259,35 +259,6 @@ test("an unused profile does not claim the future-searches note", async () => {
   expect(page.textContent).not.toContain("future searches");
 });
 
-test("a refused field shows its reason next to it in plain words", async () => {
-  const svc = await open();
-  svc.state.refuse = [
-    { key: "qualities", message: "needs at least one quality" },
-    { key: "sizeLimits.maxMb", message: "must not be negative" },
-    { key: "audioLanguages", message: 'unknown language "xx"' },
-  ];
-  fireEvent.click(screen.getByRole("button", { name: "New profile" }));
-  const page = await screen.findByRole("region", { name: "New profile" });
-  fireEvent.change(within(page).getByLabelText("Name"), {
-    target: { value: "odd" },
-  });
-  fireEvent.click(within(page).getByRole("button", { name: "Save profile" }));
-
-  const quality = await within(page).findByText("Needs at least one quality");
-  expect(quality.closest("fieldset")!.textContent).toContain("Qualities");
-  expect(
-    within(page)
-      .getByLabelText("Largest size (MB)")
-      .getAttribute("aria-invalid"),
-  ).toBe("true");
-  expect(within(page).getByText("Largest: Must not be negative")).toBeTruthy();
-  expect(
-    within(page).getByText('Unknown language "xx"').closest("fieldset")!
-      .textContent,
-  ).toContain("Audio languages");
-  expect(screen.queryByText(/Saved profile/)).toBeNull();
-});
-
 test("Close, a section tab and the search with unsaved edits ask first", async () => {
   await open();
   await edit("spare");

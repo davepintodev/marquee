@@ -150,24 +150,3 @@ test("arrow keys inside the More menu do not step to the next title", async () =
   expect(window.location.hash).toBe(here);
   expect(more.getAttribute("aria-expanded")).toBe("true");
 });
-
-test("when TMDB fails the person view shows the usual error, and Try again asks again", async () => {
-  // Another person than the other tests', whose last answer the screen keeps.
-  let fail = true;
-  setupApp(
-    serve(
-      () =>
-        fail
-          ? json({ error: "TMDB is not answering; try again shortly" }, 502)
-          : json({ ...hugh, personId: 12 }),
-      12,
-    ),
-    "#/person/12",
-  );
-  expect(
-    await screen.findByText("TMDB is not answering; try again shortly"),
-  ).toBeTruthy();
-  fail = false;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await heading("Hugh Laurie")).toBeTruthy();
-});

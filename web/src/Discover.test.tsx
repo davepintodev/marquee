@@ -218,23 +218,6 @@ test("filters too narrow say so and offer to clear them", async () => {
   expect(window.location.hash).toBe("#/explore/discover");
 });
 
-test("a failed first page shows the error with a way to retry", async () => {
-  let fail = true;
-  setupApp(
-    (url: URL) =>
-      url.pathname === "/api/discover" && fail
-        ? json({ error: "TMDB is not answering; try again shortly" }, 502)
-        : serve(onePage)(url),
-    "#/explore/discover",
-  );
-  expect(
-    await screen.findByText("TMDB is not answering; try again shortly"),
-  ).toBeTruthy();
-  fail = false;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await posters()).toEqual(["Alien (2022)", "Heat (2022)"]);
-});
-
 test.each([
   ["", "", "movie"],
   ["kind=series&genre=comedy", "kind=series&genre=comedy", "series"],

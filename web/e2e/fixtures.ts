@@ -11,6 +11,24 @@ export async function go(page: Page, hash: string) {
 
 type Allowed = { status: number; url: RegExp };
 
+// The API's answer to one call is replaced by an error in the contract's
+// shape, and the test is allowed to see that status.
+export async function refuse(
+  page: Page,
+  errors: Errors,
+  url: RegExp,
+  status: number,
+  message: string,
+  method?: string,
+) {
+  errors.allow(status, url);
+  await page.route(url, (route) =>
+    method && route.request().method() !== method
+      ? route.fallback()
+      : route.fulfill({ status, json: { error: message } }),
+  );
+}
+
 export type Errors = {
   // A test that provokes a failing response on purpose names it here first.
   allow(status: number, url: RegExp): void;

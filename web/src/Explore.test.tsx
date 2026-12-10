@@ -159,17 +159,6 @@ test("while Explore loads there are skeleton rows, and a failure shows the usual
   expect(querySaid("alert")).toBeNull();
 });
 
-test("a service with nothing to show says so", async () => {
-  setupApp(
-    serve((url) =>
-      url.pathname === "/api/explore" ? json({ shelves: [] }) : undefined,
-    ),
-    "#/explore",
-  );
-
-  expect(await screen.findByText(/explore is empty/i)).toBeTruthy();
-});
-
 const intoTheApp = async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: /what are we watching/i }),

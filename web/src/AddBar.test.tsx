@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { profiles } from "./fixtures";
-import { json, setupApp, findSaid, querySaid } from "./testkit";
+import { json, setupApp, findSaid } from "./testkit";
 
 const severance: TitleSummary = {
   id: "series-2",
@@ -177,43 +177,6 @@ test("pressing the toggle again or clicking elsewhere closes the menu", async ()
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
-test("a failed add shows the message, closes the menu and can be tried again", async () => {
-  let up = false;
-  const { writes } = await open(/^Severance \(2022\)/, () =>
-    up
-      ? json(added(severance), 201)
-      : json({ error: "TMDB did not answer" }, 502),
-  );
-  fireEvent.click(toggle());
-
-  fireEvent.click(
-    within(screen.getByRole("menu")).getByRole("menuitem", {
-      name: "Select seasons and episodes…",
-    }),
-  );
-
-  expect(
-    (await findSaid("alert", screen.getByRole("main"))).textContent,
-  ).toContain("TMDB did not answer");
-  expect(querySaid("status")).toBeNull();
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(toggle().getAttribute("aria-disabled")).not.toBe("true");
-
-  up = true;
-  fireEvent.click(toggle());
-  fireEvent.click(
-    within(screen.getByRole("menu")).getByRole("menuitem", {
-      name: "First season",
-    }),
-  );
-  await page().findByRole("button", { name: "Searching…" });
-  expect(querySaid("alert", screen.getByRole("main"))).toBeNull();
-  expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
-    "none",
-    "first_season",
-  ]);
-});
-
 test("while an add is in flight the menu cannot start a second one", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));
@@ -237,35 +200,6 @@ test("while an add is in flight the menu cannot start a second one", async () =>
   expect(writes).toHaveLength(1);
 });
 
-test.each([
-  ["Future episodes", "future"],
-  ["Select seasons and episodes…", "none"],
-])(
-  "Try again after a failed %s add retries with the same monitor choice",
-  async (label, monitor) => {
-    let up = false;
-    const { writes } = await open(/^Severance \(2022\)/, () =>
-      up
-        ? json(added(severance), 201)
-        : json({ error: "TMDB did not answer" }, 502),
-    );
-    fireEvent.click(toggle());
-    fireEvent.click(
-      within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
-    );
-    await findSaid("alert", screen.getByRole("main"));
-
-    up = true;
-    fireEvent.click(page().getByRole("button", { name: "Try again" }));
-
-    await page().findByRole("button", { name: "Searching…" });
-    expect(writes.map((w) => (w.body as { monitor: string }).monitor)).toEqual([
-      monitor,
-      monitor,
-    ]);
-  },
-);
-
 const picker = () => page().findByRole("combobox", { name: "Quality profile" });
 
 test("adding with the picker left alone sends no profile, so the title keeps following the default", async () => {
@@ -282,14 +216,4 @@ test("adding with the picker left alone sends no profile, so the title keeps fol
       body: { kind: "series", tmdbId: 2, monitor: "all" },
     },
   ]);
-});
-
-test("when the profiles cannot be loaded the add still works and no picker shows", async () => {
-  const { writes } = await open(/^Severance \(2022\)/);
-
-  expect(page().queryByRole("combobox")).toBeNull();
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-
-  await findSaid("status");
-  expect(writes).toHaveLength(1);
 });

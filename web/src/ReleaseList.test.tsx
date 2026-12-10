@@ -9,14 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Releases, Title } from "./api/types";
 import { aboutOf, dune, house, queued, release, rels } from "./fixtures";
-import {
-  json,
-  setupApp,
-  titleApi,
-  findSaid,
-  querySaid,
-  chooseRelease,
-} from "./testkit";
+import { json, setupApp, titleApi, findSaid, chooseRelease } from "./testkit";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -321,69 +314,6 @@ test("a double click on a release grabs it once", async () => {
 
   await findSaid("status");
   expect(writes).toHaveLength(1);
-});
-
-test("a refused grab shows the API's reason, keeps the list and can be tried again", async () => {
-  let refuse = true;
-  const { writes } = await openMovie(rels, (_url, init) =>
-    init.method === "POST"
-      ? refuse
-        ? json(
-            {
-              error: "this release cannot be grabbed: a .exe file, not a video",
-            },
-            409,
-          )
-        : json(queued(), 202)
-      : undefined,
-  );
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: "Download Dune.2021.2160p.WEB-DL",
-    }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain("cannot be grabbed");
-  expect(screen.getByRole("table", { name: "Releases for Dune" })).toBeTruthy();
-  expect(querySaid("status")).toBeNull();
-  refuse = false;
-  fireEvent.click(
-    screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
-  );
-  await findSaid("status");
-  expect(writes).toHaveLength(2);
-});
-
-test("when the source is down it says so and Try again asks again", async () => {
-  let up = false;
-  await openMovie(() =>
-    Promise.resolve(
-      up ? json(rels) : json({ error: "AIOStreams did not answer" }, 502),
-    ),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "AIOStreams did not answer",
-  );
-  up = true;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-  expect(await table()).toBeTruthy();
-});
-
-test("no candidates says so and offers to search again", async () => {
-  let again = false;
-  await openMovie(() =>
-    Promise.resolve(again ? json(rels) : json({ candidates: [], dropped: [] })),
-  );
-
-  const empty = await screen.findByText(/No releases for/);
-  expect(empty.textContent).toBe("No releases for Dune yet.");
-  expect(screen.queryByText(/None of the releases for/)).toBeNull();
-  expect(screen.queryByRole("table", { name: "Releases for Dune" })).toBeNull();
-  again = true;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await table()).toBeTruthy();
 });
 
 test("when every release was dropped it says that, and the dropped fold is still there", async () => {

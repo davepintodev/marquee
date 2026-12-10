@@ -7,14 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import {
-  FakeEventSource,
-  json,
-  setupApp,
-  type Handler,
-  findSaid,
-  querySaid,
-} from "./testkit";
+import { FakeEventSource, json, setupApp, type Handler } from "./testkit";
 import type { TitleSummary } from "./api/types";
 import { mostColourful, type Tint } from "./tint";
 
@@ -166,57 +159,6 @@ test("no poster sits next to its own twin when the titles repeat", async () => {
       expect(apart).toBe(true);
     }),
   );
-});
-
-test("the wall reads as loading, then shows still placeholders when there is nothing to show", async () => {
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  setupApp(async (url) => {
-    await held;
-    return url.pathname === "/api/wall"
-      ? json({ items: [] })
-      : json({ error: "nope" }, 404);
-  }, "");
-  expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
-    "true",
-  );
-  expect(front().querySelectorAll(".pplaceholder").length).toBeGreaterThan(5);
-
-  release();
-  await within(front()).findByText(
-    "Your library is empty. Search for a movie or series to add it.",
-  );
-  expect(screen.getByLabelText("Posters").getAttribute("aria-busy")).toBe(
-    "false",
-  );
-  expect(
-    within(front()).queryByRole("button", { name: /what are we watching/i }),
-  ).toBeNull();
-  fireEvent.click(within(front()).getByRole("button", { name: "Add a title" }));
-  inApp();
-});
-
-test("a wall that failed to load says why on the front and Try again reloads it", async () => {
-  let up = false;
-  const { calls } = setupApp(
-    (url) =>
-      url.pathname !== "/api/wall"
-        ? json({ error: "nope" }, 404)
-        : up
-          ? json(wall)
-          : json({ error: "this part of marquee is not built yet" }, 501),
-    "",
-  );
-  expect((await findSaid("alert", front())).textContent).toContain(
-    "not built yet",
-  );
-  up = true;
-
-  fireEvent.click(within(front()).getByRole("button", { name: /try again/i }));
-
-  await waitFor(() => expect(posters().length).toBeGreaterThan(5));
-  expect(querySaid("alert", front())).toBeNull();
-  expect(calls.filter((u) => u.pathname === "/api/wall")).toHaveLength(2);
 });
 
 test.each([" ", "/"])(

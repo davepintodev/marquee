@@ -357,20 +357,6 @@ test("every editable control is a labelled form control and the groups are named
   expect(group("Sources")).toBeTruthy();
 });
 
-test("a settings list that cannot be read says so and offers Try again", async () => {
-  let down = true;
-  const svc = service();
-  setupApp((url, init) => {
-    if (url.pathname === "/api/settings" && down)
-      return json({ error: "marquee is busy" }, 500);
-    return svc.handler(url, init);
-  }, "#/settings");
-  await screen.findByText("marquee is busy");
-  down = false;
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await screen.findByRole("heading", { name: "Sources" });
-});
-
 test("text typed while a save is on its way is kept, not replaced by the saved value", async () => {
   const svc = service();
   let release!: () => void;

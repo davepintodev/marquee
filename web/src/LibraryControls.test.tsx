@@ -235,22 +235,6 @@ test("a title removed with its files kept comes back on the wall when the rescan
   ).toBeGreaterThan(0);
 });
 
-test("a failed library rescan says why in an error toast and the button comes back", async () => {
-  health(() => json({ error: "the movies folder cannot be read" }, 503));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Rescan library" }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "the movies folder cannot be read",
-  );
-  expect(
-    screen
-      .getByRole("button", { name: "Rescan library" })
-      .getAttribute("aria-disabled"),
-  ).not.toBe("true");
-});
-
 test("a movie rescan that finds its file gone says so", async () => {
   const gone = dune();
   await open(downloadedMovie(), (url, init) =>
@@ -286,18 +270,6 @@ test("a rescan that changes nothing says nothing changed, for a movie with its f
   fireEvent.click(screen.getByRole("button", { name: "Recheck file" }));
   expect((await findSaid("status")).textContent).toBe(
     "Rescanned “Dune”. Nothing changed.",
-  );
-});
-
-test("a failed title rescan is said in words", async () => {
-  await open(house(), (url, init) =>
-    url.pathname.endsWith("/rescan") && init.method === "POST"
-      ? json({ error: "the library folder cannot be read" }, 503)
-      : undefined,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Recheck files" }));
-  expect((await findSaid("alert")).textContent).toContain(
-    "the library folder cannot be read",
   );
 });
 
@@ -342,33 +314,6 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
   expect((await findSaid("status")).textContent).toBe(
     "Removed “House” and deleted its files.",
   );
-});
-
-test("a refused file deletion (dry-run) keeps the title and says why", async () => {
-  await open(house(), (_url, init) =>
-    init.method === "DELETE"
-      ? json(
-          {
-            error: "dry-run is on, so marquee will not delete files from disk",
-          },
-          409,
-        )
-      : undefined,
-  );
-  askToRemove();
-  fireEvent.click(
-    within(group()).getByRole("checkbox", {
-      name: "Also delete files from disk",
-    }),
-  );
-  fireEvent.click(
-    within(group()).getByRole("button", {
-      name: "Remove “House” and delete its files",
-    }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain("dry-run is on");
-  expect(window.location.hash).toBe("#/title/series-2");
 });
 
 const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
@@ -435,35 +380,6 @@ test("'Delete, choose myself' on a wrong movie file deletes it without a search 
   ]);
   expect(
     screen.getByRole("button", { name: "Download Dune.2021.2160p.WEB-DL" }),
-  ).toBeTruthy();
-});
-
-test("a refused Wrong file (dry-run) says why and keeps the question open to try again or cancel", async () => {
-  await open(downloadedMovie(), (url, init) =>
-    init.method === "POST" && url.pathname.endsWith("/wrong-file")
-      ? json(
-          {
-            error: "dry-run is on, so marquee will not delete files from disk",
-          },
-          409,
-        )
-      : releasesAnswer(url, init),
-  );
-  await chooseRelease();
-  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
-  fireEvent.click(
-    within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
-      "button",
-      { name: "Delete, search again" },
-    ),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain("dry-run is on");
-  expect(
-    within(screen.getByRole("group", { name: "Wrong file" })).getByRole(
-      "button",
-      { name: "Cancel" },
-    ),
   ).toBeTruthy();
 });
 

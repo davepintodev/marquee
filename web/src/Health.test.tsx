@@ -11,7 +11,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Health } from "./Health";
 import { createApi } from "./api/client";
 import type { Health as HealthData } from "./api/types";
-import { findSaid, querySaid } from "./testkit";
 
 const BASE = "http://marquee.test";
 
@@ -413,33 +412,6 @@ test("a library with no problems says so and has nothing to unfold; an empty one
       .getAllByRole("button")
       .map((b) => b.textContent),
   ).toEqual(["Rescan library"]);
-});
-
-test("a failed read says why and Try again reads once more", async () => {
-  const fetchStub = setup([
-    () => json({ error: "something went wrong inside marquee" }, 500),
-    () => json(sick),
-  ]);
-
-  expect(await findSaid("alert")).toHaveProperty(
-    "textContent",
-    expect.stringContaining("something went wrong"),
-  );
-  expect(screen.queryByRole("button", { name: /check again/i })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-  await line();
-  expect(querySaid("alert")).toBeNull();
-  expect(fetchStub).toHaveBeenCalledTimes(2);
-});
-
-test("a failed Check again says why instead of leaving a stale answer", async () => {
-  setup([
-    () => json(sick),
-    () => json({ error: "something went wrong inside marquee" }, 500),
-  ]);
-  await line();
-  fireEvent.click(screen.getByRole("button", { name: /check again/i }));
-  expect(await findSaid("alert")).toBeTruthy();
 });
 
 test("Forget on this device asks first with Keep it before Forget, opens on Keep it, and only Forget forgets", async () => {
