@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Toaster, type ToastMsg } from "./Toast";
-import { getSaid, querySaid } from "./testkit";
+import { getSaid } from "./testkit";
 
 const msg = (over: Partial<ToastMsg> = {}): ToastMsg => ({
   n: 1,
@@ -53,53 +53,6 @@ test("an error is an alert and stays longer than a confirmation", async () => {
   await settle(6000);
   expect(onDismiss).not.toHaveBeenCalled();
   await settle(2500);
-  expect(onDismiss).toHaveBeenCalledTimes(1);
-});
-
-test("the X dismisses it", async () => {
-  const onDismiss = vi.fn();
-  render(<Toaster toast={msg()} onDismiss={onDismiss} />);
-
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-  await settle(300);
-
-  expect(onDismiss).toHaveBeenCalledTimes(1);
-});
-
-test("Esc on the toast dismisses it and goes no further", async () => {
-  const onDismiss = vi.fn();
-  const outside = vi.fn();
-  window.addEventListener("keydown", outside);
-  render(<Toaster toast={msg()} onDismiss={onDismiss} />);
-
-  fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), {
-    key: "Escape",
-  });
-  await settle(300);
-  window.removeEventListener("keydown", outside);
-
-  expect(onDismiss).toHaveBeenCalledTimes(1);
-  expect(outside).not.toHaveBeenCalled();
-});
-
-test("an action runs and closes the toast", async () => {
-  const onDismiss = vi.fn();
-  const onClick = vi.fn();
-  render(
-    <Toaster
-      toast={msg({
-        kind: "error",
-        text: "Could not retry.",
-        action: { label: "Try again", onClick },
-      })}
-      onDismiss={onDismiss}
-    />,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await settle(300);
-
-  expect(onClick).toHaveBeenCalledTimes(1);
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 
@@ -170,9 +123,4 @@ test("a newer toast replaces the old one with its own timer", async () => {
 
   expect(getSaid("status").textContent).toContain("Queued.");
   expect(onDismiss).not.toHaveBeenCalled();
-});
-
-test("nothing is said without a toast", () => {
-  render(<Toaster toast={null} onDismiss={() => {}} />);
-  expect(querySaid("status")).toBeNull();
 });

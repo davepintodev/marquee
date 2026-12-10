@@ -1,1656 +1,360 @@
-import { mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, go, test, type Page } from "./fixtures";
+import { servers } from "./servers";
 
-const shots = process.env.MARQUEE_SHOTS_DIR ?? join(tmpdir(), "mrq-229-shots");
-mkdirSync(shots, { recursive: true });
-
-const screens = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "laptop", width: 1440, height: 900 },
-  { name: "ultrawide", width: 3440, height: 1440 },
-];
-
-const GAP = 10;
-
-async function openApp(page: Page) {
-  // A navigation that only changes the hash would keep the old page's state.
-  await page.goto("about:blank");
-  await page.goto("/#/grid");
-  await expect(page.locator(".cell img").first()).toBeVisible();
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".skeleton, [aria-busy='true']")).toHaveCount(0);
 }
 
-async function wallFrames(page: Page) {
-  await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
-  return page.locator(".ptile[data-shape] .ptile-frame").evaluateAll((els) =>
-    els.map((el) => {
-      const r = el.getBoundingClientRect();
-      return {
-        x: r.x,
-        y: r.y,
-        w: r.width,
-        h: r.height,
-        shape: (el.parentElement as HTMLElement).dataset.shape!,
-      };
-    }),
+async function fits(page: Page, where: string) {
+  await settle(page);
+  const wide = await page.evaluate(() =>
+    [
+      document.documentElement,
+      document.body,
+      ...document.querySelectorAll<HTMLElement>(".ts, .page-layer"),
+    ]
+      .filter((el) => el.scrollWidth > el.clientWidth)
+      .map(
+        (el) =>
+          `${el.tagName.toLowerCase()}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`,
+      ),
   );
+  expect(wide, `${where} scrolls sideways`).toEqual([]);
+
+  const images = page.locator("img:visible");
+  await expect
+    .poll(
+      () =>
+        images.evaluateAll(
+          (imgs) =>
+            imgs.filter((i) => !(i as HTMLImageElement).complete).length,
+        ),
+      { message: `${where}: images still loading` },
+    )
+    .toBe(0);
+  const broken = await images.evaluateAll((imgs) =>
+    imgs
+      .filter((i) => (i as HTMLImageElement).naturalWidth === 0)
+      .map((i) => (i as HTMLImageElement).currentSrc || i.outerHTML),
+  );
+  expect(broken, `${where} has broken images`).toEqual([]);
 }
 
-for (const s of screens) {
-  test(`the front is posters and the words on ${s.name}: a 10px margin at every edge, even 10px gaps, nothing else on it`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await page.goto("/");
-    const frames = await wallFrames(page);
+async function escCloses(page: Page, dialog: ReturnType<Page["getByRole"]>) {
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+}
 
-    expect(frames.length).toBeGreaterThan(4);
-    expect(Math.min(...frames.map((f) => f.x))).toBe(GAP);
-    expect(Math.min(...frames.map((f) => f.y))).toBe(GAP);
-    expect(Math.max(...frames.map((f) => f.x + f.w))).toBe(s.width - GAP);
-    expect(Math.max(...frames.map((f) => f.y + f.h))).toBe(s.height - GAP);
+for (const theme of ["dark", "light"] as const) {
+  test.describe(`${theme} theme`, () => {
+    test.use({ colorScheme: theme });
 
-    for (const a of frames) {
-      for (const b of frames) {
-        const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-        const gapX = b.x - (a.x + a.w);
-        if (overlapY > 0 && gapX >= 0 && gapX < GAP + 4)
-          expect(gapX, `gap between ${a.x},${a.y} and ${b.x},${b.y}`).toBe(GAP);
-        const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-        const gapY = b.y - (a.y + a.h);
-        if (overlapX > 0 && gapY >= 0 && gapY < GAP + 4)
-          expect(gapY, `gap between ${a.x},${a.y} and ${b.x},${b.y}`).toBe(GAP);
+    test("the front wall", async ({ page }) => {
+      await go(page, "");
+      await expect(page.locator(".ptile img").first()).toBeVisible();
+      await fits(page, "wall");
+    });
+
+    test("the library grid, its kind chips and the state filter menu", async ({
+      page,
+    }) => {
+      await go(page, "#/grid");
+      await expect(page.locator(".cell img").first()).toBeVisible();
+      await fits(page, "grid");
+
+      for (const kind of ["Movies", "Series"]) {
+        const chip = page.getByRole("button", {
+          name: new RegExp(`^${kind}, `),
+        });
+        await chip.click();
+        await fits(page, `grid ${kind}`);
+        await chip.click();
       }
-    }
-    // The poster above the arrow is half a tile, so it is the one backdrop that may be off 16:9.
-    const off = frames.filter((f) => {
-      const r = f.w / f.h / (f.shape === "portrait" ? 2 / 3 : 16 / 9);
-      return r < 0.8 || r > 1.25;
+
+      await page.getByRole("combobox", { name: /^State:/ }).click();
+      const menu = page.getByRole("listbox");
+      await expect(menu).toBeVisible();
+      await fits(page, "grid state menu");
+      await escCloses(page, menu);
     });
-    expect(off.filter((f) => f.shape === "portrait")).toEqual([]);
-    expect(off.length).toBeLessThanOrEqual(1);
-    expect(new Set(frames.map((f) => f.shape))).toEqual(
-      new Set(["portrait", "wide"]),
-    );
-    const broken = await page
-      .locator(".ptile img")
-      .evaluateAll(
-        (imgs) =>
-          imgs.filter(
-            (i) =>
-              !(i as HTMLImageElement).complete ||
-              (i as HTMLImageElement).naturalWidth === 0,
-          ).length,
-      );
-    expect(broken).toBe(0);
 
-    await expect(
-      page
-        .locator(".front")
-        .locator(
-          ".nav, .nav-link, .badge, .meter, .libstrip, .state-line, input",
-        ),
-    ).toHaveCount(0);
-    await expect(page.locator(".top")).toHaveCSS("opacity", "0");
-    await page.screenshot({ path: join(shots, `wall-${s.name}.png`) });
-  });
-
-  test(`the words and the arrow sit in empty slots on the plain page, inside the screen on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await page.goto("/");
-    await wallFrames(page);
-    const words = page.getByRole("button", {
-      name: "What are we watching tonight?",
+    test("search opens its panel and Esc closes it", async ({ page }) => {
+      await go(page, "#/grid");
+      await page.getByRole("searchbox").fill("dune");
+      const results = page.getByRole("list", { name: "Results" });
+      await expect(results.getByRole("button").first()).toBeVisible();
+      await fits(page, "search panel");
+      await page.keyboard.press("Escape");
+      await expect(results).toHaveCount(0);
     });
-    const arrow = page.locator(".slot-arrow");
-    await expect(words).toBeVisible();
-    await expect(words.locator("em")).toHaveText("tonight?");
 
-    const text = (await page.locator(".slot-words").boundingBox())!;
-    const chevron = (await arrow.locator("svg").boundingBox())!;
-    expect(text.x).toBeGreaterThanOrEqual(0);
-    expect(text.x + text.width).toBeLessThanOrEqual(s.width);
-    expect(text.y).toBeGreaterThanOrEqual(0);
-    expect(text.y + text.height).toBeLessThanOrEqual(s.height);
-    expect(Math.abs(text.y + text.height / 2 - s.height / 2)).toBeLessThan(
-      s.height * 0.3,
-    );
-    expect(chevron.y).toBeGreaterThan(text.y + text.height / 2);
-    expect(chevron.y + chevron.height).toBeLessThanOrEqual(s.height);
-    // The slots are not clipped: the text's own box fits what the words need.
-    expect(
+    test("Explore, its shelves and Discover with each filter list", async ({
+      page,
+    }) => {
+      await go(page, "#/explore");
+      await expect(page.locator(".shelf").first()).toBeVisible();
+      await fits(page, "explore");
+
+      await go(page, "#/explore/discover");
+      await expect(page.locator(".cell, .disc-grid img").first()).toBeVisible();
+      await fits(page, "discover");
+      const filters = page.locator(".discover [aria-haspopup]");
+      const n = await filters.count();
+      expect(n).toBeGreaterThan(0);
+      for (let i = 0; i < n; i++) {
+        await filters.nth(i).click();
+        const list = page.getByRole("listbox");
+        await fits(page, `discover filter ${i}`);
+        await escCloses(page, list);
+      }
+    });
+
+    test("Activity", async ({ page }) => {
+      await go(page, "#/activity");
+      await expect(
+        page.getByRole("heading", { name: "Downloading" }),
+      ).toBeVisible();
+      await fits(page, "activity");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("heading", { name: "Downloading" }),
+      ).toHaveCount(0);
+    });
+
+    test("Health with its details and problems unfolded", async ({ page }) => {
+      await go(page, "#/health");
+      await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
+      await fits(page, "health");
+      await page.getByRole("button", { name: /show details/i }).click();
+      await fits(page, "health details");
+      await page.getByRole("button", { name: "Show problems" }).click();
+      await expect(
+        page.getByRole("button", { name: "Hide problems" }),
+      ).toBeVisible();
+      await fits(page, "health problems");
+    });
+
+    test("Settings, each group on its rail and the profile pages", async ({
+      page,
+    }) => {
+      await go(page, "#/settings");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Settings" }),
+      ).toBeVisible();
+      const rail = page
+        .getByRole("navigation", { name: "Settings sections" })
+        .getByRole("button");
+      const groups = await rail.count();
+      expect(groups).toBeGreaterThan(1);
+      for (let i = 0; i < groups; i++) {
+        await rail.nth(i).click();
+        await fits(page, `settings group ${i}`);
+      }
+
+      await go(page, "#/settings/new-profile");
+      await expect(
+        page.getByRole("region", { name: "New profile" }),
+      ).toBeVisible();
+      await fits(page, "new profile");
+
+      await go(page, "#/settings/profile/default");
+      await expect(page.getByRole("region", { name: "default" })).toBeVisible();
+      await fits(page, "profile default");
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/#\/settings$/);
+    });
+
+    test("a movie's page, its menu, releases, Remove and Trailer dialogs", async ({
+      page,
+    }) => {
+      await go(page, "#/title/movie-693134");
+      const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await fits(page, "movie page");
+
+      await main.getByRole("button", { name: "More actions" }).click();
+      await fits(page, "movie menu");
+      await main.getByRole("button", { name: "Remove…" }).click();
+      await escCloses(page, page.getByRole("alertdialog"));
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+
+      await main.getByRole("button", { name: "Trailer" }).click();
+      await escCloses(page, page.getByRole("dialog", { name: /^Trailer/ }));
+
+      await main.getByRole("button", { name: "History" }).click();
+      await fits(page, "movie history");
+    });
+
+    test("a series' page, each season tab and an open episode", async ({
+      page,
+    }) => {
+      await go(page, "#/title/series-1408");
+      const main = page.getByRole("main");
+      await expect(
+        main.getByRole("heading", { name: "House", level: 1 }),
+      ).toBeVisible();
+      await fits(page, "series page");
+      const tabs = main.getByRole("tab");
+      const n = await tabs.count();
+      expect(n).toBeGreaterThan(1);
+      for (let i = 0; i < n; i++) {
+        await tabs.nth(i).click();
+        await fits(page, `series season tab ${i}`);
+      }
+      await main.getByRole("tab", { name: /^S4,/ }).click();
+      const episode = main.getByRole("button", { name: /S04E02 Big Baby/ });
+      await episode.click();
+      await expect(episode).toHaveAttribute("aria-expanded", "true");
+      await fits(page, "open episode");
+      await page.keyboard.press("Escape");
+      await expect(episode).toHaveAttribute("aria-expanded", "false");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("heading", { name: "House", level: 1 }),
+      ).toHaveCount(0);
+    });
+
+    test("a title outside the library and its add menu", async ({ page }) => {
+      await go(page, "#/title/series-1396");
+      const main = page.getByRole("main");
+      await expect(
+        main.getByRole("heading", { name: "Breaking Bad", level: 1 }),
+      ).toBeVisible();
+      await fits(page, "title outside library");
+      await main
+        .getByRole("button", { name: "Choose what to monitor" })
+        .click();
+      const menu = page.getByRole("menu");
+      await fits(page, "add menu");
+      await escCloses(page, menu);
+    });
+
+    test("a person from a title's cast", async ({ page }) => {
+      await go(page, "#/title/movie-693134");
       await page
-        .locator(".slot-words")
-        .evaluate(
-          (el) =>
-            el.scrollWidth <= el.clientWidth + 1 &&
-            el.scrollHeight <= el.clientHeight + 1,
-        ),
-    ).toBe(true);
-
-    for (const slot of [words, arrow]) {
-      await expect(slot).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(slot).toHaveCSS("border-top-width", "0px");
-      await expect(slot).toHaveCSS("box-shadow", "none");
-      await expect(slot).toHaveCSS("backdrop-filter", "none");
-    }
-    await expect(page.locator(".slot-arrow svg")).toHaveCSS(
-      "stroke-width",
-      "1.5px",
-    );
-  });
-}
-
-test("on a phone the front does not scroll sideways or down", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[0].width,
-    height: screens[0].height,
-  });
-  await page.goto("/");
-  await wallFrames(page);
-  const over = await page.evaluate(() => ({
-    x: document.documentElement.scrollWidth - innerWidth,
-    y: document.documentElement.scrollHeight - innerHeight,
-    bx: document.body.scrollWidth - innerWidth,
-  }));
-  expect(over.x).toBeLessThanOrEqual(0);
-  expect(over.y).toBeLessThanOrEqual(0);
-  expect(over.bx).toBeLessThanOrEqual(0);
-});
-
-test("the words take the colour of the poster under the pointer, and go back to rest when it leaves", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await page.goto("/");
-  await wallFrames(page);
-  const slot = page.locator(".slot-text");
-  await expect
-    .poll(() => slot.evaluate((el) => el.style.getPropertyValue("--th")))
-    .not.toBe("");
-  const rest = await slot.evaluate((el) => el.style.getPropertyValue("--th"));
-  const hues = new Set<string>([rest]);
-
-  const frames = page.locator(".ptile-frame");
-  for (let i = 0; i < (await frames.count()); i += 3) {
-    const box = await frames.nth(i).boundingBox();
-    if (
-      !box ||
-      box.x < 0 ||
-      box.x + box.width > screens[1].width ||
-      box.y < 0 ||
-      box.y + box.height > screens[1].height
-    )
-      continue;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(150);
-    hues.add(await slot.evaluate((el) => el.style.getPropertyValue("--th")));
-  }
-  expect(
-    hues.size,
-    "different posters give the words different hues",
-  ).toBeGreaterThan(2);
-
-  await page.mouse.move(screens[1].width / 2, screens[1].height / 2);
-  await page.mouse.move(-5, -5);
-  await expect
-    .poll(() => slot.evaluate((el) => el.style.getPropertyValue("--th")))
-    .toBe(rest);
-});
-
-test("light mode darkens the words so they read against the page", async ({
-  browser,
-}) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    viewport: { width: screens[1].width, height: screens[1].height },
-  });
-  const page = await ctx.newPage();
-  await page.goto("/");
-  await wallFrames(page);
-  await expect
-    .poll(() =>
-      page
-        .locator(".slot-text")
-        .evaluate((el) => el.style.getPropertyValue("--th")),
-    )
-    .not.toBe("");
-  const ratio = await page.evaluate(() => {
-    const rgb = (c: string) =>
-      (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-    const lum = ([r, g, b]: number[]) => {
-      const f = (v: number) =>
-        v / 255 <= 0.03928
-          ? v / 255 / 12.92
-          : ((v / 255 + 0.055) / 1.055) ** 2.4;
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const em = document.querySelector(".slot-words em")!;
-    const a = lum(rgb(getComputedStyle(em).color));
-    const b = lum(rgb(getComputedStyle(document.body).backgroundColor));
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  });
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
-  await page.screenshot({ path: join(shots, "wall-light.png") });
-  await ctx.close();
-});
-
-test("with reduced motion the words change colour at once and the arrow does not blink", async ({
-  browser,
-}) => {
-  const ctx = await browser.newContext({
-    reducedMotion: "reduce",
-    viewport: { width: screens[1].width, height: screens[1].height },
-  });
-  const page = await ctx.newPage();
-  await page.goto("/");
-  await wallFrames(page);
-  await expect(page.locator(".slot-arrow svg")).toHaveCSS(
-    "animation-name",
-    "none",
-  );
-  await expect(page.locator(".slot-words em")).toHaveCSS(
-    "transition-duration",
-    "1e-05s",
-  );
-  await expect(page.locator(".front")).toHaveCSS("transition-delay", "0s");
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".app")).toHaveAttribute("data-screen", "grid");
-  await expect(page.locator(".front")).toHaveCSS("transition-delay", "0s");
-  await expect(page.locator(".top")).toHaveCSS("transition-delay", "0s");
-  await expect(page.locator(".tiles > li").first()).toHaveCSS(
-    "transition-delay",
-    "0s",
-  );
-  await ctx.close();
-});
-
-test("the wall opens the app by the words, the arrow, Enter or a letter; Esc and the back button return to it", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  const app = page.locator(".app");
-  const wall = async () => {
-    await page.goto("/");
-    await wallFrames(page);
-    await expect(app).toHaveAttribute("data-screen", "front");
-  };
-
-  await wall();
-  await page
-    .getByRole("button", { name: "What are we watching tonight?" })
-    .click();
-  await expect(app).toHaveAttribute("data-screen", "grid");
-  await expect(page).toHaveURL(/#\/grid$/);
-  await expect(page.getByRole("searchbox")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(app).toHaveAttribute("data-screen", "front");
-
-  await page.locator(".slot-arrow").click();
-  await expect(app).toHaveAttribute("data-screen", "grid");
-  await page.goBack();
-  await expect(app).toHaveAttribute("data-screen", "front");
-
-  await page.keyboard.press("Enter");
-  await expect(app).toHaveAttribute("data-screen", "grid");
-  await expect(page.getByRole("searchbox")).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(app).toHaveAttribute("data-screen", "front");
-
-  await page.keyboard.type("dune");
-  await expect(app).toHaveAttribute("data-screen", "grid");
-  await expect(page.getByRole("searchbox")).toHaveValue("dune");
-  await expect(
-    page.getByRole("list", { name: "Results" }).getByRole("listitem").first(),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("searchbox")).toHaveValue("");
-  await expect(app).toHaveAttribute("data-screen", "grid");
-  await page.keyboard.press("Escape");
-  await expect(app).toHaveAttribute("data-screen", "front");
-  await page.screenshot({ path: join(shots, "wall-back-laptop.png") });
-});
-
-test("every control on the front and in the app is reachable by keyboard", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await page.goto("/");
-  await wallFrames(page);
-  const seen = new Set<string>();
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press("Tab");
-    seen.add(
-      await page.evaluate(
-        () =>
-          document.activeElement?.getAttribute("aria-label") ??
-          document.activeElement?.tagName ??
-          "",
-      ),
-    );
-  }
-  expect(seen.has("What are we watching tonight?")).toBe(true);
-  expect([...seen].some((n) => /\(\d{4}\)/.test(n))).toBe(true);
-
-  await openApp(page);
-  const inApp = new Set<string>();
-  for (let i = 0; i < 14; i++) {
-    await page.keyboard.press("Tab");
-    inApp.add(
-      await page.evaluate(
-        () =>
-          document.activeElement?.textContent?.trim().split(/\d/)[0] ||
-          document.activeElement?.getAttribute("aria-label") ||
-          "",
-      ),
-    );
-  }
-  for (const want of [
-    "Activity",
-    "Health",
-    "Settings",
-    "Library",
-    "Explore",
-    "All",
-    "Movies",
-    "Series",
-  ])
-    expect(
-      [...inApp].some((n) => n.startsWith(want)),
-      want,
-    ).toBe(true);
-});
-
-for (const s of screens.slice(0, 2)) {
-  test(`the app screen is an even 2:3 grid with filter chips, state glyphs and quiet header links on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-
-    const arts = await page
-      .locator(".cell-art")
-      .evaluateAll((els) =>
-        els
-          .map((el) => el.getBoundingClientRect())
-          .map((r) => ({ x: r.x, w: r.width, h: r.height, r: r.right })),
-      );
-    expect(arts.length).toBeGreaterThan(4);
-    for (const a of arts) expect(a.h / a.w, "2:3 poster").toBeCloseTo(1.5, 1);
-    expect(
-      new Set(arts.map((a) => Math.round(a.w))).size,
-      "one even poster width",
-    ).toBeLessThanOrEqual(1);
-    expect(Math.max(...arts.map((a) => a.r))).toBeLessThanOrEqual(s.width);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth,
-      ),
-    ).toBeLessThanOrEqual(0);
-
-    const places = page
-      .getByRole("group", { name: "Show" })
-      .getByRole("button");
-    await expect(places).toHaveText([/^Library \d+$/, /^Explore$/]);
-    await expect(places.first()).toHaveAttribute("aria-current", "page");
-    const filters = page.getByRole("group", { name: "Filter the library" });
-    const states = filters.getByRole("combobox", { name: "State" });
-    await states.click();
-    await expect(
-      page.getByRole("listbox", { name: "State" }).getByRole("option"),
-    ).toHaveCount(6);
-    await page.keyboard.press("Escape");
-    await expect(states).toBeFocused();
-    const chips = filters.getByRole("button");
-    await expect(chips).toHaveCount(2);
-    for (const [i, word] of ["Movies", "Series"].entries())
-      await expect(chips.nth(i)).toHaveAccessibleName(
-        new RegExp(`^${word}, \\d+$`),
-      );
-    await expect(page.locator(".cell-dot").first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Activity" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Health" })).toBeVisible();
-    await expect(page.locator(".nav-link").first()).toHaveCSS(
-      "background-color",
-      "rgba(0, 0, 0, 0)",
-    );
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: join(shots, `grid-${s.name}.png`) });
-
-    await chips.first().click();
-    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
-    for (const label of await page
-      .locator(".cell")
-      .evaluateAll((els) =>
-        els.map((el) => el.getAttribute("aria-label") ?? ""),
-      ))
-      expect(label).toMatch(/\(\d{4}\)/);
-    await page.reload();
-    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
-
-    const box = await chips.last().boundingBox();
-    expect(
-      box!.x + box!.width,
-      "the last control stays on screen",
-    ).toBeLessThanOrEqual(s.width);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth,
-      ),
-    ).toBeLessThanOrEqual(0);
-  });
-}
-
-for (const s of screens.slice(0, 2)) {
-  test(`each waiting cell wears its state glyph in the poster's corner, names it on focus, hover and tap, and has no legend on ${s.name}`, async ({
-    page,
-    browser,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-
-    await expect(
-      page.getByRole("group", { name: "What the bar colours mean" }),
-    ).toHaveCount(0);
-    const cell = page.locator("button.cell:has(.cell-dot)").first();
-    const dot = cell.locator(".cell-dot");
-    const art = await cell.locator(".cell-art").boundingBox();
-    const box = await dot.boundingBox();
-    expect(art!.x + art!.width - (box!.x + box!.width)).toBeLessThanOrEqual(8);
-    expect(box!.y - art!.y).toBeLessThanOrEqual(8);
-    const label = (await cell.getAttribute("aria-label"))!.split(", ").pop()!;
-    // A downloading or caching cell's percent moves while the test reads it.
-    const state = new RegExp(
-      `^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+%/, "\\d+%")}$`,
-    );
-
-    const tip = page.locator(".tip:not([hidden])");
-    await cell.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(tip).toHaveText(state);
-    const t = await tip.boundingBox();
-    expect(t!.x).toBeGreaterThanOrEqual(0);
-    expect(t!.x + t!.width).toBeLessThanOrEqual(s.width);
-    await page.screenshot({
-      path: join(shots, `glyph-${s.name}.png`),
-      clip: { x: 0, y: 0, width: s.width, height: 420 },
+        .getByRole("list", { name: "Cast" })
+        .getByRole("button")
+        .first()
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "Known for" }),
+      ).toBeVisible();
+      await fits(page, "person");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("heading", { name: "Known for" }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("list", { name: "Cast" })).toBeVisible();
     });
-    await page.keyboard.press("Escape");
-    await expect(tip).toHaveCount(0);
 
-    await dot.hover();
-    await expect(tip).toHaveText(state);
-    await page.mouse.move(5, s.height - 5);
-    await expect(tip).toHaveCount(0);
-
-    const touch = await browser.newContext({
-      viewport: { width: s.width, height: s.height },
-      hasTouch: true,
-      colorScheme: "dark",
+    test("a person's biography dialog", async ({ page }) => {
+      await go(page, "#/person/1001");
+      await expect(
+        page.getByRole("heading", { name: "Ryan Gosling", level: 1 }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Read more" }).click();
+      const bio = page.getByRole("dialog", { name: "About Ryan Gosling" });
+      await expect(bio).toBeVisible();
+      await fits(page, "person biography");
+      await escCloses(page, bio);
+      await expect(
+        page.getByRole("button", { name: "Read more" }),
+      ).toBeFocused();
     });
-    const tp = await touch.newPage();
-    await openApp(tp);
-    await tp.locator(".cell-dot").first().tap();
-    await expect(tp.locator(".tip:not([hidden])")).toHaveText(state);
-    await expect(tp.getByRole("searchbox")).toBeVisible();
-    await touch.close();
-  });
-}
 
-const inLibrary =
-  /Downloaded|missing|Not monitored|Wanted|Searching|Not found|Downloading|Stuck|Fetching on TorBox/i;
+    test("the profile editor's chip suggestions and the Delete question", async ({
+      page,
+    }, info) => {
+      const name = `smoke-${info.project.name}-${theme}`;
+      await go(page, "#/settings/new-profile");
+      const fresh = page.getByRole("region", { name: "New profile" });
+      await fresh.getByLabel("Name").fill(name);
+      await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
 
-for (const s of screens.slice(0, 2)) {
-  test(`Explore is one sideways row per shelf, each under its reason, and fits the page on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    await expect(page.getByRole("button", { name: /^Trending/ })).toHaveCount(
-      0,
-    );
+      const reject = fresh.getByRole("combobox", { name: "Add a reject tag" });
+      await reject.fill("d");
+      const suggestions = page.getByRole("listbox");
+      await expect(suggestions.first()).toBeVisible();
+      await fits(page, "reject tag suggestions");
+      await page.keyboard.press("Escape");
+      await expect(suggestions).toHaveCount(0);
+      await expect(fresh).toBeVisible();
+      await reject.fill("");
 
-    const places = page.getByRole("group", { name: "Show" });
-    await places.getByRole("button", { name: "Explore" }).click();
-    await expect(page).toHaveURL(/#\/explore$/);
-    await expect(
-      places.getByRole("button", { name: "Explore" }),
-    ).toHaveAttribute("aria-current", "page");
-    await expect(
-      page.getByRole("group", { name: "Filter the library" }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "Explore by" })).toBeVisible();
-    const pages = page.getByRole("navigation", { name: "Pages" });
-    await expect(pages.getByRole("link")).toHaveCount(3);
-    await expect(pages.getByRole("link", { name: "Explore" })).toHaveCount(0);
-    const rows = page.locator(".shelf-row");
-    await expect(rows.first()).toBeVisible();
-    expect(await rows.count()).toBeGreaterThan(1);
-    await expect(page.locator(".shelf-reason").first()).toBeVisible();
-    for (const label of await rows
-      .first()
-      .locator(".cell")
-      .evaluateAll((els) =>
-        els.map((el) => el.getAttribute("aria-label") ?? ""),
-      ))
-      expect(label).not.toMatch(inLibrary);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth,
-      ),
-      "no page-level sideways scroll",
-    ).toBeLessThanOrEqual(0);
-    if (s.name === "phone")
-      expect(
-        await rows.first().evaluate((el) => el.scrollWidth - el.clientWidth),
-        "the first row runs past the screen",
-      ).toBeGreaterThan(0);
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: join(shots, `explore-${s.name}.png`) });
+      await fresh.getByRole("button", { name: "Save profile" }).click();
+      const saved = page.getByRole("region", { name });
+      await saved.getByRole("button", { name: "Delete profile" }).click();
+      const ask = page.getByRole("alertdialog", { name: `Delete ${name}?` });
+      await fits(page, "delete profile question");
+      await escCloses(page, ask);
+      await expect(saved).toBeVisible();
 
-    const last = rows.first().locator(".cell").last();
-    await last.scrollIntoViewIfNeeded();
-    const scrolled = await rows.first().evaluate((el) => el.scrollLeft);
-    const name = await last.getAttribute("aria-label");
-    await last.click();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Add", exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Remove…" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page).toHaveURL(/#\/explore$/);
-    await expect(page.locator(".ts")).toHaveCount(0);
-    await expect(
-      rows.first().getByRole("button", { name: name! }),
-    ).toBeFocused();
-    expect(
-      Math.abs((await rows.first().evaluate((el) => el.scrollLeft)) - scrolled),
-      "the row is where it was",
-    ).toBeLessThanOrEqual(2);
-  });
-}
+      await saved.getByRole("button", { name: "Delete profile" }).click();
+      await ask.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByText(`Deleted profile ${name}`)).toBeVisible();
+    });
 
-for (const s of screens.slice(0, 2)) {
-  test(`typing in the app opens results in a floating panel over the library on ${s.name}; Esc and an outside click close it`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    const bar = page.getByRole("searchbox");
-    await expect(bar).toBeFocused();
+    test("a downloaded movie's wrong-file question", async ({ page }) => {
+      await go(page, "#/title/movie-687163");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: "Replace file" }).click();
+      await main.getByRole("button", { name: "This file is wrong" }).click();
+      const ask = main.getByRole("group", { name: "Wrong file" });
+      await fits(page, "wrong file question");
+      await escCloses(page, ask);
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    });
 
-    await bar.pressSequentially("dune", { delay: 120 });
+    test("Activity's cancel-all question", async ({ page }) => {
+      await go(page, "#/activity");
+      await page
+        .getByRole("button", { name: "Cancel all downloads of Friends" })
+        .click();
+      const ask = page.getByRole("group", {
+        name: "Cancel all downloads of Friends",
+      });
+      await fits(page, "cancel all question");
+      await escCloses(page, ask);
+      await expect(
+        page.getByRole("heading", { name: "Downloading" }),
+      ).toBeVisible();
+    });
 
-    await expect(page.locator(".app")).toHaveAttribute("data-mode", "search");
-    const panel = page.locator(".search-panel");
-    await expect(panel).toBeVisible();
-    await expect(page.locator(".library-stage")).toBeAttached();
-    const box = (await panel.boundingBox())!;
-    const barBox = (await bar.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(s.width);
-    const results = panel.getByRole("list", { name: "Results" });
-    const cards = results.getByRole("listitem");
-    await expect(cards.first()).toBeVisible();
-    await expect(
-      results.getByText(/\d{4} · (Movie|Series)/).first(),
-    ).toBeVisible();
-    expect(await cards.count()).toBeGreaterThanOrEqual(2);
-    const art = await results.locator(".cell-art").first().boundingBox();
-    expect(art!.height / art!.width).toBeCloseTo(1.5, 1);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth,
-      ),
-    ).toBeLessThanOrEqual(0);
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: join(shots, `search-${s.name}.png`) });
+    test.describe("a marquee with an API token", () => {
+      test.use({ baseURL: `http://${servers.locked}` });
+      test.beforeEach(({ errors }) => errors.allow(401, /\/api\//));
 
-    await page.keyboard.press("Escape");
+      test("the lock screen, then Health's Forget on this device question", async ({
+        page,
+      }) => {
+        await go(page, "#/health");
+        const locked = page.getByRole("heading", {
+          name: "This marquee is locked",
+        });
+        await expect(locked).toBeVisible();
+        await fits(page, "lock screen");
+        await page.keyboard.press("Escape");
+        await expect(locked).toBeVisible();
 
-    await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
-    await expect(bar).toHaveValue("");
-    await expect(bar).toBeFocused();
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: join(shots, `search-esc-${s.name}.png`) });
-
-    await bar.fill("dune");
-    await expect(panel).toBeVisible();
-    await page.mouse.click(s.width - 4, s.height - 4);
-    await expect(panel).toHaveCount(0);
-    await expect(bar).toHaveValue("");
-    await expect(page).toHaveURL(/#\/grid$/);
-  });
-}
-
-test("scrolling a search panel taller than its room moves only the panel", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 360 });
-  await openApp(page);
-  await page.getByRole("searchbox").fill("dune");
-  const panel = page.locator(".search-panel");
-  await expect(
-    panel.getByRole("list", { name: "Results" }).getByRole("listitem").first(),
-  ).toBeVisible();
-  const fits = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(fits).toBeGreaterThan(0);
-
-  const box = (await panel.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 5000);
-
-  await expect
-    .poll(() => panel.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(0);
-  const ancestors = () =>
-    page.evaluate(() => [
-      document.querySelector(".grid-screen")!.scrollTop,
-      document.scrollingElement!.scrollTop,
-    ]);
-  expect(await ancestors()).toEqual([0, 0]);
-});
-
-for (const width of [320, 360, 375, 390, 420]) {
-  test(`the header is one row with nothing overlapping at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await openApp(page);
-    const narrow = width < 420;
-    await expect(page.locator(".mark-q")).toBeVisible({ visible: narrow });
-    await expect(page.locator(".mark-word")).toBeVisible({ visible: !narrow });
-    await expect(
-      page.getByRole("link", { name: "marquee, home" }),
-    ).toBeVisible();
-
-    const boxes = await page
-      .locator(".mark, .search, .nav-link")
-      .evaluateAll((els) =>
-        els.map((el) => {
-          const r = el.getBoundingClientRect();
-          return { l: r.left, r: r.right, t: r.top, b: r.bottom };
-        }),
-      );
-    expect(boxes).toHaveLength(5);
-    const mid = (b: (typeof boxes)[number]) => (b.t + b.b) / 2;
-    for (const b of boxes) {
-      expect(Math.abs(mid(b) - mid(boxes[0])), "one row").toBeLessThan(8);
-      expect(b.r).toBeLessThanOrEqual(width);
-    }
-    const byLeft = [...boxes].sort((a, b) => a.l - b.l);
-    for (let i = 1; i < byLeft.length; i++)
-      expect(byLeft[i].l, "no overlap").toBeGreaterThanOrEqual(
-        byLeft[i - 1].r - 0.5,
-      );
-  });
-}
-
-test("a search that finds nothing says so", async ({ page }) => {
-  await openApp(page);
-  await page.getByRole("searchbox").fill("qqqzzz");
-  await expect(
-    page.getByText(
-      "No titles match “qqqzzz”. Try the original title or the year.",
-    ),
-  ).toBeVisible();
-});
-
-test("dark for a dark system, light when the system asks for it", async ({
-  browser,
-}) => {
-  const bg = async (colorScheme: "dark" | "light") => {
-    const ctx = await browser.newContext({ colorScheme });
-    const page = await ctx.newPage();
-    await page.goto("/");
-    await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
-    const color = await page.evaluate(
-      () => getComputedStyle(document.body).backgroundColor,
-    );
-    await ctx.close();
-    return color;
-  };
-  expect(await bg("dark")).toBe("rgb(11, 11, 15)");
-  expect(await bg("light")).toBe("rgb(244, 244, 247)");
-});
-
-// Each screen adds a different trending title: the fake keeps what was added for the whole run.
-const pageTitles = [
-  { ...screens[0], title: "Severance" },
-  { ...screens[1], title: "Andor" },
-];
-
-async function noSideScroll(page: Page, width: number) {
-  const overflow = await page.evaluate(() => {
-    const el = document.querySelector(".ts, .page-layer")!;
-    return el.scrollWidth - el.clientWidth;
-  });
-  expect(
-    overflow,
-    `page is ${width}px wide and must not scroll sideways`,
-  ).toBeLessThanOrEqual(0);
-}
-
-for (const s of pageTitles) {
-  test(`a result opens the title page on ${s.name}, adds on Add and then reads Monitored`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    const bar = page.getByRole("searchbox");
-    await bar.pressSequentially(s.title.toLowerCase(), { delay: 80 });
-    await page
-      .getByRole("list", { name: "Results" })
-      .getByRole("button", { name: new RegExp(s.title) })
-      .click();
-
-    const title = page.getByRole("main");
-    await expect(
-      title.getByRole("heading", { name: s.title, level: 1 }),
-    ).toBeVisible();
-    await expect(title.getByText(/2022 · Series/)).toBeVisible();
-    await expect(title.locator(".ts-poster img")).toBeVisible();
-    await expect(
-      title.getByRole("button", { name: "Add", exact: true }),
-    ).toBeVisible();
-    await expect(
-      title.getByText("Seasons and episodes show up once the series is added."),
-    ).toBeVisible();
-    await page.waitForTimeout(500);
-    await noSideScroll(page, s.width);
-    await page.screenshot({ path: join(shots, `title-${s.name}.png`) });
-
-    await title.getByRole("button", { name: "Add", exact: true }).click();
-
-    await expect(page.locator(".toast")).toContainText(s.title);
-    await expect(
-      title.getByRole("button", { name: "Monitored", exact: true }),
-    ).toBeVisible();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `title-added-${s.name}.png`) });
-
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".ts")).toHaveCount(0);
-    await expect(bar).toHaveValue(s.title.toLowerCase());
-  });
-}
-
-async function tileOnScreen(page: Page, name: RegExp) {
-  await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
-  const tiles = page.locator(".ptile").and(page.getByRole("button", { name }));
-  const view = page.viewportSize()!;
-  for (let i = 0; i < (await tiles.count()); i++) {
-    const b = await tiles.nth(i).boundingBox();
-    if (
-      b &&
-      b.x > 0 &&
-      b.y > 0 &&
-      b.x + b.width < view.width &&
-      b.y + b.height < view.height
-    )
-      return tiles.nth(i);
-  }
-  throw new Error(`no poster named ${name} is fully on screen`);
-}
-
-test("a wall poster opens the title page and a title already in the library reads Monitored", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await page.goto("/");
-
-  await (await tileOnScreen(page, inLibrary)).click();
-
-  const title = page.getByRole("main");
-  await expect(
-    title.getByRole("button", { name: "Monitored", exact: true }),
-  ).toBeVisible();
-  await expect(
-    title.getByRole("button", { name: "Add", exact: true }),
-  ).toHaveCount(0);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "title-library-laptop.png") });
-  await title.getByRole("button", { name: "Back" }).click();
-  await expect(page.locator(".ts")).toHaveCount(0);
-  await expect(page.locator(".app")).toHaveAttribute("data-screen", "grid");
-});
-
-for (const s of screens.slice(0, 2)) {
-  test(`a series' page shows its seasons, episodes and history in words on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await page.goto("/#/title/series-1408");
-
-    await expect(
-      page.getByRole("heading", { name: "House", level: 1 }),
-    ).toBeVisible();
-    await page.getByRole("tab", { name: /^S4,/ }).click();
-    const season4 = page.getByRole("list", { name: "Season 4 episodes" });
-    await expect(season4.locator("li[data-slot]")).toHaveCount(16);
-    await expect(
-      season4.getByRole("button", { name: /, Wanted\./ }).first(),
-    ).toBeVisible();
-    const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
-    await expect(big.getByText("Nothing found")).toBeVisible();
-    await expect(
-      season4.getByRole("button", { name: /, 1080p.*\. Releases$|, on disk/ }),
-    ).toHaveCount(1);
-    await expect(page.getByText("1 of 16")).toBeVisible();
-    const overview = page.locator(".ts-overview");
-    await expect(overview).toBeVisible();
-    const ob = (await overview.boundingBox())!;
-    expect(ob.width, "the overview has a readable line length").toBeGreaterThan(
-      Math.min(240, s.width - 60),
-    );
-    expect(ob.x + ob.width).toBeLessThanOrEqual(s.width);
-
-    await page.getByRole("button", { name: "History" }).click();
-    const tip = page.getByRole("tooltip");
-    const about = page.getByRole("button", { name: "About these attempts" });
-    await about.click();
-    await expect(tip).toHaveAttribute("data-open", "true");
-    await expect(tip).toContainText(/Tried 3 releases/);
-    await page.keyboard.press("Escape");
-    // A closed tip is hidden from the accessibility tree, so its trigger says whether it closed.
-    await expect(about).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("main")).toBeVisible();
-
-    await expect(
-      page.getByRole("list", { name: "History" }).getByText("Stuck").first(),
-    ).toBeVisible();
-    await noSideScroll(page, s.width);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `title-series-${s.name}.png`) });
-    await page.locator(".ts").evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await page.waitForTimeout(300);
-    await page.screenshot({
-      path: join(shots, `title-series-${s.name}-scrolled.png`),
+        await page.getByLabel(/api token/i).fill(servers.token);
+        await page.getByRole("button", { name: "Unlock" }).click();
+        await expect(
+          page.getByRole("heading", { name: "Health", level: 1 }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: /forget on this device/i })
+          .click();
+        const keep = page.getByRole("button", { name: "Keep it" });
+        await expect(keep).toBeVisible();
+        await fits(page, "forget question");
+        await page.keyboard.press("Escape");
+        await expect(keep).toHaveCount(0);
+        await expect(
+          page.getByRole("heading", { name: "Health", level: 1 }),
+        ).toBeVisible();
+      });
     });
   });
 }
-
-const waits = [
-  {
-    ...screens[0],
-    id: "series-226745",
-    name: "Camp Snoopy",
-    tile: /^Camp Snoopy \(2024\), Wanted · next search soon$/,
-    state: "dry_run",
-    line: "Dry run: nothing downloaded",
-  },
-  {
-    ...screens[1],
-    id: "movie-335984",
-    name: "Blade Runner 2049",
-    tile: /^Blade Runner 2049 \(2017\), Not found · (will search again|next try in \d+h)$/,
-    state: "not_found",
-    line: "Nothing found",
-  },
-];
-
-for (const w of waits) {
-  test(`a title waiting for its search says where it stands on its row, and Search now shows Searching on ${w.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: w.width, height: w.height });
-    await openApp(page);
-    await expect(
-      page
-        .getByRole("list", { name: "Library titles" })
-        .getByRole("button", { name: w.tile }),
-    ).toBeVisible();
-
-    await page.goto(`/#/title/${w.id}`);
-    await expect(
-      page.getByRole("heading", { name: w.name, level: 1 }),
-    ).toBeVisible();
-    const series = w.id.startsWith("series-");
-    const rows = page.locator("li[data-slot]");
-    await expect(rows.getByText(w.line).first()).toBeVisible();
-    await page.screenshot({
-      path: join(shots, `title-${w.state}-${w.name}.png`),
-    });
-    await noSideScroll(page, w.width);
-
-    const searchNow = page
-      .getByRole("main")
-      .getByRole("button", { name: "Search now", exact: true });
-    await expect(searchNow).toHaveCount(1);
-    await searchNow.click();
-    await expect(page.locator(".toast")).toContainText(
-      `Searching for “${w.name}” now.`,
-    );
-    await expect(rows.getByText("Searching now")).toHaveCount(1);
-    await expect(
-      page.getByRole("main").getByRole("button", { name: "Searching…" }),
-    ).toHaveAttribute("aria-disabled", "true");
-    await page.screenshot({
-      path: join(shots, `title-searching-${w.name}.png`),
-    });
-    await expect(rows.getByText("Nothing found")).toHaveCount(series ? 2 : 1, {
-      timeout: 15_000,
-    });
-  });
-}
-
-test("a series page: Search now and Unmonitor on an episode change it in place, Remove asks first", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await page.goto("/#/title/series-1408");
-  await page.getByRole("tab", { name: /^S4,/ }).click();
-  const season4 = page.getByRole("list", { name: "Season 4 episodes" });
-  const big = season4.getByRole("listitem").filter({ hasText: "Big Baby" });
-
-  await big.getByRole("button", { name: "Search now for Big Baby" }).click();
-  await expect(big.getByText("Searching now")).toBeVisible();
-  const mark = big.getByRole("button", { name: "Monitor Big Baby" });
-  await mark.click();
-  await expect(mark).toHaveAttribute("aria-pressed", "false");
-  await mark.click();
-  await expect(mark).toHaveAttribute("aria-pressed", "true");
-
-  const more = page.getByRole("button", { name: "More actions" });
-  await more.click();
-  await page.getByRole("button", { name: "Remove…" }).click();
-  const remove = page.getByRole("alertdialog", { name: "Remove “House”?" });
-  await expect(remove).toBeVisible();
-  const keep = remove.getByRole("button", { name: "Cancel" });
-  await expect(keep).toBeFocused();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: join(shots, "title-remove-laptop.png") });
-  await page.keyboard.press("Escape");
-  await expect(remove).toHaveCount(0);
-  await expect(more).toBeFocused();
-  await expect(page.getByRole("main")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
-});
-
-const retries = [
-  { ...screens[0], retry: "Retry Arrival", queued: "Arrival" },
-  {
-    ...screens[1],
-    retry: "Retry Blade Runner 2049",
-    queued: "Blade Runner 2049",
-  },
-];
-
-for (const s of retries) {
-  test(`Activity shows the queue and history, progress moves live and Retry puts a failure back in the queue on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    await page.getByRole("link", { name: "Activity" }).click();
-
-    const waiting = page.getByRole("list", { name: "Up next" });
-    const history = page.getByRole("region", { name: "History" });
-    await expect(
-      page.getByRole("heading", { name: "Downloading" }),
-    ).toBeVisible();
-    await expect(history.getByText("Not a video").first()).toBeVisible();
-    await expect(
-      history.getByText(/Not a video \(\.exe\)/).first(),
-    ).toBeVisible();
-    await noSideScroll(page, s.width);
-
-    // Single movies finish within the run's first minutes; a season keeps downloading for much longer, and its bar averages every episode so it barely moves, while each running episode's percent moves every tick.
-    const progress = page
-      .getByRole("heading", { level: 3, name: "Friends" })
-      .locator("xpath=ancestor::li[1]")
-      .getByText(/^S01E\d\d \d+%/);
-    const first = await progress.textContent();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `activity-${s.name}.png`) });
-    await expect
-      .poll(() => progress.textContent(), { timeout: 15_000 })
-      .not.toBe(first);
-
-    await history.getByRole("button", { name: s.retry }).click();
-
-    await expect(history.getByRole("button", { name: s.retry })).toHaveCount(0);
-    await expect(
-      waiting
-        .getByRole("listitem")
-        .filter({ hasText: s.queued })
-        .getByText("Searching"),
-    ).toBeVisible();
-    await expect(page.locator(".toast")).toContainText(s.queued);
-    await page.waitForTimeout(500);
-    await page.screenshot({
-      path: join(shots, `activity-retried-${s.name}.png`),
-    });
-
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
-  });
-}
-
-// One test, not one per size: the flows change the shared fake's queue, so two running side by side would trip over each other.
-test("Activity folds a season into one group, with row, group and global controls, on laptop and phone", async ({
-  page,
-}) => {
-  const s = screens[1];
-  await page.setViewportSize({ width: s.width, height: s.height });
-  await page.goto("about:blank");
-  await page.goto("/#/activity");
-
-  const friends = page
-    .getByRole("heading", { level: 3, name: "Friends" })
-    .locator("xpath=ancestor::li[1]");
-  // The fake keeps downloading while the run goes on, so which episodes run is not fixed; that there is one group is.
-  await expect(friends.getByText(/^S01E\d\d (\d+%|paused)/)).toBeVisible();
-  await expect(friends.getByText(/\d+ queued/)).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 3, name: "Friends" }),
-  ).toHaveCount(1);
-  await noSideScroll(page, s.width);
-
-  await friends
-    .getByRole("button", { name: /^\d+ episodes of Friends$/ })
-    .click();
-  const rows = friends
-    .getByRole("list", { name: "Friends downloads" })
-    .getByRole("listitem");
-  expect(await rows.count()).toBeGreaterThan(15);
-  const first = rows.filter({ hasText: "Downloading" }).first();
-  await expect(first).toContainText(/MB\/s/);
-  const code = await first.locator(".drow-ep").innerText();
-  const moving = rows.filter({
-    has: page.locator(".drow-ep", { hasText: code }),
-  });
-  await noSideScroll(page, s.width);
-
-  await moving
-    .getByRole("button", { name: `Pause ${code} of Friends` })
-    .click();
-  await expect(moving.getByText("Paused")).toBeVisible();
-  await moving
-    .getByRole("button", { name: `Resume ${code} of Friends` })
-    .click();
-  await expect(moving.getByText("Downloading")).toBeVisible();
-
-  await page
-    .getByRole("button", { name: "Pause all downloads", exact: true })
-    .click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Downloads paused" }),
-  ).toBeVisible();
-  await expect(moving.getByText("Paused")).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, `activity-paused-${s.name}.png`) });
-  await page
-    .getByRole("button", { name: "Resume all downloads", exact: true })
-    .click();
-  await expect(page.getByText("Downloads paused")).toHaveCount(0);
-  await expect(moving.getByText("Downloading")).toBeVisible();
-
-  await friends
-    .getByRole("button", { name: "Cancel all downloads of Friends" })
-    .click();
-  await expect(
-    friends.getByRole("group", { name: "Cancel all downloads of Friends" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(friends.getByRole("group")).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Activity" }),
-  ).toBeVisible();
-  await page.screenshot({ path: join(shots, `activity-groups-${s.name}.png`) });
-
-  await page.setViewportSize({
-    width: screens[0].width,
-    height: screens[0].height,
-  });
-  await noSideScroll(page, screens[0].width);
-  await expect(
-    friends.getByRole("button", { name: "Cancel all downloads of Friends" }),
-  ).toBeVisible();
-  await page.screenshot({ path: join(shots, "activity-groups-phone.png") });
-
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
-});
-
-test("a library title opens its page and Back returns to the grid", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await openApp(page);
-  await page.locator(".cell").first().click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.locator(".ts")).toHaveCount(0);
-  await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
-});
-
-test("retrying a failed series episode puts it in the queue", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  await page.goto("/#/activity");
-  const history = page.getByRole("region", { name: "History" });
-
-  await history.getByRole("button", { name: "Retry House" }).click();
-
-  const waiting = page.getByRole("list", { name: "Up next" });
-  await expect(
-    waiting
-      .getByRole("listitem")
-      .filter({ hasText: "House" })
-      .getByRole("link"),
-  ).toHaveAccessibleDescription(/S04E02/);
-});
-
-test("the title page and Activity read well in the light theme", async ({
-  browser,
-}) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    viewport: { width: screens[1].width, height: screens[1].height },
-  });
-  const page = await ctx.newPage();
-  await page.goto("/#/title/series-1408");
-  await expect(
-    page.getByRole("heading", { name: "House", level: 1 }),
-  ).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "title-light.png") });
-  await page.goto("/#/activity");
-  await expect(
-    page.getByRole("heading", { name: "Downloading" }),
-  ).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "activity-light.png") });
-  await ctx.close();
-});
-
-const allWell = {
-  status: "ok",
-  dryRun: false,
-  checks: [
-    { id: "tmdb", name: "TMDB", status: "ok", message: "Key accepted." },
-  ],
-  libraryTotals: {
-    movies: { monitored: 0, onDisk: 0, total: 0 },
-    episodes: { monitored: 0, onDisk: 0, total: 0 },
-  },
-  libraryProblems: [],
-};
-
-for (const s of screens.slice(0, 2)) {
-  test(`the Health link has no dot when all is well, a red dot when a check fails, and opens Health on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    const pill = page.getByRole("link", { name: "Health" });
-    const dot = pill.locator("i");
-    const header = { x: s.width - 320, y: 0, width: 320, height: 80 };
-
-    await page.route("**/api/health", (r) => r.fulfill({ json: allWell }));
-    await openApp(page);
-    await expect(pill).toBeVisible();
-    await expect(pill).toHaveAccessibleName("Health");
-    await expect(dot).toHaveCount(0);
-    await page.screenshot({
-      path: join(shots, `health-link-ok-${s.name}.png`),
-      clip: header,
-    });
-
-    await page.unroute("**/api/health");
-    await openApp(page);
-    await expect(pill).toHaveAccessibleDescription(/needs attention/);
-    await expect(dot).toBeVisible();
-    // The problem colour is the Missing badge's token, not a new one.
-    const bad = await page.evaluate(() => {
-      const probe = document.createElement("span");
-      probe.style.background = "var(--bad)";
-      document.body.append(probe);
-      const c = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return c;
-    });
-    await expect(dot).toHaveCSS("background-color", bad);
-    await page.screenshot({
-      path: join(shots, `health-link-failing-${s.name}.png`),
-      clip: header,
-    });
-
-    await pill.click();
-    await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: join(shots, `health-page-${s.name}.png`) });
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("searchbox")).toBeVisible();
-
-    await page.goto("/health");
-    await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
-  });
-}
-
-for (const s of screens.slice(0, 2)) {
-  test(`the Settings page shows its five groups, locks, saves with a toast and has no sideways scroll on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    await page.getByRole("link", { name: "Settings" }).click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Settings" }),
-    ).toBeVisible();
-    const rail = page.getByRole("navigation", { name: "Settings sections" });
-    for (const name of [
-      "Sources",
-      "Server",
-      "Integrations",
-      "Downloads",
-      "Profiles",
-    ]) {
-      await rail.getByRole("button", { name }).click();
-      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
-    }
-    await rail.getByRole("button", { name: "Sources" }).click();
-    await expect(
-      page.getByText("Set by the server (MARQUEE_TMDB_KEY)"),
-    ).toBeVisible();
-    await page.waitForTimeout(400);
-
-    const overflow = await page.evaluate(() => {
-      const layer = document.querySelector(".page-layer")!;
-      return layer.scrollWidth - layer.clientWidth;
-    });
-    expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
-    await page.screenshot({
-      path: join(shots, `settings-page-${s.name}.png`),
-      fullPage: true,
-    });
-
-    await page.getByRole("textbox", { name: "Search settings" }).fill("rescan");
-    await expect(
-      page.getByRole("heading", { level: 3, name: "Downloads" }),
-    ).toBeVisible();
-    await page.screenshot({
-      path: join(shots, `settings-search-${s.name}.png`),
-    });
-    await page.getByRole("textbox", { name: "Search settings" }).fill("");
-    await rail.getByRole("button", { name: "Downloads" }).click();
-
-    const rescan = page.getByRole("textbox", {
-      name: "Check library folders every",
-    });
-    await rescan.fill(s.name === "phone" ? "10m" : "20m");
-    await page.getByRole("button", { name: "Save Downloads" }).click();
-    await expect(page.getByText(/Saved Downloads/)).toBeVisible();
-    await expect(
-      page.locator(".sg-row", { hasText: "Check library folders every" }),
-    ).toContainText("Saved");
-    await page.screenshot({
-      path: join(shots, `settings-saved-${s.name}.png`),
-    });
-
-    await rescan.fill("soon");
-    await page.getByRole("button", { name: "Save Downloads" }).click();
-    await expect(
-      page
-        .locator(".sg-row", { hasText: "Check library folders every" })
-        .locator(".sg-err"),
-    ).toBeVisible();
-    await page.screenshot({
-      path: join(shots, `settings-error-${s.name}.png`),
-    });
-
-    await page
-      .getByRole("button", { name: "Revert Check library folders every" })
-      .click();
-    await expect(
-      page.locator(".sg-row", { hasText: "Check library folders every" }),
-    ).toContainText("Config file");
-    await rescan.fill("5m");
-    await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("group", { name: "Discard unsaved changes?" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.getByRole("searchbox")).toBeVisible();
-  });
-}
-
-for (const s of screens.slice(0, 2)) {
-  test(`the profile editor reorders, saves, adds, refuses and deletes, and fits on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await openApp(page);
-    await page.getByRole("link", { name: "Settings" }).click();
-    await page
-      .getByRole("navigation", { name: "Settings sections" })
-      .getByRole("button", { name: "Profiles" })
-      .click();
-    await expect(
-      page.getByRole("heading", { level: 3, name: "Quality profiles" }),
-    ).toBeVisible();
-
-    await page.getByRole("link", { name: "default", exact: true }).click();
-    const editor = page.getByRole("region", { name: "default" });
-    await expect(editor).toBeVisible();
-    await expect(page).toHaveURL(/#\/settings\/profile\/default$/);
-    await page.screenshot({
-      path: join(shots, `profile-page-${s.name}.png`),
-    });
-    const qualities = editor.getByRole("list", {
-      name: "Accepted qualities, best first",
-    });
-    const rows = qualities.getByRole("listitem");
-    const before = await rows.evaluateAll((li) =>
-      li.slice(0, 3).map((x) => x.getAttribute("data-value")),
-    );
-    await rows
-      .nth(0)
-      .getByRole("button", { name: /^Move / })
-      .dragTo(rows.nth(2));
-    await expect(rows.nth(2)).toHaveAttribute("data-value", before[0]!);
-    await expect(rows.nth(0)).toHaveAttribute("data-value", before[1]!);
-    const handle = rows.nth(0).getByRole("button", { name: /^Move / });
-    await handle.focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(rows.nth(1)).toHaveAttribute("data-value", before[1]!);
-    await expect(
-      rows.nth(1).getByRole("button", { name: /^Move / }),
-    ).toBeFocused();
-    await editor.getByRole("switch", { name: `Accept ${before[2]}` }).click();
-    await expect(
-      editor
-        .getByRole("list", { name: "Qualities that are off" })
-        .locator(`[data-value="${before[2]}"]`),
-    ).toBeVisible();
-
-    const reject = editor.getByRole("combobox", { name: "Add a reject tag" });
-    const tag = s.name === "phone" ? "hevc" : "av1";
-    await reject.fill(tag.slice(0, 2));
-    await expect(page.getByRole("option", { name: tag })).toBeVisible();
-    await reject.fill(tag);
-    await reject.press("Enter");
-    await expect(
-      editor.getByRole("list", { name: "Reject tags" }),
-    ).toContainText(tag);
-    await editor.getByLabel("Largest size (MB)").fill("8000");
-    await expect(page.locator(".pe-bar")).toBeInViewport();
-    await page.waitForTimeout(400);
-    const overflow = await page.evaluate(() => {
-      const layer = document.querySelector(".page-layer")!;
-      return layer.scrollWidth - layer.clientWidth;
-    });
-    expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
-    await page.screenshot({
-      path: join(shots, `profile-editor-${s.name}.png`),
-      fullPage: true,
-    });
-    await page.screenshot({
-      path: join(shots, `profile-editor-bar-${s.name}.png`),
-    });
-
-    await page.getByRole("link", { name: "Profiles", exact: true }).click();
-    await expect(
-      page.getByRole("group", { name: "Discard unsaved changes?" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Keep editing" }).click();
-    await editor.getByRole("button", { name: "Save profile" }).click();
-    await expect(page.getByText(/Saved profile default/)).toBeVisible();
-    await page.getByRole("link", { name: "Profiles", exact: true }).click();
-
-    const name = `smoke-${s.name}`;
-    await page.getByRole("button", { name: "New profile" }).click();
-    const fresh = page.getByRole("region", { name: "New profile" });
-    await fresh.getByLabel("Name").fill(name);
-    await fresh.getByLabel("Largest size (MB)").fill("-5");
-    await fresh.getByRole("button", { name: "Save profile" }).click();
-    await expect(
-      fresh.getByText(
-        "Largest: Enter a whole number of megabytes, or leave it empty",
-      ),
-    ).toBeVisible();
-    await fresh.getByLabel("Largest size (MB)").fill("5000");
-    await fresh.getByRole("button", { name: "Save profile" }).click();
-    await expect(fresh.getByText("Needs at least one quality")).toBeVisible();
-    await page.screenshot({
-      path: join(shots, `profile-editor-error-${s.name}.png`),
-      fullPage: true,
-    });
-
-    await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
-    await fresh.getByRole("button", { name: "Save profile" }).click();
-    await expect(page.getByText(`Saved profile ${name}`)).toBeVisible();
-    const saved = page.getByRole("region", { name });
-    await expect(saved).toBeVisible();
-
-    await saved.getByRole("button", { name: "Delete profile" }).click();
-    await page.screenshot({
-      path: join(shots, `profile-editor-delete-${s.name}.png`),
-    });
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Delete" })
-      .click();
-    await expect(page.getByText(`Deleted profile ${name}`)).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 3, name: "Quality profiles" }),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
-  });
-}
-
-async function openTitle(page: Page, query: string, name: RegExp) {
-  await openApp(page);
-  await page.getByRole("searchbox").pressSequentially(query, { delay: 60 });
-  await page
-    .getByRole("list", { name: "Results" })
-    .getByRole("button", { name })
-    .click();
-  const title = page.getByRole("main");
-  await expect(title.getByRole("heading", { level: 1 })).toBeVisible();
-  // Clicking while the page is still fading in makes the browser scroll to reach it.
-  await page.waitForTimeout(500);
-  return title;
-}
-
-async function openReleases(page: Page, query: string, name: RegExp) {
-  const title = await openTitle(page, query, name);
-  await title.getByRole("button", { name: "More actions" }).click();
-  await title.getByRole("button", { name: "Choose release" }).click();
-  return title;
-}
-
-for (const s of screens.slice(0, 2)) {
-  test(`a movie's releases are listed in marquee's order with quality, size, source and cached on ${s.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    const title = await openReleases(page, "dune", /Dune[\s\S]*2021/);
-
-    const rows = title
-      .getByRole("table", { name: /^Releases for/ })
-      .locator(".rt-row");
-    await expect(rows).toHaveCount(3);
-    await expect(rows.first()).toContainText(
-      "Blade.Runner.2049.2017.1080p.BluRay.x264-SPARKS",
-    );
-    await expect(rows.first()).toContainText("1080p");
-    await expect(rows.first()).toContainText("12 GB");
-    await expect(rows.first()).toContainText("Torrentio");
-    await expect(rows.first()).toContainText("Cached");
-    await expect(rows.first()).toContainText("marquee’s pick");
-    await expect(rows.nth(1)).not.toContainText("marquee’s pick");
-    await title.getByRole("button", { name: "Show 4 more releases" }).click();
-    await expect(rows).toHaveCount(7);
-    await expect(
-      title
-        .getByRole("group", { name: "Filter by resolution" })
-        .getByRole("button", { name: "2160p" }),
-    ).toHaveText("2160p");
-    await noSideScroll(page, s.width);
-    await page.waitForTimeout(500);
-    await page.screenshot({
-      path: join(shots, `releases-movie-${s.name}.png`),
-    });
-
-    await title
-      .getByRole("button", { name: /^Rejected releases, \d+$/ })
-      .click();
-    const dropped = title.getByRole("table", { name: "Rejected releases" });
-    await expect(dropped.getByText("a .exe file, not a video")).toBeVisible();
-    await expect(
-      dropped
-        .locator(".rt-row")
-        .filter({ hasText: "a .exe file" })
-        .getByRole("button"),
-    ).toHaveCount(0);
-    await expect(
-      dropped.getByRole("button", { name: /^Download anyway/ }),
-    ).toHaveCount(5);
-    await noSideScroll(page, s.width);
-    await page.screenshot({
-      path: join(shots, `releases-movie-dropped-${s.name}.png`),
-    });
-
-    await title.getByRole("button", { name: "2160p", exact: true }).click();
-    await expect(rows).toHaveCount(2);
-  });
-}
-
-test("picking a release queues it: the toast confirms, the row reads Queued and Activity shows the download", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[1].width,
-    height: screens[1].height,
-  });
-  const title = await openReleases(page, "dune", /Dune[\s\S]*2021/);
-
-  await title.getByRole("button", { name: "2160p", exact: true }).click();
-  await title
-    .getByRole("button", {
-      name: "Download Blade.Runner.2049.2017.2160p.WEB-DL",
-    })
-    .click();
-
-  await expect(page.locator(".toast")).toContainText(
-    "Downloading soon: Blade.Runner.2049.2017.2160p.WEB-DL",
-  );
-  await expect(title.getByText("Queued", { exact: true })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, "releases-picked-laptop.png") });
-
-  // The first Esc folds the releases, the second leaves the page.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("table", { name: /^Releases for/ })).toHaveCount(
-    0,
-  );
-  await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Activity" }).click();
-  await expect(page.locator(".board-main").getByText(/^Dune$/)).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, "releases-activity-laptop.png") });
-});
-
-test("a series not in the library says to add it first and offers no episodes", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[0].width,
-    height: screens[0].height,
-  });
-  const title = await openTitle(page, "mr. robot", /Mr\. Robot[\s\S]*2015/);
-
-  await expect(
-    title.getByText("Seasons and episodes show up once the series is added."),
-  ).toBeVisible();
-  await expect(title.getByRole("tab")).toHaveCount(0);
-  await expect(
-    title.getByRole("button", { name: "Choose release" }),
-  ).toHaveCount(0);
-  await noSideScroll(page, screens[0].width);
-  await page.screenshot({
-    path: join(shots, "title-series-add-first-phone.png"),
-  });
-  await expect(
-    title.getByRole("button", { name: "Add", exact: true }),
-  ).toBeVisible();
-});
-
-test("a library series lists an episode's releases and a blocklisted one can be picked by hand on phone", async ({
-  page,
-}) => {
-  await page.setViewportSize({
-    width: screens[0].width,
-    height: screens[0].height,
-  });
-  const title = await openTitle(page, "camp snoopy", /Camp Snoopy[\s\S]*2024/);
-
-  const second = title.getByRole("button", { name: /^S01E02 / });
-  await second.click();
-  await expect(second).toHaveAttribute("aria-expanded", "true");
-  const list = title.getByRole("table", { name: /^Releases for/ });
-  await expect(list.locator(".rt-row").first()).toBeVisible();
-  await noSideScroll(page, screens[0].width);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "releases-series-phone.png") });
-
-  await title.getByRole("button", { name: /^Rejected releases, \d+$/ }).click();
-  const blocked = title
-    .getByRole("table", { name: "Rejected releases" })
-    .locator(".rt-row")
-    .filter({ hasText: "after a failed download" });
-  await expect(blocked).toBeVisible();
-  await blocked.scrollIntoViewIfNeeded();
-  await page.screenshot({
-    path: join(shots, "releases-blocklisted-phone.png"),
-  });
-  await blocked.getByRole("button", { name: /^Download anyway/ }).click();
-
-  await expect(page.locator(".toast")).toContainText(
-    "Downloading soon: House.S01E02.480p.DVDRip.XviD",
-  );
-  await expect(blocked.getByText("Queued", { exact: true })).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(second).toHaveAttribute("aria-expanded", "false");
-  await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Activity" }).click();
-  await expect(
-    page
-      .locator(".board-main")
-      .getByText(/Camp Snoopy/)
-      .first(),
-  ).toBeVisible();
-});

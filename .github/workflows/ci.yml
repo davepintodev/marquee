@@ -25,7 +25,17 @@ jobs:
         with:
           version: v2.15.0
           install-only: true
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: web
       - run: make gate
+        env:
+          MARQUEE_SHOTS_DIR: ${{ runner.temp }}/shots
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright
+          path: ${{ runner.temp }}/shots/playwright
+          if-no-files-found: ignore
 
   gitleaks:
     runs-on: ubuntu-latest

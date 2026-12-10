@@ -107,8 +107,9 @@
   }
 }
 
-/* The clicked poster carries over into the title's own poster and back (see morph.ts); the rest of the screen cross-fades. */
-.ts-poster {
+/* The clicked poster carries over into the title's own poster and back (see morph.ts); the rest of the screen cross-fades.
+   A person's photo shares the frame but not the name: two named elements abort the transition. */
+.ts-poster:not(.ps-photo) {
   view-transition-name: poster;
 }
 

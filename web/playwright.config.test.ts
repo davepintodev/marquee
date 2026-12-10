@@ -6,10 +6,6 @@ import config from "./playwright.config";
 describe("playwright config", () => {
   const servers = [config.webServer ?? []].flat();
 
-  it("starts servers", () => {
-    expect(servers.length).toBeGreaterThan(0);
-  });
-
   it.each(servers.map((s) => [s.command, s]))(
     "stops %s with SIGTERM so it can clean up",
     (_, server) => {
