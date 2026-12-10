@@ -122,6 +122,8 @@ test("a reload with unsaved edits is held by the browser's own question", async 
       void d.dismiss();
     }),
   );
+  // Chromium only asks before unload after the page saw a real gesture.
+  await page.getByRole("heading", { level: 1 }).first().click();
   void page.reload().catch(() => {});
   expect(await asked).toBe("beforeunload");
   await expect(region.getByLabel("Smallest size (MB)")).toHaveValue("7");
