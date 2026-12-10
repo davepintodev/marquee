@@ -1,8 +1,7 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, go, test, type Page } from "./fixtures";
 
 async function activity(page: Page) {
-  await page.goto("about:blank");
-  await page.goto("/#/grid");
+  await go(page, "#/grid");
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(
     page.getByRole("heading", { name: "Activity", level: 1 }),

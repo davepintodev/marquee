@@ -1,9 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
-
-async function go(page: Page, hash: string) {
-  await page.goto("about:blank");
-  await page.goto(`/${hash}`);
-}
+import { expect, go, test, type Page } from "./fixtures";
 
 const tiles = (page: Page) =>
   page.getByRole("list", { name: "Library titles" }).getByRole("button");

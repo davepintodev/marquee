@@ -1,8 +1,7 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, go, test, type Page } from "./fixtures";
 
 async function open(page: Page, id: string) {
-  await page.goto("about:blank");
-  await page.goto(`/#/title/${id}`);
+  await go(page, `#/title/${id}`);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
   return main;

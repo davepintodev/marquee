@@ -1,9 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
-
-async function go(page: Page, hash: string) {
-  await page.goto("about:blank");
-  await page.goto(`/${hash}`);
-}
+import { expect, go, test, type Page } from "./fixtures";
 
 const library = (page: Page) => page.getByRole("region", { name: "Library" });
 const shelves = (page: Page) =>
@@ -94,22 +89,16 @@ test("a shelf poster opens the title page, steps through that shelf, and Back re
   page,
 }) => {
   await go(page, "#/explore");
-  const row = page.getByRole("list", { name: "Trending this week" });
-  const first = row.getByRole("button").first();
-  const second = (await row
-    .getByRole("button")
-    .nth(1)
-    .getAttribute("aria-label"))!;
-  await first.click();
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  // No other spec adds or hides these two, so their order is the fixture's.
+  const row = page.getByRole("list", { name: "Out to stream now" });
+  await row.getByRole("button", { name: /^Sinners/ }).click();
+  const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Sinners");
   await page.keyboard.press("ArrowRight");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-    second.replace(/ \(\d{4}\).*$/, "").replace(/,.*$/, ""),
-  );
-  await main.getByRole("button", { name: "Back" }).click();
+  await expect(heading).toHaveText("Anora");
+  await page.getByRole("main").getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/#\/explore$/);
-  await expect(row.getByRole("button").nth(1)).toBeFocused();
+  await expect(row.getByRole("button", { name: /^Anora/ })).toBeFocused();
 });
 
 test("Not interested takes a title off every shelf with Undo in the toast, and Undo puts it back", async ({

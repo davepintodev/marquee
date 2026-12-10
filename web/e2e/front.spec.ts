@@ -1,16 +1,9 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, go, test, type Page } from "./fixtures";
 
 const screen = (page: Page) => page.locator(".app");
 
-async function go(page: Page, hash: string) {
-  // A navigation that only changes the hash keeps the old page's state.
-  await page.goto("about:blank");
-  await page.goto(`/${hash}`);
-}
-
 async function wall(page: Page) {
-  await page.goto("about:blank");
-  await page.goto("/");
+  await go(page, "");
   await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
   await expect(screen(page)).toHaveAttribute("data-screen", "front");
 }

@@ -1,7 +1,5 @@
-import { expect, test, type Page } from "./fixtures";
-
-// Every screen, tab, menu and dialog the fake can reach, at the project's
-// width: nothing scrolls sideways, no image is broken, Esc closes each layer.
+import { expect, go, test, type Page } from "./fixtures";
+import { servers } from "./servers";
 
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -41,12 +39,6 @@ async function fits(page: Page, where: string) {
       .map((i) => (i as HTMLImageElement).currentSrc || i.outerHTML),
   );
   expect(broken, `${where} has broken images`).toEqual([]);
-}
-
-async function go(page: Page, hash: string) {
-  // A navigation that only changes the hash keeps the old page's state.
-  await page.goto("about:blank");
-  await page.goto(`/${hash}`);
 }
 
 async function escCloses(page: Page, dialog: ReturnType<Page["getByRole"]>) {
@@ -137,11 +129,11 @@ for (const theme of ["dark", "light"] as const) {
       await fits(page, "health");
       await page.getByRole("button", { name: /show details/i }).click();
       await fits(page, "health details");
-      const problems = page.getByRole("button", { name: /show problems/i });
-      if (await problems.count()) {
-        await problems.click();
-        await fits(page, "health problems");
-      }
+      await page.getByRole("button", { name: "Show problems" }).click();
+      await expect(
+        page.getByRole("button", { name: "Hide problems" }),
+      ).toBeVisible();
+      await fits(page, "health problems");
     });
 
     test("Settings, each group on its rail and the profile pages", async ({
@@ -225,19 +217,18 @@ for (const theme of ["dark", "light"] as const) {
     });
 
     test("a title outside the library and its add menu", async ({ page }) => {
-      await go(page, "#/title/series-95396");
+      await go(page, "#/title/series-1396");
       const main = page.getByRole("main");
-      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(
+        main.getByRole("heading", { name: "Breaking Bad", level: 1 }),
+      ).toBeVisible();
       await fits(page, "title outside library");
-      const toggle = main.getByRole("button", {
-        name: /ways to monitor|more ways/i,
-      });
-      if (await toggle.count()) {
-        await toggle.click();
-        const menu = page.getByRole("menu");
-        await fits(page, "add menu");
-        await escCloses(page, menu);
-      }
+      await main
+        .getByRole("button", { name: "Choose what to monitor" })
+        .click();
+      const menu = page.getByRole("menu");
+      await fits(page, "add menu");
+      await escCloses(page, menu);
     });
 
     test("a person from a title's cast", async ({ page }) => {
@@ -256,6 +247,53 @@ for (const theme of ["dark", "light"] as const) {
         page.getByRole("heading", { name: "Known for" }),
       ).toHaveCount(0);
       await expect(page.getByRole("list", { name: "Cast" })).toBeVisible();
+    });
+
+    test("a person's biography dialog", async ({ page }) => {
+      await go(page, "#/person/1001");
+      await expect(
+        page.getByRole("heading", { name: "Ryan Gosling", level: 1 }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Read more" }).click();
+      const bio = page.getByRole("dialog", { name: "About Ryan Gosling" });
+      await expect(bio).toBeVisible();
+      await fits(page, "person biography");
+      await escCloses(page, bio);
+      await expect(
+        page.getByRole("button", { name: "Read more" }),
+      ).toBeFocused();
+    });
+
+    test("the profile editor's chip suggestions and the Delete question", async ({
+      page,
+    }, info) => {
+      const name = `smoke-${info.project.name}-${theme}`;
+      await go(page, "#/settings/new-profile");
+      const fresh = page.getByRole("region", { name: "New profile" });
+      await fresh.getByLabel("Name").fill(name);
+      await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
+
+      const reject = fresh.getByRole("combobox", { name: "Add a reject tag" });
+      await reject.fill("d");
+      const suggestions = page.getByRole("listbox");
+      await expect(suggestions.first()).toBeVisible();
+      await fits(page, "reject tag suggestions");
+      await page.keyboard.press("Escape");
+      await expect(suggestions).toHaveCount(0);
+      await expect(fresh).toBeVisible();
+      await reject.fill("");
+
+      await fresh.getByRole("button", { name: "Save profile" }).click();
+      const saved = page.getByRole("region", { name });
+      await saved.getByRole("button", { name: "Delete profile" }).click();
+      const ask = page.getByRole("alertdialog", { name: `Delete ${name}?` });
+      await fits(page, "delete profile question");
+      await escCloses(page, ask);
+      await expect(saved).toBeVisible();
+
+      await saved.getByRole("button", { name: "Delete profile" }).click();
+      await ask.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByText(`Deleted profile ${name}`)).toBeVisible();
     });
 
     test("a downloaded movie's wrong-file question", async ({ page }) => {
@@ -282,6 +320,41 @@ for (const theme of ["dark", "light"] as const) {
       await expect(
         page.getByRole("heading", { name: "Downloading" }),
       ).toBeVisible();
+    });
+
+    test.describe("a marquee with an API token", () => {
+      test.use({ baseURL: `http://${servers.locked}` });
+      test.beforeEach(({ errors }) => errors.allow(401, /\/api\//));
+
+      test("the lock screen, then Health's Forget on this device question", async ({
+        page,
+      }) => {
+        await go(page, "#/health");
+        const locked = page.getByRole("heading", {
+          name: "This marquee is locked",
+        });
+        await expect(locked).toBeVisible();
+        await fits(page, "lock screen");
+        await page.keyboard.press("Escape");
+        await expect(locked).toBeVisible();
+
+        await page.getByLabel(/api token/i).fill(servers.token);
+        await page.getByRole("button", { name: "Unlock" }).click();
+        await expect(
+          page.getByRole("heading", { name: "Health", level: 1 }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: /forget on this device/i })
+          .click();
+        const keep = page.getByRole("button", { name: "Keep it" });
+        await expect(keep).toBeVisible();
+        await fits(page, "forget question");
+        await page.keyboard.press("Escape");
+        await expect(keep).toHaveCount(0);
+        await expect(
+          page.getByRole("heading", { name: "Health", level: 1 }),
+        ).toBeVisible();
+      });
     });
   });
 }

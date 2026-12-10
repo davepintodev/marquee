@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type Page } from "./fixtures";
+import { expect, go, test, type Page } from "./fixtures";
 
 const shots = process.env.MARQUEE_SHOTS_DIR ?? join(tmpdir(), "mrq-229-shots");
 mkdirSync(shots, { recursive: true });
@@ -15,9 +15,7 @@ const screens = [
 const GAP = 10;
 
 async function openApp(page: Page) {
-  // A navigation that only changes the hash would keep the old page's state.
-  await page.goto("about:blank");
-  await page.goto("/#/grid");
+  await go(page, "#/grid");
   await expect(page.locator(".cell img").first()).toBeVisible();
 }
 
@@ -1065,8 +1063,7 @@ test("Activity folds a season into one group, with row, group and global control
 }) => {
   const s = screens[1];
   await page.setViewportSize({ width: s.width, height: s.height });
-  await page.goto("about:blank");
-  await page.goto("/#/activity");
+  await go(page, "#/activity");
 
   const friends = page
     .getByRole("heading", { level: 3, name: "Friends" })

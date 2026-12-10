@@ -3,6 +3,12 @@ import { test as base, expect, type Page } from "@playwright/test";
 export { expect };
 export type { Page };
 
+export async function go(page: Page, hash: string) {
+  // A navigation that only changes the hash keeps the old page's state.
+  await page.goto("about:blank");
+  await page.goto(`/${hash}`);
+}
+
 type Allowed = { status: number; url: RegExp };
 
 export type Errors = {
