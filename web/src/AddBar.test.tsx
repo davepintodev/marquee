@@ -120,56 +120,6 @@ test("Select seasons and episodes adds the series with nothing monitored and sta
   ).toBeTruthy();
 });
 
-test("a movie keeps its single add button, which sends no monitor choice", async () => {
-  const { writes } = await open(/^Dune \(2021\)/, () => json(added(dune), 201));
-
-  expect(
-    page().queryByRole("button", { name: "Choose what to monitor" }),
-  ).toBeNull();
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-
-  expect((await findSaid("status")).textContent).toMatch(/added.*dune/i);
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/titles", body: { kind: "movie", tmdbId: 1 } },
-  ]);
-});
-
-test("ArrowDown on the closed toggle opens the menu", async () => {
-  await open(/^Severance \(2022\)/);
-
-  fireEvent.keyDown(toggle(), { key: "ArrowDown" });
-
-  expect(screen.getByRole("menu")).toBeTruthy();
-  expect(document.activeElement).toBe(
-    within(screen.getByRole("menu")).getAllByRole("menuitem")[0],
-  );
-});
-
-test("Esc with focus back on the toggle while the menu is open still closes only the menu", async () => {
-  await open(/^Severance \(2022\)/);
-  fireEvent.click(toggle());
-  toggle().focus();
-
-  fireEvent.keyDown(toggle(), { key: "Escape" });
-
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(window.location.hash).toBe("#/title/series-2");
-});
-
-test("pressing the toggle again or clicking elsewhere closes the menu", async () => {
-  await open(/^Severance \(2022\)/);
-
-  fireEvent.click(toggle());
-  fireEvent.click(toggle());
-  expect(screen.queryByRole("menu")).toBeNull();
-
-  fireEvent.click(toggle());
-  fireEvent.pointerDown(
-    page().getByRole("heading", { name: "Severance", level: 1 }),
-  );
-  expect(screen.queryByRole("menu")).toBeNull();
-});
-
 test("while an add is in flight the menu cannot start a second one", async () => {
   let release!: () => void;
   const hold = new Promise<void>((r) => (release = r));

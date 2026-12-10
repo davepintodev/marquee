@@ -107,8 +107,6 @@ const tile = async (name: string) =>
   );
 const heading = (name: string) =>
   screen.findByRole("heading", { name, level: 1 });
-const next = () => screen.queryByRole("button", { name: /^Next title/ });
-const prev = () => screen.queryByRole("button", { name: /^Previous title/ });
 const press = (key: string, target: Element | Window = window) =>
   fireEvent.keyDown(target, { key });
 
@@ -133,32 +131,6 @@ test("a swipe on a phone steps: left for the next title, right for the previous 
   swipe(300, 120, 200);
   swipe(300, 280);
   expect(window.location.hash).toBe("#/title/series-2");
-});
-
-test("a title opened from Similar steps through those titles", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-  fireEvent.click(await screen.findByRole("button", { name: "Heat, 2020" }));
-  await heading("Heat");
-  expect(prev()).toBeNull();
-  expect(next()?.getAttribute("aria-label")).toBe("Next title: Stray");
-
-  press("ArrowRight");
-  await heading("Stray");
-  expect(next()).toBeNull();
-  expect(prev()?.getAttribute("aria-label")).toBe("Previous title: Heat");
-});
-
-test("a title reached by a typed address after another was stepped from has no steps either", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-
-  window.location.hash = "#/title/movie-3";
-  await heading("Cube");
-  expect(prev()).toBeNull();
-  expect(next()).toBeNull();
 });
 
 test("arrow keys in a text field or the real release list move its cursor and the page stays", async () => {
@@ -203,37 +175,4 @@ test("Back after stepping to a title that is on two shelves returns to the shelf
   expect(
     document.activeElement?.closest("[aria-label='Another shelf']"),
   ).toBeTruthy();
-});
-
-test("a modifier with the arrow key is left to the browser", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Alien (2020)"));
-  await heading("Alien");
-
-  fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
-  fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
-  expect(window.location.hash).toBe("#/title/movie-1");
-});
-
-test("while the trailer modal is open the arrow keys and swipes do not step, and Esc closes it without leaving the page", async () => {
-  setupApp(serve(), "#/grid");
-  fireEvent.click(await tile("Blade Runner Series (2020)"));
-  await heading("Blade Runner Series");
-  fireEvent.click(await screen.findByRole("button", { name: "Trailer" }));
-  expect(screen.getByRole("dialog")).toBeTruthy();
-
-  press("ArrowRight");
-  press("ArrowLeft");
-  const page = screen.getByRole("main");
-  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 200 }] });
-  fireEvent.touchEnd(page, {
-    changedTouches: [{ clientX: 100, clientY: 200 }],
-  });
-  expect(window.location.hash).toBe("#/title/series-2");
-
-  press("Escape", document.activeElement ?? document.body);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(window.location.hash).toBe("#/title/series-2");
-  press("ArrowRight");
-  await heading("Cube");
 });

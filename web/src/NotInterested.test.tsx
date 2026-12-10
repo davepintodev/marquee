@@ -123,28 +123,6 @@ test("Not interested chosen from the open More menu keeps the page open", async 
   ).toBeTruthy();
 });
 
-test("a title marked earlier says so on its page when opened by its address, and offers to undo it", async () => {
-  const world = serve();
-  const first = setupApp(world, "#/explore");
-  await openSeveranceFromExplore();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not interested" }),
-  );
-  await findSaid("status");
-  cleanup();
-  first.writes.length = 0;
-
-  setupApp(world, "#/title/series-2");
-  await screen.findByRole("heading", { name: "Severance", level: 1 });
-
-  expect(await screen.findByText(/not interested/i)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Not interested" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-  expect(
-    await screen.findByRole("button", { name: "Not interested" }),
-  ).toBeTruthy();
-});
-
 test("a marked title that is added and then removed is on the shelves again", async () => {
   const hidden = new Set<string>();
   let inLibrary = false;

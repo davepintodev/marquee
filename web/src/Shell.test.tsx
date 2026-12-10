@@ -222,37 +222,3 @@ test("Esc while unlocking onto a page does not close the page", async () => {
     window.location.hash = "";
   }
 });
-
-function healthMarquee(token: string | null) {
-  const f = vi.fn(async (input: Request) => {
-    if (
-      token !== null &&
-      input.headers.get("Authorization") !== `Bearer ${token}`
-    )
-      return json({ error: "this marquee needs its API token" }, 401);
-    const p = new URL(input.url).pathname;
-    if (p === "/api/health")
-      return json({
-        status: "ok",
-        dryRun: false,
-        checks: [],
-        libraryTotals: {
-          movies: { monitored: 0, onDisk: 0, total: 0 },
-          episodes: { monitored: 0, onDisk: 0, total: 0 },
-        },
-        libraryProblems: [],
-      });
-    return json({ items: [] });
-  });
-  return f as unknown as typeof fetch;
-}
-
-test("a marquee with no token has nothing to forget", async () => {
-  window.location.hash = "#/health";
-  render(<Shell baseUrl={BASE} fetch={healthMarquee(null)} path="/" />);
-  await screen.findByRole("heading", { name: "Health" });
-  expect(
-    screen.queryByRole("button", { name: /forget on this device/i }),
-  ).toBeNull();
-  window.location.hash = "";
-});

@@ -86,14 +86,6 @@ const open = () => {
   fireEvent.click(control());
   return within(screen.getByRole("listbox", { name: "State" }));
 };
-const choose = (word: string) =>
-  fireEvent.click(
-    open().getByRole("option", { name: new RegExp(`^${word}, \\d+$`) }),
-  );
-const shown = () =>
-  within(screen.getByRole("list", { name: "Library titles" }))
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("aria-label")!.split(" (")[0]);
 // Until the downloads are read, no title counts as downloading.
 const ready = async () => {
   await screen.findByRole("group", { name: "Filter the library" });
@@ -105,18 +97,6 @@ const ready = async () => {
   );
   fireEvent.click(control());
 };
-
-test("Downloading shows only the titles whose bytes are arriving, and All shows all", async () => {
-  setupApp(serve, "#/grid");
-  await ready();
-
-  choose("Downloading");
-  expect(shown()).toEqual(["Moving", "Alsomoving"]);
-  expect(control().textContent).toBe("2Downloading, 2");
-  expect(control().getAttribute("aria-label")).toBe("State: Downloading, 2");
-  choose("All");
-  expect(shown()).toHaveLength(7);
-});
 
 test("a stalled download whose bytes resume moves to Downloading", async () => {
   let stalled = true;

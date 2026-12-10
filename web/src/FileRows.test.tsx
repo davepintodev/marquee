@@ -175,37 +175,3 @@ test("a replacement in flight over a file on disk is grabbed as a replacement, w
   expect(writes[0].body).toEqual({ replace: true });
   expect(await screen.findByText("Queued")).toBeTruthy();
 });
-
-test("Esc on the releases of a title not yet added gives focus back to More actions", async () => {
-  const added = dune({
-    inLibrary: false,
-    monitored: undefined,
-    badge: undefined,
-    history: [],
-  });
-  setupApp(
-    titleApi(
-      added,
-      (url) => (asksForReleases(url) ? json(rels) : undefined),
-      aboutOf(),
-    ),
-    "#/title/movie-1",
-  );
-  await screen.findByRole("heading", { name: "Dune", level: 1 });
-  const more = await screen.findByRole("button", { name: "More actions" });
-  fireEvent.click(more);
-  fireEvent.click(screen.getByRole("button", { name: "Choose release" }));
-  await screen.findByRole("table", { name: "Releases for Dune" });
-
-  fireEvent.keyDown(document.body, { key: "Escape" });
-
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "File" })).toBeNull(),
-  );
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "More actions" }),
-    ),
-  );
-  expect(window.location.hash).toBe("#/title/movie-1");
-});

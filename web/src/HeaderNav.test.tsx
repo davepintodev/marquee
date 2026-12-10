@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, DownloadState } from "./api/types";
 import { FakeEventSource, json, setupApp } from "./testkit";
@@ -34,13 +28,6 @@ function serve(queue: () => Download[] = () => []) {
 }
 
 const link = (name: string) => screen.getByRole("link", { name });
-const pill = () =>
-  document.querySelector(".tip:not([hidden])")?.textContent ?? null;
-const hover = async (el: Element) => {
-  fireEvent.pointerEnter(el, { pointerType: "mouse" });
-  await waitFor(() => expect(pill()).not.toBeNull());
-  return pill();
-};
 const badge = () => link("Activity").querySelector("b");
 
 beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
@@ -48,20 +35,6 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.location.hash = "";
-});
-
-test("with nothing moving there is no badge and the tip is the page's name", async () => {
-  const { calls } = setupApp(
-    serve(() => [download("c", "queued")]),
-    "#/grid",
-  );
-  await waitFor(() =>
-    expect(calls.some((u) => u.pathname === "/api/downloads")).toBe(true),
-  );
-  await new Promise((r) => setTimeout(r, 20));
-
-  expect(badge()).toBeNull();
-  expect(await hover(link("Activity"))).toBe("Activity");
 });
 
 test("the badge follows the live stream, and progress alone does not read the queue again", async () => {

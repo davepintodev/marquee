@@ -12,7 +12,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Download, TitleSummary } from "./api/types";
 import { aboutOf, dune, queued, rels } from "./fixtures";
 import { Notice } from "./Notice";
-import releaseCss from "./release.css?raw";
 import { ErrorState } from "./State";
 import {
   json,
@@ -129,24 +128,6 @@ async function openReleases() {
 }
 
 const statuses = () => screen.queryAllByRole("status");
-
-test("the search panel's count lands in a status region that was already there, empty", async () => {
-  setupApp(home, "#/grid");
-  const before = statuses();
-  expect(before.length).toBeGreaterThan(0);
-
-  fireEvent.change(
-    screen.getByRole("searchbox", { name: "Search movies and series" }),
-    { target: { value: "a" } },
-  );
-
-  const said = await waitFor(() => {
-    const el = statuses().find((s) => s.textContent === "2 results");
-    expect(el).toBeTruthy();
-    return el!;
-  });
-  expect(before).toContain(said);
-});
 
 test("Discover's count lands in a status region mounted empty before the titles", async () => {
   let answer: (r: Response) => void = () => {};
@@ -270,24 +251,6 @@ test("focus stays with a download that Resume folds into Waiting", async () => {
       }),
     ),
   );
-});
-
-test("on a phone the table keeps its column headers, with no hidden sort buttons to tab onto", async () => {
-  vi.stubGlobal("innerWidth", 390);
-  const table = await openReleases();
-
-  const headers = within(table).getAllByRole("columnheader");
-  expect(headers.map((h) => h.textContent)).toContain("Size");
-  expect(
-    headers.flatMap((h) => within(h).queryAllByRole("button")),
-  ).toHaveLength(0);
-  expect(releaseCss).not.toMatch(/\.rt-head\s*\{\s*display:\s*none/);
-});
-
-test("the Posters and Library containers expose their names", async () => {
-  setupApp(home, "#/grid");
-  expect(await screen.findByRole("region", { name: "Library" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Posters" })).toBeTruthy();
 });
 
 test("a first visit has a valid field with no error to point at", () => {

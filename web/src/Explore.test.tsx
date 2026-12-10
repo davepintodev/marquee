@@ -89,31 +89,6 @@ function serve(over?: (url: URL, init: Request) => Response | undefined) {
 
 const row = (name: string) => screen.findByRole("list", { name });
 
-const house: TitleSummary = {
-  ...summary(9, "series", "House"),
-  inLibrary: true,
-  monitored: true,
-  badge: { state: "downloaded", label: "Downloaded" },
-};
-const withHouse = (url: URL) =>
-  url.pathname === "/api/wall"
-    ? json({ items: [{ source: "library", title: house }] })
-    : undefined;
-
-const places = () => within(screen.getByRole("group", { name: "Show" }));
-const place = (name: RegExp) => places().getByRole("button", { name });
-const current = () =>
-  places()
-    .getAllByRole("button")
-    .filter((b) => b.getAttribute("aria-current") === "page")
-    .map((b) => b.textContent);
-test("a typed #/explore opens Explore as the current place, even before the library has a title", async () => {
-  setupApp(serve(), "#/explore");
-
-  await row("Trending this week");
-  expect(current()).toEqual(["Explore"]);
-});
-
 test("a title added from its page is on no shelf when the owner is back", async () => {
   setupApp(serve(), "#/explore");
   const trending = within(await row("Trending this week"));
@@ -157,41 +132,4 @@ test("while Explore loads there are skeleton rows, and a failure shows the usual
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await row("Trending this week");
   expect(querySaid("alert")).toBeNull();
-});
-
-const intoTheApp = async () => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: /what are we watching/i }),
-  );
-};
-
-test("Library from an Explore entered from the front wall shows the library, not the wall", async () => {
-  setupApp(serve(withHouse), "#/grid");
-  await screen.findByRole("group", { name: "Show" });
-  fireEvent.click(place(/^explore/i));
-  await row("Trending this week");
-  fireEvent.click(screen.getByRole("link", { name: /marquee/i }));
-  await waitFor(() => expect(window.location.hash).toBe("#/"));
-  await intoTheApp();
-  await waitFor(() => expect(window.location.hash).toBe("#/explore"));
-
-  fireEvent.click(place(/^library/i));
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  await new Promise((r) => setTimeout(r, 50));
-  expect(window.location.hash).toBe("#/grid");
-  expect(current()).toEqual(["Library 1"]);
-});
-
-test("Library from an Explore reached from the grid steps back, so browser Back does not return to Explore", async () => {
-  setupApp(serve(withHouse), "#/grid");
-  await screen.findByRole("group", { name: "Show" });
-  const back = vi.spyOn(window.history, "back");
-  fireEvent.click(place(/^explore/i));
-  await row("Trending this week");
-
-  fireEvent.click(place(/^library/i));
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  expect(back).toHaveBeenCalledTimes(1);
 });

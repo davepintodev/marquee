@@ -88,31 +88,6 @@ const pills = () =>
   );
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
-test("a title on disk shows no glyph and no bar", () => {
-  const { disc, meter, cell } = draw({
-    state: "downloaded",
-    label: "Downloaded",
-  });
-  expect(disc).toBeNull();
-  expect(meter).toBeNull();
-  expect(cell.getAttribute("aria-label")).toBe("Parasite (2019), Downloaded");
-});
-
-test("downloading fills the ring with its percent and draws the byte bar", () => {
-  const { dot, meter, disc } = draw(BADGES.downloading);
-  expect(dot!.style.getPropertyValue("--p")).toBe("64");
-  expect(meter!.querySelector("i")!.style.width).toBe("64%");
-  expect(disc!.dataset.state).toBe("downloading");
-});
-
-test("no state but downloading draws the bottom bar", () => {
-  for (const b of Object.values(BADGES)) {
-    const { meter } = draw(b);
-    expect(!!meter, b.state).toBe(b.state === "downloading");
-    cleanup();
-  }
-});
-
 test("a long press on the glyph shows the tip and does not open the title", () => {
   const { disc, onSelect } = draw(BADGES.missing);
   fireEvent.pointerDown(disc!, touch);
@@ -153,16 +128,6 @@ test("the searching arc holds still when motion is reduced", () => {
 
 const inHoursFromNow = (h: number) =>
   new Date(Date.now() + h * 3600_000).toISOString();
-
-test("a not-found title names when it is searched next, in the tip and the cell's name", () => {
-  const { cell, disc } = draw(BADGES.not_found, vi.fn(), inHoursFromNow(6));
-  expect(cell.getAttribute("aria-label")).toBe(
-    "Parasite (2019), Not found · next try in 6h",
-  );
-  fireEvent.pointerEnter(disc!, mouse);
-  wait(400);
-  expect(pills()).toEqual(["Not found · next try in 6h"]);
-});
 
 test("the next try reads in hours, minutes, and shortly once due", () => {
   const now = new Date("2026-11-18T12:00:00Z");

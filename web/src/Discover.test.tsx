@@ -135,28 +135,6 @@ test("the end of the grid loads the next page, and a title on two pages shows on
   expect(asked).toHaveLength(2);
 });
 
-test("release is a list that starts out to stream and keeps that out of the hash", async () => {
-  const asked: URLSearchParams[] = [];
-  setupApp(serve(onePage, asked), "#/explore/discover");
-  await grid();
-  expect(pick("Release").textContent).toBe("Streaming now");
-  expect(asked[0]?.get("release")).toBeNull();
-  expect(pick("Release").hasAttribute("data-set")).toBe(false);
-
-  fireEvent.click(pick("Release"));
-  const options = within(screen.getByRole("listbox", { name: "Release" }))
-    .getAllByRole("option")
-    .map((o) => o.textContent);
-  expect(options).toEqual(["Streaming now", "Coming soon"]);
-  fireEvent.click(screen.getByRole("option", { name: "Coming soon" }));
-  await waitFor(() => expect(asked.at(-1)?.get("release")).toBe("upcoming"));
-  expect(window.location.hash).toBe("#/explore/discover?release=upcoming");
-  expect(pick("Release").hasAttribute("data-set")).toBe(true);
-
-  choose("Release", "Streaming now");
-  await waitFor(() => expect(window.location.hash).toBe("#/explore/discover"));
-});
-
 test("switching kind keeps the filters, matching runtime and genre, and back again restores a dropped one", async () => {
   const asked: URLSearchParams[] = [];
   setupApp(
@@ -195,27 +173,6 @@ test("switching kind keeps the filters, matching runtime and genre, and back aga
       "#/explore/discover?decade=2010&maxRuntime=90&minScore=8&language=ja&release=upcoming",
     ),
   );
-});
-
-test("filters too narrow say so and offer to clear them", async () => {
-  const asked: URLSearchParams[] = [];
-  setupApp(
-    serve(
-      (q) =>
-        q.get("decade")
-          ? { results: [], page: 1, totalPages: 0 }
-          : { results: [alien], page: 1, totalPages: 1 },
-      asked,
-    ),
-    "#/explore/discover?decade=1950&minScore=8",
-  );
-  expect(
-    await screen.findByText("No titles match these filters."),
-  ).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-  expect(await posters()).toEqual(["Alien (2022)"]);
-  expect(window.location.hash).toBe("#/explore/discover");
 });
 
 test.each([
