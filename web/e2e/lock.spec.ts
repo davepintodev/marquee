@@ -357,3 +357,55 @@ for (const [width, height] of [
       ]);
     expect(pads).toEqual(["5px"]);
   });
+
+const tintOf = (page: Page, sel: string) =>
+  page.locator(sel).evaluate((e) => ({
+    h: (e as HTMLElement).style.getPropertyValue("--th"),
+    s: (e as HTMLElement).style.getPropertyValue("--ts"),
+  }));
+
+test("at rest the last word takes the most colourful tile beside the words", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(locked(page)).toBeVisible();
+  const beside = await page.evaluate(() => {
+    const s = document.querySelector(".uslot")!.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>(".utile")]
+      .filter((t) => {
+        const b = t.getBoundingClientRect();
+        return (
+          b.left < s.right + 12 &&
+          b.right > s.left - 12 &&
+          b.top < s.bottom + 12 &&
+          b.bottom > s.top - 12
+        );
+      })
+      .map((t) => ({
+        h: t.style.getPropertyValue("--th"),
+        s: parseInt(t.style.getPropertyValue("--ts")),
+      }));
+  });
+  expect(beside.length).toBeGreaterThan(2);
+  const got = await tintOf(page, ".uslot");
+  expect(parseInt(got.s)).toBe(Math.max(...beside.map((t) => t.s)));
+  expect(beside.map((t) => t.h)).toContain(got.h);
+});
+
+test("the words keep their resting colour when the tile that was hovered leaves on resize", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(locked(page)).toBeVisible();
+  const rest = await tintOf(page, ".uslot");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const last = page.locator(".utile").last();
+  const b = (await last.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await expect.poll(() => tintOf(page, ".uslot")).not.toEqual(rest);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => tintOf(page, ".uslot")).toEqual(rest);
+});
