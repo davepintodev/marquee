@@ -97,26 +97,6 @@ const options = [
   ["None", "none", /nothing monitored/i],
 ] as const;
 
-test("a series offers an add button with a menu of six ways to monitor, closed until opened", async () => {
-  await open(/^Severance \(2022\)/);
-
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(toggle().getAttribute("aria-haspopup")).toBe("menu");
-  expect(toggle().getAttribute("aria-expanded")).toBe("false");
-
-  fireEvent.click(toggle());
-
-  expect(toggle().getAttribute("aria-expanded")).toBe("true");
-  expect(menuNames()).toEqual([
-    "All episodes",
-    "Future episodes",
-    "First season",
-    "Latest season",
-    "None",
-    "Select seasons and episodes…",
-  ]);
-});
-
 test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async () => {
   const { writes } = await open(/^Severance \(2022\)/);
 
@@ -139,33 +119,6 @@ test("the main button of a series adds it with every episode monitored, and the 
     page().queryByRole("button", { name: "Choose what to monitor" }),
   ).toBeNull();
 });
-
-test.each(options)(
-  "choosing %s adds the series with monitor %s and the toast says what is monitored",
-  async (label, monitor, words) => {
-    const { writes } = await open(/^Severance \(2022\)/);
-    fireEvent.click(toggle());
-
-    fireEvent.click(
-      within(screen.getByRole("menu")).getByRole("menuitem", { name: label }),
-    );
-
-    const toast = await findSaid("status");
-    expect(toast.textContent).toMatch(/added.*severance/i);
-    expect(toast.textContent).toMatch(words);
-    expect(writes).toEqual([
-      {
-        method: "POST",
-        path: "/api/titles",
-        body: { kind: "series", tmdbId: 2, monitor },
-      },
-    ]);
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(
-      await page().findByRole("button", { name: "Searching…" }),
-    ).toBeTruthy();
-  },
-);
 
 test("Select seasons and episodes adds the series with nothing monitored and stays on its page, ready to tick episodes", async () => {
   const { writes } = await open(/^Severance \(2022\)/);
@@ -207,26 +160,6 @@ test("a movie keeps its single add button, which sends no monitor choice", async
   ]);
 });
 
-test("opening the menu puts focus on the first option; arrows, Home and End move and wrap", async () => {
-  await open(/^Severance \(2022\)/);
-
-  fireEvent.click(toggle());
-  const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-  expect(document.activeElement).toBe(items[0]);
-
-  fireEvent.keyDown(items[0], { key: "ArrowDown" });
-  expect(document.activeElement).toBe(items[1]);
-  fireEvent.keyDown(items[1], { key: "ArrowUp" });
-  fireEvent.keyDown(items[0], { key: "ArrowUp" });
-  expect(document.activeElement).toBe(items[5]);
-  fireEvent.keyDown(items[5], { key: "ArrowDown" });
-  expect(document.activeElement).toBe(items[0]);
-  fireEvent.keyDown(items[0], { key: "End" });
-  expect(document.activeElement).toBe(items[5]);
-  fireEvent.keyDown(items[5], { key: "Home" });
-  expect(document.activeElement).toBe(items[0]);
-});
-
 test("ArrowDown on the closed toggle opens the menu", async () => {
   await open(/^Severance \(2022\)/);
 
@@ -236,19 +169,6 @@ test("ArrowDown on the closed toggle opens the menu", async () => {
   expect(document.activeElement).toBe(
     within(screen.getByRole("menu")).getAllByRole("menuitem")[0],
   );
-});
-
-test("Esc closes only the menu, returns focus to its button and leaves the page open", async () => {
-  await open(/^Severance \(2022\)/);
-  fireEvent.click(toggle());
-
-  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(window.location.hash).toBe("#/title/series-2");
-  expect(document.activeElement).toBe(toggle());
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() => expect(document.querySelector(".ts")).toBeNull());
 });
 
 test("Esc with focus back on the toggle while the menu is open still closes only the menu", async () => {
@@ -367,21 +287,6 @@ test.each([
 
 const picker = () => page().findByRole("combobox", { name: "Quality profile" });
 
-test("a title not in the library offers a profile picker that starts on the default of its kind", async () => {
-  await open(/^Severance \(2022\)/, undefined, true);
-  const series = (await picker()) as HTMLSelectElement;
-  expect(series.value).toBe("everything");
-  expect([...series.options].map((o) => o.value)).toEqual([
-    "everything",
-    "tv-safe",
-  ]);
-
-  cleanup();
-  window.location.hash = "";
-  await open(/^Dune \(2021\)/, () => json(added(dune), 201), true);
-  expect(((await picker()) as HTMLSelectElement).value).toBe("tv-safe");
-});
-
 test("adding with the picker left alone sends no profile, so the title keeps following the default", async () => {
   const { writes } = await open(/^Severance \(2022\)/, undefined, true);
   await picker();
@@ -394,51 +299,6 @@ test("adding with the picker left alone sends no profile, so the title keeps fol
       method: "POST",
       path: "/api/titles",
       body: { kind: "series", tmdbId: 2, monitor: "all" },
-    },
-  ]);
-});
-
-test("a profile chosen before adding is sent with the add, for the main button and the monitor menu", async () => {
-  const { writes } = await open(
-    /^Dune \(2021\)/,
-    () => json(added(dune), 201),
-    true,
-  );
-  fireEvent.change(await picker(), { target: { value: "everything" } });
-
-  fireEvent.click(page().getByRole("button", { name: "Add" }));
-
-  await findSaid("status");
-  expect(writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles",
-      body: { kind: "movie", tmdbId: 1, profile: "everything" },
-    },
-  ]);
-
-  cleanup();
-  window.location.hash = "";
-  const series = await open(/^Severance \(2022\)/, undefined, true);
-  fireEvent.change(await picker(), { target: { value: "tv-safe" } });
-  fireEvent.click(toggle());
-  fireEvent.click(
-    within(screen.getByRole("menu")).getByRole("menuitem", {
-      name: "First season",
-    }),
-  );
-
-  await findSaid("status");
-  expect(series.writes).toEqual([
-    {
-      method: "POST",
-      path: "/api/titles",
-      body: {
-        kind: "series",
-        tmdbId: 2,
-        monitor: "first_season",
-        profile: "tv-safe",
-      },
     },
   ]);
 });

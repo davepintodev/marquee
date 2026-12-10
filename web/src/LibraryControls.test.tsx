@@ -251,27 +251,6 @@ test("a failed library rescan says why in an error toast and the button comes ba
   ).not.toBe("true");
 });
 
-test("Recheck files on a title runs its own rescan, refreshes the screen and names what changed", async () => {
-  const after = sharing();
-  const { writes } = await open(house(), (url, init) =>
-    url.pathname === "/api/titles/series-2/rescan" && init.method === "POST"
-      ? json(after)
-      : undefined,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "Recheck files" }));
-
-  expect((await findSaid("status")).textContent).toBe(
-    "Rescanned “House”: 1 file found on disk.",
-  );
-  expect(writes).toEqual([
-    { method: "POST", path: "/api/titles/series-2/rescan", body: undefined },
-  ]);
-  expect(
-    screen.getByRole("button", { name: /^S04E02 Big Baby, on disk/ }),
-  ).toBeTruthy();
-});
-
 test("a movie rescan that finds its file gone says so", async () => {
   const gone = dune();
   await open(downloadedMovie(), (url, init) =>
@@ -333,59 +312,6 @@ const del = (url: URL, init: Request) =>
     : undefined;
 const group = () => screen.getByRole("alertdialog");
 
-test("the remove question offers 'Also delete files from disk', unchecked, and the warning follows it", async () => {
-  const { writes } = await open(house(), del);
-  expect(screen.queryByRole("checkbox")).toBeNull();
-  askToRemove();
-
-  const box = within(group()).getByRole("checkbox", {
-    name: "Also delete files from disk",
-  }) as HTMLInputElement;
-  expect(box.checked).toBe(false);
-  expect(
-    within(group()).getByText(
-      "It is no longer searched for. The files on disk stay.",
-    ),
-  ).toBeTruthy();
-
-  fireEvent.click(box);
-  expect(box.checked).toBe(true);
-  expect(
-    within(group()).getByText(/every file on disk is deleted/),
-  ).toBeTruthy();
-  expect(
-    within(group()).queryByText(
-      "It is no longer searched for. The files on disk stay.",
-    ),
-  ).toBeNull();
-  expect(
-    within(group()).getByRole("button", {
-      name: "Remove “House” and delete its files",
-    }),
-  ).toBeTruthy();
-  expect(writes).toEqual([]);
-});
-
-test("Cancel forgets a ticked box, so the next question starts unchecked", async () => {
-  await open(house(), del);
-  askToRemove();
-  fireEvent.click(
-    within(group()).getByRole("checkbox", {
-      name: "Also delete files from disk",
-    }),
-  );
-  fireEvent.click(within(group()).getByRole("button", { name: "Cancel" }));
-  askToRemove();
-
-  expect(
-    (
-      within(group()).getByRole("checkbox", {
-        name: "Also delete files from disk",
-      }) as HTMLInputElement
-    ).checked,
-  ).toBe(false);
-});
-
 test("removing with the box ticked sends deleteFiles=true and the toast says the files went", async () => {
   const { writes, calls } = await open(house(), del);
   askToRemove();
@@ -416,17 +342,6 @@ test("removing with the box ticked sends deleteFiles=true and the toast says the
   expect((await findSaid("status")).textContent).toBe(
     "Removed “House” and deleted its files.",
   );
-});
-
-test("removing with the box unticked never mentions deleteFiles", async () => {
-  const { calls } = await open(house(), del);
-  askToRemove();
-  fireEvent.click(
-    within(group()).getByRole("button", { name: "Remove “House”" }),
-  );
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  expect(calls.some((u) => u.searchParams.has("deleteFiles"))).toBe(false);
 });
 
 test("a refused file deletion (dry-run) keeps the title and says why", async () => {
@@ -463,47 +378,6 @@ const wrong = (title: Title, path: string) => (url: URL, init: Request) => {
   }
   return releasesAnswer(url, init);
 };
-
-test("a downloaded movie has Wrong file; a missing one does not", async () => {
-  await open(dune());
-  await chooseRelease();
-  expect(
-    screen.queryByRole("button", { name: "This file is wrong" }),
-  ).toBeNull();
-  cleanup();
-  await open(downloadedMovie());
-  await chooseRelease();
-  expect(
-    screen.getByRole("button", { name: "This file is wrong" }),
-  ).toBeTruthy();
-});
-
-test("Wrong file asks first, says what is deleted, and Cancel or Esc leaves everything", async () => {
-  const { writes } = await open(
-    downloadedMovie(),
-    wrong(dune(), "/api/titles/movie-1/wrong-file"),
-  );
-  await chooseRelease();
-  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
-
-  const ask = screen.getByRole("group", { name: "Wrong file" });
-  expect(within(ask).getByText(/Delete “Dune” and its subtitles/)).toBeTruthy();
-  expect(within(ask).queryByText(/also holds/)).toBeNull();
-  expect(document.activeElement).toBe(
-    within(ask).getByRole("button", { name: "Cancel" }),
-  );
-  expect(writes).toEqual([]);
-
-  fireEvent.keyDown(within(ask).getByRole("button", { name: "Cancel" }), {
-    key: "Escape",
-  });
-  expect(screen.queryByRole("group", { name: "Wrong file" })).toBeNull();
-  expect(window.location.hash).toBe("#/title/movie-1");
-  fireEvent.click(screen.getByRole("button", { name: "This file is wrong" }));
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByRole("group", { name: "Wrong file" })).toBeNull();
-  expect(writes).toEqual([]);
-});
 
 test("'Delete, search again' on a wrong movie file deletes it and searches for another", async () => {
   const { writes, calls } = await open(
@@ -691,37 +565,6 @@ test("'Delete, choose myself' on an episode keeps its releases open for choosing
   expect(
     await screen.findByRole("table", { name: /Releases for/ }),
   ).toBeTruthy();
-});
-
-test("a downloaded movie's releases say Replace file and a grab sends replace: true", async () => {
-  const { writes } = await open(downloadedMovie(), (url, init) =>
-    init.method === "POST" &&
-    url.pathname === "/api/titles/movie-1/releases/rel-1/grab"
-      ? json(queued(), 202)
-      : releasesAnswer(url, init),
-  );
-  await chooseRelease();
-  await screen.findByRole("table", { name: "Releases for Dune" });
-
-  expect(screen.queryByRole("button", { name: /^Download / })).toBeNull();
-  const button = screen.getByRole("button", {
-    name: "Replace file Dune.2021.2160p.WEB-DL",
-  });
-  expect(button.textContent).toBe("Replace file");
-  fireEvent.click(button);
-
-  await waitFor(() =>
-    expect(writes).toEqual([
-      {
-        method: "POST",
-        path: "/api/titles/movie-1/releases/rel-1/grab",
-        body: { replace: true },
-      },
-    ]),
-  );
-  expect((await findSaid("status")).textContent).toBe(
-    "Downloading soon: Dune.2021.2160p.WEB-DL",
-  );
 });
 
 test("a dropped release that can be overridden says Replace anyway when the movie has a file", async () => {

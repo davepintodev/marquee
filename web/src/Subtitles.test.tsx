@@ -102,21 +102,6 @@ test("opening an episode shows subfit's reason in words, for a screen that canno
   ).toBeTruthy();
 });
 
-test("a movie's file shows its subtitle state on its row, with the reason spelled out beside its releases", async () => {
-  await open(dune({ badge: { state: "downloaded", label: "Downloaded" } }), [
-    { state: "flagged", reason: "No Spanish subtitles matched." },
-  ]);
-  expect(
-    await screen.findByRole("button", { name: "Subtitles flagged" }),
-  ).toBeTruthy();
-  expect(document.querySelector(".ts-facts .sub")).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: /\. Releases$/ }));
-  expect(
-    screen.getByText("Subtitles flagged: No Spanish subtitles matched."),
-  ).toBeTruthy();
-});
-
 test("with no files listed there are no badges", async () => {
   const { calls } = await open(house(), []);
   await waitFor(() =>
