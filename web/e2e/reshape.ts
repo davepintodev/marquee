@@ -7,16 +7,16 @@ export async function reshape(
 ) {
   await page.route(url, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    // A read still on its way when the test ends has nobody left to answer.
-    const answer = await route.fetch().catch((e: Error) => {
-      if (/Test ended|closed/.test(e.message)) return null;
-      throw e;
-    });
-    if (!answer) return;
-    await route.fulfill({
-      response: answer,
-      json: change(await answer.json()),
-    });
+    try {
+      const answer = await route.fetch();
+      await route.fulfill({
+        response: answer,
+        json: change(await answer.json()),
+      });
+    } catch (e) {
+      // A read still on its way when the test ends has nobody left to answer.
+      if (!/Test ended|closed|disposed/.test((e as Error).message)) throw e;
+    }
   });
 }
 

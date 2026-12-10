@@ -225,6 +225,9 @@ test("an episode on disk: Wrong file names it, warns about episodes sharing its 
   const main = page.getByRole("main");
   const row = main.getByRole("button", { name: /^S04E01 Alone, on disk/ });
   await row.click();
+  const replace = main.getByRole("button", { name: /^Replace file / });
+  // The releases arriving push the button down; a click aimed before then lands on a row.
+  await expect(replace.first()).toBeVisible();
   await main.getByRole("button", { name: "This file is wrong" }).click();
   const ask = main.getByRole("group", { name: "Wrong file" });
   await expect(ask).toContainText(/Delete S04E01 Alone and its subtitles/);
@@ -233,10 +236,7 @@ test("an episode on disk: Wrong file names it, warns about episodes sharing its 
   expect(wrong).toEqual([]);
   await ask.getByRole("button", { name: "Cancel" }).click();
 
-  await main
-    .getByRole("button", { name: /^Replace file / })
-    .first()
-    .click();
+  await replace.first().click();
   await expect.poll(() => grabs.length).toBe(1);
   expect(grabs[0]).toMatchObject({
     replace: true,
