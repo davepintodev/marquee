@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { servers } from "./servers";
+import { expect, test } from "./fixtures";
+
+test.use({ baseURL: `http://${servers.real}` });
 
 // The service behind this page is the real one, serving the same UI; only
 // TMDB, AIOStreams, the debrid file server, TorBox, Jellyfin and subfit are fakes.

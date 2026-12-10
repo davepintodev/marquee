@@ -9,6 +9,7 @@ One small Go service with one React screen: it searches AIOStreams for releases,
 - Configuration layers, highest first: `MARQUEE_*` environment variable (locks the setting), value saved through `PATCH /api/settings` (SQLite `settings` table), the JSON file (`MARQUEE_CONFIG`), default. `config.Defs` lists every setting; saved ones apply live through `settings.Manager`, whose `OnChange` hook (`internal/app/live.go`) hands them to the clients, pipeline, scheduler and API. Work already running keeps the values it started with. Missing essentials stop startup with a message naming the setting. Secrets use `config.Secret` and are redacted in logs, errors and dumps; never format a revealed secret.
 - The temp path must be on the library's filesystem so the final move is an atomic rename.
 - Tests drive the real service in-process over HTTP with fakes for the outside world; no real network in tests. `internal/tmdbfake` is the TMDB fake (counts requests; can fail, rate-limit or hang), `app.Options` injects its URLs, the clock and the rate-limit sleeper, and `internal/apitest` checks real responses against the contract. Pure ports (naming, parsers) get table tests.
+- A user-visible web behaviour is tested in the browser, in `web/e2e/` with `@playwright/test` against the built binary (see Gate). Specs import `test` from `web/e2e/fixtures.ts`, which fails a test on any `console.error`, uncaught page error or HTTP response >= 400 it did not `errors.allow` first, and answers every request off the machine with an empty page. `smoke.spec.ts` walks every route, tab, menu and dialog at `desktop` (1280x800) and `mobile` (390x844) in both themes: nothing scrolls sideways, no image is broken, Esc closes each layer; a new screen, menu or dialog gets a step there. Vitest keeps only pure logic and edges a browser cannot reach reliably (timing, live-stream reconnects, races, refused or failed answers).
 - Comments only for a non-obvious why. No hostnames, domains, IPs, usernames or home paths anywhere; use placeholders.
 - Commits: `<type>(<scope>): <summary>`, imperative, lowercase, with the why in the body.
 - A page that guards unsaved edits must cover every way out of it: Esc, Close, browser Back, a typed hash and reload.
@@ -19,7 +20,7 @@ One small Go service with one React screen: it searches AIOStreams for releases,
 
 ## Fresh checkout
 
-Needs Go (see `go.mod`), Node 24 with npm, and `golangci-lint` v2.15+ on `PATH`. `make gate` runs `npm ci` in `web/` by itself the first time; run `cd web && npm ci` to set up the web side without the gate.
+Needs Go (see `go.mod`), Node 24 with npm, `golangci-lint` v2.15+ on `PATH`, and Playwright's Chromium (`cd web && npx playwright install chromium`). `make gate` runs `npm ci` in `web/` by itself the first time; run `cd web && npm ci` to set up the web side without the gate.
 
 ## Previews
 
@@ -31,7 +32,7 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 - `make preview` makes its own process group: start it with `setsid nohup make preview PORT=<port> >"$log" 2>&1 &` (`$log` in your scratch folder, never the checkout) and check Health shows dry run on. The log gets `preview process group: <id>` and `preview: seeded <n> titles` (a failed add or a service that never answered is named there too); stop it with `kill -- -<id>` using that number, not `$!`, so the fakes and the scratch folder go with it.
 - `marquee --fake` (or `MARQUEE_FAKE=1`) is only for work that needs no art: it draws gradient posters and fixture text, so it cannot show how a page looks. `MARQUEE_FAKE_TORBOX=1` adds the TorBox Health check and uncached releases; `MARQUEE_FAKE_ART_DIR` points at `poster-<titleId>.jpg` and `backdrop-<titleId>.jpg` files that `MARQUEE_TMDB_KEY=<your-tmdb-key> make fake-art ART_DIR=<art-dir>` downloads (the art is TMDB's: keep the folder outside the repo, never commit it).
 - Real mode with real settings is only for a ticket that needs them; those settings never go in a printed command line, a log or a PR.
-- `make smoke` (not part of the gate) runs `web/e2e/real.spec.ts` against the real service with its outside world faked (`cmd/smokeserve`: TMDB, AIOStreams, the debrid file server, TorBox, Jellyfin and subfit in one dev-only process, with a `tv-safe` profile in a generated config file) and takes the Playwright screenshots and recordings. `bin/smokeserve --fakes-only --dir <dir>` instead seeds a small library and prints the settings that point the real binary at the fakes, for the idle-memory measurement.
+- `make e2e` (the gate's last step) runs the Playwright suite: most specs against `marquee --fake`, the lock screen against a second fake with an API token, and `web/e2e/real.spec.ts` against the real service with its outside world faked (`cmd/smokeserve`: TMDB, AIOStreams, the debrid file server, TorBox, Jellyfin and subfit in one dev-only process, with a `tv-safe` profile in a generated config file). `make smoke` is the same run with every test recorded, for the Playwright screenshots and recordings. `bin/smokeserve --fakes-only --dir <dir>` instead seeds a small library and prints the settings that point the real binary at the fakes, for the idle-memory measurement.
 - A PR that changes grid layout, copy or fixtures runs `make smoke` and says so in the PR brief.
 
 ## Gate
@@ -47,5 +48,6 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 7. web lint (`eslint`)
 8. web tests (`vitest`)
 9. build: Vite build into `web/dist`, then `go build -o bin/marquee ./cmd/marquee`
+10. E2E (`make e2e`): Playwright in `web/e2e/`, `smoke.spec.ts` included, against the built binaries; retries 0 locally (fix a flake, never hide it), 1 in CI with a trace kept
 
 CI also runs a `gitleaks` job.

@@ -1,9 +1,9 @@
 GO_PKGS := ./cmd/... ./internal/... ./web
 WEB := web
 
-.PHONY: gate smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
+.PHONY: gate e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
-gate: vet format-check lint test web-api-check web-typecheck web-lint web-test build
+gate: vet format-check lint test web-api-check web-typecheck web-lint web-test build e2e
 
 $(WEB)/node_modules: $(WEB)/package-lock.json
 	cd $(WEB) && npm ci
@@ -69,10 +69,14 @@ build: web-build
 smokeserve: web-build
 	go build -o bin/smokeserve ./cmd/smokeserve
 
-# Not part of the gate: needs a Playwright browser (`cd web && npx playwright
-# install chromium`). Screenshots and recordings go to MARQUEE_SHOTS_DIR.
-smoke: build smokeserve
+# Needs a Playwright browser (`cd web && npx playwright install chromium`).
+e2e: build smokeserve
 	cd $(WEB) && npx playwright test
+
+# The same run with every test recorded; screenshots and recordings go to
+# MARQUEE_SHOTS_DIR.
+smoke: build smokeserve
+	cd $(WEB) && MARQUEE_RECORD=1 npx playwright test
 
 # Not part of the gate: downloads the fixture titles' real posters and
 # backdrops into ART_DIR for `marquee --fake`. Needs MARQUEE_TMDB_KEY.

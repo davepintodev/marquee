@@ -1,0 +1,60 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+export { expect };
+export type { Page };
+
+type Allowed = { status: number; url: RegExp };
+
+export type Errors = {
+  // A test that provokes a failing response on purpose names it here first.
+  allow(status: number, url: RegExp): void;
+  // A page the test opens in a context of its own is held to the same rule.
+  watch(page: Page): Promise<void>;
+};
+
+export const test = base.extend<{ errors: Errors }>({
+  // eslint-disable-next-line no-empty-pattern
+  errors: async ({}, use) => {
+    // The contract answers 404 for a title outside the library; the title
+    // page then shows it from search instead.
+    const allowed: Allowed[] = [
+      { status: 404, url: /\/api\/titles\/(movie|series)-\d+$/ },
+    ];
+    const problems: string[] = [];
+    const isAllowed = (status: number, url: string) =>
+      allowed.some((a) => a.status === status && a.url.test(url));
+
+    const watch = async (page: Page) => {
+      // Nothing leaves the machine: a trailer's YouTube frame gets an empty page.
+      await page.route(
+        (url) =>
+          url.protocol.startsWith("http") &&
+          !["127.0.0.1", "localhost"].includes(url.hostname),
+        (route) => route.fulfill({ status: 200, body: "" }),
+      );
+      page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() !== "error") return;
+        const failed = /status of (\d{3})/.exec(m.text());
+        if (failed && isAllowed(Number(failed[1]), m.location().url)) return;
+        problems.push(`console.error: ${m.text()} (${m.location().url})`);
+      });
+      page.on("response", (r) => {
+        if (r.status() < 400 || isAllowed(r.status(), r.url())) return;
+        problems.push(`HTTP ${r.status()} ${r.request().method()} ${r.url()}`);
+      });
+    };
+
+    await use({
+      allow: (status, url) => void allowed.push({ status, url }),
+      watch,
+    });
+    expect(problems, "console errors, page errors or failed requests").toEqual(
+      [],
+    );
+  },
+  page: async ({ page, errors }, use) => {
+    await errors.watch(page);
+    await use(page);
+  },
+});
