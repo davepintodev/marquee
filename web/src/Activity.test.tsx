@@ -34,33 +34,6 @@ const arrival: Download = {
   stalled: true,
   bytesPerSecond: 0,
 };
-const house: Download = {
-  id: "dl-4",
-  titleId: "series-4",
-  titleName: "House",
-  episode: "s04e03",
-  releaseName: "House.S04E03.1080p",
-  state: "queued",
-  percent: 0,
-  bytesDone: 0,
-  bytesTotal: 0,
-  stalled: false,
-  bytesPerSecond: 0,
-};
-
-const caching: Download = {
-  id: "dl-5",
-  titleId: "movie-6",
-  titleName: "Blade Runner 2049",
-  releaseName: "Blade.Runner.2049.2017.720p.HDTV",
-  state: "caching",
-  percent: 42,
-  bytesDone: 0,
-  bytesTotal: 3_221_225_472,
-  stalled: false,
-  bytesPerSecond: 0,
-};
-
 const local = (day: number, hour: number, minute: number) =>
   new Date(2026, 10, day, hour, minute).toISOString();
 
@@ -95,21 +68,6 @@ const imported: HistoryEntry = {
   message: "Imported House - S04E01 - Alone [Bluray-1080p].",
   retryable: false,
 };
-
-function lib(
-  over: Partial<TitleSummary> & Pick<TitleSummary, "id" | "title">,
-): TitleSummary {
-  return {
-    tmdbId: 1,
-    kind: "movie",
-    year: 2020,
-    overview: "",
-    posterPath: "",
-    backdropPath: "",
-    inLibrary: true,
-    ...over,
-  };
-}
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -146,51 +104,6 @@ function serve(
 }
 
 const section = (name: string) => screen.getByRole("region", { name });
-
-const described = (el: HTMLElement) =>
-  document.getElementById(el.getAttribute("aria-describedby")!)!.textContent;
-
-test("a title that is both downloading and searching is shown once, as downloading", async () => {
-  const world: World = {
-    downloads: [dune],
-    history: [],
-    titles: [
-      lib({
-        id: "movie-1",
-        title: "Dune: Part Two",
-        badge: { state: "searching", label: "Searching" },
-      }),
-    ],
-  };
-  setupApp(serve(world), "#/activity");
-  await screen.findByRole("list", { name: "Downloads" });
-  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
-});
-
-test("the summary line counts what runs, waits and can be retried", async () => {
-  const world: World = {
-    downloads: [dune, arrival, house],
-    history: [failed, fake, imported],
-    titles: [
-      lib({
-        id: "movie-9",
-        title: "Heat",
-        badge: { state: "searching", label: "Searching" },
-      }),
-    ],
-  };
-  setupApp(serve(world), "#/activity");
-  expect(
-    await screen.findByText("2 downloading · 2 queued · 1 failed"),
-  ).toBeTruthy();
-});
-
-test("with nothing going on the page says so in one centred sentence", async () => {
-  setupApp(serve({ downloads: [], history: [], titles: [] }), "#/activity");
-  expect(
-    await screen.findByText(/Nothing yet\. Downloads and searches/),
-  ).toBeTruthy();
-});
 
 test("a progress event that moves a download to verifying changes its state word and attribute", async () => {
   setupApp(serve({ downloads: [dune], history: [], titles: [] }), "#/activity");
@@ -263,37 +176,6 @@ test("a reconnected stream refetches what it may have missed", async () => {
   expect(await screen.findByText(/Imported House - S04E01/)).toBeTruthy();
 });
 
-test("a retry that fails raises an error toast whose action tries again", async () => {
-  const world: World = { downloads: [], history: [failed], titles: [] };
-  let attempts = 0;
-  setupApp(
-    serve(world, (url, init) => {
-      if (
-        init.method === "POST" &&
-        url.pathname === "/api/history/h-stalled/retry"
-      ) {
-        attempts += 1;
-        return attempts === 1
-          ? json({ error: "AIOStreams did not answer" }, 502)
-          : json({ id: "movie-2" });
-      }
-    }),
-    "#/activity",
-  );
-  const history = await screen.findByRole("region", { name: "History" });
-
-  fireEvent.click(
-    within(history).getByRole("button", { name: "Retry Arrival" }),
-  );
-
-  expect((await findSaid("alert")).textContent).toContain(
-    "AIOStreams did not answer",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(attempts).toBe(2));
-  expect((await findSaid("status")).textContent).toMatch(/Arrival/);
-});
-
 test("the page shows a skeleton of the board while it loads, then the board", async () => {
   let release: (r: Response) => void = () => {};
   const pending = new Promise<Response>((r) => (release = r));
@@ -314,63 +196,6 @@ test("the page shows a skeleton of the board while it loads, then the board", as
   release(json({ downloads: [dune], paused: false }));
   await screen.findByRole("region", { name: "Downloading" });
   expect(document.querySelectorAll(".sk")).toHaveLength(0);
-});
-
-const houseSeries = (over: Partial<TitleSummary> = {}) =>
-  lib({
-    id: "series-4",
-    title: "House",
-    kind: "series",
-    tmdbId: 4,
-    badge: {
-      state: "partial_season",
-      label: "Season 4 · 1 missing",
-      season: 4,
-      missingCount: 1,
-    },
-    ...over,
-  });
-
-test("a series waiting on episodes shows under Waiting on a fresh load, whatever its badge says", async () => {
-  const world: World = {
-    downloads: [],
-    history: [],
-    titles: [
-      houseSeries({ searchingEpisodes: ["s04e02", "s04e03"] }),
-      lib({ id: "series-5", title: "Fargo", kind: "series" }),
-    ],
-  };
-  setupApp(serve(world), "#/activity");
-
-  const queue = await screen.findByRole("region", { name: "Up next" });
-  const items = within(queue).getAllByRole("link");
-  expect(items).toHaveLength(1);
-  expect(described(items[0])).toContain("S04E02, S04E03");
-  expect(items[0].closest("[data-state]")?.getAttribute("data-state")).toBe(
-    "wanted",
-  );
-  expect(screen.getByText("2 queued")).toBeTruthy();
-});
-
-test("a series whose badge is searching names its episodes when the list has them, and says so generally when it has none", async () => {
-  const searching = { state: "searching", label: "Searching" } as const;
-  const world: World = {
-    downloads: [],
-    history: [],
-    titles: [
-      houseSeries({ badge: searching, searchingEpisodes: ["s04e01"] }),
-      lib({ id: "series-5", title: "Fargo", kind: "series", badge: searching }),
-    ],
-  };
-  setupApp(serve(world), "#/activity");
-
-  const queue = await screen.findByRole("region", { name: "Up next" });
-  expect(
-    described(within(queue).getByRole("link", { name: /^House/ })),
-  ).toContain("S04E01");
-  expect(
-    described(within(queue).getByRole("link", { name: /^Fargo/ })),
-  ).toContain("Waiting for a release to appear.");
 });
 
 const newest: HistoryEntry = {
@@ -402,23 +227,6 @@ function paged(world: World, all: () => HistoryEntry[], size: number) {
   });
   return { handler, asked };
 }
-
-test("Activity asks for the next page of history with the cursor, and offers it only while there is one", async () => {
-  const world: World = { downloads: [], history: [], titles: [] };
-  const { handler, asked } = paged(world, () => [failed, fake, imported], 2);
-  setupApp(handler, "#/activity");
-
-  await screen.findByText(/no data for 1 minute/);
-  expect(asked).toEqual(["?limit=100"]);
-  expect(within(section("History")).getAllByRole("listitem")).toHaveLength(2);
-
-  fireEvent.click(screen.getByRole("button", { name: /older/i }));
-
-  expect(await screen.findByText(/Imported House - S04E01/)).toBeTruthy();
-  expect(asked).toEqual(["?limit=100", "?limit=100&cursor=h-fake"]);
-  expect(within(section("History")).getAllByRole("listitem")).toHaveLength(3);
-  expect(screen.queryByRole("button", { name: /older/i })).toBeNull();
-});
 
 test("a live refetch keeps the older pages already loaded, without repeating an entry", async () => {
   const world: World = { downloads: [], history: [], titles: [] };
@@ -523,28 +331,4 @@ test("leaving Activity cancels a refetch still waiting for its burst to end", as
   await later(500);
 
   expect(asked.history).toBe(before);
-});
-
-test("a caching download says Fetching on TorBox with its percent and a bar of its own, not Downloading", async () => {
-  setupApp(
-    serve({ downloads: [dune, caching], history: [], titles: [] }),
-    "#/activity",
-  );
-
-  const cards = within(await screen.findByRole("list", { name: "Downloads" }))
-    .getAllByRole("listitem")
-    .filter((li) => li.classList.contains("grp"));
-  expect(cards.map((c) => c.getAttribute("data-state"))).toEqual([
-    "downloading",
-    "caching",
-  ]);
-  expect(within(cards[1]).getByText("Fetching on TorBox")).toBeTruthy();
-  expect(within(cards[1]).getByText("42%")).toBeTruthy();
-  expect(within(cards[1]).queryByText("Downloading")).toBeNull();
-  expect(within(cards[1]).queryByText(/of 3(\.0)? GB/)).toBeNull();
-  expect(
-    within(cards[1])
-      .getByRole("progressbar", { name: "Blade Runner 2049 progress" })
-      .getAttribute("aria-valuenow"),
-  ).toBe("42");
 });

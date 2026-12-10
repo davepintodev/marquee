@@ -1,3 +1,4 @@
+import { quietStream } from "./reshape";
 import { expect, go, refuse, test, type Errors, type Page } from "./fixtures";
 
 const WALL = /\/api\/wall(\?|$)/;
@@ -5,16 +6,6 @@ const toast = (page: Page) => page.locator(".toast");
 
 // Once the page has its data, the reads that follow a refusal fail too, so
 // only the page's own revert can bring a row back.
-// The fake's live stream moves downloads on its own; silenced, it cannot
-// redraw a row either.
-const quietStream = (page: Page) =>
-  page.route(/\/api\/events$/, (r) =>
-    r.fulfill({
-      headers: { "content-type": "text/event-stream" },
-      body: "retry: 600000\n\n",
-    }),
-  );
-
 async function freezeActivity(page: Page, errors: Errors) {
   for (const url of [
     /\/api\/downloads$/,

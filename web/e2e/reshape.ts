@@ -16,3 +16,38 @@ export async function reshape(
     });
   });
 }
+
+// The fake's live stream moves downloads on its own; silenced, it cannot
+// redraw a row either.
+export const quietStream = (page: Page) =>
+  page.route(/\/api\/events$/, (r) =>
+    r.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: "retry: 600000\n\n",
+    }),
+  );
+
+export type Queue = {
+  downloads: Record<string, unknown>[];
+  paused?: boolean;
+  history?: Record<string, unknown>[];
+  titles?: Record<string, unknown>[];
+};
+
+// Activity drawn from a queue, history and library the test writes, with
+// the live stream quiet so nothing else moves them.
+export async function serveQueue(page: Page, world: Queue) {
+  await quietStream(page);
+  const get = (url: RegExp, body: () => unknown) =>
+    page.route(url, (r) =>
+      r.request().method() === "GET"
+        ? r.fulfill({ json: body() })
+        : r.fallback(),
+    );
+  await get(/\/api\/downloads$/, () => ({
+    downloads: world.downloads,
+    paused: world.paused ?? false,
+  }));
+  await get(/\/api\/history(\?|$)/, () => ({ history: world.history ?? [] }));
+  await get(/\/api\/titles$/, () => ({ titles: world.titles ?? [] }));
+}

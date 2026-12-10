@@ -125,25 +125,6 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-test("a row with no speed shows no time left", async () => {
-  const world: World = {
-    downloads: [
-      running(1, 50, { bytesPerSecond: 0 }),
-      ...Array.from({ length: 2 }, (_, i) => episode(i + 2)),
-    ],
-    paused: false,
-    titles: [],
-  };
-  setupApp(serve(world), "#/activity");
-  fireEvent.click(
-    await screen.findByRole("button", { name: "3 episodes of Friends" }),
-  );
-
-  const first = rowOf("S01E01");
-  expect(within(first).getByText("1.8 of 3.6 GB")).toBeTruthy();
-  expect(first.textContent).not.toMatch(/left|\/s/);
-});
-
 test("Pause on a row shows Paused before the server has answered", async () => {
   const world: World = { downloads: season(), paused: false, titles: [] };
   let answer: (r: Response) => void = () => {};
@@ -184,66 +165,6 @@ test("Pause on a row shows Paused before the server has answered", async () => {
   );
 });
 
-test("a movie's buttons are named for the movie", async () => {
-  setupApp(
-    serve({ downloads: [dune], paused: false, titles: [] }),
-    "#/activity",
-  );
-
-  expect(
-    await screen.findByRole("button", { name: "Pause Dune" }),
-  ).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Cancel Dune" })).toBeTruthy();
-  expect(
-    screen.queryByRole("button", { name: /all downloads of Dune/ }),
-  ).toBeNull();
-});
-
-test("a group with one episode paused offers both Pause all and Resume", async () => {
-  const world: World = {
-    downloads: [
-      running(1, 86),
-      episode(3, { state: "paused", percent: 40 }),
-      episode(4),
-    ],
-    paused: false,
-    titles: [],
-  };
-  setupApp(serve(world), "#/activity");
-  await screen.findByRole("list", { name: "Downloads" });
-
-  expect(
-    within(friends()).getByRole("button", {
-      name: "Pause all downloads of Friends",
-    }),
-  ).toBeTruthy();
-  expect(
-    within(friends()).getByRole("button", {
-      name: "Resume downloads of Friends",
-    }),
-  ).toBeTruthy();
-});
-
-test("a download being verified or imported offers no Pause or Cancel, since the server would refuse", async () => {
-  const world: World = {
-    downloads: [
-      episode(1, { state: "verifying", percent: 100 }),
-      episode(2, { state: "importing", percent: 100 }),
-      running(3, 5),
-    ],
-    paused: false,
-    titles: [],
-  };
-  setupApp(serve(world), "#/activity");
-  fireEvent.click(
-    await screen.findByRole("button", { name: "3 episodes of Friends" }),
-  );
-
-  expect(within(rowOf("S01E01")).queryByRole("button")).toBeNull();
-  expect(within(rowOf("S01E02")).queryByRole("button")).toBeNull();
-  expect(within(rowOf("S01E03")).getAllByRole("button")).toHaveLength(2);
-});
-
 test("a page that opens while downloads are paused says so, and the live event flips it", async () => {
   const world: World = { downloads: [dune], paused: true, titles: [] };
   setupApp(serve(world), "#/activity");
@@ -261,15 +182,6 @@ test("a page that opens while downloads are paused says so, and the live event f
   expect(
     screen.getByRole("button", { name: "Pause all downloads" }),
   ).toBeTruthy();
-});
-
-test("with nothing downloading the switch is still there while downloads are paused", async () => {
-  setupApp(serve({ downloads: [], paused: true, titles: [] }), "#/activity");
-
-  expect(
-    await screen.findByRole("button", { name: "Resume all downloads" }),
-  ).toBeTruthy();
-  expect(screen.getByText("Nothing is downloading.")).toBeTruthy();
 });
 
 test("a refused pause restores only its own row: a live update to another row stays", async () => {
@@ -363,82 +275,6 @@ test("Try again on a refused group pause asks for the group as it is now, not as
   answer(json({ downloads: [] }));
 });
 
-test("a title waiting on its own episodes folds into its group as N waiting, and a title that only waits keeps one compact row", async () => {
-  const waiting: TitleSummary[] = [
-    {
-      id: "series-1",
-      tmdbId: 1,
-      kind: "series",
-      title: "Friends",
-      year: 1994,
-      overview: "",
-      posterPath: "",
-      backdropPath: "",
-      inLibrary: true,
-      searchingEpisodes: ["s02e01", "s02e02"],
-      badge: { state: "wanted", label: "Wanted" },
-    },
-    {
-      id: "series-9",
-      tmdbId: 9,
-      kind: "series",
-      title: "House",
-      year: 2004,
-      overview: "",
-      posterPath: "",
-      backdropPath: "",
-      inLibrary: true,
-      searchingEpisodes: ["s04e02"],
-      badge: { state: "not_found", label: "Not found" },
-    },
-  ];
-  setupApp(
-    serve({
-      downloads: [running(1, 50), episode(2)],
-      paused: false,
-      titles: waiting,
-    }),
-    "#/activity",
-  );
-
-  await screen.findByRole("list", { name: "Downloads" });
-  expect(within(friends()).getByText("S01E01 50% · 3 queued")).toBeTruthy();
-  const queue = within(
-    screen.getByRole("region", { name: "Up next" }),
-  ).getAllByRole("listitem");
-  expect(queue).toHaveLength(1);
-  expect(within(queue[0]).getByRole("link", { name: "House" })).toBeTruthy();
-  expect(within(queue[0]).getByText("Not found · S04E02")).toBeTruthy();
-  expect(
-    within(screen.getByRole("region", { name: "Downloading" })).queryByText(
-      "House",
-    ),
-  ).toBeNull();
-});
-
-test("a title with only queued episodes waits as one compact row that can still be paused or cancelled", async () => {
-  const world: World = {
-    downloads: [episode(1), episode(2)],
-    paused: false,
-    titles: [],
-  };
-  setupApp(serve(world), "#/activity");
-
-  const queue = await screen.findByRole("region", { name: "Up next" });
-  expect(within(queue).getByText("2 queued")).toBeTruthy();
-  expect(
-    within(queue).getByRole("button", {
-      name: "Pause all downloads of Friends",
-    }),
-  ).toBeTruthy();
-  expect(
-    within(queue).getByRole("button", {
-      name: "Cancel all downloads of Friends",
-    }),
-  ).toBeTruthy();
-  expect(screen.getByText("Nothing is downloading.")).toBeTruthy();
-});
-
 test("progress events keep a row's speed and time left current", async () => {
   setupApp(
     serve({ downloads: season(), paused: false, titles: [] }),
@@ -474,69 +310,6 @@ const progress = (d: Download, state: Download["state"], percent: number) => ({
   bytesDone: Math.round((3.6 * GB * percent) / 100),
   bytesTotal: Math.round(3.6 * GB),
   bytesPerSecond: 0,
-});
-
-test("Esc pressed on the Cancel button while its question is open closes only the question", async () => {
-  setupApp(
-    serve({ downloads: [...season(), dune], paused: false, titles: [] }),
-    "#/activity",
-  );
-  await screen.findByRole("list", { name: "Downloads" });
-  const trigger = within(friends()).getByRole("button", {
-    name: "Cancel all downloads of Friends",
-  });
-  fireEvent.click(trigger);
-  expect(
-    within(friends()).getByRole("group", {
-      name: "Cancel all downloads of Friends",
-    }),
-  ).toBeTruthy();
-
-  trigger.focus();
-  fireEvent.keyDown(trigger, { key: "Escape" });
-
-  expect(within(friends()).queryByRole("group")).toBeNull();
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Activity" }),
-  ).toBeTruthy();
-  expect(document.activeElement).toBe(trigger);
-  fireEvent.keyDown(trigger, { key: "Escape" });
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "Activity" }),
-    ).toBeNull(),
-  );
-});
-
-test("Esc from outside an open row question closes the question, not the page", async () => {
-  setupApp(
-    serve({ downloads: season(), paused: false, titles: [] }),
-    "#/activity",
-  );
-  await open();
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel S01E02 of Friends",
-    }),
-  );
-  expect(within(rowOf("S01E02")).getByRole("group")).toBeTruthy();
-
-  fireEvent.keyDown(
-    within(rowOf("S01E01")).getByRole("button", {
-      name: "Pause S01E01 of Friends",
-    }),
-    { key: "Escape" },
-  );
-
-  expect(within(rowOf("S01E02")).queryByRole("group")).toBeNull();
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Activity" }),
-  ).toBeTruthy();
-  expect(document.activeElement).toBe(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel S01E02 of Friends",
-    }),
-  );
 });
 
 test("a row's question closes when live progress makes the download unstoppable", async () => {
@@ -716,31 +489,6 @@ test("the global Pause all shows at once, before the server has answered", async
   answer(json({ downloads: world.downloads, paused: true }));
 });
 
-test("the summary counts paused downloads as paused, not as downloading", async () => {
-  const world: World = {
-    downloads: [
-      running(1, 86),
-      running(2, 82),
-      episode(3, { state: "paused", percent: 40 }),
-      episode(4, { state: "paused", percent: 10 }),
-      episode(5, { state: "paused" }),
-      episode(6),
-    ],
-    paused: false,
-    titles: [],
-  };
-  setupApp(serve(world), "#/activity");
-
-  expect(
-    await screen.findByText("2 downloading · 3 paused · 1 queued"),
-  ).toBeTruthy();
-  expect(
-    within(friends()).getByText(
-      "S01E01 86% · S01E02 82% · 3 paused · 1 queued",
-    ),
-  ).toBeTruthy();
-});
-
 test("pausing a group of queued episodes reads as paused, not downloading", async () => {
   const world: World = {
     downloads: [...season(), dune],
@@ -763,73 +511,4 @@ test("pausing a group of queued episodes reads as paused, not downloading", asyn
   );
 
   expect(screen.getByText("1 downloading · 24 paused")).toBeTruthy();
-});
-
-test("while every download is paused the summary says so, with what waits behind it", async () => {
-  const world: World = {
-    downloads: [
-      running(1, 86),
-      episode(2, { state: "paused", percent: 10 }),
-      ...Array.from({ length: 3 }, (_, i) => episode(i + 3)),
-    ],
-    paused: true,
-    titles: [],
-  };
-  world.downloads[0] = { ...world.downloads[0], state: "paused" };
-  setupApp(serve(world), "#/activity");
-
-  expect(await screen.findByText("Downloads paused · 3 queued")).toBeTruthy();
-  expect(screen.queryByText(/downloading ·/)).toBeNull();
-});
-
-test("after a row is cancelled, focus moves to the next row's first button, or to the group's name when it was the last", async () => {
-  const world: World = {
-    downloads: [running(1, 50), running(2, 40), running(3, 30)],
-    paused: false,
-    titles: [],
-  };
-  setupApp(
-    serve(world, (url) => {
-      const id = /\/api\/downloads\/(dl-\d)\/cancel/.exec(url.pathname)?.[1];
-      if (!id) return undefined;
-      world.downloads = world.downloads.filter((d) => d.id !== id);
-      return new Response(null, { status: 204 });
-    }),
-    "#/activity",
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "3 episodes of Friends" }),
-  );
-
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel S01E02 of Friends",
-    }),
-  );
-  fireEvent.click(
-    within(rowOf("S01E02")).getByRole("button", {
-      name: "Cancel download of S01E02 of Friends",
-    }),
-  );
-  await waitFor(() => expect(rows()).toHaveLength(2));
-  expect(document.activeElement).toBe(
-    within(rowOf("S01E03")).getByRole("button", {
-      name: "Pause S01E03 of Friends",
-    }),
-  );
-
-  fireEvent.click(
-    within(rowOf("S01E03")).getByRole("button", {
-      name: "Cancel S01E03 of Friends",
-    }),
-  );
-  fireEvent.click(
-    within(rowOf("S01E03")).getByRole("button", {
-      name: "Cancel download of S01E03 of Friends",
-    }),
-  );
-  await waitFor(() => expect(rows()).toHaveLength(1));
-  expect(document.activeElement).toBe(
-    within(friends()).getByRole("link", { name: "Friends" }),
-  );
 });

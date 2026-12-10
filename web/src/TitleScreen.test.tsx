@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleAbout } from "./api/types";
-import { aboutOf, dune, house, profiles, queued } from "./fixtures";
+import { aboutOf, dune, house, queued } from "./fixtures";
 import { createApi } from "./api/client";
 import { BASE, FakeEventSource, json, setupApp, titleApi } from "./testkit";
 import { TitleScreen } from "./TitleScreen";
