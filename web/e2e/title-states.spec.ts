@@ -568,8 +568,6 @@ test("a Resume the server leaves paused (Pause all is on) keeps Resume and the r
 
 type Ep = Record<string, unknown>;
 
-// House's season 4 with the named episodes set to a state, and a queue the
-// test writes, so nothing else moves them.
 async function season(page: Page, over: Record<string, Ep>, downloads: Ep[]) {
   await quietStream(page);
   await reshape(page, title("series-1408"), (t) => {

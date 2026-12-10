@@ -1,4 +1,5 @@
 import { expect, go, test, type Errors, type Page } from "./fixtures";
+import { reshape } from "./reshape";
 
 const library = (page: Page) => page.getByRole("region", { name: "Library" });
 const shelves = (page: Page) =>
@@ -310,12 +311,11 @@ test("the end of Discover's grid loads the next page once, and a title on two pa
       asked.push(new URL(r.url()).searchParams.get("page") ?? "1");
   });
   let first: unknown;
-  await page.route(/\/api\/discover/, async (r) => {
-    const answer = await r.fetch();
-    const body = await answer.json();
-    if (body.page === 1) first = body.results[0];
-    else body.results = [first, ...body.results];
-    return r.fulfill({ response: answer, json: body });
+  await reshape(page, /\/api\/discover/, (body) => {
+    const results = body.results as unknown[];
+    if (body.page === 1) first = results[0];
+    else body.results = [first, ...results];
+    return body;
   });
   await go(page, "#/explore/discover");
   const results = page

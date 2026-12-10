@@ -15,14 +15,6 @@ const severance: TitleSummary = {
   backdropPath: "/api/images/backdrop/series-2",
   inLibrary: false,
 };
-const dune: TitleSummary = {
-  ...severance,
-  id: "movie-1",
-  tmdbId: 1,
-  kind: "movie",
-  title: "Dune",
-  year: 2021,
-};
 
 const added = (t: TitleSummary): Title => ({
   ...t,
@@ -50,10 +42,7 @@ function serve(
   return (url: URL, init: Request) => {
     if (url.pathname === "/api/wall")
       return json({
-        items: [
-          { source: "trending", title: severance },
-          { source: "trending", title: dune },
-        ],
+        items: [{ source: "trending", title: severance }],
       });
     if (init.method === "POST" && url.pathname === "/api/titles")
       return post(init);

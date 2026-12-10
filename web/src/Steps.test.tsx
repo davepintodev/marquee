@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
-import { aboutOf, rels } from "./fixtures";
+import { aboutOf } from "./fixtures";
 import { json, setupApp, type Handler } from "./testkit";
 
 const summary = (
@@ -30,8 +30,6 @@ const blade = summary(2, "series", "Blade Runner Series");
 const cube = summary(3, "movie", "Cube");
 const dune = summary(4, "movie", "Dune");
 const wallTitles = [alien, blade, cube, dune];
-const stray = summary(7, "movie", "Stray", false);
-const trending = [summary(5, "movie", "Heat", false), stray];
 
 const full = (t: TitleSummary): Title => ({
   ...t,
@@ -41,46 +39,16 @@ const full = (t: TitleSummary): Title => ({
 });
 
 function serve(): Handler {
-  const everyone = [...wallTitles, ...trending];
-  return (url, init) => {
+  return (url) => {
     if (url.pathname === "/api/wall")
       return json({
         items: wallTitles.map((title) => ({ source: "library", title })),
       });
-    if (url.pathname === "/api/explore")
-      return json({
-        shelves: [
-          {
-            id: "trending",
-            label: "Trending this week",
-            reason: "Popular",
-            items: trending,
-          },
-          {
-            id: "other",
-            label: "Another shelf",
-            reason: "More",
-            items: [summary(6, "movie", "Ran", false), stray],
-          },
-        ],
-      });
-    if (/^\/api\/titles\/[^/]+\/releases$/.test(url.pathname))
-      return json(rels);
-    const about = /^\/api\/titles\/([^/]+)\/about$/.exec(url.pathname);
-    if (about)
-      return json(
-        aboutOf({
-          trailerKey: "abc123",
-          similar: about[1] === "movie-1" ? [trending[0], stray] : [],
-        }),
-      );
+    if (/^\/api\/titles\/[^/]+\/about$/.test(url.pathname))
+      return json(aboutOf());
     const one = /^\/api\/titles\/([^/]+)$/.exec(url.pathname);
-    const t = everyone.find((x) => x.id === one?.[1]);
-    if (one && t && init.method === "GET")
-      return json(
-        t.inLibrary ? full(t) : { error: "nope" },
-        t.inLibrary ? 200 : 404,
-      );
+    const t = wallTitles.find((x) => x.id === one?.[1]);
+    if (t) return json(full(t));
     return json({ error: "nope" }, 404);
   };
 }
