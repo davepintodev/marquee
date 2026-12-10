@@ -1,3 +1,4 @@
+import { queued } from "../src/fixtures";
 import { reshape } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
@@ -93,7 +94,10 @@ test("a double click on a release grabs it once", async ({ page }) => {
   await page.route(/\/releases\/[^/]+\/grab$/, async (route) => {
     grabs++;
     await new Promise((r) => setTimeout(r, 300));
-    await route.fallback();
+    await route.fulfill({
+      status: 202,
+      json: queued({ titleId: "movie-1233413" }),
+    });
   });
   const main = await releases(page);
   const pick = main.getByRole("button", { name: /^Download / }).first();
