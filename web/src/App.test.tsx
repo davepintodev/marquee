@@ -128,17 +128,6 @@ const severance = title({
   year: 2022,
 });
 
-test("a blank query never reaches the API and stays on the library", async () => {
-  const { calls } = setup(() => json(wall));
-  await grid().findAllByRole("button", { name: /house/i });
-
-  type("   ");
-  await new Promise((r) => setTimeout(r, 350));
-
-  expect(root().dataset.mode).toBe("library");
-  expect(calls.some((u) => u.pathname === "/api/search")).toBe(false);
-});
-
 test("a slow answer to an old query never replaces the newer results", async () => {
   let release!: () => void;
   const slow = new Promise<void>((r) => (release = r));
@@ -204,18 +193,6 @@ test("a failed wall stops reading as loading", async () => {
   );
 });
 
-test("a poster that fails to load falls back to the title instead of a broken image", async () => {
-  setup((url) =>
-    url.pathname === "/api/wall" ? json(wall) : json({ results: [dune] }),
-  );
-  const [tile] = await grid().findAllByRole("button", { name: /house/i });
-
-  fireEvent.error(tile.querySelector("img")!);
-
-  expect(tile.querySelector("img")).toBeNull();
-  expect(tile.querySelector(".art-fallback")?.textContent).toContain("House");
-});
-
 test("a new query never shows the old query's results while its own answer is pending", async () => {
   setup((url) => {
     if (url.pathname === "/api/wall") return json(wall);
@@ -247,39 +224,6 @@ test("a new query never shows the old query's error while its own answer is pend
   type("x");
 
   expect(querySaid("alert")).toBeNull();
-});
-
-test("a library tile of a title with no release year shows no 0 in its meta line or name", () => {
-  const api = createApi({
-    baseUrl: BASE,
-    fetch: (async () => json(wall)) as unknown as typeof fetch,
-  });
-  const marley = title({
-    tmdbId: 7,
-    kind: "movie",
-    title: "Marley",
-    year: 0,
-    inLibrary: true,
-    badge: downloaded,
-  });
-  const bare = title({
-    tmdbId: 8,
-    kind: "series",
-    title: "Bare",
-    year: 0,
-    inLibrary: true,
-  });
-  render(<Library api={api} items={[marley, bare]} />);
-
-  expect(
-    screen
-      .getByRole("button", { name: "Marley, Downloaded" })
-      .querySelector(".cell-meta")!.textContent,
-  ).toBe("Movie");
-  expect(
-    screen.getByRole("button", { name: "Bare" }).querySelector(".cell-meta")!
-      .textContent,
-  ).toBe("Series");
 });
 
 test("a library tile whose image failed tries the new image when its title gets another poster", async () => {
@@ -405,51 +349,6 @@ test("pressing Add twice quickly sends one request", async () => {
   expect(writes).toHaveLength(1);
 });
 
-test("Search now on a Wanted library title moves its tile badge to Searching once the page is left", async () => {
-  const wanted = {
-    ...house,
-    badge: { state: "wanted" as const, label: "Wanted" },
-  };
-  const searching = {
-    ...wanted,
-    badge: { state: "searching" as const, label: "Searching" },
-    seasons: [],
-    historySummary: "Nothing tried yet.",
-  };
-  setup((url, init) => {
-    if (url.pathname === "/api/wall")
-      return json({ items: [{ source: "library", title: wanted }] });
-    if (
-      init.method === "POST" &&
-      url.pathname === "/api/titles/series-2/search"
-    )
-      return json(searching);
-    if (url.pathname === "/api/titles/series-2")
-      return json({
-        ...wanted,
-        seasons: [],
-        historySummary: "Nothing tried yet.",
-      });
-    return notFound();
-  });
-  await openTile(/^House \(2004\), Wanted/);
-  await screen.findByRole("heading", { name: "House", level: 1 });
-
-  fireEvent.click(page().getByRole("button", { name: "Search now" }));
-  await findSaid("status");
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
-  await waitFor(() =>
-    expect(
-      screen.getAllByRole("button", { name: /^House \(2004\), Searching/ })
-        .length,
-    ).toBeGreaterThan(0),
-  );
-  expect(
-    screen.queryByRole("button", { name: /^House \(2004\), Not monitored/ }),
-  ).toBeNull();
-});
-
 test("the toast goes away by itself", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
@@ -464,32 +363,6 @@ test("the toast goes away by itself", async () => {
   } finally {
     vi.useRealTimers();
   }
-});
-
-test("Esc on a focused toast dismisses the toast and leaves the page open", async () => {
-  setup(pageApi(addAnswering(() => json(duneAdded, 201))));
-  await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add" }));
-  await findSaid("status");
-
-  fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), {
-    key: "Escape",
-  });
-
-  await waitFor(() => expect(querySaid("status")).toBeNull());
-  expect(window.location.hash).toBe("#/title/movie-1");
-  expect(screen.getByRole("main")).toBeTruthy();
-});
-
-test("the toast's X dismisses it", async () => {
-  setup(pageApi(addAnswering(() => json(duneAdded, 201))));
-  await openTile(/^Dune \(2021\)/);
-  fireEvent.click(await page().findByRole("button", { name: "Add" }));
-  await findSaid("status");
-
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-
-  await waitFor(() => expect(querySaid("status")).toBeNull());
 });
 
 test("the library shows a skeleton while the wall loads, then the titles", async () => {

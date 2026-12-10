@@ -104,3 +104,68 @@ test("the logo returns to the wall from the grid, with the search cleared", asyn
   await expect(screen(page)).toHaveAttribute("data-screen", "front");
   await expect(page.getByRole("searchbox")).toHaveValue("");
 });
+
+test("modified keys and keys that are not characters leave the wall alone", async ({
+  page,
+}) => {
+  await wall(page);
+  for (const key of [
+    "Control+d",
+    "Meta+d",
+    "Alt+d",
+    "Shift",
+    "ArrowDown",
+    "Tab",
+  ])
+    await page.keyboard.press(key);
+  await expect(screen(page)).toHaveAttribute("data-screen", "front");
+});
+
+test("Enter on a focused poster opens its title, not the app, and Back focuses its tile in the grid", async ({
+  page,
+}) => {
+  await wall(page);
+  const poster = page
+    .getByRole("button", { name: "Project Hail Mary (2026)" })
+    .first();
+  await poster.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/title\/movie-687163$/);
+  await page.getByRole("main").getByRole("button", { name: "Back" }).click();
+  await expect(screen(page)).toHaveAttribute("data-screen", "grid");
+  await expect(
+    page
+      .getByRole("list", { name: "Library titles" })
+      .getByRole("button", { name: /^Project Hail Mary/ }),
+  ).toBeFocused();
+});
+
+test("back on the wall nothing of the app keeps focus, so Enter walks in again; an app opened by address also leaves by Esc", async ({
+  page,
+}) => {
+  await wall(page);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(screen(page)).toHaveAttribute("data-screen", "front");
+  expect(
+    await page.evaluate(() => document.activeElement === document.body),
+  ).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(screen(page)).toHaveAttribute("data-screen", "grid");
+
+  await go(page, "#/grid");
+  await expect(screen(page)).toHaveAttribute("data-screen", "grid");
+  await page.keyboard.press("Escape");
+  await expect(screen(page)).toHaveAttribute("data-screen", "front");
+});
+
+test("the logo is the outlined wordmark, a link home by its name", async ({
+  page,
+}) => {
+  await wall(page);
+  await page.keyboard.press("Enter");
+  const logo = page.getByRole("link", { name: "marquee, home" });
+  await expect(logo).toHaveAttribute("href", "#/");
+  await expect(logo.locator("svg path").first()).toBeAttached();
+});

@@ -173,89 +173,6 @@ test.each([" ", "/"])(
   },
 );
 
-test("keys with Ctrl, Meta or Alt, and keys that are not characters, leave the wall alone", async () => {
-  await wallUp();
-
-  for (const init of [
-    { key: "d", ctrlKey: true },
-    { key: "d", metaKey: true },
-    { key: "d", altKey: true },
-    { key: "Shift" },
-    { key: "ArrowDown" },
-    { key: "Tab" },
-  ]) {
-    fireEvent.keyDown(window, init);
-  }
-
-  onWall();
-  expect(window.location.hash).toBe("");
-});
-
-test("Enter or Space on a focused poster belongs to the poster: it opens the title's page, not the app", async () => {
-  await wallUp(onlyPages);
-  const tile = posters()[0];
-  tile.focus();
-
-  fireEvent.keyDown(tile, { key: "Enter" });
-  fireEvent.keyDown(tile, { key: " " });
-  onWall();
-  fireEvent.click(tile);
-
-  await screen.findByRole("main");
-  expect(window.location.hash).toBe(`#/title/${tile.dataset.tid}`);
-});
-
-test("back on the wall no control of the app keeps the keyboard focus, so Enter and letters walk in again", async () => {
-  await wallUp();
-  fireEvent.click(words());
-  await waitFor(() => expect(document.activeElement).toBe(searchbox()));
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(onWall);
-
-  expect(document.activeElement).toBe(document.body);
-  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
-  inApp();
-});
-
-test("opening the app by its address, Esc still goes to the wall", async () => {
-  await wallUp(serve(), "#/grid");
-  inApp();
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  await waitFor(onWall);
-});
-
-const houseDetail = {
-  ...house,
-  seasons: [],
-  historySummary: "Nothing tried yet.",
-};
-test("a title opened from the wall with the keyboard hands focus to the grid's own tile when Back is pressed", async () => {
-  const grid = serve(wall, (url) =>
-    url.pathname === "/api/titles/series-2"
-      ? json(houseDetail)
-      : json({ error: "nope" }, 404),
-  );
-  await wallUp(grid);
-  const poster = posters().find((t) =>
-    /^House/.test(t.getAttribute("aria-label")!),
-  )!;
-  poster.focus();
-  fireEvent.keyDown(poster, { key: "Enter" });
-  fireEvent.click(poster);
-  await screen.findByRole("heading", { name: "House", level: 1 });
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
-  await waitFor(() => expect(window.location.hash).toBe("#/grid"));
-  const tile = within(
-    document.querySelector<HTMLElement>(".library-stage")!,
-  ).getByRole("button", { name: /^House/ });
-  await waitFor(() => expect(document.activeElement).toBe(tile));
-});
-
 test("progress for the opened title does not fetch it again, and the progress just drawn stays", async () => {
   const detail = { ...hail, seasons: [], historySummary: "", history: [] };
   const { calls } = await wallUp(
@@ -344,22 +261,6 @@ test("posters whose colour cannot be read leave the words in their default colou
 
 const logo = () =>
   screen.getByRole("link", { name: "marquee, home", hidden: true });
-
-test("the logo link shows the outlined wordmark and keeps its name", async () => {
-  await wallUp();
-
-  const link = screen.getByRole("link", { name: "marquee, home" });
-  expect(link.querySelector("svg path")).not.toBeNull();
-});
-
-test("the logo is a link by its name on the grid, so Enter on it works", async () => {
-  await wallUp();
-  fireEvent.click(words());
-
-  expect(
-    screen.getByRole("link", { name: "marquee, home" }).getAttribute("href"),
-  ).toBe("#/");
-});
 
 test("a modified click on the logo is left to the browser", async () => {
   await wallUp();
