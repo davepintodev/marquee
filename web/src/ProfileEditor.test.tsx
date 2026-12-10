@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Profile, Setting } from "./api/types";
 import { json, setupApp } from "./testkit";
@@ -127,8 +121,6 @@ async function open(svc = service()) {
   return svc;
 }
 
-const row = (name: string) => screen.getByRole("link", { name });
-
 async function edit(name: string) {
   fireEvent.click(await screen.findByRole("link", { name }));
   return screen.findByRole("region", { name });
@@ -149,7 +141,6 @@ const chips = (page: HTMLElement, legend: string) => {
   return list ? order(list) : [];
 };
 
-const ask = () => screen.findByRole("alertdialog");
 const askDiscard = () =>
   screen.findByRole("group", { name: "Discard unsaved changes?" });
 

@@ -107,9 +107,6 @@ const current = () =>
     .getAllByRole("button")
     .filter((b) => b.getAttribute("aria-current") === "page")
     .map((b) => b.textContent);
-const filtering = () =>
-  screen.queryByRole("group", { name: /filter the library/i });
-
 test("a typed #/explore opens Explore as the current place, even before the library has a title", async () => {
   setupApp(serve(), "#/explore");
 

@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { profiles } from "./fixtures";
@@ -84,19 +78,6 @@ async function open(
 const page = () => within(screen.getByRole("main"));
 const toggle = () =>
   page().getByRole("button", { name: "Choose what to monitor" });
-const menuNames = () =>
-  within(screen.getByRole("menu"))
-    .getAllByRole("menuitem")
-    .map((i) => i.textContent);
-
-const options = [
-  ["All episodes", "all", /all episodes/i],
-  ["Future episodes", "future", /future episodes/i],
-  ["First season", "first_season", /first season/i],
-  ["Latest season", "latest_season", /latest season/i],
-  ["None", "none", /nothing monitored/i],
-] as const;
-
 test("the main button of a series adds it with every episode monitored, and the page becomes the library title's", async () => {
   const { writes } = await open(/^Severance \(2022\)/);
 

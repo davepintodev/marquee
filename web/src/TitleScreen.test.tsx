@@ -20,7 +20,6 @@ import {
   titleApi,
   findSaid,
   querySaid,
-  chooseRelease,
   askToRemove,
 } from "./testkit";
 import { TitleScreen } from "./TitleScreen";
@@ -758,12 +757,6 @@ const menuButtons = () =>
   within(menu())
     .getAllByRole("button")
     .map((b) => b.textContent);
-
-const downloadedDune = () =>
-  dune({
-    badge: { state: "downloaded", label: "Downloaded" },
-    file: { name: "Dune.mkv", sizeBytes: 1024 ** 3 },
-  });
 
 test("a monitored title whose badge is missing (nothing aired yet) keeps its toggle and leads with Search now, not Monitor", async () => {
   await open(dune({ badge: { state: "missing", label: "Not monitored" } }));

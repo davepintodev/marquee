@@ -15,7 +15,6 @@ import { Notice } from "./Notice";
 import releaseCss from "./release.css?raw";
 import { ErrorState } from "./State";
 import {
-  findSaid,
   json,
   setupApp,
   titleApi,
@@ -306,13 +305,6 @@ test("a title and a person name the tab, and closing gives the list its own back
   window.location.hash = "#/grid";
   await waitFor(() => expect(document.title).toBe("Library · marquee"));
 });
-
-const focusable = () =>
-  [
-    ...document.querySelectorAll<HTMLElement>(
-      "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
-    ),
-  ][0];
 
 test("the Posters and Library containers expose their names", async () => {
   setupApp(home, "#/grid");

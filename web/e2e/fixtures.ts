@@ -14,7 +14,7 @@ export type Errors = {
 
 export const test = base.extend<{ errors: Errors }>({
   // eslint-disable-next-line no-empty-pattern
-  errors: async ({}, use) => {
+  errors: async ({}, provide) => {
     // The contract answers 404 for a title outside the library; the title
     // page then shows it from search instead.
     const allowed: Allowed[] = [
@@ -45,7 +45,7 @@ export const test = base.extend<{ errors: Errors }>({
       });
     };
 
-    await use({
+    await provide({
       allow: (status, url) => void allowed.push({ status, url }),
       watch,
     });
@@ -53,8 +53,8 @@ export const test = base.extend<{ errors: Errors }>({
       [],
     );
   },
-  page: async ({ page, errors }, use) => {
+  page: async ({ page, errors }, provide) => {
     await errors.watch(page);
-    await use(page);
+    await provide(page);
   },
 });

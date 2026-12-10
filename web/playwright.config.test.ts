@@ -6,6 +6,17 @@ import config from "./playwright.config";
 describe("playwright config", () => {
   const servers = [config.webServer ?? []].flat();
 
+  it("runs every spec at laptop and phone size, with traces on a retry", () => {
+    const size = Object.fromEntries(
+      (config.projects ?? []).map((p) => [p.name, p.use?.viewport]),
+    );
+    expect(size).toEqual({
+      desktop: { width: 1280, height: 800 },
+      mobile: { width: 390, height: 844 },
+    });
+    expect(config.use?.trace).toBe("on-first-retry");
+  });
+
   it("starts servers", () => {
     expect(servers.length).toBeGreaterThan(0);
   });

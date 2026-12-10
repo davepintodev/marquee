@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Unlock, type UnlockPhase } from "./Unlock";
-import { findSaid, getSaid, querySaid } from "./testkit";
+import { findSaid } from "./testkit";
 
 interface Opts {
   rejected?: boolean;

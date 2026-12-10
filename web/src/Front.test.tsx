@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  act,
   cleanup,
   fireEvent,
   screen,
@@ -12,7 +11,6 @@ import {
   FakeEventSource,
   json,
   setupApp,
-  BASE,
   type Handler,
   findSaid,
   querySaid,
@@ -99,7 +97,6 @@ const words = () =>
   within(front()).getByRole("button", {
     name: /what are we watching tonight\?/i,
   });
-const arrow = () => front().querySelector<HTMLButtonElement>(".slot-arrow")!;
 const searchbox = () =>
   screen.getByRole("searchbox", { name: /search movies and series/i });
 const posters = () =>
@@ -326,12 +323,6 @@ const houseDetail = {
   seasons: [],
   historySummary: "Nothing tried yet.",
 };
-const withDetail = serve(wall, (url) =>
-  url.pathname === "/api/titles/series-2"
-    ? json(houseDetail)
-    : json({ error: "nope" }, 404),
-);
-
 test("a title opened from the wall with the keyboard hands focus to the grid's own tile when Back is pressed", async () => {
   const grid = serve(wall, (url) =>
     url.pathname === "/api/titles/series-2"

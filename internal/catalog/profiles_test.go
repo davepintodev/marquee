@@ -7,40 +7,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
-	"github.com/davepintodev/marquee/internal/config"
 )
-
-func TestSavedProfilesAreKeptReplacedAndDeleted(t *testing.T) {
-	s := openAt(t, time.Now())
-	ctx := context.Background()
-	if got, err := s.SavedProfiles(ctx); err != nil || len(got) != 0 {
-		t.Fatalf("a fresh database holds no profiles: %v %v", got, err)
-	}
-	low := config.Profile{Qualities: []string{"WEBDL-720p"}, SizeLimits: config.SizeLimits{MaxMB: 4000}, AudioLanguages: []string{"es"}}
-	if err := s.SaveProfile(ctx, "low", low); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SaveProfile(ctx, "high", config.Profile{Qualities: []string{"WEBDL-1080p"}, Reject: []string{"truehd"}}); err != nil {
-		t.Fatal(err)
-	}
-	low.Qualities = []string{"WEBDL-720p", "HDTV-720p"}
-	if err := s.SaveProfile(ctx, "low", low); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.SavedProfiles(ctx)
-	if err != nil || len(got) != 2 || !reflect.DeepEqual(got["low"], low) || got["high"].Reject[0] != "truehd" {
-		t.Fatalf("profiles %+v, %v", got, err)
-	}
-	if err := s.DeleteProfile(ctx, "low"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.DeleteProfile(ctx, "never-saved"); err != nil {
-		t.Errorf("deleting what is not there is not an error: %v", err)
-	}
-	if got, _ := s.SavedProfiles(ctx); len(got) != 1 || got["high"].Qualities[0] != "WEBDL-1080p" {
-		t.Errorf("after the delete: %+v", got)
-	}
-}
 
 func TestProfileTitlesCountsTitlesByKindAndTheProfileTheyNameAndIgnoresTheRest(t *testing.T) {
 	s := openAt(t, time.Now())

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Setting } from "./api/types";
-import { json, setupApp, getSaid } from "./testkit";
+import { json, setupApp } from "./testkit";
 
 const base: Omit<
   Setting,

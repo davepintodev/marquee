@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Shell } from "./Shell";
-import { findSaid, getSaid, querySaid } from "./testkit";
+import { findSaid, getSaid } from "./testkit";
 
 const BASE = "http://marquee.test";
 const TOKEN = "s3cret-token";

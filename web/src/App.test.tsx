@@ -114,8 +114,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const libraryGrid = () =>
-  within(grid().getByRole("list", { name: "Library titles" }));
 const strip = () =>
   within(grid().getByRole("group", { name: /filter the library/i }));
 const stripNames = () =>

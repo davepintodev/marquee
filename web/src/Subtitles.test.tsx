@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { SubtitleFile, Title } from "./api/types";
-import { aboutOf, dune, house } from "./fixtures";
+import { aboutOf, house } from "./fixtures";
 import { json, setupApp, titleApi, querySaid } from "./testkit";
 
 beforeEach(() => {

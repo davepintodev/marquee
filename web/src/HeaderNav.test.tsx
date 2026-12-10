@@ -93,4 +93,3 @@ test("the badge follows the live stream, and progress alone does not read the qu
   act(() => stream.emit("title", { titleId: "movie-1", badge: null }));
   await waitFor(() => expect(badge()).toBeNull(), { timeout: 2000 });
 });
-

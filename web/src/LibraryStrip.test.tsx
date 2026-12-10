@@ -4,7 +4,6 @@ import {
   cleanup,
   fireEvent,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -82,30 +81,15 @@ const serve = (url: URL) => {
 
 const filters = () =>
   within(screen.getByRole("group", { name: "Filter the library" }));
-const chip = (name: RegExp) => filters().getByRole("button", { name });
 const control = () => filters().getByRole("combobox", { name: /^State: / });
 const open = () => {
   fireEvent.click(control());
   return within(screen.getByRole("listbox", { name: "State" }));
 };
-const rows = () =>
-  open()
-    .getAllByRole("option")
-    .map((o) => [...o.querySelectorAll(".state-row > span")])
-    .map((spans) =>
-      spans
-        .map((s) => s.textContent)
-        .filter(Boolean)
-        .join(" "),
-    );
 const choose = (word: string) =>
   fireEvent.click(
     open().getByRole("option", { name: new RegExp(`^${word}, \\d+$`) }),
   );
-const kindNames = () =>
-  filters()
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("aria-label"));
 const shown = () =>
   within(screen.getByRole("list", { name: "Library titles" }))
     .getAllByRole("button")
