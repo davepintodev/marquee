@@ -1,5 +1,5 @@
 import { queued, release, rels } from "../src/fixtures";
-import { reshape } from "./reshape";
+import { outside, reshape } from "./reshape";
 import { expect, go, test, type Locator, type Page } from "./fixtures";
 
 const RELEASES = /\/api\/titles\/[^/]+\/releases$/;
@@ -9,6 +9,7 @@ async function serveReleases(page: Page, body: unknown) {
 }
 
 async function choose(page: Page, id = "movie-438631") {
+  await outside(page, id);
   await go(page, `#/title/${id}`);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();

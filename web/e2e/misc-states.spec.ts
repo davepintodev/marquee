@@ -1,5 +1,5 @@
 import { rels } from "../src/fixtures";
-import { reshape, serveQueue } from "./reshape";
+import { outside, reshape, serveQueue } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
 const library = (page: Page) =>
@@ -211,6 +211,7 @@ test("a title opened from More like this steps through those titles", async ({
   const similar = main
     .getByRole("region", { name: "More like this" })
     .getByRole("button");
+  await expect(similar.nth(1)).toBeVisible();
   const names = await similar.evaluateAll((bs) =>
     bs.map((b) => b.getAttribute("aria-label") ?? b.textContent ?? ""),
   );
@@ -259,6 +260,7 @@ test("Esc on the releases of a title not yet added gives focus back to More acti
   page,
 }) => {
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
+  await outside(page, "movie-438631");
   await go(page, "#/title/movie-438631");
   const main = page.getByRole("main");
   const more = main.getByRole("button", { name: "More actions" });
@@ -274,6 +276,24 @@ test("Esc on the releases of a title not yet added gives focus back to More acti
 test("a cell on disk wears no glyph or bar; a downloading one fills its ring and draws the byte bar", async ({
   page,
 }) => {
+  await reshape(page, /\/api\/wall(\?|$)/, (w) => ({
+    ...w,
+    items: (w.items as { title: { id: string } }[]).map((i) =>
+      i.title.id === "movie-157336"
+        ? {
+            ...i,
+            title: {
+              ...i.title,
+              badge: {
+                state: "downloading",
+                label: "Downloading 40%",
+                percent: 40,
+              },
+            },
+          }
+        : i,
+    ),
+  }));
   await go(page, "#/grid");
   const on = library(page).getByRole("button", {
     name: "Project Hail Mary (2026), Downloaded",
@@ -326,6 +346,7 @@ test("on a phone the release table keeps its headers, with no sort buttons in th
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(/\/releases$/, (r) => r.fulfill({ json: rels }));
+  await outside(page, "movie-438631");
   await go(page, "#/title/movie-438631");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "More actions" }).click();
@@ -368,6 +389,7 @@ test("picking a release moves focus to its Queued mark, and dismissing the toast
       },
     }),
   );
+  await outside(page, "movie-438631");
   await go(page, "#/title/movie-438631");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "More actions" }).click();

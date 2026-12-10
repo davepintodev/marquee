@@ -1,5 +1,5 @@
 import { queued, rels } from "../src/fixtures";
-import { reshape } from "./reshape";
+import { outside, reshape } from "./reshape";
 import { expect, go, test, type Page } from "./fixtures";
 
 const scan = (over: Record<string, number> = {}) => ({
@@ -184,6 +184,7 @@ test("a missing movie says Download and does not ask to replace", async ({
       json: queued({ titleId: "movie-438631" }),
     });
   });
+  await outside(page, "movie-438631");
   await go(page, "#/title/movie-438631");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "More actions" }).click();

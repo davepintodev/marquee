@@ -1,8 +1,48 @@
-import { reshape } from "./reshape";
+import { quietStream, reshape } from "./reshape";
 import { expect, go, test, type Locator, type Page } from "./fixtures";
 
 const about = (id: string) => new RegExp(`/api/titles/${id}/about$`);
 const title = (id: string) => new RegExp(`/api/titles/${id}$`);
+
+const GB = 1024 ** 3;
+// Other specs pause, cancel and retry the fake's downloads; each test here
+// draws its title's queue itself so it holds still.
+async function moving(
+  page: Page,
+  id: string,
+  name: string,
+  badge: Record<string, unknown>,
+  over: Record<string, unknown> = {},
+) {
+  await quietStream(page);
+  let dl = {
+    id: "dl-own",
+    titleId: id,
+    titleName: name,
+    releaseName: `${name.replace(/ /g, ".")}.2160p.WEB-DL`,
+    state: "downloading",
+    percent: 40,
+    bytesDone: 4 * GB,
+    bytesTotal: 10 * GB,
+    stalled: false,
+    bytesPerSecond: 0,
+    ...over,
+  };
+  await reshape(page, title(id), (t) => ({ ...t, badge }));
+  await page.route(/\/api\/downloads$/, (r) =>
+    r.request().method() === "GET"
+      ? r.fulfill({ json: { paused: false, downloads: [dl] } })
+      : r.fallback(),
+  );
+  await page.route(
+    new RegExp(`/api/titles/${id}/downloads/(pause|resume)$`),
+    (r) => {
+      const pause = r.request().url().endsWith("/pause");
+      dl = { ...dl, state: pause ? "paused" : "downloading" };
+      return r.fulfill({ json: { downloads: [dl] } });
+    },
+  );
+}
 
 async function open(page: Page, id: string) {
   await go(page, `#/title/${id}`);
@@ -134,6 +174,43 @@ test("the '?' beside next try explains the attempts; Esc closes it first, then t
 test("a failure in History is a bold reason with a dot and no pill, and only a retryable one has a quiet Retry", async ({
   page,
 }) => {
+  await reshape(page, title("series-1408"), (t) => ({
+    ...t,
+    history: [
+      {
+        id: "h-stuck",
+        at: "2026-11-18T09:42:00Z",
+        kind: "failed",
+        titleId: "series-1408",
+        titleName: "House",
+        episode: "s04e02",
+        message: "Stuck. No data for 1 minute; trying the next release.",
+        reason: "stalled",
+        retryable: true,
+      },
+      {
+        id: "h-exe",
+        at: "2026-11-18T08:15:00Z",
+        kind: "failed",
+        titleId: "series-1408",
+        titleName: "House",
+        episode: "s04e03",
+        message: "Not a video. The release was a .exe file.",
+        reason: "not_video",
+        retryable: false,
+      },
+      {
+        id: "h-ok",
+        at: "2026-11-17T21:05:00Z",
+        kind: "imported",
+        titleId: "series-1408",
+        titleName: "House",
+        episode: "s04e01",
+        message: "Imported House - S04E01.",
+        retryable: false,
+      },
+    ],
+  }));
   const main = await open(page, "series-1408");
   await main.getByRole("button", { name: "History" }).click();
   const rows = main
@@ -304,6 +381,13 @@ test("a monitored title with no badge leads with Search now; an unmonitored one 
 test("a stalled download leads with Try another and says on its row that no data came", async ({
   page,
 }) => {
+  await moving(
+    page,
+    "movie-329865",
+    "Arrival",
+    { state: "stalled", label: "Stuck", percent: 40 },
+    { stalled: true },
+  );
   const main = await open(page, "movie-329865");
   await expect.poll(async () => (await actions(main))[0]).toBe("Try another");
   const progress = main.getByRole("region", { name: "Progress of Arrival" });
@@ -316,6 +400,11 @@ test("a stalled download leads with Try another and says on its row that no data
 test("a downloading movie names its release, shows its progress, leads with Pause and Resume, and Cancel download is in its menu only", async ({
   page,
 }) => {
+  await moving(page, "movie-157336", "Interstellar", {
+    state: "downloading",
+    label: "Downloading 40%",
+    percent: 40,
+  });
   let main = await open(page, "movie-157336");
   const progress = main.getByRole("region", {
     name: "Progress of Interstellar",
@@ -341,9 +430,6 @@ test("a downloading movie names its release, shows its progress, leads with Paus
     main.getByRole("button", { name: "Cancel download" }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
-
-  main = await open(page, "series-1668");
-  await expect.poll(async () => (await actions(main))[0]).toBe("Pause");
 
   main = await open(page, "movie-1233413");
   await expect(

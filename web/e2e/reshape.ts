@@ -51,3 +51,15 @@ export async function serveQueue(page: Page, world: Queue) {
   await get(/\/api\/history(\?|$)/, () => ({ history: world.history ?? [] }));
   await get(/\/api\/titles$/, () => ({ titles: world.titles ?? [] }));
 }
+
+// Another spec may add the title to the shared fake; answering its read
+// with the contract's 404 keeps it outside the library for this test.
+export const outside = (page: Page, id: string) =>
+  page.route(new RegExp(`/api/titles/${id}$`), (r) =>
+    r.request().method() === "GET"
+      ? r.fulfill({
+          status: 404,
+          json: { error: "no such title in the library" },
+        })
+      : r.fallback(),
+  );
