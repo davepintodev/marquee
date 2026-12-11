@@ -63,6 +63,27 @@ test("a hover tip takes the first Esc even with focus elsewhere; the next Esc le
   await expect.poll(() => page.url()).not.toBe(at);
 });
 
+test("the next title's step button, mounted under the resting pointer, pops no tip to take the Esc", async ({
+  page,
+}) => {
+  await go(page, "#/grid");
+  await page.getByRole("button", { name: /^Movies, / }).click();
+  await page
+    .getByRole("list", { name: "Library titles" })
+    .getByRole("button")
+    .nth(2)
+    .click();
+  const main = page.getByRole("main");
+  const heading = main.getByRole("heading", { level: 1 });
+  const before = await heading.textContent();
+  await main.getByRole("button", { name: /^Previous title/ }).click();
+  await expect(heading).not.toHaveText(before!);
+  await page.waitForTimeout(600);
+  await expect(pill(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ts")).toHaveCount(0);
+});
+
 test("focus a dialog places after Enter pops no tip that would take its Esc", async ({
   page,
 }) => {
