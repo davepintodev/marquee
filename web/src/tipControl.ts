@@ -41,6 +41,9 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
   let pressing: number | undefined;
   let unholding: number | undefined;
   let press = { pointer: "", x: 0, y: 0, held: false };
+  // Chromium sends pointerenter with no move when a control mounts or slides under a resting pointer, such as the
+  // step button of the next title page under the one just clicked; only a move means somebody is pointing at it.
+  let entered = false;
 
   const clear = () => {
     window.clearTimeout(opening);
@@ -86,14 +89,12 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
     },
     pointerEnter(e: PointerEvent) {
       if (e.pointerType === "touch") return;
-      const el = e.currentTarget;
       stay();
-      if (isOpen()) return;
-      if (warm()) show(el);
-      else opening = window.setTimeout(() => show(el), OPEN_MS);
+      entered = !isOpen();
     },
     pointerLeave(e: PointerEvent) {
       if (e.pointerType === "touch") return;
+      entered = false;
       window.clearTimeout(opening);
       if (!focusVisible(e.currentTarget)) leaveSoon();
     },
@@ -105,6 +106,7 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
         y: e.clientY,
         held: false,
       };
+      entered = false;
       window.clearTimeout(opening);
       if (e.pointerType === "touch")
         pressing = window.setTimeout(() => {
@@ -116,6 +118,12 @@ export function tipControl(setAnchor: (el: Element | null) => void) {
     pointerMove(e: PointerEvent) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP_PX)
         window.clearTimeout(pressing);
+      if (!entered || e.pointerType === "touch") return;
+      entered = false;
+      const el = e.currentTarget;
+      if (isOpen()) return;
+      if (warm()) show(el);
+      else opening = window.setTimeout(() => show(el), OPEN_MS);
     },
     released,
     contextMenu(e: MouseEvent) {

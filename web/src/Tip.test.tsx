@@ -32,6 +32,11 @@ const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const button = (name: string) => screen.getByRole("button", { name });
 const mouse = { pointerType: "mouse" };
 const touch = { pointerType: "touch" };
+// A real pointer that comes over a control also moves on it.
+const hover = (el: Element) => {
+  fireEvent.pointerEnter(el, mouse);
+  fireEvent.pointerMove(el, mouse);
+};
 
 function pair(onClick = vi.fn()) {
   render(
@@ -56,7 +61,7 @@ function pair(onClick = vi.fn()) {
 test("a resting pointer gets the tip after 400ms", () => {
   fake();
   const { first } = pair();
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   wait(399);
   expect(pills()).toEqual([]);
   wait(1);
@@ -66,7 +71,7 @@ test("a resting pointer gets the tip after 400ms", () => {
 test("a pointer that leaves before 400ms gets no tip", () => {
   fake();
   const { first } = pair();
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   wait(200);
   fireEvent.pointerLeave(first, mouse);
   wait(1000);
@@ -76,27 +81,42 @@ test("a pointer that leaves before 400ms gets no tip", () => {
 test("the next tipped control within 300ms of a tip closing shows at once, later it waits again", () => {
   fake();
   const { first, second } = pair();
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   wait(400);
   fireEvent.pointerLeave(first, mouse);
   wait(150);
   expect(pills()).toEqual([]);
   wait(299);
-  fireEvent.pointerEnter(second, mouse);
+  hover(second);
   expect(pills()).toEqual(["Dismiss"]);
 
   fireEvent.pointerLeave(second, mouse);
   wait(150 + 300);
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   expect(pills()).toEqual([]);
   wait(400);
   expect(pills()).toEqual(["Rescan"]);
 });
 
+test("a control that appears under a resting pointer opens no tip until the pointer moves", () => {
+  fake();
+  const { first, second } = pair();
+  hover(first);
+  wait(400);
+  fireEvent.pointerDown(first, mouse);
+  expect(pills()).toEqual([]);
+  fireEvent.pointerEnter(second, mouse);
+  wait(1000);
+  expect(pills()).toEqual([]);
+  fireEvent.pointerMove(second, mouse);
+  wait(400);
+  expect(pills()).toEqual(["Dismiss"]);
+});
+
 test("the pointer can move onto the tip without closing it", () => {
   fake();
   const { first } = pair();
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   wait(400);
   const pill = document.querySelector(".tip")!;
   fireEvent.pointerLeave(first, mouse);
@@ -206,7 +226,7 @@ test("a tip whose text goes away and comes back stays closed", () => {
     </Tip>
   );
   const { rerender } = render(view("Health · needs attention"));
-  fireEvent.pointerEnter(button("Health"), mouse);
+  hover(button("Health"));
   wait(400);
   expect(pills()).toEqual(["Health · needs attention"]);
   rerender(view(undefined));
@@ -223,7 +243,7 @@ test("a pointer that sweeps over a focused control after Esc opens no tip", () =
   expect(pills()).toEqual(["Rescan"]);
   fireEvent.keyDown(first, { key: "Escape" });
   expect(pills()).toEqual([]);
-  fireEvent.pointerEnter(first, mouse);
+  hover(first);
   fireEvent.pointerLeave(first, mouse);
   wait(1000);
   expect(pills()).toEqual([]);
