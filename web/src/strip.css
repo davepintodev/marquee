@@ -164,7 +164,7 @@
 }
 
 .state-glyph[data-state="downloading"] {
-  --glyph: var(--dark-info);
+  --glyph: var(--info);
 }
 
 .state-glyph[data-state="wanted"] {
@@ -172,11 +172,11 @@
 }
 
 .state-glyph[data-state="attention"] {
-  --glyph: var(--dark-warn);
+  --glyph: var(--warn);
 }
 
 .state-glyph[data-state="missing"] {
-  --glyph: var(--dark-bad);
+  --glyph: var(--bad);
 }
 
 .state-glyph {

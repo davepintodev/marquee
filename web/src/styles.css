@@ -55,12 +55,7 @@
   --dur-slow: 0.5s;
   --dur-fill: 0.6s;
 
-  /* Fixed colours for what sits on posters and the bio dialog. */
-  --dark-bg: #0b0b0f;
   --dark-surface: #0e0e13;
-  --dark-info: #6bb5ff;
-  --dark-warn: #ffb547;
-  --dark-bad: #ff6b6b;
   --dark-chip-mute: #a3a3ae;
   --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.18);
   --shadow-card: 0 10px 30px rgb(0 0 0 / 0.2);
@@ -419,7 +414,7 @@ button {
 .meter i {
   display: block;
   height: 100%;
-  background: var(--dark-info);
+  background: var(--info);
   transition: width var(--dur-fill) linear;
 }
 
@@ -481,7 +476,7 @@ button {
   [data-state="downloading"],
   [data-state="caching"]
 ) {
-  color: var(--dark-info);
+  color: var(--info);
 }
 
 .cell-dot:is(
@@ -489,11 +484,11 @@ button {
   [data-state="not_found"],
   [data-state="partial_season"]
 ) {
-  color: var(--dark-warn);
+  color: var(--warn);
 }
 
 .cell-dot[data-state="missing"] {
-  color: var(--dark-bad);
+  color: var(--bad);
 }
 
 .cell-name {

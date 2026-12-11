@@ -91,8 +91,8 @@
   z-index: -1;
   background:
     linear-gradient(
-      color-mix(in srgb, var(--dark-bg) 62%, transparent),
-      color-mix(in srgb, var(--dark-bg) 80%, transparent)
+      color-mix(in srgb, var(--bg) 62%, transparent),
+      color-mix(in srgb, var(--bg) 80%, transparent)
     ),
     var(--ps-art, none) center / cover;
   filter: blur(48px) saturate(1.3);
