@@ -1,5 +1,5 @@
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
   --bg: #0b0b0f;
   --fg: #f2f2f5;
   --mute: #9a9aa6;
@@ -55,40 +55,11 @@
   --dur-slow: 0.5s;
   --dur-fill: 0.6s;
 
-  /* These sit on posters and the always-dark bio dialog, which the theme does not change. */
-  --dark-bg: #0b0b0f;
   --dark-surface: #0e0e13;
-  --dark-fg: #f2f2f5;
-  --dark-mute: #9a9aa6;
-  --dark-glass: rgba(20, 20, 26, 0.62);
-  --dark-info: #6bb5ff;
-  --dark-warn: #ffb547;
-  --dark-bad: #ff6b6b;
   --dark-chip-mute: #a3a3ae;
-  --glyph-warn-light: #a86400;
   --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.18);
   --shadow-card: 0 10px 30px rgb(0 0 0 / 0.2);
   --shadow-toast: 0 8px 24px color-mix(in srgb, #000 24%, transparent);
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f4f4f7;
-    --fg: #17171c;
-    --mute: #5f5f6b;
-    --acc: #b86a00;
-    --glass: rgba(255, 255, 255, 0.7);
-    --tile: #dcdce4;
-    --pill: rgba(255, 255, 255, 0.82);
-    --pill-fg: #17171c;
-    --wall-dim: blur(16px) brightness(1.1) opacity(0.4);
-    --ok: #166e31;
-    --warn: #8c5300;
-    --bad: #c62828;
-    --info: #1565c0;
-    --shadow-float: 0 18px 48px rgba(20, 20, 40, 0.16);
-    --shadow-soft: 0 8px 28px rgba(20, 20, 40, 0.14);
-  }
 }
 
 @media (max-width: 640px) {
@@ -440,18 +411,16 @@ button {
   background: rgba(0, 0, 0, 0.6);
 }
 
-/* Dark-theme --info in both themes: the bar sits on a poster, which the theme does not change. */
 .meter i {
   display: block;
   height: 100%;
-  background: var(--dark-info);
+  background: var(--info);
   transition: width var(--dur-fill) linear;
 }
 
 /*
  * Lit from above: the rim light fading down its edge keeps the badge apart from near-black posters without
- * reading as a cut-out, and its dark body and shadow keep it apart from bright ones. Posters do not change
- * with the theme, so neither does the badge.
+ * reading as a cut-out, and its dark body and shadow keep it apart from bright ones.
  */
 .cell-dot {
   --dot: 14px;
@@ -507,7 +476,7 @@ button {
   [data-state="downloading"],
   [data-state="caching"]
 ) {
-  color: var(--dark-info);
+  color: var(--info);
 }
 
 .cell-dot:is(
@@ -515,11 +484,11 @@ button {
   [data-state="not_found"],
   [data-state="partial_season"]
 ) {
-  color: var(--dark-warn);
+  color: var(--warn);
 }
 
 .cell-dot[data-state="missing"] {
-  color: var(--dark-bad);
+  color: var(--bad);
 }
 
 .cell-name {
@@ -977,12 +946,6 @@ button {
   opacity: 0.2;
 }
 
-@media (prefers-color-scheme: light) {
-  .utile {
-    --l: 78%;
-  }
-}
-
 .uslot {
   --tl: 80%;
   --accent: hsl(var(--th, 215) var(--ts, 30%) var(--tl));
@@ -992,12 +955,6 @@ button {
   display: flex;
   align-items: center;
   padding: var(--space-5);
-}
-
-@media (prefers-color-scheme: light) {
-  .uslot {
-    --tl: 28%;
-  }
 }
 
 /* Handing over to the real wall, which is already mounted underneath: each tile only gets out of the way,
@@ -1514,12 +1471,6 @@ a.btn-secondary {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: opacity 0.3s var(--ease-out);
-}
-
-@media (prefers-color-scheme: light) {
-  .slot {
-    --tl: 28%;
-  }
 }
 
 [data-screen="grid"] .slot {

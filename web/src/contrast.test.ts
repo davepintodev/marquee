@@ -15,13 +15,6 @@ function tokens(block: string): Record<string, string> {
 }
 
 const dark = tokens(stylesCss.slice(0, stylesCss.indexOf("@media")));
-const lightStart = stylesCss.indexOf("prefers-color-scheme: light");
-const light = {
-  ...dark,
-  ...tokens(
-    stylesCss.slice(lightStart, stylesCss.indexOf("@media", lightStart + 1)),
-  ),
-};
 
 const rgb = (hex: string): Rgb =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -48,33 +41,17 @@ const surfaces = (t: Record<string, string>) => ({
   "--bg + 8% --fg": mix(rgb(t.fg), rgb(t.bg), 0.08),
 });
 
-describe("status colours as text", () => {
-  for (const name of ["warn", "ok"]) {
-    for (const [surface, colour] of Object.entries(surfaces(light))) {
-      it(`light --${name} on ${surface} reaches ${AA}:1`, () => {
-        expect(ratio(rgb(light[name]), colour)).toBeGreaterThanOrEqual(AA);
-      });
-    }
-  }
-
-  it("keeps the dark values", () => {
-    expect(dark.warn).toBe("#ffb547");
-    expect(dark.ok).toBe("#5ad17a");
-  });
-});
-
-describe("filter counts", () => {
-  for (const [mode, t] of [
-    ["dark", dark],
-    ["light", light],
-  ] as const) {
-    it(`${mode} --mute reaches ${AA}:1 on every strip surface`, () => {
-      for (const colour of Object.values(surfaces(t))) {
-        expect(ratio(rgb(t.mute), colour)).toBeGreaterThanOrEqual(AA);
+describe("text colours", () => {
+  for (const name of ["warn", "ok", "mute"]) {
+    it(`--${name} reaches ${AA}:1 on every strip surface`, () => {
+      for (const colour of Object.values(surfaces(dark))) {
+        expect(ratio(rgb(dark[name]), colour)).toBeGreaterThanOrEqual(AA);
       }
     });
   }
+});
 
+describe("filter counts", () => {
   it("counts are not dimmed with opacity", () => {
     for (const selector of [".seg button span", ".state-count"]) {
       const rule = new RegExp(

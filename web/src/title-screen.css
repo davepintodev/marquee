@@ -790,19 +790,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Service marks, in their own colour; a deeper shade on a light page where the bright one would fade. */
 .ts {
   --imdb: #f5c518;
   --tmdb: #01b4e4;
   --rt: #fa320a;
-}
-
-@media (prefers-color-scheme: light) {
-  .ts {
-    --imdb: #a07d00;
-    --tmdb: #0786ab;
-    --rt: #d42a07;
-  }
 }
 
 .ts-rates li[data-source="imdb"] {
