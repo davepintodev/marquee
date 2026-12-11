@@ -204,45 +204,6 @@ test("the words take the colour of the poster under the pointer, and go back to 
     .toBe(rest);
 });
 
-test("light mode darkens the words so they read against the page", async ({
-  browser,
-  errors,
-}) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    viewport: { width: screens[1].width, height: screens[1].height },
-  });
-  const page = await ctx.newPage();
-  await errors.watch(page);
-  await page.goto("/");
-  await wallFrames(page);
-  await expect
-    .poll(() =>
-      page
-        .locator(".slot-text")
-        .evaluate((el) => el.style.getPropertyValue("--th")),
-    )
-    .not.toBe("");
-  const ratio = await page.evaluate(() => {
-    const rgb = (c: string) =>
-      (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-    const lum = ([r, g, b]: number[]) => {
-      const f = (v: number) =>
-        v / 255 <= 0.03928
-          ? v / 255 / 12.92
-          : ((v / 255 + 0.055) / 1.055) ** 2.4;
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const em = document.querySelector(".slot-words em")!;
-    const a = lum(rgb(getComputedStyle(em).color));
-    const b = lum(rgb(getComputedStyle(document.body).backgroundColor));
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  });
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
-  await page.screenshot({ path: join(shots, "wall-light.png") });
-  await ctx.close();
-});
-
 test("with reduced motion the words change colour at once and the arrow does not blink", async ({
   browser,
   errors,
@@ -504,7 +465,6 @@ for (const s of screens.slice(0, 2)) {
     const touch = await browser.newContext({
       viewport: { width: s.width, height: s.height },
       hasTouch: true,
-      colorScheme: "dark",
     });
     const tp = await touch.newPage();
     await errors.watch(tp);
@@ -726,24 +686,45 @@ test("a search that finds nothing says so", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("dark for a dark system, light when the system asks for it", async ({
+test("a system that prefers light still gets the dark page", async ({
   browser,
   errors,
 }) => {
-  const bg = async (colorScheme: "dark" | "light") => {
+  const look = async (colorScheme: "dark" | "light") => {
     const ctx = await browser.newContext({ colorScheme });
     const page = await ctx.newPage();
     await errors.watch(page);
-    await page.goto("/");
-    await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
-    const color = await page.evaluate(
-      () => getComputedStyle(document.body).backgroundColor,
-    );
+    await page.goto("/#/title/series-1408");
+    await expect(
+      page.getByRole("heading", { name: "House", level: 1 }),
+    ).toBeVisible();
+    const seen = await page.evaluate(() => {
+      const probe = document.createElement("i");
+      document.body.append(probe);
+      const tokens = Object.fromEntries(
+        ["--bg", "--fg", "--mute", "--acc", "--ok", "--warn", "--bad"].map(
+          (t) => {
+            probe.style.color = `var(${t})`;
+            return [t, getComputedStyle(probe).color];
+          },
+        ),
+      );
+      probe.remove();
+      const marks = document.querySelector(".ts");
+      return {
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+        page: getComputedStyle(document.body).backgroundColor,
+        imdb: marks && getComputedStyle(marks).getPropertyValue("--imdb"),
+        tokens,
+      };
+    });
     await ctx.close();
-    return color;
+    return seen;
   };
-  expect(await bg("dark")).toBe("rgb(11, 11, 15)");
-  expect(await bg("light")).toBe("rgb(244, 244, 247)");
+  const dark = await look("dark");
+  expect(dark.scheme).toBe("dark");
+  expect(dark.page).toBe("rgb(11, 11, 15)");
+  expect(await look("light")).toEqual(dark);
 });
 
 // Each screen adds a different trending title: the fake keeps what was added for the whole run.
@@ -1185,31 +1166,6 @@ test("retrying a failed series episode puts it in the queue", async ({
       .filter({ hasText: "House" })
       .getByRole("link"),
   ).toHaveAccessibleDescription(/S04E02/);
-});
-
-test("the title page and Activity read well in the light theme", async ({
-  browser,
-  errors,
-}) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    viewport: { width: screens[1].width, height: screens[1].height },
-  });
-  const page = await ctx.newPage();
-  await errors.watch(page);
-  await page.goto("/#/title/series-1408");
-  await expect(
-    page.getByRole("heading", { name: "House", level: 1 }),
-  ).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "title-light.png") });
-  await page.goto("/#/activity");
-  await expect(
-    page.getByRole("heading", { name: "Downloading" }),
-  ).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "activity-light.png") });
-  await ctx.close();
 });
 
 const allWell = {

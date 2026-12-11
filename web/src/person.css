@@ -69,14 +69,7 @@
   margin-top: var(--space-4);
 }
 
-/* Always dark, like the hero it opens from, so the light theme's tokens are swapped back. */
 .ps-bio-box {
-  --fg: var(--dark-fg);
-  --mute: var(--dark-mute);
-  --line: color-mix(in srgb, var(--dark-fg) 14%, transparent);
-  --line-subtle: color-mix(in srgb, var(--dark-fg) 8%, transparent);
-  --ring: color-mix(in srgb, var(--dark-fg) 72%, transparent);
-  --glass: var(--dark-glass);
   display: flex;
   flex-direction: column;
   width: min(680px, 100%);

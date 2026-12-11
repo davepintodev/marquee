@@ -163,35 +163,24 @@
   height: 18px;
 }
 
-/* Each glyph keeps its poster colour on dark. Those all but vanish on light, which takes the light theme's shade. */
 .state-glyph[data-state="downloading"] {
-  --on-dark: var(--dark-info);
-  --on-light: var(--info);
+  --glyph: var(--dark-info);
 }
 
 .state-glyph[data-state="wanted"] {
-  --on-dark: var(--dark-chip-mute);
-  --on-light: var(--mute);
+  --glyph: var(--dark-chip-mute);
 }
 
 .state-glyph[data-state="attention"] {
-  --on-dark: var(--dark-warn);
-  --on-light: var(--glyph-warn-light);
+  --glyph: var(--dark-warn);
 }
 
 .state-glyph[data-state="missing"] {
-  --on-dark: var(--dark-bad);
-  --on-light: var(--bad);
+  --glyph: var(--dark-bad);
 }
 
 .state-glyph {
-  color: var(--on-dark, currentColor);
-}
-
-@media (prefers-color-scheme: light) {
-  .state-glyph {
-    color: var(--on-light, currentColor);
-  }
+  color: var(--glyph, currentColor);
 }
 
 .state-glyph .state-dot {
