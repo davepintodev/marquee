@@ -158,15 +158,46 @@
   );
 }
 
+/* The text starts at --hero-top, the clear part of the backdrop sits above it, and the band behind the text reaches the page colour, so the text reads the same over any picture, a late one or none. */
 .ts-hero-in {
+  --hero-top: clamp(176px, 24vh, 280px);
+  --hero-side: max(var(--edge), calc((100% - 1180px) / 2 + var(--edge)));
+  --hero-col: clamp(120px, 16vw, 210px);
+  --hero-gap: clamp(18px, 3vw, 40px);
   position: relative;
-  width: min(1180px, 100%);
-  margin: 0 auto;
-  padding: 96px var(--edge) var(--space-6);
+  /* Its own layer keeps the band under the text, and the ⋯ menu above the rows below. */
+  z-index: 1;
+  padding: var(--hero-top) var(--hero-side) var(--space-6);
   display: grid;
-  grid-template-columns: clamp(120px, 16vw, 210px) minmax(0, 1fr);
-  column-gap: clamp(18px, 3vw, 40px);
+  grid-template-columns: var(--hero-col) minmax(0, 1fr);
+  column-gap: var(--hero-gap);
   align-items: end;
+}
+
+.ts-hero-in::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(var(--hero-top) * 0.3),
+    color-mix(in srgb, var(--bg) 72%, transparent) calc(var(--hero-top) * 0.75),
+    color-mix(in srgb, var(--bg) 92%, transparent) var(--hero-top),
+    var(--bg) 100%
+  );
+  /* Past the overview's measure the band lets go, so a wide screen keeps the picture beside the text. */
+  --text-end: calc(var(--hero-side) + var(--hero-col) + var(--hero-gap) + 68ch);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 var(--text-end),
+    transparent calc(var(--text-end) + 240px)
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 var(--text-end),
+    transparent calc(var(--text-end) + 240px)
+  );
 }
 
 .ts-poster {
@@ -201,6 +232,8 @@
 
 .ts-facts {
   display: flex;
+  /* The overview's measure, where the hero's band ends. */
+  max-width: 68ch;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
@@ -353,11 +386,17 @@
     min-height: 0;
   }
 
+  /* At the picture's own 16:9 height a phone shows the whole frame instead of a blown-up crop behind the text. */
+  .ts-backdrop {
+    inset: 0 0 auto auto;
+    aspect-ratio: 16 / 9;
+  }
+
   .ts-hero-in {
-    grid-template-columns: 96px minmax(0, 1fr);
+    --hero-top: 46vw;
+    --hero-col: 96px;
+    --hero-gap: var(--space-4);
     grid-template-rows: auto auto;
-    column-gap: var(--space-4);
-    padding-top: 84px;
     padding-bottom: var(--space-5);
   }
 
