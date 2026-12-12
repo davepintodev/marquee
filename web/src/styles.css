@@ -307,10 +307,14 @@ button {
   pointer-events: none;
 }
 
-/* Hidden, not faded: the header's delayed fade-in belongs to the wall's hand-off to the grid, and a page closing must show it on the first frame. */
 [data-mode="page"] .top {
-  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+}
+
+/* The delayed fade-in belongs to the wall's hand-off; after a page closes, a late header reads as no header at all. */
+[data-after-page] .top {
+  transition: none;
 }
 
 /* home: library */

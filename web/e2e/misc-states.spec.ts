@@ -517,12 +517,12 @@ test("a searching tile's arc holds still when motion is reduced, and spins other
 });
 
 // Reads the header on the first frames after the page closes; a fade-in starting then would read as no header at all.
-const headerRightAfter = (page: Page, close: () => Promise<unknown>) =>
-  Promise.all([
+const headerRightAfter = async (page: Page, close: () => Promise<unknown>) => {
+  const was = await page.evaluate(() => location.hash);
+  return Promise.all([
     page.evaluate(
-      () =>
+      (was) =>
         new Promise<string>((done) => {
-          const was = location.hash;
           const check = () => {
             if (location.hash === was) return requestAnimationFrame(check);
             requestAnimationFrame(() =>
@@ -534,9 +534,11 @@ const headerRightAfter = (page: Page, close: () => Promise<unknown>) =>
           };
           check();
         }),
+      was,
     ),
     close(),
   ]).then(([seen]) => seen);
+};
 
 test("the library header is there on the first frames after Settings, Activity or a title closes", async ({
   page,
