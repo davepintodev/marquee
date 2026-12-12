@@ -806,13 +806,13 @@ export function App({
         <Health
           api={api}
           onClose={closePage}
-          onForget={onForget}
           onToast={notify}
           onRescanned={refreshWall}
         />
       )}
       {route.name === "settings" && (
         <Settings
+          onForget={onForget}
           api={api}
           profile={route.profile}
           onClose={closePage}

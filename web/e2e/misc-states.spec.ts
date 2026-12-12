@@ -352,10 +352,11 @@ test("on a phone the release table keeps its headers, with no sort buttons in th
 });
 
 test("a marquee with no token has nothing to forget", async ({ page }) => {
-  await go(page, "#/health");
+  await go(page, "#/settings");
   await expect(
-    page.getByRole("heading", { name: "Health", level: 1 }),
+    page.getByRole("heading", { name: "Settings", level: 1 }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Server", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /forget on this device/i }),
   ).toHaveCount(0);
@@ -513,4 +514,60 @@ test("a searching tile's arc holds still when motion is reduced, and spins other
   expect(await spin()).not.toBe("none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(spin).toBe("none");
+});
+
+// Reads the header on the first frames after the page closes; a fade-in starting then would read as no header at all.
+const headerRightAfter = (page: Page, close: () => Promise<unknown>) =>
+  Promise.all([
+    page.evaluate(
+      () =>
+        new Promise<string>((done) => {
+          const was = location.hash;
+          const check = () => {
+            if (location.hash === was) return requestAnimationFrame(check);
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const s = getComputedStyle(document.querySelector(".top")!);
+                done(`${s.visibility} ${s.opacity}`);
+              }),
+            );
+          };
+          check();
+        }),
+    ),
+    close(),
+  ]).then(([seen]) => seen);
+
+test("the library header is there on the first frames after Settings, Activity or a title closes", async ({
+  page,
+}) => {
+  await go(page, "#/grid");
+  const header = page.getByRole("link", { name: "marquee, home" });
+  await expect(header).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Settings", level: 1 }),
+  ).toBeVisible();
+  expect(
+    await headerRightAfter(page, () => page.keyboard.press("Escape")),
+  ).toBe("visible 1");
+
+  await page.getByRole("link", { name: /^Activity/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Activity", level: 1 }),
+  ).toBeVisible();
+  expect(
+    await headerRightAfter(page, () => page.keyboard.press("Escape")),
+  ).toBe("visible 1");
+
+  await page
+    .getByRole("list", { name: "Library titles" })
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 1 }),
+  ).toBeVisible();
+  expect(await headerRightAfter(page, () => page.goBack())).toBe("visible 1");
 });

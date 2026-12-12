@@ -2,6 +2,7 @@ import type { HistoryEntry } from "./api/types";
 import { byDay } from "./activity";
 import { hrefOf } from "./route";
 import { ago, reasonLabel } from "./words";
+import { IconButton, IconRetry } from "./icons";
 import { Busy } from "./Skeleton";
 
 interface Props {
@@ -46,15 +47,19 @@ export function Timeline({ entries, retrying, onRetry }: Props) {
                   </p>
                 </div>
                 {h.retryable && (
-                  <button
-                    type="button"
-                    className="link-btn"
-                    aria-label={`Retry ${h.titleName}`}
+                  <IconButton
+                    quiet
+                    label="Retry"
+                    name={`Retry ${h.titleName}`}
                     aria-disabled={retrying === h.id}
                     onClick={() => onRetry(h)}
                   >
-                    {retrying === h.id ? <Busy say="Searching" /> : "Retry"}
-                  </button>
+                    {retrying === h.id ? (
+                      <Busy say="Searching" />
+                    ) : (
+                      <IconRetry />
+                    )}
+                  </IconButton>
                 )}
               </li>
             ))}

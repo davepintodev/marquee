@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, go, test, type Page } from "./fixtures";
+import { expect, go, revealHistory, test, type Page } from "./fixtures";
 
 const shots = process.env.MARQUEE_SHOTS_DIR ?? join(tmpdir(), "mrq-229-shots");
 mkdirSync(shots, { recursive: true });
@@ -1009,6 +1009,10 @@ for (const s of retries) {
     await expect(
       page.getByRole("heading", { name: "Downloading" }),
     ).toBeVisible();
+    await revealHistory(
+      page,
+      history.getByText(/Not a video \(\.exe\)/).first(),
+    );
     await expect(history.getByText("Not a video").first()).toBeVisible();
     await expect(
       history.getByText(/Not a video \(\.exe\)/).first(),
@@ -1157,7 +1161,9 @@ test("retrying a failed series episode puts it in the queue", async ({
   await page.goto("/#/activity");
   const history = page.getByRole("region", { name: "History" });
 
-  await history.getByRole("button", { name: "Retry House" }).click();
+  const retry = history.getByRole("button", { name: "Retry House" });
+  await revealHistory(page, retry);
+  await retry.click();
 
   const waiting = page.getByRole("list", { name: "Up next" });
   await expect(
@@ -1256,7 +1262,9 @@ for (const s of screens.slice(0, 2)) {
     }
     await rail.getByRole("button", { name: "Sources" }).click();
     await expect(
-      page.getByText("Set by the server (MARQUEE_TMDB_KEY)"),
+      page.getByRole("button", {
+        name: "Set by the server (MARQUEE_TMDB_KEY)",
+      }),
     ).toBeVisible();
     await page.waitForTimeout(400);
 
@@ -1287,8 +1295,10 @@ for (const s of screens.slice(0, 2)) {
     await page.getByRole("button", { name: "Save Downloads" }).click();
     await expect(page.getByText(/Saved Downloads/)).toBeVisible();
     await expect(
-      page.locator(".sg-row", { hasText: "Check library folders every" }),
-    ).toContainText("Saved");
+      page
+        .locator(".sg-row", { hasText: "Check library folders every" })
+        .getByRole("button", { name: "Saved", exact: true }),
+    ).toBeVisible();
     await page.screenshot({
       path: join(shots, `settings-saved-${s.name}.png`),
     });
@@ -1308,8 +1318,10 @@ for (const s of screens.slice(0, 2)) {
       .getByRole("button", { name: "Revert Check library folders every" })
       .click();
     await expect(
-      page.locator(".sg-row", { hasText: "Check library folders every" }),
-    ).toContainText("Config file");
+      page
+        .locator(".sg-row", { hasText: "Check library folders every" })
+        .getByRole("button", { name: "Config file", exact: true }),
+    ).toBeVisible();
     await rescan.fill("5m");
     await page.keyboard.press("Escape");
     await expect(
@@ -1354,7 +1366,7 @@ for (const s of screens.slice(0, 2)) {
     await rows
       .nth(0)
       .getByRole("button", { name: /^Move / })
-      .dragTo(rows.nth(2));
+      .dragTo(rows.nth(2), { steps: 8 });
     await expect(rows.nth(2)).toHaveAttribute("data-value", before[0]!);
     await expect(rows.nth(0)).toHaveAttribute("data-value", before[1]!);
     const handle = rows.nth(0).getByRole("button", { name: /^Move / });
@@ -1416,15 +1428,11 @@ for (const s of screens.slice(0, 2)) {
         "Largest: Enter a whole number of megabytes, or leave it empty",
       ),
     ).toBeVisible();
-    await fresh.getByLabel("Largest size (MB)").fill("5000");
-    await fresh.getByRole("button", { name: "Save profile" }).click();
-    await expect(fresh.getByText("Needs at least one quality")).toBeVisible();
     await page.screenshot({
       path: join(shots, `profile-editor-error-${s.name}.png`),
       fullPage: true,
     });
-
-    await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
+    await fresh.getByLabel("Largest size (MB)").fill("5000");
     await fresh.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText(`Saved profile ${name}`)).toBeVisible();
     const saved = page.getByRole("region", { name });

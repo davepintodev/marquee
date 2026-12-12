@@ -424,6 +424,27 @@ test("a series waiting on episodes waits under Up next by name, and one with non
   await expect(queue.getByRole("link", { name: /^Fargo/ })).toHaveCount(0);
 });
 
+test("Show more reveals five history entries at a time", async ({ page }) => {
+  await serveQueue(page, { downloads: [] });
+  const history = Array.from({ length: 12 }, (_, i) => ({
+    ...imported,
+    id: `entry-${i}`,
+  }));
+  await page.route(/\/api\/history(\?|$)/, (r) =>
+    r.fulfill({ json: { history } }),
+  );
+  await go(page, "#/activity");
+  const region = page.getByRole("region", { name: "History" });
+  const rows = region.getByRole("listitem");
+  const more = region.getByRole("button", { name: "Show more" });
+  await expect(rows).toHaveCount(5);
+  await more.click();
+  await expect(rows).toHaveCount(10);
+  await more.click();
+  await expect(rows).toHaveCount(12);
+  await expect(more).toHaveCount(0);
+});
+
 test("older history comes a page at a time, offered only while there is more", async ({
   page,
 }) => {
@@ -447,10 +468,10 @@ test("older history comes a page at a time, offered only while there is more", a
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByText(/no data for 1 minute/)).toBeVisible();
   await expect(history.getByRole("listitem")).toHaveCount(2);
-  await page.getByRole("button", { name: /older/i }).click();
+  await page.getByRole("button", { name: "Show more" }).click();
   await expect(history.getByText(/Imported House - S04E01/)).toBeVisible();
   await expect(history.getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: /older/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
   expect(asked).toEqual(["?limit=100", "?limit=100&cursor=h-fake"]);
 });
 
@@ -565,7 +586,7 @@ test("pausing and resuming keeps focus on the download's own button", async ({
   await expect(page.getByRole("button", { name: "Pause Dune" })).toBeFocused();
 });
 
-test("focus stays with a download that Resume folds into Up next", async ({
+test("a resumed download that is queued again stays in Downloading with focus on its own Pause", async ({
   page,
 }) => {
   await pausable(page, {
@@ -574,7 +595,41 @@ test("focus stays with a download that Resume folds into Up next", async ({
   await page.getByRole("button", { name: "Resume Dune" }).click();
   await expect(
     page
-      .getByRole("list", { name: "Up next" })
-      .getByRole("button", { name: "Pause all downloads of Dune" }),
+      .getByRole("list", { name: "Downloads" })
+      .getByRole("button", { name: "Pause Dune" }),
   ).toBeFocused();
+  await expect(page.getByRole("list", { name: "Up next" })).toHaveCount(0);
+});
+
+test("a resumed movie still waiting for a slot keeps its place in Downloading", async ({
+  page,
+}) => {
+  const world = {
+    downloads: [
+      movie({ state: "paused", bytesPerSecond: 0 }),
+      movie({
+        id: "dl-arrival",
+        titleId: "movie-329865",
+        titleName: "Arrival",
+        releaseName: "Arrival.2016.1080p",
+        percent: 12,
+      }),
+    ],
+  };
+  await serveQueue(page, world);
+  const queued = movie({ state: "queued", bytesPerSecond: 0 });
+  await page.route(/\/api\/downloads\/dl-dune\/resume$/, (r) => {
+    world.downloads[0] = queued;
+    return r.fulfill({ json: queued });
+  });
+  await go(page, "#/activity");
+  const names = page
+    .getByRole("list", { name: "Downloads" })
+    .locator(":scope > li h3");
+  await expect(names).toHaveText(["Dune", "Arrival"]);
+
+  await page.getByRole("button", { name: "Resume Dune" }).click();
+  await expect(page.getByRole("button", { name: "Pause Dune" })).toBeVisible();
+  await expect(names).toHaveText(["Dune", "Arrival"]);
+  await expect(page.getByRole("list", { name: "Up next" })).toHaveCount(0);
 });

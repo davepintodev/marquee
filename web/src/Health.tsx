@@ -1,7 +1,7 @@
 import { Fragment, useId, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type { Health as HealthData } from "./api/types";
-import { ForgetToken } from "./ForgetToken";
+import { Tip } from "./Tip";
 import { IconChevron } from "./icons";
 import { Page } from "./Page";
 import { useHealth } from "./useHealth";
@@ -147,19 +147,12 @@ function Fold({
 interface Props {
   api: Api;
   onClose: () => void;
-  onForget?: () => void;
   onToast: ToastRaise;
   // The scan can adopt titles, so whoever lists the library fetches it again.
   onRescanned: () => void;
 }
 
-export function Health({
-  api,
-  onClose,
-  onForget,
-  onToast,
-  onRescanned,
-}: Props) {
+export function Health({ api, onClose, onToast, onRescanned }: Props) {
   const { load, again } = useHealth(api);
   return (
     <Page heading="Health" onClose={onClose} className="page-board">
@@ -188,7 +181,6 @@ export function Health({
             data={load.data}
             busy={load.busy}
             again={again}
-            onForget={onForget}
             api={api}
             onToast={onToast}
             onRescanned={onRescanned}
@@ -203,7 +195,6 @@ function Board({
   data,
   busy,
   again,
-  onForget,
   api,
   onToast,
   onRescanned,
@@ -211,7 +202,6 @@ function Board({
   data: HealthData;
   busy: boolean;
   again: () => void;
-  onForget?: () => void;
 } & Pick<Props, "api" | "onToast" | "onRescanned">) {
   const v = verdict(data.checks);
   const line = stops(data.checks);
@@ -293,10 +283,6 @@ function Board({
         aria-label="Checks"
         data-open={pathOpen}
       >
-        <p className="bd-note">
-          A title’s path, from search to Jellyfin. A dashed stretch means
-          nothing is moving there.
-        </p>
         <ol
           id={lineId}
           className="bd-line"
@@ -312,14 +298,28 @@ function Board({
               data-out={out}
               data-id={c.id}
             >
-              <span className="bd-mk" aria-hidden="true">
-                <i />
-              </span>
+              {c.status === "ok" ? (
+                <Tip text="OK" glyph>
+                  <button
+                    type="button"
+                    className="bd-mk"
+                    aria-label={`${c.name}, OK`}
+                  >
+                    <i />
+                  </button>
+                </Tip>
+              ) : (
+                <span className="bd-mk" aria-hidden="true">
+                  <i />
+                </span>
+              )}
               <span className="bd-link" aria-hidden="true" />
               <span className="bd-card">
                 <span className="bd-name">
                   {c.name}
-                  <span className="bd-word">{STATUS_WORD[c.status]}</span>
+                  {c.status !== "ok" && (
+                    <span className="bd-word">{STATUS_WORD[c.status]}</span>
+                  )}
                 </span>
                 {pathOpen && (
                   <span className="bd-msg bd-inline">{c.message}</span>
@@ -400,17 +400,6 @@ function Board({
               ))}
             </ul>
           </div>
-        )}
-      </section>
-
-      <section className="bd-sec bd-token" aria-label="API token">
-        <h2 className="bd-h">API token</h2>
-        {onForget ? (
-          <p className="bd-note">
-            This browser is unlocked. <ForgetToken onForget={onForget} />
-          </p>
-        ) : (
-          <p className="bd-note">No API token is set.</p>
         )}
       </section>
     </div>

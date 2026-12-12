@@ -86,6 +86,13 @@ export function useRoute() {
       const prev = shown.current;
       if (hrefOf(next) !== hrefOf(prev) && leaveGuard?.(next)) {
         // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
+        if (
+          prev.name === "settings" &&
+          prev.profile &&
+          (next.name !== "settings" || next.profile)
+        ) {
+          shownState.current = null;
+        }
         window.history.pushState(shownState.current, "", hrefOf(prev));
         return;
       }

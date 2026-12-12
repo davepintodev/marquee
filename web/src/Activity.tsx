@@ -48,6 +48,7 @@ interface Data {
 }
 
 const PAGE = 100;
+const BATCH = 5;
 
 // A refetch brings the newest page; entries of the older pages already loaded stay below it, once each.
 // When the newest page does not reach them (more than a page arrived meanwhile), keeping them would hide
@@ -97,10 +98,13 @@ function restored(now: Data, before: Data, touch: Touch): Data {
 
 export function Activity({ api, onClose, onChanged, onToast }: Props) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [visible, setVisible] = useState(BATCH);
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const working = useRef(false);
+  // A resumed download is queued until the server gives it a slot again; remembering it keeps its card in Downloading instead of hopping to Up next and back.
+  const [started] = useState(() => new Set<string>());
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const fetchAll = useCallback(
@@ -413,12 +417,18 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     }
   };
 
-  const loadOlder = async (cursor: string) => {
+  const showMore = async ({ history, next: cursor }: Data) => {
+    if (visible < history.length) {
+      setVisible(visible + BATCH);
+      return;
+    }
+    if (!cursor) return;
     if (working.current) return;
     working.current = true;
     setError(null);
     try {
       const page = await api.history({ limit: PAGE, cursor });
+      setVisible(visible + BATCH);
       // A refetch that landed meanwhile moved the cursor; the click asks again.
       setLoad((l) => {
         if (l.status !== "ok" || l.data.next !== cursor) return l;
@@ -466,7 +476,8 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   }
 
   const { downloads, history, paused } = load.data;
-  const groups = groupsOf(downloads, load.data.waiting);
+  for (const d of downloads) if (d.state !== "queued") started.add(d.id);
+  const groups = groupsOf(downloads, load.data.waiting, started);
   const going = groups.filter((g) => runningOf(g).length > 0);
   const waiting = groups.filter((g) => runningOf(g).length === 0);
   if (groups.length === 0 && history.length === 0 && !paused) {
@@ -540,15 +551,19 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
           {history.length === 0 ? (
             <Notice tone="quiet">Nothing has happened yet.</Notice>
           ) : (
-            <Timeline entries={history} retrying={retrying} onRetry={retry} />
+            <Timeline
+              entries={history.slice(0, visible)}
+              retrying={retrying}
+              onRetry={retry}
+            />
           )}
-          {load.data.next && (
+          {(visible < history.length || load.data.next) && (
             <button
               type="button"
               className="link-btn more"
-              onClick={() => loadOlder(load.data.next as string)}
+              onClick={() => showMore(load.data)}
             >
-              Show older
+              Show more
             </button>
           )}
         </section>

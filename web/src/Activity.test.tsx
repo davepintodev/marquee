@@ -212,7 +212,7 @@ test("a live refetch keeps the older pages already loaded, without repeating an 
   const { handler, asked } = paged(world, () => rows, 2);
   setupApp(handler, "#/activity");
   await screen.findByText(/no data for 1 minute/);
-  fireEvent.click(screen.getByRole("button", { name: /older/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   await screen.findByText(/Imported House - S04E01/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
 
@@ -229,7 +229,7 @@ test("a live refetch keeps the older pages already loaded, without repeating an 
   expect(items).toHaveLength(4);
   expect(screen.getByText(/Imported House - S04E01/)).toBeTruthy();
   expect(asked.at(-1)).toBe("?limit=100");
-  expect(screen.queryByRole("button", { name: /older/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
 test("a live refetch that does not reach the older pages starts over instead of hiding what lies between", async () => {
@@ -243,7 +243,7 @@ test("a live refetch that does not reach the older pages starts over instead of 
   const { handler, asked } = paged(world, () => rows, 2);
   setupApp(handler, "#/activity");
   await screen.findByText(/no data for 1 minute/);
-  fireEvent.click(screen.getByRole("button", { name: /older/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   await screen.findByText(/Imported House - S04E01/);
   await waitFor(() => expect(FakeEventSource.open().length).toBe(1));
 
@@ -257,7 +257,7 @@ test("a live refetch that does not reach the older pages starts over instead of 
   expect(within(section("History")).getAllByRole("listitem")).toHaveLength(2);
   expect(screen.queryByText(/Imported House - S04E01/)).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: /older/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   expect(await screen.findByText(/Searched c\./)).toBeTruthy();
   expect(asked.at(-1)).toBe("?limit=100&cursor=h-b");
 });

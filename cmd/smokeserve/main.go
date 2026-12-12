@@ -263,6 +263,30 @@ func serveFakes(ctx context.Context, root string, stdout io.Writer) error {
 	}
 	aio := aiostreamsfake.New()
 	defer aio.Close()
+	if os.Getenv("DOWNLOADS") == "1" {
+		cdn := debridfake.New()
+		defer cdn.Close()
+		data := debridfake.MKV(duneBytes)
+		for imdb, title := range map[string]string{
+			"tt1375666":  "Inception.2010",
+			"tt0133093":  "The.Matrix.1999",
+			arrivalIMDb:  "Arrival.2016",
+			"tt1160419":  "Dune.2021",
+			"tt15398776": "Oppenheimer.2023",
+			"tt6751668":  "Parasite.2019",
+			"tt9362722":  "Spider-Man.Across.the.Spider-Verse.2023",
+		} {
+			name := title + ".1080p.WEB-DL.mkv"
+			file := debridfake.File{Data: data, NoRanges: true, Pace: 650 * time.Millisecond}
+			// A few cut-off transfers fill History with failures and retries without writing whole files to the scratch folder.
+			switch imdb {
+			case "tt1375666", "tt6751668", "tt9362722":
+				file.TruncateAt = 32 << 10
+			}
+			url := cdn.Add(name, file)
+			aio.Answer("movie", imdb, release(url, duneBytes, name))
+		}
+	}
 	jf := jellyfinfake.New()
 	defer jf.Close()
 	env["MARQUEE_AIOSTREAMS_MANIFEST_URL"] = aio.ManifestURL()
