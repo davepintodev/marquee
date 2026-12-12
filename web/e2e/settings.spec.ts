@@ -278,6 +278,75 @@ test("a new profile starts from a copy or empty, and Save without a name says wh
   await expect(fresh.getByText("Give it a name.")).toHaveCount(0);
 });
 
+test("a new profile started from Empty and saved with a name says it needs a quality", async ({
+  page,
+  errors,
+}) => {
+  errors.allow(400, /\/api\/profiles$/);
+  await go(page, "#/settings/new-profile");
+  const fresh = page.getByRole("region", { name: "New profile" });
+  await fresh.getByLabel("Start from").selectOption({ label: "Empty" });
+  await fresh.getByLabel("Name").fill("bare");
+  await fresh.getByRole("button", { name: "Save profile" }).click();
+  await expect(fresh.getByText(/needs at least one quality/i)).toBeVisible();
+  await expect(page).toHaveURL(/#\/settings\/new-profile$/);
+});
+
+test("a new profile with a name asks before browser Back and keeps its draft over a reload question", async ({
+  page,
+}) => {
+  await go(page, "#/settings");
+  await page.getByRole("button", { name: "Profiles", exact: true }).click();
+  await page.getByRole("button", { name: "New profile" }).click();
+  const name = page
+    .getByRole("region", { name: "New profile" })
+    .getByLabel("Name");
+  await name.fill("Kids");
+
+  await page.goBack();
+  await expect(ask(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/settings\/new-profile$/);
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(name).toHaveValue("Kids");
+
+  const asked = new Promise<string>((resolve) =>
+    page.once("dialog", (d) => {
+      resolve(d.type());
+      void d.dismiss();
+    }),
+  );
+  void page.reload().catch(() => {});
+  expect(await asked).toBe("beforeunload");
+  await expect(name).toHaveValue("Kids");
+});
+
+test("changing Start from with edits asks first; Keep editing keeps them, Discard starts over", async ({
+  page,
+}) => {
+  await go(page, "#/settings/new-profile");
+  const fresh = page.getByRole("region", { name: "New profile" });
+  const start = fresh.getByLabel("Start from");
+  const on = fresh.getByRole("list", {
+    name: "Accepted qualities, best first",
+  });
+  await expect(on.getByRole("switch").first()).toBeVisible();
+  const before = await on.getByRole("switch").count();
+  await on.getByRole("switch").first().click();
+  await expect(on.getByRole("switch")).toHaveCount(before - 1);
+
+  await start.selectOption({ label: "Empty" });
+  await expect(ask(page)).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(start).toHaveValue("default");
+  await expect(on.getByRole("switch")).toHaveCount(before - 1);
+
+  await start.selectOption({ label: "Empty" });
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(start).toHaveValue("");
+  await expect(on.getByRole("switch")).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/settings\/new-profile$/);
+});
+
 test("a language picker leads with the name, adds by Enter, closes on Esc without leaving, and lists picks best first", async ({
   page,
 }) => {
@@ -394,6 +463,22 @@ test("a pointer that leaves the window mid-drag and lets go there leaves nothing
   await expect(qualities(page).locator('[data-dragging="true"]')).toHaveCount(
     0,
   );
+});
+
+test("a window that loses focus mid-drag drops nothing and keeps the order", async ({
+  page,
+}) => {
+  await go(page, "#/settings/new-profile");
+  const names = qualities(page).locator(".pe-q-name");
+  await expect(names.first()).toBeVisible();
+  const before = await names.allTextContents();
+  const at = await grabRow(page, 0);
+  await page.mouse.move(at.x, at.y + 100, { steps: 4 });
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(page.locator(".pe-lifted")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(names).toHaveText(before);
+  await expect(page).toHaveURL(/#\/settings\/new-profile$/);
 });
 
 test("a press on a row's switch toggles it and lifts nothing", async ({

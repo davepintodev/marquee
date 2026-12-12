@@ -5,7 +5,8 @@
 //
 //	smokeserve [--listen addr]            the whole service, UI included
 //	smokeserve --fakes-only --dir <dir>   a seeded library and the fakes'
-//	                                      settings, for the real binary
+//	           [--downloads]              settings, for the real binary;
+//	                                      --downloads adds paced debrid files
 //	smokeserve --record-import <title id> [--episode sNNeNN] --data <dir>
 //	           --library <dir> --release <name> --resolution <res>
 //	           --quality <q> [--pick]     a finished download for an adopted
@@ -62,6 +63,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	listen := fs.String("listen", "127.0.0.1:18081", "address of the service")
 	fakesOnly := fs.Bool("fakes-only", false, "serve only the fakes and print the settings that point a real marquee at them")
+	downloads := fs.Bool("downloads", false, "with --fakes-only, also serve paced debrid files so releases really download")
 	dir := fs.String("dir", "", "folder for the library, data and temp files (default: a new temporary folder)")
 	recordFor := fs.String("record-import", "", "record a finished download for this title's adopted file and exit")
 	data := fs.String("data", "", "with --record-import: the service's data folder")
@@ -93,7 +95,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	var err error
 	if *fakesOnly {
-		err = serveFakes(ctx, root, stdout)
+		err = serveFakes(ctx, root, stdout, *downloads)
 	} else {
 		err = serveService(ctx, root, *listen, stdout, stderr)
 	}
@@ -253,7 +255,7 @@ func uncachedRelease(hash string, size int, name string) []byte {
 // serveFakes seeds a small library in root and prints the settings that
 // point a real marquee at the fakes, one KEY=value per line. TMDB is left
 // at its default: an idle service does not ask it anything.
-func serveFakes(ctx context.Context, root string, stdout io.Writer) error {
+func serveFakes(ctx context.Context, root string, stdout io.Writer, downloads bool) error {
 	env, err := layout(root)
 	if err != nil {
 		return err
@@ -263,7 +265,7 @@ func serveFakes(ctx context.Context, root string, stdout io.Writer) error {
 	}
 	aio := aiostreamsfake.New()
 	defer aio.Close()
-	if os.Getenv("DOWNLOADS") == "1" {
+	if downloads {
 		cdn := debridfake.New()
 		defer cdn.Close()
 		data := debridfake.MKV(duneBytes)

@@ -1,3 +1,4 @@
+import { IconGrip } from "./icons";
 import { useEffect, useId, useRef, useState } from "react";
 import { SortArea, SortItem, useSortable } from "./useSortable";
 
@@ -16,7 +17,6 @@ interface Props {
   // Typed text that is not an option is kept as typed; without it only options can be added.
   free?: boolean;
   ordered?: boolean;
-  // Options are codes with a name (languages): the chosen ones show as a list by name, and suggestions lead with the name.
   named?: boolean;
   hint?: string;
   error?: string;
@@ -170,14 +170,7 @@ export function ChipField({
                           aria-disabled={items.length < 2 || undefined}
                           {...h}
                         >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="9" cy="6" r="1.4" />
-                            <circle cx="15" cy="6" r="1.4" />
-                            <circle cx="9" cy="12" r="1.4" />
-                            <circle cx="15" cy="12" r="1.4" />
-                            <circle cx="9" cy="18" r="1.4" />
-                            <circle cx="15" cy="18" r="1.4" />
-                          </svg>
+                          <IconGrip />
                         </button>
                         <span className="pe-q-rank" aria-hidden="true">
                           {sort.rankOf(item)}
@@ -416,7 +409,6 @@ export function ChipField({
   );
 }
 
-// Best first: the code itself, then names and codes that start with the text, then any that contain it.
 function rankOf(o: Option, needle: string) {
   const v = o.value.toLowerCase();
   const n = (o.hint ?? "").toLowerCase();

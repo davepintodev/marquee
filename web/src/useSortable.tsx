@@ -174,7 +174,6 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
     setActive(null);
     setOver(null);
   };
-  // The rank each row shows while one is lifted: where it would sit if dropped now.
   const preview =
     active !== null && over !== null
       ? arrayMove(items, items.indexOf(active), items.indexOf(over))
@@ -235,7 +234,11 @@ export function SortArea({
               : { duration: 180, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
           }
         >
-          {sort.active !== null ? overlay(sort.active) : null}
+          {sort.active !== null ? (
+            <div aria-hidden="true" inert>
+              {overlay(sort.active)}
+            </div>
+          ) : null}
         </DragOverlay>,
         document.body,
       )}

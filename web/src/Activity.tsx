@@ -103,8 +103,6 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   const [retrying, setRetrying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const working = useRef(false);
-  // A resumed download is queued until the server gives it a slot again; remembering it keeps its card in Downloading instead of hopping to Up next and back.
-  const [started] = useState(() => new Set<string>());
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const fetchAll = useCallback(
@@ -476,8 +474,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   }
 
   const { downloads, history, paused } = load.data;
-  for (const d of downloads) if (d.state !== "queued") started.add(d.id);
-  const groups = groupsOf(downloads, load.data.waiting, started);
+  const groups = groupsOf(downloads, load.data.waiting);
   const going = groups.filter((g) => runningOf(g).length > 0);
   const waiting = groups.filter((g) => runningOf(g).length === 0);
   if (groups.length === 0 && history.length === 0 && !paused) {

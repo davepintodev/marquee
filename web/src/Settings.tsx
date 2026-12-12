@@ -630,6 +630,7 @@ export function Settings({ api, profile, onForget, onClose, onToast }: Props) {
                 toList();
               }}
               onBack={() => offProfile(toList)}
+              onAsk={ask}
               onCancel={() => {
                 setProfileDirty(false);
                 profileDirtyRef.current = false;

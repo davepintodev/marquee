@@ -254,6 +254,7 @@ interface PageProps {
   onDeleted: () => void;
   onBack: () => void;
   onCancel: () => void;
+  onAsk: (then: () => void) => void;
 }
 
 export function ProfilePage({
@@ -270,6 +271,7 @@ export function ProfilePage({
   onDeleted,
   onBack,
   onCancel,
+  onAsk,
 }: PageProps) {
   const id = useId();
   const profiles = list.status === "ok" ? list.profiles : null;
@@ -574,16 +576,21 @@ export function ProfilePage({
               className="sg-input"
               value={start}
               onChange={(e) => {
-                const from = profiles!.profiles.find(
-                  (p) => p.name === e.target.value,
-                );
-                const d = copyOf(from);
-                setStart(e.target.value);
-                setBase(d);
-                setDraft({ ...d, name: draft.name });
-                setErrors((all): Record<string, string> =>
-                  all.name ? { name: all.name } : {},
-                );
+                const value = e.target.value;
+                const name = draft.name;
+                const apply = () => {
+                  const d = copyOf(
+                    profiles!.profiles.find((p) => p.name === value),
+                  );
+                  setStart(value);
+                  setBase(d);
+                  setDraft({ ...d, name });
+                  setErrors((all): Record<string, string> =>
+                    all.name ? { name: all.name } : {},
+                  );
+                };
+                if (sameDraft({ ...draft, name: "" }, base)) apply();
+                else onAsk(apply);
               }}
             >
               <option value="">Empty</option>

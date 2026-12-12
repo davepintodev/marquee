@@ -430,23 +430,26 @@ for (const s of screens.slice(0, 2)) {
     await expect(
       page.getByRole("group", { name: "What the bar colours mean" }),
     ).toHaveCount(0);
-    const cell = page.locator("button.cell:has(.cell-dot)").first();
+    // The fake's ticker moves downloads and ends searches on its own, so a cell in one of those states can
+    // change its name between reading it and its tip; a waiting state stays put.
+    const cell = page
+      .locator(
+        "button.cell:has(.cell-dot:not([data-state=downloading],[data-state=caching],[data-state=searching]))",
+      )
+      .first();
     const dot = cell.locator(".cell-dot");
     const art = await cell.locator(".cell-art").boundingBox();
     const box = await dot.boundingBox();
     expect(art!.x + art!.width - (box!.x + box!.width)).toBeLessThanOrEqual(8);
     expect(box!.y - art!.y).toBeLessThanOrEqual(8);
+    const tid = (await cell.getAttribute("data-tid"))!;
     const label = (await cell.getAttribute("aria-label"))!.split(", ").pop()!;
-    // A downloading or caching cell's percent moves while the test reads it.
-    const state = new RegExp(
-      `^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+%/, "\\d+%")}$`,
-    );
 
     const tip = page.locator(".tip:not([hidden])");
     await cell.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    await expect(tip).toHaveText(state);
+    await expect(tip).toHaveText(label);
     const t = await tip.boundingBox();
     expect(t!.x).toBeGreaterThanOrEqual(0);
     expect(t!.x + t!.width).toBeLessThanOrEqual(s.width);
@@ -458,7 +461,7 @@ for (const s of screens.slice(0, 2)) {
     await expect(tip).toHaveCount(0);
 
     await dot.hover();
-    await expect(tip).toHaveText(state);
+    await expect(tip).toHaveText(label);
     await page.mouse.move(5, s.height - 5);
     await expect(tip).toHaveCount(0);
 
@@ -469,15 +472,15 @@ for (const s of screens.slice(0, 2)) {
     const tp = await touch.newPage();
     await errors.watch(tp);
     await openApp(tp);
-    const glyph = tp.locator(".cell-dot").first();
+    const glyph = tp.locator(`button.cell[data-tid="${tid}"] .cell-dot`);
     const shown = tp.locator(".tip:not([hidden])");
     await glyph.tap();
-    await expect(shown).toHaveText(state);
+    await expect(shown).toHaveText(label);
     await expect(tp.getByRole("searchbox")).toBeVisible();
     await glyph.tap();
     await expect(shown).toHaveCount(0);
     await glyph.tap();
-    await expect(shown).toHaveText(state);
+    await expect(shown).toHaveText(label);
     await tp.getByRole("searchbox").tap();
     await expect(shown).toHaveCount(0);
     expect(tp.url()).toMatch(/#\/grid$/);

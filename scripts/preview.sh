@@ -74,7 +74,9 @@ mkdir -p "$bad"
 truncate -s 4100000000 "$bad/Breaking Bad - S01E01 - Pilot [Bluray-1080p].mkv"
 truncate -s 2900000000 "$bad/Breaking Bad - S01E02 - Cat's in the Bag... [WEBDL-1080p].mkv"
 truncate -s 1400000000 "$bad/Breaking Bad - S01E03 - ...And the Bag's in the River [WEBDL-720p].mkv"
-"$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
+fakes=(--fakes-only --dir "$box/fakes")
+[ "${DOWNLOADS:-}" = 1 ] && fakes+=(--downloads)
+"$bin/smokeserve" "${fakes[@]}" >"$box/fakes.env" 2>"$box/fakes.log" &
 pids+=($!)
 for _ in $(seq 50); do
 	grep -q MARQUEE_JELLYFIN_KEY "$box/fakes.env" 2>/dev/null && break

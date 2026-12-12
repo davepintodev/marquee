@@ -91,15 +91,14 @@ export interface Group {
   downloads: Download[];
   waiting: number;
   wait?: Waiter;
-  // Downloads seen running on this page: one queued again (resumed and waiting for a slot) still counts as running.
-  started?: ReadonlySet<string>;
 }
 
-export function groupsOf(
-  downloads: Download[],
-  waiters: Waiter[],
-  started?: ReadonlySet<string>,
-): Group[] {
+// A download resumed after it made progress is queued until it gets a slot again; it still counts as running, so
+// its card keeps its place in Downloading instead of hopping to Up next and back.
+const resumed = (d: Download) =>
+  d.state === "queued" && (d.bytesDone > 0 || d.percent > 0);
+
+export function groupsOf(downloads: Download[], waiters: Waiter[]): Group[] {
   const groups = new Map<string, Group>();
   for (const d of downloads) {
     const g = groups.get(d.titleId) ?? {
@@ -107,7 +106,6 @@ export function groupsOf(
       name: d.titleName,
       downloads: [],
       waiting: 0,
-      started,
     };
     g.downloads.push(d);
     groups.set(d.titleId, g);
@@ -116,8 +114,8 @@ export function groupsOf(
     const have = new Set(g.downloads.map((d) => d.episode));
     const w = waiters.find((x) => x.id === g.id);
     g.waiting =
-      g.downloads.filter((d) => d.state === "queued" && !started?.has(d.id))
-        .length + (w?.episodes.filter((e) => !have.has(e)).length ?? 0);
+      g.downloads.filter((d) => d.state === "queued" && !resumed(d)).length +
+      (w?.episodes.filter((e) => !have.has(e)).length ?? 0);
   }
   for (const w of waiters) {
     if (!groups.has(w.id))
@@ -133,7 +131,7 @@ export function groupsOf(
 }
 
 export const runningOf = (g: Group) =>
-  g.downloads.filter((d) => d.state !== "queued" || g.started?.has(d.id));
+  g.downloads.filter((d) => d.state !== "queued" || resumed(d));
 
 const SHOWN = 3;
 

@@ -586,7 +586,7 @@ test("pausing and resuming keeps focus on the download's own button", async ({
   await expect(page.getByRole("button", { name: "Pause Dune" })).toBeFocused();
 });
 
-test("a resumed download that is queued again stays in Downloading with focus on its own Pause", async ({
+test("a download paused before it started waits in Up next again when resumed, and focus follows it", async ({
   page,
 }) => {
   await pausable(page, {
@@ -595,10 +595,10 @@ test("a resumed download that is queued again stays in Downloading with focus on
   await page.getByRole("button", { name: "Resume Dune" }).click();
   await expect(
     page
-      .getByRole("list", { name: "Downloads" })
-      .getByRole("button", { name: "Pause Dune" }),
+      .getByRole("list", { name: "Up next" })
+      .getByRole("button", { name: "Pause all downloads of Dune" }),
   ).toBeFocused();
-  await expect(page.getByRole("list", { name: "Up next" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Downloads" })).toHaveCount(0);
 });
 
 test("a resumed movie still waiting for a slot keeps its place in Downloading", async ({

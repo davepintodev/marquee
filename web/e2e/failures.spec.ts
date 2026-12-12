@@ -473,6 +473,10 @@ test("a refused Wrong file says why and keeps the question open", async ({
   await go(page, "#/title/movie-687163");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Replace file" }).click();
+  // The releases arriving push the button down; a click aimed before then lands on a row.
+  await expect(
+    main.getByRole("table", { name: /^Releases for/ }),
+  ).toBeVisible();
   await main.getByRole("button", { name: "This file is wrong" }).click();
   const ask = main.getByRole("group", { name: "Wrong file" });
   await ask.getByRole("button", { name: "Delete, search again" }).click();

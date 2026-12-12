@@ -1,3 +1,4 @@
+import { IconGrip } from "./icons";
 import { useEffect, useId, useRef } from "react";
 import { QUALITIES } from "./profileOptions";
 import { SortArea, SortItem, useSortable } from "./useSortable";
@@ -61,14 +62,7 @@ export function QualityList({ accepted, onChange, announce, error }: Props) {
         tabIndex={h ? undefined : -1}
         {...h}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="9" cy="6" r="1.4" />
-          <circle cx="15" cy="6" r="1.4" />
-          <circle cx="9" cy="12" r="1.4" />
-          <circle cx="15" cy="12" r="1.4" />
-          <circle cx="9" cy="18" r="1.4" />
-          <circle cx="15" cy="18" r="1.4" />
-        </svg>
+        <IconGrip />
       </button>
       <span className="pe-q-rank" aria-hidden="true">
         {sort.rankOf(q)}

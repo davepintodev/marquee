@@ -86,6 +86,7 @@ export function useRoute() {
       const prev = shown.current;
       if (hrefOf(next) !== hrefOf(prev) && leaveGuard?.(next)) {
         // A typed address leaves no forward entry to step to, so the held screen is put back as a new one; the events still queued then find the route unchanged.
+        // A profile page put back over a typed address drops its "profile" marker, or leaveProfile would step back onto that address.
         if (
           prev.name === "settings" &&
           prev.profile &&

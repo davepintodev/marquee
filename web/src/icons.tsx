@@ -207,6 +207,16 @@ export const IconSwap = () => (
     <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
   </svg>
 );
+export const IconGrip = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="9" cy="6" r="1.4" />
+    <circle cx="15" cy="6" r="1.4" />
+    <circle cx="9" cy="12" r="1.4" />
+    <circle cx="15" cy="12" r="1.4" />
+    <circle cx="9" cy="18" r="1.4" />
+    <circle cx="15" cy="18" r="1.4" />
+  </svg>
+);
 export const IconPlus = () => (
   <svg {...base}>
     <path d="M5 12h14M12 5v14" />
