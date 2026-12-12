@@ -93,6 +93,11 @@ export interface Group {
   wait?: Waiter;
 }
 
+// A download resumed after it made progress is queued until it gets a slot again; it still counts as running, so
+// its card keeps its place in Downloading instead of hopping to Up next and back.
+const resumed = (d: Download) =>
+  d.state === "queued" && (d.bytesDone > 0 || d.percent > 0);
+
 export function groupsOf(downloads: Download[], waiters: Waiter[]): Group[] {
   const groups = new Map<string, Group>();
   for (const d of downloads) {
@@ -109,7 +114,7 @@ export function groupsOf(downloads: Download[], waiters: Waiter[]): Group[] {
     const have = new Set(g.downloads.map((d) => d.episode));
     const w = waiters.find((x) => x.id === g.id);
     g.waiting =
-      g.downloads.filter((d) => d.state === "queued").length +
+      g.downloads.filter((d) => d.state === "queued" && !resumed(d)).length +
       (w?.episodes.filter((e) => !have.has(e)).length ?? 0);
   }
   for (const w of waiters) {
@@ -126,7 +131,7 @@ export function groupsOf(downloads: Download[], waiters: Waiter[]): Group[] {
 }
 
 export const runningOf = (g: Group) =>
-  g.downloads.filter((d) => d.state !== "queued");
+  g.downloads.filter((d) => d.state !== "queued" || resumed(d));
 
 const SHOWN = 3;
 
@@ -195,6 +200,8 @@ export function groupState(g: Group): GroupState {
   const running = runningOf(g);
   if (running.length === 0) return "queued";
   if (running.every((d) => d.state === "paused")) return "paused";
+  if (running.every((d) => d.state === "queued" || d.state === "paused"))
+    return "queued";
   if (running.some((d) => d.state === "downloading" && !d.stalled))
     return "downloading";
   if (running.some((d) => d.state === "caching")) return "caching";

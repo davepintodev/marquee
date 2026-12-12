@@ -107,12 +107,27 @@ test("Explore, its shelves and Discover with each filter list", async ({
   }
 });
 
+async function holdIcon(page: Page, name: string, text: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  await expect(button).toHaveText("");
+  await button.dispatchEvent("pointerdown", { pointerType: "touch" });
+  const tip = page.locator(".tip:visible");
+  await expect(tip).toHaveText(text);
+  await button.dispatchEvent("pointerup", { pointerType: "touch" });
+  await button.dispatchEvent("click");
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await expect(button).toBeVisible();
+}
+
 test("Activity", async ({ page }) => {
   await go(page, "#/activity");
   await expect(
     page.getByRole("heading", { name: "Downloading" }),
   ).toBeVisible();
   await fits(page, "activity");
+  await holdIcon(page, "Pause all downloads", "Pause all downloads");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Downloading" })).toHaveCount(
     0,
@@ -123,6 +138,7 @@ test("Health with its details and problems unfolded", async ({ page }) => {
   await go(page, "#/health");
   await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
   await fits(page, "health");
+  await holdIcon(page, "TMDB, OK", "OK");
   await page.getByRole("button", { name: /show details/i }).click();
   await fits(page, "health details");
   await page.getByRole("button", { name: "Show problems" }).click();
@@ -139,6 +155,16 @@ test("Settings, each group on its rail and the profile pages", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Settings" }),
   ).toBeVisible();
+  await holdIcon(page, "Replace AIOStreams manifest URL", "Replace");
+  await page
+    .getByRole("button", { name: "Replace AIOStreams manifest URL" })
+    .click();
+  await holdIcon(page, "Cancel AIOStreams manifest URL", "Cancel");
+  await page
+    .getByRole("button", { name: "Cancel AIOStreams manifest URL" })
+    .click();
+  const source = "Set by the server (MARQUEE_TMDB_KEY)";
+  await holdIcon(page, source, source);
   const rail = page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button");
@@ -149,9 +175,26 @@ test("Settings, each group on its rail and the profile pages", async ({
     await fits(page, `settings group ${i}`);
   }
 
-  await go(page, "#/settings/new-profile");
-  await expect(page.getByRole("region", { name: "New profile" })).toBeVisible();
+  await holdIcon(page, "New profile", "New profile");
+  const add = page.getByRole("button", { name: "New profile" });
+  await add.click();
+  const fresh = page.getByRole("region", { name: "New profile" });
+  await expect(fresh.getByLabel("Name")).toBeFocused();
+  await expect(fresh.getByLabel("Start from")).toHaveValue("default");
+  await expect(
+    fresh.getByRole("switch", { name: /^Accept / }).first(),
+  ).toBeChecked();
   await fits(page, "new profile");
+  await fresh.getByLabel("Name").fill("draft");
+  await page.keyboard.press("Escape");
+  const ask = page.getByRole("group", { name: "Discard unsaved changes?" });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(fresh.getByLabel("Name")).toHaveValue("draft");
+  await fresh.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(add).toBeFocused();
 
   await go(page, "#/settings/profile/default");
   await expect(page.getByRole("region", { name: "default" })).toBeVisible();
@@ -257,7 +300,9 @@ test("the profile editor's chip suggestions and the Delete question", async ({
   await go(page, "#/settings/new-profile");
   const fresh = page.getByRole("region", { name: "New profile" });
   await fresh.getByLabel("Name").fill(name);
-  await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
+  await fresh.getByLabel("Start from").selectOption("everything");
+  await expect(fresh.getByLabel("Name")).toHaveValue(name);
+  await fits(page, "new profile started from another");
 
   const reject = fresh.getByRole("combobox", { name: "Add a reject tag" });
   await reject.fill("d");
@@ -268,6 +313,16 @@ test("the profile editor's chip suggestions and the Delete question", async ({
   await expect(suggestions).toHaveCount(0);
   await expect(fresh).toBeVisible();
   await reject.fill("");
+
+  const subs = fresh.getByRole("combobox", { name: /subtitle language/i });
+  await subs.fill("span");
+  const languages = page.getByRole("listbox", { name: /Subtitle/ });
+  await expect(languages).toBeVisible();
+  await fits(page, "subtitle language suggestions");
+  await subs.press("Escape");
+  await expect(languages).toBeHidden();
+  await expect(fresh).toBeVisible();
+  await subs.fill("");
 
   await fresh.getByRole("button", { name: "Save profile" }).click();
   const saved = page.getByRole("region", { name });
@@ -286,8 +341,13 @@ test("a downloaded movie's wrong-file question", async ({ page }) => {
   await go(page, "#/title/movie-687163");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Replace file" }).click();
+  // The releases arriving push the button down; a click aimed before then lands on a row.
+  await expect(
+    main.getByRole("table", { name: /^Releases for/ }),
+  ).toBeVisible();
   await main.getByRole("button", { name: "This file is wrong" }).click();
   const ask = main.getByRole("group", { name: "Wrong file" });
+  await expect(ask).toBeVisible();
   await fits(page, "wrong file question");
   await escCloses(page, ask);
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
@@ -312,10 +372,10 @@ test.describe("a marquee with an API token", () => {
   test.use({ baseURL: `http://${servers.locked}` });
   test.beforeEach(({ errors }) => errors.allow(401, /\/api\//));
 
-  test("the lock screen, then Health's Forget on this device question", async ({
+  test("the lock screen, then the Settings Forget on this device question", async ({
     page,
   }) => {
-    await go(page, "#/health");
+    await go(page, "#/settings");
     const locked = page.getByRole("heading", {
       name: "This marquee is locked",
     });
@@ -327,8 +387,9 @@ test.describe("a marquee with an API token", () => {
     await page.getByLabel(/api token/i).fill(servers.token);
     await page.getByRole("button", { name: "Unlock" }).click();
     await expect(
-      page.getByRole("heading", { name: "Health", level: 1 }),
+      page.getByRole("heading", { name: "Settings", level: 1 }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Server", exact: true }).click();
     await page.getByRole("button", { name: /forget on this device/i }).click();
     const keep = page.getByRole("button", { name: "Keep it" });
     await expect(keep).toBeVisible();
@@ -336,7 +397,7 @@ test.describe("a marquee with an API token", () => {
     await page.keyboard.press("Escape");
     await expect(keep).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { name: "Health", level: 1 }),
+      page.getByRole("heading", { name: "Settings", level: 1 }),
     ).toBeVisible();
   });
 });

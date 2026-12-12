@@ -1,5 +1,13 @@
 import { quietStream } from "./reshape";
-import { expect, go, refuse, test, type Errors, type Page } from "./fixtures";
+import {
+  expect,
+  go,
+  refuse,
+  revealHistory,
+  test,
+  type Errors,
+  type Page,
+} from "./fixtures";
 
 const WALL = /\/api\/wall(\?|$)/;
 const toast = (page: Page) => page.locator(".toast");
@@ -194,6 +202,7 @@ test("a refused retry says why and keeps the button; a failed one offers Try aga
     .getByRole("region", { name: "History" })
     .getByRole("button", { name: /^Retry / })
     .first();
+  await revealHistory(page, button);
   const name =
     (await button.getAttribute("aria-label")) ?? (await button.textContent());
   await button.click();
@@ -464,6 +473,10 @@ test("a refused Wrong file says why and keeps the question open", async ({
   await go(page, "#/title/movie-687163");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Replace file" }).click();
+  // The releases arriving push the button down; a click aimed before then lands on a row.
+  await expect(
+    main.getByRole("table", { name: /^Releases for/ }),
+  ).toBeVisible();
   await main.getByRole("button", { name: "This file is wrong" }).click();
   const ask = main.getByRole("group", { name: "Wrong file" });
   await ask.getByRole("button", { name: "Delete, search again" }).click();
@@ -608,7 +621,6 @@ test("a profile field the API refuses shows its reason next to that field", asyn
   await go(page, "#/settings/new-profile");
   const fresh = page.getByRole("region", { name: "New profile" });
   await fresh.getByLabel("Name").fill("odd");
-  await fresh.getByRole("switch", { name: "Accept Bluray-1080p" }).click();
   await fresh.getByRole("button", { name: "Save profile" }).click();
   const reason = fresh.getByText('Unknown language "xx"');
   await expect(reason).toBeVisible();

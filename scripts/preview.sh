@@ -2,7 +2,7 @@
 # A look preview that looks and works like production and touches nothing real:
 # the real binary with real TMDB (posters, backdrops, overviews, Explore), a
 # fresh database seeded with random real titles, an empty scratch library, fake
-# AIOStreams and Jellyfin from cmd/smokeserve, no TorBox or subfit, dry run on.
+# AIOStreams and Jellyfin from cmd/smokeserve, no TorBox or subfit, dry run on unless DOWNLOADS=1.
 #
 #   scripts/preview.sh <port>          (make preview PORT=<port>)
 #
@@ -74,7 +74,9 @@ mkdir -p "$bad"
 truncate -s 4100000000 "$bad/Breaking Bad - S01E01 - Pilot [Bluray-1080p].mkv"
 truncate -s 2900000000 "$bad/Breaking Bad - S01E02 - Cat's in the Bag... [WEBDL-1080p].mkv"
 truncate -s 1400000000 "$bad/Breaking Bad - S01E03 - ...And the Bag's in the River [WEBDL-720p].mkv"
-"$bin/smokeserve" --fakes-only --dir "$box/fakes" >"$box/fakes.env" 2>"$box/fakes.log" &
+fakes=(--fakes-only --dir "$box/fakes")
+[ "${DOWNLOADS:-}" = 1 ] && fakes+=(--downloads)
+"$bin/smokeserve" "${fakes[@]}" >"$box/fakes.env" 2>"$box/fakes.log" &
 pids+=($!)
 for _ in $(seq 50); do
 	grep -q MARQUEE_JELLYFIN_KEY "$box/fakes.env" 2>/dev/null && break
@@ -98,11 +100,22 @@ fi
 		exit 0
 	fi
 	pool="movie:27205 movie:603 movie:496243 movie:438631 movie:545611 movie:872585 movie:1233413 movie:569094 series:1396 series:1668 series:1408 series:95396 series:100088 series:66732 series:136315 series:76479"
+	if [ "${DOWNLOADS:-}" = 1 ]; then
+		pool="movie:603 movie:496243 movie:438631 movie:872585 movie:545611 movie:1233413 movie:569094 movie:329865 movie:949 movie:27205"
+	else
+		pool=$(printf '%s\n' $pool | shuf -n 10)
+	fi
 	added=0
-	for t in $(printf '%s\n' $pool | shuf -n 10); do
+	for t in $pool; do
 		if curl -sf -o /dev/null -X POST -H 'Content-Type: application/json' \
 			-d "{\"kind\":\"${t%%:*}\",\"tmdbId\":${t#*:}}" "http://127.0.0.1:$port/api/titles"; then
 			added=$((added + 1))
+			if [ "${DOWNLOADS:-}" = 1 ] && [ "$t" = movie:603 ]; then
+				for _ in $(seq 60); do
+					curl -sf -X POST "http://127.0.0.1:$port/api/titles/movie-603/downloads/pause" | grep -q '"paused"' && break
+					sleep 1
+				done
+			fi
 		else
 			echo "preview: adding ${t%%:*} ${t#*:} failed (is the TMDB key valid?)" >&2
 		fi
@@ -136,8 +149,11 @@ pids+=($!)
 
 # A clean environment: nothing of the caller's reaches the service, and a
 # home folder inside the scratch folder keeps any stray write in it.
-env -i HOME="$box/home" PATH="$PATH" \
-	MARQUEE_DRY_RUN=true MARQUEE_TMDB_KEY="$key" \
+dry_run=true
+if [ "${DOWNLOADS:-}" = 1 ]; then dry_run=false; fi
+echo '{"rescan_interval":"30m"}' >"$box/config.json"
+env -i MARQUEE_CONFIG="$box/config.json" HOME="$box/home" PATH="$PATH" \
+	MARQUEE_DRY_RUN="$dry_run" MARQUEE_TMDB_KEY="$key" \
 	MARQUEE_AIOSTREAMS_MANIFEST_URL="$(fake MARQUEE_AIOSTREAMS_MANIFEST_URL)" \
 	MARQUEE_JELLYFIN_URL="$(fake MARQUEE_JELLYFIN_URL)" MARQUEE_JELLYFIN_KEY="$(fake MARQUEE_JELLYFIN_KEY)" \
 	MARQUEE_DATA_DIR="$box/data" MARQUEE_MOVIES_PATH="$box/lib/movies" MARQUEE_SERIES_PATH="$box/lib/tv" \

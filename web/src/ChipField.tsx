@@ -1,5 +1,6 @@
+import { IconGrip } from "./icons";
 import { useEffect, useId, useRef, useState } from "react";
-import { useSortable } from "./useSortable";
+import { SortArea, SortItem, useSortable } from "./useSortable";
 
 export interface Option {
   value: string;
@@ -16,6 +17,7 @@ interface Props {
   // Typed text that is not an option is kept as typed; without it only options can be added.
   free?: boolean;
   ordered?: boolean;
+  named?: boolean;
   hint?: string;
   error?: string;
 }
@@ -31,6 +33,7 @@ export function ChipField({
   options,
   free,
   ordered,
+  named,
   hint,
   error,
 }: Props) {
@@ -53,14 +56,29 @@ export function ChipField({
     (want === "" ? input.current : removers.current.get(want))?.focus();
   });
 
-  const suggest = (needle: string) =>
-    options.filter(
+  const suggest = (needle: string) => {
+    const found = options.filter(
       (o) =>
         !items.some((x) => same(x, o.value)) &&
         (needle === "" ||
           o.value.toLowerCase().includes(needle) ||
           (o.hint?.toLowerCase().includes(needle) ?? false)),
     );
+    if (!named || needle === "") return found;
+    return found
+      .map((o, i) => ({ o, i, r: rankOf(o, needle) }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map((x) => x.o);
+  };
+  const nameOf = (v: string) =>
+    options.find((o) => same(o.value, v))?.hint ?? "";
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (active < 0) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[aria-selected="true"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   const firstMatch = (needle: string) =>
     suggest(needle).findIndex(
       (o) => same(o.value, needle) || same(o.hint ?? "", needle),
@@ -117,8 +135,80 @@ export function ChipField({
           {hint}
         </p>
       )}
+      {named && items.length > 0 && (
+        <Area
+          on={!!ordered}
+          sort={sort}
+          overlay={(item) => (
+            <div className="pe-q-body pe-lifted">
+              <span className="pe-q-rank">{sort.rankOf(item)}</span>
+              <span className="pe-q-name">{nameOf(item) || item}</span>
+              <code className="pe-code">{item}</code>
+            </div>
+          )}
+        >
+          <ol className="pe-qbox pe-picked" aria-label={legend}>
+            {items.map((item, i) => {
+              const h = sort.handle(item);
+              const name = nameOf(item);
+              return (
+                <Item
+                  key={item}
+                  id={item}
+                  sortable={ordered}
+                  className="pe-q pe-q-slot"
+                  data-value={item}
+                  onKeyDown={sort.rowKeys(item)}
+                >
+                  <div className="pe-q-body">
+                    {ordered && (
+                      <>
+                        <button
+                          type="button"
+                          className="pe-handle"
+                          aria-label={`Move ${name || item}, rank ${i + 1} of ${items.length}`}
+                          aria-disabled={items.length < 2 || undefined}
+                          {...h}
+                        >
+                          <IconGrip />
+                        </button>
+                        <span className="pe-q-rank" aria-hidden="true">
+                          {sort.rankOf(item)}
+                        </span>
+                      </>
+                    )}
+                    <span className="pe-q-name">{name || item}</span>
+                    {name && <code className="pe-code">{item}</code>}
+                    <button
+                      type="button"
+                      className="pe-chip-x"
+                      data-no-drag
+                      aria-label={`Remove ${name || item}`}
+                      ref={(el) => {
+                        if (el) removers.current.set(item, el);
+                        else removers.current.delete(item);
+                      }}
+                      onClick={() => remove(item, true)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Backspace" && e.key !== "Delete") return;
+                        e.preventDefault();
+                        remove(item, true);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 7l10 10M17 7L7 17" />
+                      </svg>
+                    </button>
+                  </div>
+                </Item>
+              );
+            })}
+          </ol>
+        </Area>
+      )}
       <div
         className="pe-chipbox"
+        data-named={named || undefined}
         data-invalid={error ? true : undefined}
         onPointerDown={(e) => {
           if (e.target === e.currentTarget) {
@@ -127,62 +217,73 @@ export function ChipField({
           }
         }}
       >
-        {items.length > 0 && (
-          <ul className="pe-chips" aria-label={legend}>
-            {items.map((item, i) => {
-              const h = sort.handle(item);
-              return (
-                <li
-                  key={item}
-                  {...sort.row(item)}
-                  className="pe-chip"
-                  data-value={item}
-                >
-                  {ordered && items.length > 1 ? (
+        {!named && items.length > 0 && (
+          <Area
+            on={!!ordered}
+            wrap
+            sort={sort}
+            overlay={(item) => (
+              <span className="pe-chip pe-lifted">
+                <span className="pe-chip-rank">{sort.rankOf(item)}</span>
+                <span className="pe-chip-text">{item}</span>
+              </span>
+            )}
+          >
+            <ul className="pe-chips" aria-label={legend}>
+              {items.map((item, i) => {
+                const h = sort.handle(item);
+                return (
+                  <Item
+                    key={item}
+                    id={item}
+                    sortable={ordered}
+                    className="pe-chip"
+                    data-value={item}
+                    onKeyDown={sort.rowKeys(item)}
+                  >
+                    {ordered && items.length > 1 ? (
+                      <button
+                        type="button"
+                        className="pe-chip-rank"
+                        aria-label={`Move ${item}, rank ${i + 1} of ${items.length}`}
+                        ref={h.ref}
+                        onKeyDown={h.onKeyDown}
+                      >
+                        {sort.rankOf(item)}
+                      </button>
+                    ) : (
+                      ordered && (
+                        <span className="pe-chip-rank" aria-hidden="true">
+                          1
+                        </span>
+                      )
+                    )}
+                    <span className="pe-chip-text">{item}</span>
                     <button
                       type="button"
-                      className="pe-chip-rank"
-                      aria-label={`Move ${item}, rank ${i + 1} of ${items.length}`}
-                      ref={h.ref}
-                      onKeyDown={h.onKeyDown}
-                      onPointerDown={h.onPointerDown}
-                      onPointerMove={h.onPointerMove}
-                      onPointerUp={h.onPointerUp}
-                      onPointerCancel={h.onPointerCancel}
+                      className="pe-chip-x"
+                      data-no-drag
+                      aria-label={`Remove ${item}`}
+                      ref={(el) => {
+                        if (el) removers.current.set(item, el);
+                        else removers.current.delete(item);
+                      }}
+                      onClick={() => remove(item, true)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Backspace" && e.key !== "Delete") return;
+                        e.preventDefault();
+                        remove(item, true);
+                      }}
                     >
-                      {i + 1}
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 7l10 10M17 7L7 17" />
+                      </svg>
                     </button>
-                  ) : (
-                    ordered && (
-                      <span className="pe-chip-rank" aria-hidden="true">
-                        1
-                      </span>
-                    )
-                  )}
-                  <span className="pe-chip-text">{item}</span>
-                  <button
-                    type="button"
-                    className="pe-chip-x"
-                    aria-label={`Remove ${item}`}
-                    ref={(el) => {
-                      if (el) removers.current.set(item, el);
-                      else removers.current.delete(item);
-                    }}
-                    onClick={() => remove(item, true)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Backspace" && e.key !== "Delete") return;
-                      e.preventDefault();
-                      remove(item, true);
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M7 7l10 10M17 7L7 17" />
-                    </svg>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                  </Item>
+                );
+              })}
+            </ul>
+          </Area>
         )}
         <div className="pe-combo">
           <input
@@ -247,6 +348,7 @@ export function ChipField({
             }}
           />
           <ul
+            ref={listRef}
             id={listId}
             role="listbox"
             aria-label={`${legend} suggestions`}
@@ -266,8 +368,21 @@ export function ChipField({
                   refocus.current = "";
                 }}
               >
-                <span>{o.value}</span>
-                {o.hint && <span className="pe-option-hint">{o.hint}</span>}
+                {named && o.hint ? (
+                  <>
+                    <span className="pe-option-name">
+                      <Hit text={o.hint} needle={needle} />
+                    </span>
+                    <code className="pe-code">
+                      <Hit text={o.value} needle={needle} />
+                    </code>
+                  </>
+                ) : (
+                  <>
+                    <span>{o.value}</span>
+                    {o.hint && <span className="pe-option-hint">{o.hint}</span>}
+                  </>
+                )}
               </li>
             ))}
             {suggestions.length === 0 && needle !== "" && (
@@ -292,4 +407,56 @@ export function ChipField({
       )}
     </fieldset>
   );
+}
+
+function rankOf(o: Option, needle: string) {
+  const v = o.value.toLowerCase();
+  const n = (o.hint ?? "").toLowerCase();
+  if (v === needle || n === needle) return 0;
+  if (n.startsWith(needle) || v.startsWith(needle)) return 1;
+  if (n.split(/[\s(]+/).some((w) => w.startsWith(needle))) return 2;
+  return 3;
+}
+
+function Hit({ text, needle }: { text: string; needle: string }) {
+  const at = needle === "" ? -1 : text.toLowerCase().indexOf(needle);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="pe-hit">{text.slice(at, at + needle.length)}</mark>
+      {text.slice(at + needle.length)}
+    </>
+  );
+}
+
+type Sort = ReturnType<typeof useSortable>;
+
+function Area({
+  on,
+  wrap,
+  sort,
+  overlay,
+  children,
+}: {
+  on: boolean;
+  wrap?: boolean;
+  sort: Sort;
+  overlay: (item: string) => React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (!on) return children;
+  return (
+    <SortArea sort={sort} wrap={wrap} overlay={overlay}>
+      {children}
+    </SortArea>
+  );
+}
+
+function Item({
+  sortable,
+  id,
+  ...rest
+}: { sortable?: boolean; id: string } & React.HTMLAttributes<HTMLLIElement>) {
+  return sortable ? <SortItem id={id} {...rest} /> : <li {...rest} />;
 }

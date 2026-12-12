@@ -143,6 +143,10 @@ export function App({
     route.name === "settings" ||
     route.name === "title" ||
     route.name === "person";
+  // Remembered until the wall shows again, so the header's delayed fade-in only plays on the wall's hand-off.
+  const [afterPage, setAfterPage] = useState(false);
+  if (onPage && !afterPage) setAfterPage(true);
+  if (atFront && afterPage) setAfterPage(false);
   const listName =
     route.name === "explore"
       ? route.discover
@@ -533,6 +537,7 @@ export function App({
       className="app"
       data-screen={atFront ? "front" : "grid"}
       data-mode={onPage ? "page" : searching ? "search" : "library"}
+      data-after-page={afterPage || undefined}
     >
       {!onPage && (
         <a className="skip" href={hrefOf(route)} onClick={skip}>
@@ -806,13 +811,13 @@ export function App({
         <Health
           api={api}
           onClose={closePage}
-          onForget={onForget}
           onToast={notify}
           onRescanned={refreshWall}
         />
       )}
       {route.name === "settings" && (
         <Settings
+          onForget={onForget}
           api={api}
           profile={route.profile}
           onClose={closePage}

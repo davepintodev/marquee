@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, ProfileRefused, type Api } from "./api/client";
 import type { Profile, ProfileFields, Profiles } from "./api/types";
+import { IconButton, IconPlus } from "./icons";
 import { ChipField } from "./ChipField";
 import { LANGUAGES, TAGS } from "./profileOptions";
 import { QualityList } from "./QualityList";
@@ -91,6 +92,16 @@ function defaultOf(p: Profiles, name: string) {
   return "";
 }
 
+// A new profile starts as a copy of the movies' default, so its first edits are tweaks, not a form filled from nothing.
+function startOf(p: Profiles) {
+  return (
+    p.profiles.find((x) => x.name === p.defaultMovieProfile) ?? p.profiles[0]
+  );
+}
+
+const copyOf = (p: Profile | undefined): Draft =>
+  p ? { ...toDraft(p), name: "" } : EMPTY;
+
 function deleteReason(p: Profile, all: Profiles) {
   const why: string[] = [];
   if (p.titles > 0) why.push(`used by ${plural(p.titles, "title", "titles")}`);
@@ -172,19 +183,16 @@ export function ProfileList({
           Quality profiles
         </h3>
         {profiles && (
-          <button
-            type="button"
-            className="btn-small pe-new"
+          <IconButton
+            quiet
+            label="New profile"
+            className="pe-new"
             onClick={() => onOpen({ kind: "new" })}
           >
-            New profile
-          </button>
+            <IconPlus />
+          </IconButton>
         )}
       </div>
-      <p className="sg-note">
-        Which releases are accepted, and in what order. Changes apply to future
-        searches.
-      </p>
       <Loading list={list} onReload={onReload} />
       {profiles && (
         <ul className="sg-rows">
@@ -245,6 +253,8 @@ interface PageProps {
   onSaved: (name: string) => void;
   onDeleted: () => void;
   onBack: () => void;
+  onCancel: () => void;
+  onAsk: (then: () => void) => void;
 }
 
 export function ProfilePage({
@@ -260,6 +270,8 @@ export function ProfilePage({
   onSaved,
   onDeleted,
   onBack,
+  onCancel,
+  onAsk,
 }: PageProps) {
   const id = useId();
   const profiles = list.status === "ok" ? list.profiles : null;
@@ -268,7 +280,12 @@ export function ProfilePage({
       ? (profiles?.profiles.find((p) => p.name === target.name) ?? null)
       : null;
   const [base, setBase] = useState<Draft | null>(() =>
-    target.kind === "new" ? EMPTY : current && toDraft(current),
+    target.kind === "new"
+      ? profiles && copyOf(startOf(profiles))
+      : current && toDraft(current),
+  );
+  const [start, setStart] = useState(() =>
+    profiles ? (startOf(profiles)?.name ?? "") : "",
   );
   const [draft, setDraft] = useState<Draft | null>(base);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -282,10 +299,12 @@ export function ProfilePage({
   const lock = useRef(false);
   const settle = useRef<"open" | "invalid" | null>("open");
 
-  if (base === null && current) {
-    const d = toDraft(current);
+  if (base === null && (current || (target.kind === "new" && profiles))) {
+    const from = current ?? startOf(profiles!);
+    const d = current ? toDraft(current) : copyOf(from);
     setBase(d);
     setDraft(d);
+    setStart(from?.name ?? "");
   }
 
   const dirty = draft !== null && base !== null && !sameDraft(draft, base);
@@ -343,6 +362,12 @@ export function ProfilePage({
 
   async function save() {
     if (lock.current || !draft) return;
+    if (creating && draft.name.trim() === "") {
+      setErrors({ name: "Give it a name." });
+      nameField.current?.setAttribute("data-shake", "");
+      settle.current = "invalid";
+      return;
+    }
     const min = whole(draft.minMb);
     const max = whole(draft.maxMb);
     const local: Record<string, string> = {};
@@ -363,7 +388,6 @@ export function ProfilePage({
       rejectUpscaled: draft.upscaled,
       rejectRegraded: draft.regraded,
     };
-    const creating = target.kind === "new";
     lock.current = true;
     setBusy("save");
     setErrors({});
@@ -448,12 +472,15 @@ export function ProfilePage({
   const reason = current ? deleteReason(current, profiles!) : "";
   const kind = current ? defaultOf(profiles!, current.name) : "";
   const reasonId = `${id}-why`;
-  const showBar = dirty || busy === "save" || formError !== "";
+  const creating = target.kind === "new";
+  const showBar = creating || dirty || busy === "save" || formError !== "";
+  const ready = creating || dirty;
 
   return (
     <section
       ref={root}
       className="pe-page"
+      data-creating={creating || undefined}
       tabIndex={-1}
       aria-labelledby={labelledBy}
       data-bar={showBar || undefined}
@@ -511,30 +538,69 @@ export function ProfilePage({
           )}
         </header>
       )}
-      {target.kind === "new" && (
-        <div className="pe-sec">
-          <label className="pe-sec-title" htmlFor={`${id}-name`}>
-            Name
-          </label>
-          <input
-            ref={nameField}
-            id={`${id}-name`}
-            className="sg-input pe-name"
-            type="text"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            maxLength={64}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? `${id}-name-err` : undefined}
-            value={draft.name}
-            onChange={(e) => set({ name: e.target.value }, ["name"])}
-          />
-          {errors.name && (
-            <p id={`${id}-name-err`} className="sg-err">
-              {errors.name}
-            </p>
-          )}
+      {creating && (
+        <div className="pe-new-head">
+          <div className="pe-new-name">
+            <label className="pe-sec-title" htmlFor={`${id}-name`}>
+              Name
+            </label>
+            <input
+              ref={nameField}
+              id={`${id}-name`}
+              className="sg-input pe-name"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              maxLength={64}
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? `${id}-name-err` : undefined}
+              value={draft.name}
+              onChange={(e) => set({ name: e.target.value }, ["name"])}
+              onAnimationEnd={(e) =>
+                e.currentTarget.removeAttribute("data-shake")
+              }
+            />
+            {errors.name && (
+              <p id={`${id}-name-err`} className="sg-err">
+                {errors.name}
+              </p>
+            )}
+          </div>
+          <div className="pe-new-start">
+            <label className="pe-sec-title" htmlFor={`${id}-start`}>
+              Start from
+            </label>
+            <select
+              id={`${id}-start`}
+              className="sg-input"
+              value={start}
+              onChange={(e) => {
+                const value = e.target.value;
+                const name = draft.name;
+                const apply = () => {
+                  const d = copyOf(
+                    profiles!.profiles.find((p) => p.name === value),
+                  );
+                  setStart(value);
+                  setBase(d);
+                  setDraft({ ...d, name });
+                  setErrors((all): Record<string, string> =>
+                    all.name ? { name: all.name } : {},
+                  );
+                };
+                if (sameDraft({ ...draft, name: "" }, base)) apply();
+                else onAsk(apply);
+              }}
+            >
+              <option value="">Empty</option>
+              {profiles!.profiles.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       )}
       <QualityList
@@ -598,6 +664,7 @@ export function ProfilePage({
         hint="A release’s audio must include one of these, such as en or es-419. Empty means English."
         items={draft.audio}
         options={LANGUAGES}
+        named
         free
         error={errors.audioLanguages}
         announce={setSaid}
@@ -609,6 +676,7 @@ export function ProfilePage({
         hint="Only a preference: a release with one of these beats an otherwise equal one."
         items={draft.subs}
         options={LANGUAGES}
+        named
         free
         ordered
         error={errors.subtitleLanguages}
@@ -687,24 +755,36 @@ export function ProfilePage({
           {formError ? (
             <Alert className="sg-err pe-bar-state">{formError}</Alert>
           ) : (
-            <p className="pe-bar-state">Unsaved changes</p>
+            dirty &&
+            !creating && <p className="pe-bar-state">Unsaved changes</p>
           )}
           <div className="pe-bar-acts">
-            <button
-              type="button"
-              className="btn-small"
-              aria-disabled={!dirty || busy !== null}
-              onClick={() => dirty && busy === null && discard()}
-            >
-              Discard
-            </button>
+            {creating ? (
+              <button
+                type="button"
+                className="btn-small"
+                aria-disabled={busy !== null}
+                onClick={() => busy === null && onCancel()}
+              >
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn-small"
+                aria-disabled={!dirty || busy !== null}
+                onClick={() => dirty && busy === null && discard()}
+              >
+                Discard
+              </button>
+            )}
             <button
               type="button"
               className="sg-save"
               aria-label={busy === "save" ? "Saving profile" : "Save profile"}
-              aria-disabled={!dirty || busy !== null}
+              aria-disabled={!ready || busy !== null}
               onClick={() => {
-                if (dirty && busy === null) void save();
+                if (ready && busy === null) void save();
               }}
             >
               {busy === "save" ? "Saving" : "Save"}

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { Tip } from "./Tip";
 
 const base = {
@@ -176,6 +176,27 @@ export const IconFileX = () => (
     <path d="M14 3v5h5M10 12.5l4 4M14 12.5l-4 4" />
   </svg>
 );
+export const IconPlay = () => (
+  <svg {...base}>
+    <path d="M7 5l11 7-11 7z" />
+  </svg>
+);
+export const IconFile = () => (
+  <svg {...base}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5M9 12h6M9 16h4" />
+  </svg>
+);
+export const IconEdit = () => (
+  <svg {...base}>
+    <path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3" />
+  </svg>
+);
+export const IconUndo = () => (
+  <svg {...base}>
+    <path d="M9 5l-5 5 5 5M4 10h10a6 6 0 0 1 6 6v2" />
+  </svg>
+);
 export const IconPause = () => (
   <svg {...base}>
     <path d="M9 6v12M15 6v12" />
@@ -184,6 +205,21 @@ export const IconPause = () => (
 export const IconSwap = () => (
   <svg {...base}>
     <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
+  </svg>
+);
+export const IconGrip = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="9" cy="6" r="1.4" />
+    <circle cx="15" cy="6" r="1.4" />
+    <circle cx="9" cy="12" r="1.4" />
+    <circle cx="15" cy="12" r="1.4" />
+    <circle cx="9" cy="18" r="1.4" />
+    <circle cx="15" cy="18" r="1.4" />
+  </svg>
+);
+export const IconPlus = () => (
+  <svg {...base}>
+    <path d="M5 12h14M12 5v14" />
   </svg>
 );
 export const IconClose = () => (
@@ -211,7 +247,7 @@ export const IconCloud = () => (
 );
 
 interface IbProps extends Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
+  ComponentPropsWithRef<"button">,
   "children" | "title"
 > {
   label: string;

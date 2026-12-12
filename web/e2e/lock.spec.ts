@@ -80,19 +80,20 @@ for (const hash of ["#/activity", "#/health", "#/settings"]) {
   });
 }
 
-test("Health's Forget on this device asks first, Keep it keeps it, Forget locks again", async ({
+test("the Settings Forget on this device asks first, Keep it keeps it, Forget locks again", async ({
   page,
 }) => {
-  await page.goto("/#/health");
+  await page.goto("/#/settings");
   await field(page).fill(servers.token);
   await page.getByRole("button", { name: "Unlock" }).click();
-  await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Server", exact: true }).click();
   await page.getByRole("button", { name: /forget on this device/i }).click();
   await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Keep it" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
   await page.getByRole("button", { name: /forget on this device/i }).click();
   await page.getByRole("button", { name: "Keep it" }).click();

@@ -8,7 +8,17 @@ import {
 } from "react";
 import { SettingsRefused, type Api } from "./api/client";
 import type { Setting, SettingsSaved } from "./api/types";
-import { IconLock, IconSearch } from "./icons";
+import { ForgetToken } from "./ForgetToken";
+import { Tip } from "./Tip";
+import {
+  IconLock,
+  IconSearch,
+  IconButton,
+  IconFile,
+  IconEdit,
+  IconTrash,
+  IconUndo,
+} from "./icons";
 import { Page } from "./Page";
 import {
   guardLeaving,
@@ -121,6 +131,7 @@ function summary(checks: SettingsSaved["checks"]) {
 interface Props {
   api: Api;
   profile?: ProfileTarget;
+  onForget?: () => void;
   onClose: () => void;
   onToast: ToastRaise;
 }
@@ -130,7 +141,7 @@ type Load =
   | { status: "ok" }
   | { status: "error"; message: string };
 
-export function Settings({ api, profile, onClose, onToast }: Props) {
+export function Settings({ api, profile, onForget, onClose, onToast }: Props) {
   const [list, setList] = useState<Setting[]>([]);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [round, setRound] = useState(0);
@@ -149,9 +160,11 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
   const profiles = useProfileList(api);
   const [profileDirty, setProfileDirty] = useState(false);
   const profileDirtyRef = useRef(false);
-  useEffect(() => {
-    profileDirtyRef.current = profileDirty;
-  }, [profileDirty]);
+  // The ref is set with the state, not an effect later, so an Esc pressed right after a keystroke already sees the edit.
+  const markProfileDirty = useCallback((d: boolean) => {
+    profileDirtyRef.current = d;
+    setProfileDirty(d);
+  }, []);
   // A step the owner already agreed to (Discard, a save, a delete) goes through the guard once without asking.
   const passing = useRef(false);
   const [returnTo, setReturnTo] = useState<string | null>(null);
@@ -603,7 +616,7 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
               }
               onReload={profiles.reload}
               onToast={onToast}
-              onDirty={setProfileDirty}
+              onDirty={markProfileDirty}
               onSaved={(name) => {
                 passing.current = true;
                 replaceWith({
@@ -616,7 +629,13 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
                 profileDirtyRef.current = false;
                 toList();
               }}
-              onBack={toList}
+              onBack={() => offProfile(toList)}
+              onAsk={ask}
+              onCancel={() => {
+                setProfileDirty(false);
+                profileDirtyRef.current = false;
+                toList();
+              }}
             />
           )}
           {load.status === "ok" &&
@@ -640,6 +659,7 @@ export function Settings({ api, profile, onClose, onToast }: Props) {
                 }
                 onEdit={edit}
                 onSave={save}
+                onForget={onForget}
                 onRevert={revert}
               >
                 {group.id === "profiles" && !searching && (
@@ -671,6 +691,7 @@ function GroupBlock({
   profileNames,
   onEdit,
   onSave,
+  onForget,
   onRevert,
   children,
 }: {
@@ -686,6 +707,7 @@ function GroupBlock({
   profileNames: string[];
   onEdit: (key: string, e: Edit | undefined) => void;
   onSave: (g: Group, rows: Setting[]) => void;
+  onForget?: () => void;
   onRevert: (s: Setting) => void;
   children?: ReactNode;
 }) {
@@ -700,12 +722,6 @@ function GroupBlock({
           {group.title}
         </h3>
       )}
-      {readOnly && !titled && (
-        <p className="sg-note">
-          Set by the server, in the container’s volumes and environment. Change
-          them there.
-        </p>
-      )}
       <ul className="sg-rows">
         {rows.map((s) => (
           <Row
@@ -717,6 +733,7 @@ function GroupBlock({
             busy={busy !== null}
             profileNames={profileNames}
             onEdit={(e) => onEdit(s.key, e)}
+            onForget={onForget}
             onRevert={() => onRevert(s)}
           />
         ))}
@@ -754,6 +771,7 @@ function Row({
   busy,
   profileNames,
   onEdit,
+  onForget,
   onRevert,
 }: {
   setting: Setting;
@@ -763,6 +781,7 @@ function Row({
   busy: boolean;
   profileNames: string[];
   onEdit: (e: Edit | undefined) => void;
+  onForget?: () => void;
   onRevert: () => void;
 }) {
   const id = useId();
@@ -779,7 +798,19 @@ function Row({
   const value = edit?.kind === "value" ? edit.value : original(s);
 
   let control;
-  if (!editable) {
+  if (s.key === "api_token") {
+    control = (
+      <section className="sg-val" aria-label={s.label}>
+        {onForget ? (
+          <>
+            This browser is unlocked. <ForgetToken onForget={onForget} />
+          </>
+        ) : (
+          "No API token is set."
+        )}
+      </section>
+    );
+  } else if (!editable) {
     control = <span className="sg-val">{shownValue(s)}</span>;
   } else if (s.secret) {
     if (edit?.kind === "replace")
@@ -795,50 +826,51 @@ function Row({
             value={edit.value}
             onChange={(e) => onEdit({ kind: "replace", value: e.target.value })}
           />
-          <button
-            type="button"
-            className="bd-act"
+          <IconButton
+            quiet
+            label="Cancel"
+            name={`Cancel ${s.label}`}
             onClick={() => onEdit(undefined)}
           >
-            Cancel
-          </button>
+            <IconUndo />
+          </IconButton>
         </span>
       );
     else if (edit?.kind === "clear")
       control = (
         <span className="sg-inline">
           <span className="sg-val">Will be cleared on save</span>
-          <button
-            type="button"
-            className="bd-act"
-            aria-label={`Undo clearing ${s.label}`}
+          <IconButton
+            quiet
+            label="Undo"
+            name={`Undo clearing ${s.label}`}
             onClick={() => onEdit(undefined)}
           >
-            Undo
-          </button>
+            <IconUndo />
+          </IconButton>
         </span>
       );
     else
       control = (
         <span className="sg-inline">
           <span className="sg-val">{shownValue(s)}</span>
-          <button
-            type="button"
-            className="bd-act"
-            aria-label={`${s.set ? "Replace" : "Add"} ${s.label}`}
+          <IconButton
+            quiet
+            label={s.set ? "Replace" : "Add"}
+            name={`${s.set ? "Replace" : "Add"} ${s.label}`}
             onClick={() => onEdit({ kind: "replace", value: "" })}
           >
-            {s.set ? "Replace" : "Add"}
-          </button>
+            <IconEdit />
+          </IconButton>
           {s.clearable && s.set && (
-            <button
-              type="button"
-              className="bd-act"
-              aria-label={`Clear ${s.label}`}
+            <IconButton
+              quiet
+              label="Clear"
+              name={`Clear ${s.label}`}
               onClick={() => onEdit({ kind: "clear" })}
             >
-              Clear
-            </button>
+              <IconTrash />
+            </IconButton>
           )}
         </span>
       );
@@ -894,42 +926,49 @@ function Row({
   return (
     <li className="sg-row" data-source={s.source}>
       <div className="sg-text">
-        {hasControl ? (
-          <label className="sg-label" htmlFor={id}>
-            {s.label}
-          </label>
-        ) : (
-          <span className="sg-label">{s.label}</span>
-        )}
+        <div className="sg-heading">
+          {hasControl ? (
+            <label className="sg-label" htmlFor={id}>
+              {s.label}
+            </label>
+          ) : (
+            <span className="sg-label">{s.label}</span>
+          )}
+          {s.source !== "default" && (
+            <Tip
+              glyph
+              text={
+                s.source === "env"
+                  ? `Set by the server (${s.envVar})`
+                  : SOURCE_WORD[s.source]
+              }
+            >
+              <button type="button" className="sg-source">
+                {s.source === "env" ? <IconLock /> : <IconFile />}
+              </button>
+            </Tip>
+          )}
+        </div>
         {info && (
           <p id={descId} className="sg-desc">
             {info}
           </p>
         )}
-        <div className="sg-meta">
-          {s.source === "env" ? (
-            <span className="sg-lock">
-              <IconLock />
-              Set by the server ({s.envVar})
-            </span>
-          ) : (
-            <span className="sg-src">{SOURCE_WORD[s.source]}</span>
-          )}
-          {readOnly && <span className="sg-ro">Set by the server</span>}
-          {editable && s.source === "saved" && (
-            <button
-              type="button"
-              className="sg-revert"
-              aria-label={`Revert ${s.label}`}
-              aria-disabled={busy}
-              onClick={() => !busy && onRevert()}
-            >
-              Revert
-            </button>
-          )}
-        </div>
       </div>
-      <div className="sg-ctl">{control}</div>
+      <div className="sg-ctl">
+        {control}
+        {editable && s.source === "saved" && (
+          <IconButton
+            quiet
+            label="Revert"
+            name={`Revert ${s.label}`}
+            aria-disabled={busy}
+            onClick={() => !busy && onRevert()}
+          >
+            <IconUndo />
+          </IconButton>
+        )}
+      </div>
       {error && (
         <p id={errId} className="sg-err">
           {error}

@@ -48,6 +48,7 @@ interface Data {
 }
 
 const PAGE = 100;
+const BATCH = 5;
 
 // A refetch brings the newest page; entries of the older pages already loaded stay below it, once each.
 // When the newest page does not reach them (more than a page arrived meanwhile), keeping them would hide
@@ -97,6 +98,7 @@ function restored(now: Data, before: Data, touch: Touch): Data {
 
 export function Activity({ api, onClose, onChanged, onToast }: Props) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [visible, setVisible] = useState(BATCH);
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -413,12 +415,18 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     }
   };
 
-  const loadOlder = async (cursor: string) => {
+  const showMore = async ({ history, next: cursor }: Data) => {
+    if (visible < history.length) {
+      setVisible(visible + BATCH);
+      return;
+    }
+    if (!cursor) return;
     if (working.current) return;
     working.current = true;
     setError(null);
     try {
       const page = await api.history({ limit: PAGE, cursor });
+      setVisible(visible + BATCH);
       // A refetch that landed meanwhile moved the cursor; the click asks again.
       setLoad((l) => {
         if (l.status !== "ok" || l.data.next !== cursor) return l;
@@ -540,15 +548,19 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
           {history.length === 0 ? (
             <Notice tone="quiet">Nothing has happened yet.</Notice>
           ) : (
-            <Timeline entries={history} retrying={retrying} onRetry={retry} />
+            <Timeline
+              entries={history.slice(0, visible)}
+              retrying={retrying}
+              onRetry={retry}
+            />
           )}
-          {load.data.next && (
+          {(visible < history.length || load.data.next) && (
             <button
               type="button"
               className="link-btn more"
-              onClick={() => loadOlder(load.data.next as string)}
+              onClick={() => showMore(load.data)}
             >
-              Show older
+              Show more
             </button>
           )}
         </section>

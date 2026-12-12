@@ -312,6 +312,11 @@ button {
   pointer-events: none;
 }
 
+/* The delayed fade-in belongs to the wall's hand-off; after a page closes, a late header reads as no header at all. */
+[data-after-page] .top {
+  transition: none;
+}
+
 /* home: library */
 .library {
   display: grid;
@@ -1745,10 +1750,6 @@ a.btn-secondary {
   margin-top: calc(-1 * var(--space-2));
 }
 
-.bd-token .bd-note {
-  margin: 0;
-}
-
 .bd-sec {
   min-width: 0;
 }
@@ -1786,6 +1787,10 @@ a.btn-secondary {
 }
 
 .bd-mk {
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
   grid-column: 1;
   grid-row: 1;
   display: grid;
@@ -2146,11 +2151,6 @@ button:where(.fold-btn):focus-visible {
   overflow-wrap: anywhere;
 }
 
-.bd-token {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--line);
-}
-
 @media (max-width: 720px) {
   .bd-prob {
     grid-template-columns: minmax(0, 1fr);
@@ -2231,12 +2231,6 @@ button:where(.fold-btn):focus-visible {
       minmax(360px, 720px);
     align-items: start;
   }
-}
-
-.board-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
-  color: var(--mute);
-  font-size: var(--text-sm);
 }
 
 .page .board-section h2 {

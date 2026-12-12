@@ -14,6 +14,22 @@ export async function go(page: Page, hash: string) {
   await page.goto(`/${hash}`);
 }
 
+export async function revealHistory(page: Page, entry: Locator) {
+  const history = page.getByRole("region", { name: "History" });
+  const more = history.getByRole("button", { name: "Show more" });
+  await expect(history).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        if (await entry.isVisible()) return true;
+        if (await more.isVisible()) await more.click();
+        return entry.isVisible();
+      },
+      { timeout: 10000, intervals: [100] },
+    )
+    .toBe(true);
+}
+
 export async function chooseRelease(page: Page, id = "movie-1233413") {
   await go(page, `#/title/${id}`);
   const main = page.getByRole("main");

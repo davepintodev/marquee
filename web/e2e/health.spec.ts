@@ -51,19 +51,24 @@ test("Health answers the one question first, then the path of checks in a title'
       .getByRole("listitem"),
   ).toHaveText([
     /^Data\s*Warning$/,
-    /^TMDB\s*OK$/,
-    /^AIOStreams\s*OK$/,
+    /^TMDB$/,
+    /^AIOStreams$/,
     /^Dry run\s*Warning$/,
-    /^Download folder\s*OK$/,
-    /^Library folders\s*OK$/,
+    /^Download folder$/,
+    /^Library folders$/,
     /^Jellyfin\s*Problem$/,
-    /^subfit\s*OK$/,
+    /^subfit$/,
   ]);
   const buttons = main.getByRole("button");
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(10);
   for (const [i, name] of [
     "Close",
     "Check again",
+    "TMDB, OK",
+    "AIOStreams, OK",
+    "Download folder, OK",
+    "Library folders, OK",
+    "subfit, OK",
     "Show details",
     "Show problems",
     "Rescan library",
@@ -121,6 +126,10 @@ test("without a token the API token section says none is set", async ({
   page,
 }) => {
   await page.goto("/#/health");
+  await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "API token" })).toHaveCount(0);
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Server", exact: true }).click();
   await expect(page.getByRole("region", { name: "API token" })).toContainText(
     "No API token is set.",
   );

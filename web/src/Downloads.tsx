@@ -12,7 +12,13 @@ import {
   type Group,
 } from "./activity";
 import { Art } from "./Art";
-import { IconChevron } from "./icons";
+import {
+  IconButton,
+  IconChevron,
+  IconPause,
+  IconPlay,
+  IconClose,
+} from "./icons";
 import { hrefOf } from "./route";
 import { useEscape } from "./useEscape";
 import { leftOf, rateOf, sizeOf } from "./words";
@@ -154,39 +160,39 @@ function Row({
       )}
       <div className="drow-act">
         {!paused && pausable(d) && (
-          <button
-            type="button"
-            className="dl-btn"
+          <IconButton
+            quiet
+            label="Pause"
             data-hold={d.id}
-            aria-label={`Pause ${label}`}
+            name={`Pause ${label}`}
             onClick={() => ops.pause(d)}
           >
-            Pause
-          </button>
+            <IconPause />
+          </IconButton>
         )}
         {!paused && d.state === "paused" && (
-          <button
-            type="button"
-            className="dl-btn"
+          <IconButton
+            quiet
+            label="Resume"
             data-hold={d.id}
-            aria-label={`Resume ${label}`}
+            name={`Resume ${label}`}
             onClick={() => ops.resume(d)}
           >
-            Resume
-          </button>
+            <IconPlay />
+          </IconButton>
         )}
         {!settling(d) && (
-          <button
+          <IconButton
+            quiet
+            label="Cancel"
             ref={trigger}
-            type="button"
-            className="dl-btn"
             data-tone="bad"
-            aria-label={`Cancel ${label}`}
+            name={`Cancel ${label}`}
             aria-expanded={asking}
             onClick={ask}
           >
-            Cancel
-          </button>
+            <IconClose />
+          </IconButton>
         )}
       </div>
       {asking && (
@@ -236,7 +242,9 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
     ? count === 1
       ? "episode"
       : "episodes"
-    : "downloads";
+    : count === 1
+      ? "download"
+      : "downloads";
   return (
     <li className="grp" data-state={state}>
       <div className="grp-head">
@@ -274,39 +282,39 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
         {count > 0 && !alone && (
           <div className="grp-act">
             {!paused && stoppable.some(pausable) && (
-              <button
-                type="button"
-                className="dl-btn"
+              <IconButton
+                quiet
+                label="Pause all"
                 data-hold={g.id}
-                aria-label={`Pause all downloads of ${g.name}`}
+                name={`Pause all downloads of ${g.name}`}
                 onClick={() => ops.pauseGroup(g)}
               >
-                Pause all
-              </button>
+                <IconPause />
+              </IconButton>
             )}
             {!paused && g.downloads.some((d) => d.state === "paused") && (
-              <button
-                type="button"
-                className="dl-btn"
+              <IconButton
+                quiet
+                label="Resume"
                 data-hold={g.id}
-                aria-label={`Resume downloads of ${g.name}`}
+                name={`Resume downloads of ${g.name}`}
                 onClick={() => ops.resumeGroup(g)}
               >
-                Resume
-              </button>
+                <IconPlay />
+              </IconButton>
             )}
             {stoppable.length > 0 && (
-              <button
+              <IconButton
+                quiet
+                label="Cancel all"
                 ref={trigger}
-                type="button"
-                className="dl-btn"
                 data-tone="bad"
-                aria-label={`Cancel all downloads of ${g.name}`}
+                name={`Cancel all downloads of ${g.name}`}
                 aria-expanded={asking}
                 onClick={ask}
               >
-                Cancel all
-              </button>
+                <IconClose />
+              </IconButton>
             )}
             <button
               type="button"
@@ -388,14 +396,13 @@ export function PauseAll({
     <>
       <div className="dl-top">
         <h2 id="act-downloading">Downloading</h2>
-        <button
-          type="button"
-          className="dl-btn dl-all"
-          aria-label={paused ? "Resume all downloads" : "Pause all downloads"}
+        <IconButton
+          quiet
+          label={paused ? "Resume all downloads" : "Pause all downloads"}
           onClick={paused ? onResumeAll : onPauseAll}
         >
-          {paused ? "Resume all" : "Pause all downloads"}
-        </button>
+          {paused ? <IconPlay /> : <IconPause />}
+        </IconButton>
       </div>
       {paused && (
         <p className="dl-paused" role="status">
