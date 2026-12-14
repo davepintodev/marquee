@@ -233,7 +233,8 @@ func (r *rig) waitHistoryKind(kind string, n int) []any {
 }
 
 // noStall restarts the service on the same directories with a stall timeout
-// no scheduling hiccup can reach, for tests whose paced download must finish.
+// no scheduling hiccup can reach, for tests whose transfer is paced or held
+// and must not be cut by the stall watchdog on a loaded machine.
 func (r *rig) noStall() {
 	r.t.Helper()
 	r.stop()
@@ -480,8 +481,9 @@ func TestSamplesUnderTheSizeFloorAreRefusedEvenWhenTheyAreVideo(t *testing.T) {
 
 func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T) {
 	r, root := setup(t)
+	r.noStall()
 	data := debridfake.MKV(3 << 20)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, Pace: 8 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, HoldAt: 1 << 20})
 	r.enqueue(movieJob(url, "big.mkv"))
 
 	waitFor(t, "the download to be well under way", 10*time.Second, func() bool {
@@ -506,6 +508,7 @@ func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T)
 	if h := r.history(); len(h) != 0 {
 		t.Fatalf("an interrupted download must not be recorded as a failure: %v", h)
 	}
+	r.cdn.Release("big.mkv")
 	entry := r.waitHistory(1)[0].(map[string]any)
 	if entry["kind"] != "imported" {
 		t.Fatalf("history entry = %v", entry)

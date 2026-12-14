@@ -36,8 +36,14 @@ type File struct {
 	TruncateAt int64
 	// Pace delays every 32 KiB chunk, to keep a download in flight.
 	Pace time.Duration
+	// HoldAt: every response stops sending at this offset and waits until
+	// the client leaves or Release(name) is called, so the transfer cannot
+	// finish however slow the machine is.
+	HoldAt int64
 	// NoRanges makes the server ignore Range headers.
 	NoRanges bool
+
+	released chan struct{}
 }
 
 // Request is one request the server saw.
@@ -88,9 +94,26 @@ func (s *Server) Close() {
 func (s *Server) Add(name string, f File) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if f.HoldAt > 0 {
+		f.released = make(chan struct{})
+	}
 	s.files[name] = &f
 	s.paths["/cdn/SECRETCDN-"+name] = name
 	return s.srv.URL + "/play/SECRETPLAY-" + name
+}
+
+// Release lets the responses held at the file's HoldAt go on to the end.
+func (s *Server) Release(name string) {
+	s.mu.Lock()
+	f := s.files[name]
+	s.mu.Unlock()
+	if f != nil && f.released != nil {
+		select {
+		case <-f.released:
+		default:
+			close(f.released)
+		}
+	}
 }
 
 // Limit makes the server answer 429 to a streaming request while n others
@@ -268,6 +291,23 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	flush, _ := w.(http.Flusher)
 	for pos := start; pos <= end; {
 		n := min(32<<10, end-pos+1)
+		if f.HoldAt > 0 {
+			select {
+			case <-f.released:
+			default:
+				if pos >= f.HoldAt {
+					select {
+					case <-f.released:
+					case <-r.Context().Done():
+						return
+					case <-s.closing:
+						return
+					}
+					continue
+				}
+				n = min(n, f.HoldAt-pos)
+			}
+		}
 		if f.TruncateAt > 0 && pos+n > f.TruncateAt {
 			n = max(f.TruncateAt-pos, 0)
 		}
