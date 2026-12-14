@@ -54,7 +54,7 @@ func streamedFrom(cdn *debridfake.Server, since int, file string) bool {
 
 func TestPausingARunningDownloadStopsItKeepsThePartialAndListsItPaused(t *testing.T) {
 	r, root := setup(t)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 8 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), HoldAt: 1 << 20})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 	r.waitPercent(d.ID, 15)
 
@@ -91,10 +91,11 @@ func TestAResumedDownloadContinuesFromTheBytesOnDisk(t *testing.T) {
 	r, root := setup(t)
 	r.noStall()
 	data := debridfake.MKV(3 << 20)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, Pace: 40 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: data, HoldAt: 1 << 20})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 	r.waitPercent(d.ID, 15)
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)
+	r.cdn.Release("big.mkv")
 	seen := len(r.cdn.Requests())
 
 	got := r.mustCall("POST", "/api/downloads/"+d.ID+"/resume", "", 200)
@@ -317,7 +318,7 @@ func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *t
 func TestAPausedDownloadIsStillPausedAfterARestart(t *testing.T) {
 	r, root := setup(t)
 	r.noStall()
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 8 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), HoldAt: 1 << 20})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 	r.waitPercent(d.ID, 15)
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)
@@ -335,6 +336,7 @@ func TestAPausedDownloadIsStillPausedAfterARestart(t *testing.T) {
 	if len(tree(t, filepath.Join(root, "tmp"))) == 0 {
 		t.Error("the restart threw the paused partial away")
 	}
+	r.cdn.Release("big.mkv")
 	r.mustCall("POST", "/api/downloads/"+d.ID+"/resume", "", 200)
 	r.waitHistoryKind("imported", 1)
 }

@@ -25,3 +25,30 @@ func TestAResponseReadToTheEndIsNoLongerStreaming(t *testing.T) {
 		t.Errorf("%d responses still streaming after the client read the whole body", n)
 	}
 }
+
+func TestAHeldResponseSendsUpToTheHoldAndNeverFinishes(t *testing.T) {
+	s := debridfake.New()
+	t.Cleanup(s.Close)
+	url := s.Add("a.mkv", debridfake.File{Data: debridfake.MKV(256 << 10), HoldAt: 64 << 10})
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	buf := make([]byte, 64<<10)
+	if _, err := io.ReadFull(resp.Body, buf); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := s.Streaming(); n != 1 {
+		t.Errorf("Streaming = %d while held, want 1", n)
+	}
+	_ = resp.Body.Close()
+	waitUntil := time.Now().Add(2 * time.Second)
+	for s.Streaming() != 0 && time.Now().Before(waitUntil) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := s.Streaming(); n != 0 {
+		t.Errorf("Streaming = %d after the client left, want 0", n)
+	}
+}
