@@ -44,8 +44,8 @@ func TestAHeldResponseSendsUpToTheHoldAndNeverFinishes(t *testing.T) {
 		t.Errorf("Streaming = %d while held, want 1", n)
 	}
 	_ = resp.Body.Close()
-	waitUntil := time.Now().Add(2 * time.Second)
-	for s.Streaming() != 0 && time.Now().Before(waitUntil) {
+	deadline := time.Now().Add(2 * time.Second)
+	for s.Streaming() != 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if n := s.Streaming(); n != 0 {
