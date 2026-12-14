@@ -233,7 +233,8 @@ func (r *rig) waitHistoryKind(kind string, n int) []any {
 }
 
 // noStall restarts the service on the same directories with a stall timeout
-// no scheduling hiccup can reach, for tests whose paced download must finish.
+// no scheduling hiccup can reach, for tests whose transfer is paced or held
+// and must not be cut by the stall watchdog on a loaded machine.
 func (r *rig) noStall() {
 	r.t.Helper()
 	r.stop()
