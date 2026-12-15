@@ -95,9 +95,10 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 }
 
 // subtitlesKey names what subfit is asked about: each file's path, size,
-// content and the download that imported it. A replacement at the same path, even with the
-// same bytes, or a delete and a fresh import, gives a new key, so subfit
-// is asked again instead of answering for the file that was there before.
+// content and the download that imported it. A replacement at the same
+// path, even with the same bytes, or a delete and a fresh import, gives a
+// new key, so subfit is asked again instead of answering for the file that
+// was there before.
 func (a *api) subtitlesKey(ctx context.Context, id string, files []catalog.TrackedFile) (string, error) {
 	media, err := a.Catalog.MediaFiles(ctx, id)
 	if err != nil {

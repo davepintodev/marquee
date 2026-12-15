@@ -41,11 +41,10 @@ type probeResult struct {
 // time. The probes only read: nothing is written to a library, nothing is
 // refreshed, and no message repeats an address, a key or an error text
 // from a client.
-func (a *api) health(w http.ResponseWriter, r *http.Request) { a.healthWith(w, r, a.lv()) }
-
-// healthWith answers Health for the settings lv, whose probes are kept
-// apart from those of any other settings.
-func (a *api) healthWith(w http.ResponseWriter, r *http.Request, lv *Live) {
+func (a *api) health(w http.ResponseWriter, r *http.Request) {
+	lv := a.lv()
+	// Keyed by the settings' generation: a read that began before a save
+	// must not leave probes made without, say, TorBox for the reads after it.
 	p, err := a.probes.get(r.Context(), strconv.FormatUint(lv.gen, 10), func(ctx context.Context) (probeResult, error) {
 		return a.probe(ctx, lv), nil
 	})

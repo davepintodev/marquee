@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/davepintodev/marquee/internal/debridfake"
 	"github.com/davepintodev/marquee/internal/subfitfake"
 	"github.com/davepintodev/marquee/internal/tmdbfake"
+	"github.com/davepintodev/marquee/internal/torboxfake"
 )
 
 // detailsHits counts TMDB's details reads of one title: the only read that
@@ -232,4 +234,29 @@ func TestASubtitleReadRightAfterAFileIsReplacedInPlaceAsksSubfitAgain(t *testing
 	if files := subtitleFiles(r.realSvc, "movie-438631"); len(files) != 1 || files[0].(map[string]any)["state"] != "synced" {
 		t.Errorf("after the replacement the subtitles = %v, want subfit asked again", files)
 	}
+}
+
+// A Health read still probing when TorBox is set up must not leave its
+// probes, which never asked TorBox, for the reads after the save.
+func TestHealthBegunBeforeASettingsSaveIsNotReusedAfterIt(t *testing.T) {
+	tb := torboxfake.New()
+	t.Cleanup(tb.Close)
+	r := newSetRig(t, nil, nil, func(o *app.Options) { o.TorBoxAPIBase = tb.APIBase() })
+	r.tmdb.Script("/3/configuration", tmdbfake.Step{Delay: 500 * time.Millisecond})
+
+	early := make(chan map[string]any, 1)
+	go func() { early <- r.mustCall("GET", "/api/health", "", 200) }()
+	waitFor(t, "Health to probe TMDB", 2*time.Second, func() bool { return r.tmdb.Hits("/3/configuration") >= 1 })
+	r.save(fmt.Sprintf(`{"torbox_api_key":%q}`, torboxfake.Key), 200)
+	<-early
+
+	for _, c := range r.mustCall("GET", "/api/health", "", 200)["checks"].([]any) {
+		if m := c.(map[string]any); m["id"] == "torbox" {
+			if m["status"] != "ok" || m["name"] != "TorBox" {
+				t.Errorf("TorBox check after the save = %v", m)
+			}
+			return
+		}
+	}
+	t.Error("Health after the save has no TorBox check")
 }
