@@ -87,9 +87,11 @@ test("a short release list has no fold", async ({ page }) => {
 
 test("a double click on a release grabs it once", async ({ page }) => {
   let grabs = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
   await page.route(/\/releases\/[^/]+\/grab$/, async (route) => {
     grabs++;
-    await new Promise((r) => setTimeout(r, 300));
+    await held;
     await route.fulfill({
       status: 202,
       json: queued({ titleId: "movie-1233413" }),
@@ -97,7 +99,11 @@ test("a double click on a release grabs it once", async ({ page }) => {
   });
   const main = await releases(page);
   const pick = main.getByRole("button", { name: /^Download / }).first();
-  await pick.dblclick();
+  try {
+    await pick.dblclick();
+  } finally {
+    release();
+  }
   await expect(main.getByText("Queued", { exact: true })).toBeVisible();
   expect(grabs).toBe(1);
 });

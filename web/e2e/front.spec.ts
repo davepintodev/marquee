@@ -1,5 +1,5 @@
 import { reshape } from "./reshape";
-import { expect, go, test, type Page } from "./fixtures";
+import { afterPaint, expect, go, test, type Page } from "./fixtures";
 
 const screen = (page: Page) => page.locator(".app");
 
@@ -265,7 +265,7 @@ test("a touch pointer and the pointer over the words themselves leave the words'
     if (b.y + b.height > view.height) continue;
     const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     await page.mouse.move(at.x, at.y);
-    await page.waitForTimeout(150);
+    await afterPaint(page);
     if ((await hue()) !== rest) other = at;
   }
   expect(other, "a poster with another hue").not.toBeNull();
@@ -286,6 +286,6 @@ test("a touch pointer and the pointer over the words themselves leave the words'
     clientX: other!.x,
     clientY: other!.y,
   });
-  await page.waitForTimeout(150);
+  await afterPaint(page);
   expect(await hue()).toBe(rest);
 });

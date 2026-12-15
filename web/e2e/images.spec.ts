@@ -1,4 +1,4 @@
-import { expect, go, test, type Page } from "./fixtures";
+import { afterPaint, expect, go, test, type Page } from "./fixtures";
 
 function imageRequests(page: Page) {
   const urls: string[] = [];
@@ -170,7 +170,7 @@ test("hovering the wall tints the invite from the tiles on screen, fetching noth
   await expect(page.locator(".ptile .art-fallback").first()).toBeVisible();
   for (const tile of await page.locator(".ptile").all()) {
     await tile.hover({ force: true });
-    await page.waitForTimeout(30);
+    await afterPaint(page);
   }
   await settle(page);
 

@@ -110,3 +110,12 @@ export const test = base.extend<{ errors: Errors }>({
     await provide(page);
   },
 });
+
+export async function afterPaint(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
