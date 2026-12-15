@@ -1,5 +1,5 @@
 import { expect, go, test, type Page } from "./fixtures";
-import { token } from "./servers";
+import { servers } from "./servers";
 
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -369,7 +369,7 @@ test("Activity's cancel-all question", async ({ page }) => {
 });
 
 test.describe("a marquee with an API token", () => {
-  test.use({ server: "locked" });
+  test.use({ baseURL: `http://${servers.locked}` });
   test.beforeEach(({ errors }) => errors.allow(401, /\/api\//));
 
   test("the lock screen, then the Settings Forget on this device question", async ({
@@ -384,7 +384,7 @@ test.describe("a marquee with an API token", () => {
     await page.keyboard.press("Escape");
     await expect(locked).toBeVisible();
 
-    await page.getByLabel(/api token/i).fill(token);
+    await page.getByLabel(/api token/i).fill(servers.token);
     await page.getByRole("button", { name: "Unlock" }).click();
     await expect(
       page.getByRole("heading", { name: "Settings", level: 1 }),

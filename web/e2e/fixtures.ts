@@ -4,7 +4,6 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { Servers, type Server } from "./servers";
 
 export { expect };
 export type { Locator, Page };
@@ -65,23 +64,7 @@ export type Errors = {
   watch(page: Page): Promise<void>;
 };
 
-export const test = base.extend<
-  { errors: Errors; server: Server },
-  { servers: Servers }
->({
-  server: ["fake", { option: true }],
-  servers: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, provide, workerInfo) => {
-      const servers = new Servers(workerInfo.workerIndex);
-      await provide(servers);
-      await servers.stop();
-    },
-    { scope: "worker" },
-  ],
-  baseURL: async ({ server, servers }, provide) => {
-    await provide(await servers.url(server));
-  },
+export const test = base.extend<{ errors: Errors }>({
   // eslint-disable-next-line no-empty-pattern
   errors: async ({}, provide) => {
     // The contract answers 404 for a title outside the library; the title
