@@ -32,6 +32,7 @@ format: $(WEB)/node_modules
 	cd $(WEB) && npm run format
 
 lint:
+	scripts/check-govet-parity.sh
 	golangci-lint run $(GO_PKGS)
 
 test:
