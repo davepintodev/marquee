@@ -229,6 +229,14 @@ const addAnswering =
 
 // A title outside the library is reached the way the owner reaches it: by searching for it.
 const openTile = async (name: RegExp) => {
+  await openTileClick(name);
+  // The library's own main goes as the page opens, and the page's arrives with its code.
+  await waitFor(() =>
+    expect(document.querySelector(".grid-screen [role=main]")).toBeNull(),
+  );
+  await screen.findByRole("main");
+};
+const openTileClick = async (name: RegExp) => {
   await grid().findByRole("list", { name: "Library titles" });
   if (!grid().queryByRole("button", { name })) {
     type("dune");

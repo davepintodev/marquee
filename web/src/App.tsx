@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Api } from "./api/client";
 import type {
   Badge,
@@ -8,15 +16,11 @@ import type {
   TitleSummary,
   Wall,
 } from "./api/types";
-import { Activity } from "./Activity";
-import { Explore } from "./Explore";
+import "./screenStyles";
 import { ExploreControls } from "./ExploreControls";
-import { PersonScreen } from "./PersonScreen";
 import type { DiscoverFilters } from "./discover";
 import { Front } from "./Front";
-import { Health } from "./Health";
 import { Library } from "./Library";
-import { Settings } from "./Settings";
 import { EmptyState, ErrorState } from "./State";
 import { countOf, Results, ResultsSkeleton } from "./Results";
 import { pageTitle } from "./pageTitle";
@@ -32,7 +36,6 @@ import {
   useRoute,
 } from "./route";
 import { keepSequence, neighboursOf, scopeOf, sequenceOf } from "./sequence";
-import { TitleScreen } from "./TitleScreen";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
 import { useViewport } from "./useViewport";
@@ -43,6 +46,29 @@ import { useDownloading } from "./useDownloading";
 import { KINDS, useStored } from "./useStored";
 import { Tip } from "./Tip";
 import { failed } from "./failure";
+
+// Screens that open over the app load on first use, so the entry chunk holds
+// only the front, the library and the search. Nothing shows while a chunk
+// loads: the app underneath stays as it was, and the screen's own entrance
+// plays when it arrives.
+const Activity = lazy(() =>
+  import("./Activity").then((m) => ({ default: m.Activity })),
+);
+const Explore = lazy(() =>
+  import("./Explore").then((m) => ({ default: m.Explore })),
+);
+const Health = lazy(() =>
+  import("./Health").then((m) => ({ default: m.Health })),
+);
+const PersonScreen = lazy(() =>
+  import("./PersonScreen").then((m) => ({ default: m.PersonScreen })),
+);
+const Settings = lazy(() =>
+  import("./Settings").then((m) => ({ default: m.Settings })),
+);
+const TitleScreen = lazy(() =>
+  import("./TitleScreen").then((m) => ({ default: m.TitleScreen })),
+);
 
 // Waiting this long after the last keystroke keeps one TMDB search per
 // pause instead of one per letter.
@@ -692,16 +718,18 @@ export function App({
                 onExplore={openExplore}
                 onLeaveExplore={leaveExplore}
                 explore={
-                  <Explore
-                    api={api}
-                    owned={ownedIds}
-                    hidden={offExplore.ids}
-                    undone={offExplore.undone}
-                    onSelect={openTitle}
-                    discover={exploreView}
-                    onView={viewExplore}
-                    kind={shelfKind}
-                  />
+                  <Suspense fallback={null}>
+                    <Explore
+                      api={api}
+                      owned={ownedIds}
+                      hidden={offExplore.ids}
+                      undone={offExplore.undone}
+                      onSelect={openTitle}
+                      discover={exploreView}
+                      onView={viewExplore}
+                      kind={shelfKind}
+                    />
+                  </Suspense>
                 }
                 notice={
                   wall.status === "error" ? (
@@ -763,75 +791,77 @@ export function App({
         </div>
       </div>
 
-      {route.name === "title" && (
-        <TitleScreen
-          key={route.id}
-          api={api}
-          id={route.id}
-          seed={selected?.id === route.id ? current(selected) : undefined}
-          onClose={closePage}
-          onChanged={keep}
-          onRemoved={(t: Title, deletedFiles: boolean) => {
-            keep({
-              ...t,
-              inLibrary: false,
-              monitored: undefined,
-              badge: undefined,
-            });
-            askExploreAgain();
-            closePage();
-            notify(
-              deletedFiles
-                ? `Removed “${t.title}” and deleted its files.`
-                : `Removed “${t.title}”. Its files are still on disk.`,
-            );
-          }}
-          onToast={notify}
-          onHidden={setNotInterested}
-          onOpenTitle={openTitle}
-          onOpenPerson={openPerson}
-          neighbours={neighbours}
-          onStep={stepTitle}
-          keys={keys}
-        />
-      )}
-      {route.name === "person" && (
-        <PersonScreen
-          key={route.id}
-          api={api}
-          id={route.id}
-          seed={
-            selectedPerson?.personId === route.id ? selectedPerson : undefined
-          }
-          onClose={closePage}
-          onOpenTitle={openTitle}
-        />
-      )}
-      {route.name === "health" && (
-        <Health
-          api={api}
-          onClose={closePage}
-          onToast={notify}
-          onRescanned={refreshWall}
-        />
-      )}
-      {route.name === "settings" && (
-        <Settings
-          onForget={onForget}
-          api={api}
-          profile={route.profile}
-          onClose={closePage}
-          onToast={notify}
-        />
-      )}
-      {route.name === "activity" && (
-        <Activity
-          api={api}
-          onClose={closePage}
-          onChanged={keep}
-          onToast={notify}
-        />
-      )}
+      <Suspense fallback={null}>
+        {route.name === "title" && (
+          <TitleScreen
+            key={route.id}
+            api={api}
+            id={route.id}
+            seed={selected?.id === route.id ? current(selected) : undefined}
+            onClose={closePage}
+            onChanged={keep}
+            onRemoved={(t: Title, deletedFiles: boolean) => {
+              keep({
+                ...t,
+                inLibrary: false,
+                monitored: undefined,
+                badge: undefined,
+              });
+              askExploreAgain();
+              closePage();
+              notify(
+                deletedFiles
+                  ? `Removed “${t.title}” and deleted its files.`
+                  : `Removed “${t.title}”. Its files are still on disk.`,
+              );
+            }}
+            onToast={notify}
+            onHidden={setNotInterested}
+            onOpenTitle={openTitle}
+            onOpenPerson={openPerson}
+            neighbours={neighbours}
+            onStep={stepTitle}
+            keys={keys}
+          />
+        )}
+        {route.name === "person" && (
+          <PersonScreen
+            key={route.id}
+            api={api}
+            id={route.id}
+            seed={
+              selectedPerson?.personId === route.id ? selectedPerson : undefined
+            }
+            onClose={closePage}
+            onOpenTitle={openTitle}
+          />
+        )}
+        {route.name === "health" && (
+          <Health
+            api={api}
+            onClose={closePage}
+            onToast={notify}
+            onRescanned={refreshWall}
+          />
+        )}
+        {route.name === "settings" && (
+          <Settings
+            onForget={onForget}
+            api={api}
+            profile={route.profile}
+            onClose={closePage}
+            onToast={notify}
+          />
+        )}
+        {route.name === "activity" && (
+          <Activity
+            api={api}
+            onClose={closePage}
+            onChanged={keep}
+            onToast={notify}
+          />
+        )}
+      </Suspense>
       <Toaster toast={toast} onDismiss={dismissToast} />
     </div>
   );

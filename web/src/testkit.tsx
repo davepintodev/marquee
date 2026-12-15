@@ -10,6 +10,17 @@ import { App } from "./App";
 import { createApi } from "./api/client";
 import type { Title, TitleAbout } from "./api/types";
 
+// App loads its screens on first use. The first load in a worker transforms
+// them, which can outlast a test's wait, so they are loaded before any test.
+await Promise.all([
+  import("./Activity"),
+  import("./Explore"),
+  import("./Health"),
+  import("./PersonScreen"),
+  import("./Settings"),
+  import("./TitleScreen"),
+]);
+
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 export const BASE = "http://marquee.test";
 

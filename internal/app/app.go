@@ -255,7 +255,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 	if err != nil {
 		return fmt.Errorf("MARQUEE_LISTEN: cannot listen on %s: %w", listen, err)
 	}
-	srv := &http.Server{Handler: server.New(ui, httpapi.RequireTokenLive(token, lookup, api)), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: server.New(ui, httpapi.RequireTokenLive(token, lookup, api)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	// Shutdown waits for handlers, and an event stream only returns once it is told to stop.
 	srv.RegisterOnShutdown(closer)
 
