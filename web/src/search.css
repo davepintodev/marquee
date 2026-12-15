@@ -165,3 +165,7 @@
   filter: var(--wall-dim);
   pointer-events: none;
 }
+
+[data-cover] .search-panel {
+  filter: none;
+}

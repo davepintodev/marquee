@@ -1,5 +1,7 @@
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -26,9 +28,18 @@ interface Props {
   height: number;
   onEnter: () => void;
   onSelect: (title: TitleSummary) => void;
+  art?: boolean;
 }
 
-export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
+export function Front({
+  api,
+  items,
+  width,
+  height,
+  onEnter,
+  onSelect,
+  art = true,
+}: Props) {
   const bleed = -EDGE_INSET;
   const w = width + 2 * bleed;
   const h = height + 2 * bleed;
@@ -53,21 +64,44 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
 
   const rest = useMemo(
     () =>
-      placed && text
+      art && placed && text
         ? tilesTouching(tiles, text, bleed, width, height).map(
             (i) => placed[i].src,
           )
         : [],
-    [placed, tiles, text, bleed, width, height],
+    [art, placed, tiles, text, bleed, width, height],
   );
 
   const [hover, setHover] = useState<number | null>(null);
+  // One layout read per frame, however fast the pointer reports.
+  const frame = useRef<{ id: number; x: number; y: number; el: Element }>(null);
+  useEffect(
+    () => () => {
+      if (frame.current) cancelAnimationFrame(frame.current.id);
+    },
+    [],
+  );
   const track = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".slot"))
       return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const i = nearestTile(tiles, e.clientX - box.left, e.clientY - box.top);
-    setHover(i >= 0 ? i : null);
+    if (frame.current) {
+      frame.current.x = e.clientX;
+      frame.current.y = e.clientY;
+      return;
+    }
+    const at = { id: 0, x: e.clientX, y: e.clientY, el: e.currentTarget };
+    at.id = requestAnimationFrame(() => {
+      frame.current = null;
+      const box = at.el.getBoundingClientRect();
+      const i = nearestTile(tiles, at.x - box.left, at.y - box.top);
+      setHover(i >= 0 ? i : null);
+    });
+    frame.current = at;
+  };
+  const leave = () => {
+    if (frame.current) cancelAnimationFrame(frame.current.id);
+    frame.current = null;
+    setHover(null);
   };
 
   return (
@@ -78,7 +112,7 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
       aria-busy={items === null}
       style={{ left: -bleed, top: -bleed, width: w, height: h }}
       onPointerMove={track}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={leave}
     >
       {tiles.map((s, i) => {
         const r = Math.round(
@@ -103,7 +137,15 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
               onClick={() => onSelect(t)}
             >
               <span className="ptile-frame">
-                <Art src={src} title={t.title} year={t.year} />
+                {art && (
+                  <Art
+                    src={src}
+                    title={t.title}
+                    year={t.year}
+                    sizes={`${Math.ceil(s.w)}px`}
+                    eager
+                  />
+                )}
               </span>
             </button>
           </Tip>
@@ -113,7 +155,9 @@ export function Front({ api, items, width, height, onEnter, onSelect }: Props) {
         <Invite
           onEnter={onEnter}
           rest={rest}
-          pointerSrc={hover !== null ? (placed[hover]?.src ?? null) : null}
+          pointerSrc={
+            art && hover !== null ? (placed[hover]?.src ?? null) : null
+          }
           textStyle={snapTile(text)}
           arrowStyle={snapTile(arrow)}
         />

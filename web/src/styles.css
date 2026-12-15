@@ -307,6 +307,11 @@ button {
   pointer-events: none;
 }
 
+/* A title or person screen is opaque over the whole stage: a blur under it is painted for no one (search.css does the same for its panel). */
+[data-cover] .stage {
+  filter: none;
+}
+
 [data-mode="page"] .top {
   opacity: 0;
   pointer-events: none;

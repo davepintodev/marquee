@@ -14,9 +14,23 @@ interface Props {
   markOwned?: boolean;
   note?: string;
   onSelect?: (title: TitleSummary) => void;
+  art?: boolean;
 }
 
-export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
+// The widest a grid tile grows (colsOf).
+export const TILE_MAX = 280;
+// The phone breakpoint the stylesheets use; a phone fits two tiles to a row.
+const PHONE_MAX = 640;
+const TILE_SIZES = `(max-width: ${PHONE_MAX}px) 50vw, ${TILE_MAX}px`;
+
+export function Cell({
+  api,
+  title: t,
+  markOwned,
+  note,
+  onSelect,
+  art = true,
+}: Props) {
   const cell = useRef<HTMLButtonElement>(null);
   const label = tileName(t);
   const badge = t.inLibrary ? t.badge : undefined;
@@ -31,7 +45,14 @@ export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
       onClick={() => onSelect?.(t)}
     >
       <span className="cell-art">
-        <Art src={api.imageUrl(t.posterPath)} title={t.title} year={t.year} />
+        {art && (
+          <Art
+            src={api.imageUrl(t.posterPath)}
+            title={t.title}
+            year={t.year}
+            sizes={TILE_SIZES}
+          />
+        )}
         {badge && shape && (
           <Tip text={said(badge, t.nextSearchAt)} glyph host={cell}>
             <span className="cell-dot" data-state={badge.state}>

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
-import { Cell } from "./Cell";
+import { Cell, TILE_MAX } from "./Cell";
 import { IconFilm, IconTv } from "./icons";
 import { FilterChip } from "./FilterChip";
 import { StateFilter } from "./StateFilter";
@@ -30,7 +30,7 @@ const STAGGER_ROWS = 4;
 
 export function colsOf(width: number) {
   const w = Math.min(width, 1760);
-  const target = Math.min(280, Math.max(150, w / 6));
+  const target = Math.min(TILE_MAX, Math.max(150, w / 6));
   return Math.max(2, Math.round((w - 32 + 16) / (target + 16)));
 }
 
@@ -49,6 +49,7 @@ interface Props {
   exploreControls?: ReactNode;
   onExplore?: () => void;
   onLeaveExplore?: () => void;
+  art?: boolean;
 }
 
 export function Library({
@@ -63,6 +64,7 @@ export function Library({
   exploreControls,
   onExplore,
   onLeaveExplore,
+  art = true,
 }: Props) {
   const [state, setState] = useStored("marquee.library.state", STATES);
   const [kind, setKind] = useStored("marquee.library.kind", KINDS);
@@ -169,10 +171,11 @@ export function Library({
             style={{ ["--cols" as string]: cols }}
           >
             {shown.map((t, i) => (
-              <li key={`${state}-${kind}-${t.id}`} style={slot(i)}>
+              <li key={t.id} style={slot(i)}>
                 <Cell
                   api={api}
                   title={t}
+                  art={art}
                   onSelect={(picked) => onSelect?.(picked, shown, "library")}
                 />
               </li>

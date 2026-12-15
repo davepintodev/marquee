@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { CastMember, Rating, TitleAbout, TitleSummary } from "./api/types";
-import { Art } from "./Art";
+import { Art, imgLoad } from "./Art";
 import { LogoImdb, LogoRottenTomatoes, LogoTmdb } from "./logos";
 import { Tip } from "./Tip";
 
@@ -115,9 +115,9 @@ export function Face({
   if (person.profilePath && !broken) {
     return (
       <img
+        {...imgLoad(!!eager)}
         src={api.imageUrl(person.profilePath)}
         alt=""
-        loading={eager ? "eager" : "lazy"}
         draggable={false}
         onError={() => setBroken(true)}
       />
@@ -191,6 +191,7 @@ export function AboutSections({
                       src={api.imageUrl(s.posterPath)}
                       title={s.title}
                       year={s.year}
+                      sizes="152px"
                     />
                   </span>
                   <b>{s.title}</b>

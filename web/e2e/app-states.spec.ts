@@ -24,8 +24,8 @@ test("a poster that fails falls back to the title, and a tile with no year shows
   page,
   errors,
 }) => {
-  errors.allow(404, /\/api\/images\/poster\/broken$/);
-  await page.route(/\/api\/images\/poster\/broken$/, (r) =>
+  errors.allow(404, /\/api\/images\/poster\/broken(\?|$)/);
+  await page.route(/\/api\/images\/poster\/broken(\?|$)/, (r) =>
     r.fulfill({ status: 404, body: "" }),
   );
   let names: string[] = [];

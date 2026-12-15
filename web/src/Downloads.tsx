@@ -253,6 +253,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
             src={api.imageUrl(`/api/images/poster/${g.id}`)}
             title={g.name}
             year={0}
+            sizes="44px"
           />
         </span>
         <div className="grp-main">
