@@ -44,7 +44,7 @@ type Images struct {
 	done      chan struct{}
 	stopped   chan struct{}
 	closeOnce sync.Once
-	afterWalk func()
+	trace     func(event string)
 }
 
 // NewImages caches under dir, which is created on first use and must not be
@@ -53,14 +53,20 @@ func NewImages(dir string, maxBytes int64, c *Client) *Images {
 	return newImages(dir, maxBytes, c.FetchImage, nil)
 }
 
-func newImages(dir string, maxBytes int64, fetch func(ctx context.Context, size, filePath string) (io.ReadCloser, error), afterWalk func()) *Images {
+func newImages(dir string, maxBytes int64, fetch func(ctx context.Context, size, filePath string) (io.ReadCloser, error), trace func(event string)) *Images {
 	if maxBytes <= 0 {
 		maxBytes = DefaultCacheBytes
 	}
-	i := &Images{dir: dir, maxBytes: maxBytes, fetch: fetch, afterWalk: afterWalk,
+	i := &Images{dir: dir, maxBytes: maxBytes, fetch: fetch, trace: trace,
 		kick: make(chan struct{}, 1), done: make(chan struct{}), stopped: make(chan struct{})}
 	go i.trim()
 	return i
+}
+
+func (i *Images) note(event string) {
+	if i.trace != nil {
+		i.trace(event)
+	}
 }
 
 // Close stops the background trimming and waits for a walk under way.
@@ -100,16 +106,19 @@ func (i *Images) Open(ctx context.Context, size, filePath string) (*os.File, err
 	if err != nil {
 		return nil, err
 	}
+	// Opened before the trimmer hears of it, so an eviction it sets off
+	// cannot take the file away before it is served.
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrLocal, err)
+	}
 	if i.used.Add(n) > i.maxBytes {
 		select {
 		case i.kick <- struct{}{}:
 		default:
 		}
 	}
-	f, err := os.Open(file)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrLocal, err)
-	}
+	i.note("kicked")
 	return f, nil
 }
 
@@ -195,7 +204,9 @@ func (i *Images) trim() {
 		again := true
 		for again {
 			again = i.evict()
+			i.note("evicted")
 		}
+		i.note("idle")
 		select {
 		case <-i.done:
 			return
@@ -231,9 +242,7 @@ func (i *Images) evict() (again bool) {
 		total += info.Size()
 		return nil
 	})
-	if i.afterWalk != nil {
-		i.afterWalk()
-	}
+	i.note("walked")
 	if total > i.maxBytes {
 		sort.Slice(files, func(a, b int) bool { return files[a].mod < files[b].mod })
 		for _, f := range files {
@@ -267,15 +276,16 @@ var imageSizes = map[string][]string{
 // "profile"), the default first.
 func ImageSizes(kind string) []string { return imageSizes[kind] }
 
-// ImageSize picks the size w names for kind, or kind's default when no size
-// was given; false when kind has no such size.
-func ImageSize(kind, w string, given bool) (string, bool) {
+// ImageSize picks the size a request's w values name for kind: kind's
+// default when there are none, false when kind has no such size or more
+// than one is given.
+func ImageSize(kind string, w []string) (string, bool) {
 	sizes := imageSizes[kind]
-	if len(sizes) == 0 {
+	switch {
+	case len(sizes) == 0 || len(w) > 1:
 		return "", false
-	}
-	if !given {
+	case len(w) == 0:
 		return sizes[0], true
 	}
-	return w, slices.Contains(sizes, w)
+	return w[0], slices.Contains(sizes, w[0])
 }

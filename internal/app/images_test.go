@@ -50,6 +50,7 @@ func TestAPosterOrBackdropCanBeAskedForInASmallerTMDBSize(t *testing.T) {
 		"/api/images/backdrop/movie-438631?w=w342",
 		"/api/images/poster/movie-438631?w=original",
 		"/api/images/poster/movie-438631?w=",
+		"/api/images/poster/movie-438631?w=w185&w=w342",
 		"/api/images/poster/movie-99?w=w9999",
 	} {
 		if r := s.bad("GET", p, ""); r.status != 400 {
