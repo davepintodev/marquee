@@ -3,8 +3,6 @@ WEB := web
 
 .PHONY: gate e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
-# No vet step: golangci-lint runs go vet's analyzers (pinned in
-# .golangci.yml), and web-build leaves tsc to web-typecheck.
 gate: format-check lint test web-api-check web-typecheck web-lint web-test build e2e
 
 $(WEB)/node_modules: $(WEB)/package-lock.json
