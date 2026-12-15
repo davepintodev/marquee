@@ -942,6 +942,14 @@ paths:
         in: path
         required: true
         schema: { $ref: "#/components/schemas/TitleId" }
+      - name: w
+        in: query
+        required: false
+        description: >
+          The TMDB size to serve: w185, w342 or w500 (the default) for a poster,
+          w780 or w1280 (the default) for a backdrop. Any other value, or a size
+          of the other kind, is a 400.
+        schema: { type: string, enum: [w185, w342, w500, w780, w1280] }
     get:
       tags: [discovery]
       operationId: getImage
@@ -950,9 +958,18 @@ paths:
         - bearerAuth: []
         - cookieAuth: []
       summary: A poster (2:3) or backdrop (16:9). Fetched and cached by marquee, so the browser never contacts TMDB.
+      description: >
+        A TMDB image carries a strong ETag and is cacheable for a year as
+        immutable; the placeholder for a title TMDB has no image for is not.
       responses:
         "200":
           description: The image.
+          headers:
+            ETag:
+              description: Absent on the placeholder.
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
           content:
             image/svg+xml:
               schema: { type: string }
@@ -962,6 +979,9 @@ paths:
               schema: { type: string, contentEncoding: base64 }
             image/webp:
               schema: { type: string, contentEncoding: base64 }
+        "304":
+          description: The ETag in If-None-Match still names the image.
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -1082,6 +1102,11 @@ paths:
         in: path
         required: true
         schema: { type: integer, minimum: 1 }
+      - name: w
+        in: query
+        required: false
+        description: The TMDB size to serve, w45, w185 (the default) or h632.
+        schema: { type: string, enum: [w45, w185, h632] }
     get:
       tags: [discovery]
       operationId: getPersonImage
@@ -1093,7 +1118,12 @@ paths:
       description: Only linked from a cast member that has a photo.
       responses:
         "200":
-          description: The photo.
+          description: The photo, with a strong ETag, cacheable for a year as immutable.
+          headers:
+            ETag:
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
           content:
             image/jpeg:
               schema: { type: string, contentEncoding: base64 }
@@ -1101,6 +1131,9 @@ paths:
               schema: { type: string, contentEncoding: base64 }
             image/webp:
               schema: { type: string, contentEncoding: base64 }
+        "304":
+          description: The ETag in If-None-Match still names the photo.
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }

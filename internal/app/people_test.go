@@ -117,6 +117,22 @@ func TestAPersonsPhotoIsServedOnceTheirPageWasRead(t *testing.T) {
 	}
 }
 
+func TestAPersonsPhotoCanBeAskedForInAnotherTMDBSize(t *testing.T) {
+	tm := peopleTMDB(t)
+	r := startAbout(t, tm, false)
+	r.mustCall("GET", "/api/people/30614", "", 200)
+	got := r.call("GET", "/api/people/30614/image?w=h632", "")
+	if got.status != 200 || tm.Hits("/t/p/h632/ryan.jpg") != 1 {
+		t.Errorf("h632 photo: %d, TMDB fetches %d", got.status, tm.Hits("/t/p/h632/ryan.jpg"))
+	}
+	if cc := got.header.Get("Cache-Control"); cc != "public, max-age=31536000, immutable" || got.header.Get("ETag") == "" {
+		t.Errorf("caching headers: %q %q", cc, got.header.Get("ETag"))
+	}
+	if got := r.bad("GET", "/api/people/30614/image?w=w500", ""); got.status != 400 {
+		t.Errorf("a size TMDB has no photo in: %d", got.status)
+	}
+}
+
 func TestAPersonIsCachedForADayAndServedStaleWhenTMDBFails(t *testing.T) {
 	tm := peopleTMDB(t)
 	r := startAbout(t, tm, false)

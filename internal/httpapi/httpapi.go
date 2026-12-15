@@ -118,6 +118,7 @@ type api struct {
 	abouts keylock.Locks
 	names  keylock.Locks
 	lists  keylock.Locks
+	images keylock.Locks
 	hub    *hub
 }
 

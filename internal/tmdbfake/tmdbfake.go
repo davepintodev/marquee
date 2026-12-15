@@ -105,6 +105,8 @@ type Step struct {
 	RetryAfter string
 	Hang       bool
 	StallBody  bool
+	// Delay holds the answer back; with no Status it then answers as normal.
+	Delay time.Duration
 }
 
 type discoverList struct {
@@ -272,6 +274,16 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	release := f.release
 	f.mu.Unlock()
 
+	if step != nil && step.Delay > 0 {
+		select {
+		case <-time.After(step.Delay):
+		case <-r.Context().Done():
+			return
+		}
+		if step.Status == 0 && !step.Hang && !step.StallBody {
+			step = nil
+		}
+	}
 	if step != nil {
 		if step.Hang {
 			select {

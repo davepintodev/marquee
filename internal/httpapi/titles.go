@@ -346,7 +346,7 @@ func (a *api) removeTitle(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, ref := range refs {
 		if ref.Path != "" {
-			a.Images.Forget(imageSize(ref.Kind), ref.Path)
+			a.Images.Forget(ref.Path, metadata.ImageSizes(ref.Kind)...)
 		}
 	}
 	if deleteFiles {

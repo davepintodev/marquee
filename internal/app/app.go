@@ -38,6 +38,8 @@ type Options struct {
 	TMDBTimeout time.Duration
 	// TMDBImageTimeout bounds one whole image download; zero is thirty seconds.
 	TMDBImageTimeout time.Duration
+	// ImageCacheBytes bounds the image cache; zero is metadata.DefaultCacheBytes.
+	ImageCacheBytes int64
 	// OMDbBase replaces OMDb's address and OMDbTimeout bounds a wait on it; zero values are production.
 	OMDbBase    string
 	OMDbTimeout time.Duration
@@ -239,10 +241,12 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		lookup = func() config.Secret { return mgr.Config().SubfitToken }
 		streamsStop := make(chan struct{})
 		closer = func() { close(streamsStop) }
+		images := metadata.NewImages(filepath.Join(cfg.DataDir, "images"), opts.ImageCacheBytes, tmdb)
+		defer images.Close()
 		httpAPI := httpapi.New(httpapi.Deps{
 			Catalog: store, Transfers: transfers, TMDB: tmdb, Source: source, Scanner: scanner, Now: opts.Now, Log: log, Wake: sched.Wake,
 			Paths: cfg.Paths(), Live: live.api, Settings: mgr, HealthTimeout: opts.HealthTimeout,
-			Images:      metadata.NewImages(filepath.Join(cfg.DataDir, "images"), metadata.DefaultCacheBytes, tmdb),
+			Images:      images,
 			EventsEvery: opts.EventsEvery, Stop: streamsStop,
 		})
 		svc.api = httpAPI

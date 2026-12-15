@@ -260,3 +260,18 @@ func TestAboutOfTheFixturesCoversEveryAvailabilityAndATitleWithoutATrailer(t *te
 		t.Errorf("the fixtures need each state, a trailer and a title without one: %v trailer=%v none=%v", states, trailer, noTrailer)
 	}
 }
+
+func TestTheFakeTakesTheSameImageSizesAsTheRealService(t *testing.T) {
+	srv := startFakeWithArt(t, t.TempDir())
+	for path, want := range map[string]int{
+		"/api/images/poster/movie-438631?w=w342":   200,
+		"/api/images/backdrop/movie-438631?w=w780": 200,
+		"/api/images/poster/movie-438631?w=w780":   400,
+		"/api/images/backdrop/movie-438631?w=w185": 400,
+		"/api/people/9/image?w=original":           400,
+	} {
+		if code, _, _ := fetch(t, srv, path); code != want {
+			t.Errorf("%s: %d, want %d", path, code, want)
+		}
+	}
+}
