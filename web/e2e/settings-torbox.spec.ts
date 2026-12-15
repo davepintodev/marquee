@@ -1,7 +1,6 @@
-import { servers } from "./servers";
 import { expect, go, test, type Page } from "./fixtures";
 
-test.use({ baseURL: `http://${servers.torbox}` });
+test.use({ server: "torbox" });
 
 // The fake is shared by every spec, so a save is answered here and the
 // fake's settings stay as they were.

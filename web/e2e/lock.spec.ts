@@ -1,8 +1,8 @@
-import { servers } from "./servers";
+import { token } from "./servers";
 import { expect, test, type Page } from "./fixtures";
 
 // A marquee that wants an API token: every API call without it answers 401.
-test.use({ baseURL: `http://${servers.locked}` });
+test.use({ server: "locked" });
 test.beforeEach(({ errors }) => errors.allow(401, /\/api\//));
 
 const field = (page: Page) => page.getByLabel(/api token/i);
@@ -42,7 +42,7 @@ test("the lock asks for the token, refuses a wrong one, opens on the right one a
   await expect(field(page)).toHaveAttribute("aria-invalid", "true");
   await expect(locked(page)).toBeVisible();
 
-  await field(page).fill(`  ${servers.token} `);
+  await field(page).fill(`  ${token} `);
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("searchbox")).toBeVisible();
   await expect(page.locator(".cell img").first()).toBeVisible();
@@ -72,7 +72,7 @@ for (const hash of ["#/activity", "#/health", "#/settings"]) {
   }) => {
     await page.goto(`/${hash}`);
     await expect(locked(page)).toBeVisible();
-    await field(page).fill(servers.token);
+    await field(page).fill(token);
     await page.getByRole("button", { name: "Unlock" }).click();
     await expect(locked(page)).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -84,7 +84,7 @@ test("the Settings Forget on this device asks first, Keep it keeps it, Forget lo
   page,
 }) => {
   await page.goto("/#/settings");
-  await field(page).fill(servers.token);
+  await field(page).fill(token);
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
@@ -146,7 +146,7 @@ test("while the token is checked the field is read-only and a second submit send
     await held;
     return r.fallback();
   });
-  await field(page).fill(servers.token);
+  await field(page).fill(token);
   await field(page).press("Enter");
   const checking = page.getByRole("button", { name: "Unlocking…" });
   await expect(checking).toHaveAttribute("aria-disabled", "true");
@@ -323,7 +323,7 @@ test("Esc while unlocking onto a page does not close the page", async ({
     await held;
     return r.fallback();
   });
-  await field(page).fill(servers.token);
+  await field(page).fill(token);
   await field(page).press("Enter");
   await expect(page.getByRole("button", { name: "Unlocking…" })).toBeVisible();
   await page.keyboard.press("Escape");
