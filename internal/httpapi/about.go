@@ -264,7 +264,7 @@ func (a *api) personImage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}
-	size, ok := metadata.ImageSize("profile", r.URL.Query())
+	size, ok := metadata.ImageSize("profile", r.URL.Query().Get("w"), r.URL.Query().Has("w"))
 	if !ok {
 		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a photo")
 		return

@@ -618,6 +618,33 @@ func TestRemovingATitleDropsItsCachedImagesOnly(t *testing.T) {
 	}
 }
 
+func TestRemovingATitleDropsEverySizeOfItsCachedImages(t *testing.T) {
+	tm := newTMDB(t)
+	s := startReal(t, tm)
+	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
+	paths := []string{
+		"/api/images/poster/movie-438631?w=w185",
+		"/api/images/poster/movie-438631?w=w342",
+		"/api/images/poster/movie-438631",
+		"/api/images/backdrop/movie-438631?w=w780",
+		"/api/images/backdrop/movie-438631",
+	}
+	for _, p := range paths {
+		s.call("GET", p, "")
+	}
+	if tm.Hits("/t/p/") != len(paths) {
+		t.Fatalf("setup: %d fetches", tm.Hits("/t/p/"))
+	}
+	s.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
+	for _, p := range paths {
+		before := tm.Hits("/t/p/")
+		s.call("GET", p, "")
+		if tm.Hits("/t/p/") != before+1 {
+			t.Errorf("%s was still cached after the title was removed", p)
+		}
+	}
+}
+
 func TestAnImageThatTMDBHasNoneOfIsAPlaceholderAndAnUnknownTitleIsNotFound(t *testing.T) {
 	tm := newTMDB(t)
 	s := startReal(t, tm)

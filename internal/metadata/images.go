@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -36,16 +35,16 @@ var ErrLocal = errors.New("image cache")
 // Its size is tallied in memory and trimmed in the background, so serving an
 // image never waits on a walk of the whole cache.
 type Images struct {
-	dir        string
-	maxBytes   int64
-	fetch      func(ctx context.Context, size, filePath string) (io.ReadCloser, error)
-	locks      keylock.Locks
-	used       atomic.Int64
-	kick       chan struct{}
-	done       chan struct{}
-	stopped    chan struct{}
-	closeMu    sync.Once
-	beforeWalk func()
+	dir       string
+	maxBytes  int64
+	fetch     func(ctx context.Context, size, filePath string) (io.ReadCloser, error)
+	locks     keylock.Locks
+	used      atomic.Int64
+	kick      chan struct{}
+	done      chan struct{}
+	stopped   chan struct{}
+	closeOnce sync.Once
+	afterWalk func()
 }
 
 // NewImages caches under dir, which is created on first use and must not be
@@ -54,11 +53,11 @@ func NewImages(dir string, maxBytes int64, c *Client) *Images {
 	return newImages(dir, maxBytes, c.FetchImage, nil)
 }
 
-func newImages(dir string, maxBytes int64, fetch func(ctx context.Context, size, filePath string) (io.ReadCloser, error), beforeWalk func()) *Images {
+func newImages(dir string, maxBytes int64, fetch func(ctx context.Context, size, filePath string) (io.ReadCloser, error), afterWalk func()) *Images {
 	if maxBytes <= 0 {
 		maxBytes = DefaultCacheBytes
 	}
-	i := &Images{dir: dir, maxBytes: maxBytes, fetch: fetch, beforeWalk: beforeWalk,
+	i := &Images{dir: dir, maxBytes: maxBytes, fetch: fetch, afterWalk: afterWalk,
 		kick: make(chan struct{}, 1), done: make(chan struct{}), stopped: make(chan struct{})}
 	go i.trim()
 	return i
@@ -66,7 +65,7 @@ func newImages(dir string, maxBytes int64, fetch func(ctx context.Context, size,
 
 // Close stops the background trimming and waits for a walk under way.
 func (i *Images) Close() {
-	i.closeMu.Do(func() { close(i.done) })
+	i.closeOnce.Do(func() { close(i.done) })
 	<-i.stopped
 }
 
@@ -193,7 +192,10 @@ func (i *Images) Forget(filePath string, sizes ...string) {
 func (i *Images) trim() {
 	defer close(i.stopped)
 	for {
-		i.evict()
+		again := true
+		for again {
+			again = i.evict()
+		}
 		select {
 		case <-i.done:
 			return
@@ -203,11 +205,13 @@ func (i *Images) trim() {
 }
 
 // evict removes the oldest files while the cache is over its bound. A file
-// being served stays readable after its removal, and the newest go last.
-func (i *Images) evict() {
-	if i.beforeWalk != nil {
-		i.beforeWalk()
-	}
+// being served stays readable after its removal, and the newest go last. The
+// tally restarts at zero before the walk, so what downloads add meanwhile is
+// kept on top of the walk's total; a file both counted is only overcounted,
+// which the next walk corrects. It reports whether those downloads took the
+// cache over its bound again.
+func (i *Images) evict() (again bool) {
+	i.used.Store(0)
 	type cached struct {
 		path string
 		size int64
@@ -227,6 +231,9 @@ func (i *Images) evict() {
 		total += info.Size()
 		return nil
 	})
+	if i.afterWalk != nil {
+		i.afterWalk()
+	}
 	if total > i.maxBytes {
 		sort.Slice(files, func(a, b int) bool { return files[a].mod < files[b].mod })
 		for _, f := range files {
@@ -235,8 +242,8 @@ func (i *Images) evict() {
 			}
 			select {
 			case <-i.done:
-				i.used.Store(total)
-				return
+				i.used.Add(total)
+				return false
 			default:
 			}
 			if os.Remove(f.path) == nil {
@@ -244,7 +251,7 @@ func (i *Images) evict() {
 			}
 		}
 	}
-	i.used.Store(total)
+	return i.used.Add(total) > i.maxBytes && total <= i.maxBytes
 }
 
 // imageSizes are the TMDB sizes marquee serves for each kind of image, the
@@ -260,16 +267,15 @@ var imageSizes = map[string][]string{
 // "profile"), the default first.
 func ImageSizes(kind string) []string { return imageSizes[kind] }
 
-// ImageSize picks the size asked for in a request's w parameter: the default
-// when it is absent, false when kind has no such size.
-func ImageSize(kind string, q url.Values) (string, bool) {
+// ImageSize picks the size w names for kind, or kind's default when no size
+// was given; false when kind has no such size.
+func ImageSize(kind, w string, given bool) (string, bool) {
 	sizes := imageSizes[kind]
 	if len(sizes) == 0 {
 		return "", false
 	}
-	if !q.Has("w") {
+	if !given {
 		return sizes[0], true
 	}
-	w := q.Get("w")
 	return w, slices.Contains(sizes, w)
 }

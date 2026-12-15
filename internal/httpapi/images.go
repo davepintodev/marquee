@@ -25,7 +25,7 @@ func (a *api) image(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}
-	size, ok := metadata.ImageSize(kind, r.URL.Query())
+	size, ok := metadata.ImageSize(kind, r.URL.Query().Get("w"), r.URL.Query().Has("w"))
 	if !ok {
 		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a "+kind)
 		return
@@ -60,11 +60,13 @@ func (a *api) imagePath(w http.ResponseWriter, r *http.Request, id, kind, tkind 
 	}
 	unlock := a.images.Lock(id)
 	defer unlock()
-	if path, found, err = a.Catalog.ImagePath(r.Context(), id, kind); err != nil || found {
-		if err != nil {
-			a.internal(w, r, err)
-		}
-		return path, err == nil
+	path, found, err = a.Catalog.ImagePath(r.Context(), id, kind)
+	if err != nil {
+		a.internal(w, r, err)
+		return "", false
+	}
+	if found {
+		return path, true
 	}
 	m, err := a.TMDB.Summary(r.Context(), tkind, tmdbID)
 	if err != nil {
