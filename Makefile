@@ -1,27 +1,11 @@
 GO_PKGS := ./cmd/... ./internal/... ./web
 WEB := web
 
-.PHONY: gate gate-checks e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
+.PHONY: gate e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
-# The most gate steps that run at once (make gate GATE_JOBS=1 runs them one
-# by one).
-GATE_JOBS ?= 4
-
-PLAYWRIGHT = cd $(WEB) && npx playwright test
-
-# The Go and web checks share nothing, so they run together, each step's
-# output kept whole and every failing step named (-k). The build waits for
-# all of them because Vite empties web/dist, which the Go packages embed.
-# E2E runs last, against the binaries the build just made.
-gate:
-	@$(MAKE) --no-print-directory -k -j$(GATE_JOBS) --output-sync=target gate-checks \
-		|| { echo "gate: failed: see the step(s) named in the *** lines above"; exit 1; }
-	@$(MAKE) --no-print-directory -j$(GATE_JOBS) --output-sync=target build smokeserve
-	$(PLAYWRIGHT)
-
-# go vet runs inside golangci-lint (govet, with go vet's analyzers pinned in
-# .golangci.yml), so the gate does not run it twice.
-gate-checks: format-check lint test web-api-check web-typecheck web-lint web-test
+# No vet step: golangci-lint runs go vet's analyzers (pinned in
+# .golangci.yml), and web-build leaves tsc to web-typecheck.
+gate: format-check lint test web-api-check web-typecheck web-lint web-test build e2e
 
 $(WEB)/node_modules: $(WEB)/package-lock.json
 	cd $(WEB) && npm ci
@@ -91,7 +75,7 @@ smokeserve: web-build
 
 # Needs a Playwright browser (`cd web && npx playwright install chromium`).
 e2e: build smokeserve
-	$(PLAYWRIGHT)
+	cd $(WEB) && npx playwright test
 
 # The same run with every test recorded; screenshots and recordings go to
 # MARQUEE_SHOTS_DIR.

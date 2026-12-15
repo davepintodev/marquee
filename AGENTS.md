@@ -38,24 +38,16 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 
 ## Gate
 
-`make gate` is the one check before a commit and the CI job named `gate`. It runs in three phases.
-
-First the checks, the Go and web ones side by side, at most `GATE_JOBS` at once (4 by default, set in the `Makefile`; `make gate GATE_JOBS=1` runs them one by one). Each step's output is printed whole when it ends, every failing step is named in a `make[1]: ***` line, and the gate stops before the build if any failed:
+`make gate` is the one check before a commit and the CI job named `gate`. Each check runs once. It runs, in order:
 
 1. format check: `gofmt -l` for Go and `prettier --check` for `web/` (`make format` rewrites both; fails and lists the offending files)
-2. `golangci-lint run`, which includes `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml`, so there is no separate vet step (`make vet` still runs `go vet` alone)
+2. `golangci-lint run`, which is also the gate's `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml` (`make vet` still runs `go vet` alone)
 3. `go test` (includes the contract test: `api/openapi.yaml` must validate and every operation must match the fake)
 4. web API types check: `web/src/api/schema.d.ts` is generated from the contract and committed; the gate regenerates it and fails when it differs (`make api` rewrites it)
 5. web typecheck (`tsc --noEmit`), the gate's only `tsc` run
 6. web lint (`eslint`)
 7. web tests (`vitest`)
-
-Then the build, after every check passed (Vite empties `web/dist`, which the Go packages embed):
-
-8. build: Vite build into `web/dist`, then `go build` of `bin/marquee` and `bin/smokeserve` side by side
-
-Then E2E:
-
-9. E2E (`make e2e` outside the gate): Playwright in `web/e2e/`, `smoke.spec.ts` included, against the built binaries; retries 0 locally (fix a flake, never hide it), 1 in CI with a trace kept
+8. build: Vite build into `web/dist` (no `tsc`; `npm run build`, which the Dockerfile uses, still runs both), then `go build -o bin/marquee ./cmd/marquee`
+9. E2E (`make e2e`): Playwright in `web/e2e/`, `smoke.spec.ts` included, against the built binaries; retries 0 locally (fix a flake, never hide it), 1 in CI with a trace kept
 
 CI also runs a `gitleaks` job.
