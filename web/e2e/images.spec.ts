@@ -35,10 +35,8 @@ test("the wall loads no library posters while it shows", async ({ page }) => {
   await expect(page.locator(".cell-art img")).toHaveCount(0);
   const tiles = await page
     .locator(".ptile img")
-    .evaluateAll((els) =>
-      els.map((el) => [el.getAttribute("loading"), el.getAttribute("src")]),
-    );
-  for (const [loading] of tiles) expect(loading).toBe("eager");
+    .evaluateAll((els) => els.map((el) => el.getAttribute("loading")));
+  for (const loading of tiles) expect(loading).toBe("eager");
   expect(urls.length).toBeLessThanOrEqual(tiles.length);
 });
 
@@ -98,21 +96,29 @@ test("switching library filters keeps the posters that stay", async ({
   page,
 }) => {
   await go(page, "#/grid");
-  const movie = page.locator(".tiles .cell[data-tid^='movie-'] img").first();
-  await expect(movie).toBeVisible();
-  const id = await page
-    .locator(".tiles .cell[data-tid^='movie-']")
-    .first()
-    .getAttribute("data-tid");
-  await movie.evaluate((el) => ((el as HTMLElement).dataset.kept = "1"));
+  const state = page.getByRole("combobox", { name: /^State:/ });
+  await state.click();
+  await page.getByRole("option", { name: /^Downloaded/ }).click();
+  await expect(state).toHaveAccessibleName(/^State: Downloaded/);
+  const cell = page.locator(".tiles .cell[data-tid^='movie-']").first();
+  await expect(cell.locator("img")).toBeVisible();
+  const id = await cell.getAttribute("data-tid");
+  await cell
+    .locator("img")
+    .evaluate((el) => ((el as HTMLElement).dataset.kept = "1"));
+  const kept = page.locator(`.tiles .cell[data-tid='${id}'] img`);
 
   const chip = page.getByRole("button", { name: /^Movies, / });
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
-  const kept = page.locator(`.tiles .cell[data-tid='${id}'] img`);
   await expect(kept).toHaveAttribute("data-kept", "1");
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(kept).toHaveAttribute("data-kept", "1");
+
+  await state.click();
+  await page.getByRole("option", { name: /^All/ }).click();
+  await expect(state).toHaveAccessibleName(/^State: All/);
   await expect(kept).toHaveAttribute("data-kept", "1");
 });
 
@@ -128,4 +134,48 @@ test("the stage behind an opaque title screen is not blurred", async ({
         .evaluate((el) => getComputedStyle(el).filter),
     )
     .toBe("none");
+});
+
+test("the search results behind an opaque title screen are not blurred", async ({
+  page,
+}) => {
+  await go(page, "#/grid");
+  await page.getByRole("searchbox").fill("the");
+  const first = page.locator(".found .cell").first();
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(page.locator(".ts h1")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator(".search-panel")
+        .evaluate((el) => getComputedStyle(el).filter),
+    )
+    .toBe("none");
+});
+
+test("hovering the wall tints the invite from the tiles on screen, fetching nothing more", async ({
+  page,
+  errors,
+}) => {
+  const wall = await page.request.get("/api/wall");
+  const id = (await wall.json()).items[0].title.id as string;
+  const broken = new RegExp(`/api/images/(poster|backdrop)/${id}(\\?|$)`);
+  errors.allow(404, broken);
+  await page.route(broken, (r) => r.fulfill({ status: 404, body: "" }));
+  const urls = imageRequests(page);
+  await go(page, "");
+  await expect(page.locator(".ptile[data-shape] img").first()).toBeVisible();
+  await settle(page);
+  await expect(page.locator(".ptile .art-fallback").first()).toBeVisible();
+  for (const tile of await page.locator(".ptile").all()) {
+    await tile.hover({ force: true });
+    await page.waitForTimeout(30);
+  }
+  await settle(page);
+
+  const asked = urls.map((u) => new URL(u).pathname + new URL(u).search);
+  const fetchedTwice = asked.filter((u, i) => asked.indexOf(u) !== i);
+  expect(fetchedTwice).toEqual([]);
+  for (const u of urls) expect(u).toMatch(/[?&]w=w\d+\b/);
 });

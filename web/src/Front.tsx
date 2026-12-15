@@ -28,7 +28,6 @@ interface Props {
   height: number;
   onEnter: () => void;
   onSelect: (title: TitleSummary) => void;
-  // False while the wall is hidden behind another screen, so its art is not fetched for nothing.
   art?: boolean;
 }
 

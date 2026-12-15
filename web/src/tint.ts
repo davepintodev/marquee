@@ -68,7 +68,7 @@ const idle = (run: () => void) =>
     ? requestIdleCallback(run, { timeout: 500 })
     : setTimeout(run, 0);
 
-// The tile on screen already holds the picture, at whichever size srcset chose: a new Image would fetch it again.
+// The tile on screen already holds the picture, at whichever size srcset chose; with no tile there is nothing worth fetching.
 function shownImage(src: string): HTMLImageElement | null {
   return document.querySelector<HTMLImageElement>(
     `img[src="${CSS.escape(src)}"]`,
@@ -76,14 +76,13 @@ function shownImage(src: string): HTMLImageElement | null {
 }
 
 function sample(src: string): Promise<Tint | null> {
+  const img = shownImage(src);
+  if (!img) return Promise.resolve(null);
   return new Promise((resolve) => {
-    const img = shownImage(src) ?? new Image();
     const done = () => idle(() => resolve(draw(img)));
-    if (img.complete && img.src)
-      return img.naturalWidth > 0 ? done() : resolve(null);
+    if (img.complete) return img.naturalWidth > 0 ? done() : resolve(null);
     img.addEventListener("load", done, { once: true });
     img.addEventListener("error", () => resolve(null), { once: true });
-    if (!img.src) img.src = src;
   });
 }
 

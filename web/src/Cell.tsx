@@ -14,12 +14,12 @@ interface Props {
   markOwned?: boolean;
   note?: string;
   onSelect?: (title: TitleSummary) => void;
-  // False while the cell sits hidden behind the wall, so its poster is not fetched for nothing.
   art?: boolean;
 }
 
-// A tile is 150-280px wide (colsOf), or half a phone's width.
-const TILE_SIZES = "(max-width: 640px) 50vw, 280px";
+// The widest a grid tile grows (colsOf); a phone fits two to a row.
+export const TILE_MAX = 280;
+const TILE_SIZES = `(max-width: ${2 * TILE_MAX + 80}px) 50vw, ${TILE_MAX}px`;
 
 export function Cell({
   api,

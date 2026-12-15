@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Api } from "./api/client";
 import type { CastMember, Rating, TitleAbout, TitleSummary } from "./api/types";
-import { Art } from "./Art";
+import { Art, imgLoad } from "./Art";
 import { LogoImdb, LogoRottenTomatoes, LogoTmdb } from "./logos";
 import { Tip } from "./Tip";
 
@@ -115,9 +115,7 @@ export function Face({
   if (person.profilePath && !broken) {
     return (
       <img
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager ? "high" : undefined}
-        decoding="async"
+        {...imgLoad(!!eager)}
         src={api.imageUrl(person.profilePath)}
         alt=""
         draggable={false}

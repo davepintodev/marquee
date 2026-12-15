@@ -8,15 +8,24 @@ function kindOf(src: string): keyof typeof TIERS | null {
   return m ? (m[1] as keyof typeof TIERS) : null;
 }
 
-export function sized(src: string, w: number) {
+function sized(src: string, w: number) {
   return `${src}${src.includes("?") ? "&" : "?"}w=w${w}`;
 }
 
-export function srcSetOf(src: string): string | undefined {
+function srcSetOf(src: string): string | undefined {
   const kind = kindOf(src);
   return kind
     ? TIERS[kind].map((w) => `${sized(src, w)} ${w}w`).join(", ")
     : undefined;
+}
+
+// The image's own attributes go before src: React sets them in order, and the browser starts its fetch as soon as src is set.
+export function imgLoad(eager: boolean) {
+  return {
+    loading: eager ? "eager" : "lazy",
+    fetchPriority: eager ? "high" : undefined,
+    decoding: "async",
+  } as const;
 }
 
 export function Art({
@@ -44,10 +53,7 @@ export function Art({
   const srcSet = sizes ? srcSetOf(src) : undefined;
   return (
     <img
-      // React sets attributes in this order; the browser starts a fetch as soon as src is set, so it goes last.
-      loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : undefined}
-      decoding="async"
+      {...imgLoad(eager)}
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
       src={src}
