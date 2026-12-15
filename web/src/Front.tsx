@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -31,7 +32,7 @@ interface Props {
   art?: boolean;
 }
 
-export function Front({
+export const Front = memo(function Front({
   api,
   items,
   width,
@@ -164,4 +165,4 @@ export function Front({
       )}
     </div>
   );
-}
+});

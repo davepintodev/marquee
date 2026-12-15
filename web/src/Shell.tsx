@@ -3,6 +3,7 @@ import { App } from "./App";
 import { calm } from "./motion";
 import { Unlock, type UnlockPhase } from "./Unlock";
 import { createApi } from "./api/client";
+import { withCache } from "./api/cache";
 import { tokenStore } from "./token";
 
 interface Props {
@@ -39,20 +40,22 @@ export function Shell({
 
   const api = useMemo(
     () =>
-      createApi({
-        baseUrl,
-        fetch: f,
-        getToken: store.get,
-        onUnauthorized: (sent) => {
-          // A late answer to a request sent before the token changed says nothing about the new one.
-          if (sent !== store.get()) return;
-          store.clear();
-          setLock({ rejected: sent !== null });
-          setPhase("ask");
-          setAttempt((n) => n + 1);
-        },
-        onAuthorized: () => setPhase((p) => (p === "checking" ? "open" : p)),
-      }),
+      withCache(
+        createApi({
+          baseUrl,
+          fetch: f,
+          getToken: store.get,
+          onUnauthorized: (sent) => {
+            // A late answer to a request sent before the token changed says nothing about the new one.
+            if (sent !== store.get()) return;
+            store.clear();
+            setLock({ rejected: sent !== null });
+            setPhase("ask");
+            setAttempt((n) => n + 1);
+          },
+          onAuthorized: () => setPhase((p) => (p === "checking" ? "open" : p)),
+        }),
+      ),
     [baseUrl, f, store],
   );
 

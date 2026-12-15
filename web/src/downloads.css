@@ -181,7 +181,8 @@
   display: block;
   height: 100%;
   background: var(--state);
-  transition: width var(--dur-fill) linear;
+  transform-origin: left center;
+  transition: transform var(--dur-fill) linear;
 }
 
 .grp[data-state="caching"] .grp-bar i,

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Art } from "./Art";
@@ -25,7 +25,7 @@ export const PHONE_MAX = 640;
 // For surfaces that do not know their tile's width (shelves, search results, a person's credits): an upper bound, 50vw on a phone and the widest a tile grows elsewhere. The library and Discover grids pass their real slot width.
 const TILE_SIZES = `(max-width: ${PHONE_MAX}px) 50vw, ${TILE_MAX}px`;
 
-export function Cell({
+export const Cell = memo(function Cell({
   api,
   title: t,
   markOwned,
@@ -71,4 +71,4 @@ export function Cell({
       {markOwned && <StateLine title={t} />}
     </button>
   );
-}
+});

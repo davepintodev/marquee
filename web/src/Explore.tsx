@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { Api } from "./api/client";
+import { peek } from "./api/cache";
 import type { ExploreShelf, TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
 import { Discover } from "./Discover";
@@ -51,7 +52,11 @@ export function Explore({
   onView,
   kind,
 }: Props) {
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Shelves read on an earlier visit show at once while they are asked for again.
+  const [load, setLoad] = useState<Load>(() => {
+    const shelves = peek(api).explore();
+    return shelves ? { status: "ok", shelves } : { status: "loading" };
+  });
   const [round, setRound] = useState(0);
 
   useEffect(() => {

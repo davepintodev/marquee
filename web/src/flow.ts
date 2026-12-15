@@ -168,7 +168,28 @@ export function episodeInput(
     percent: e.percent,
     monitored: e.monitored,
     nextSearchAt: e.nextSearchAt,
-    history: (t.history ?? []).filter((h) => h.episode === e.id),
+    history: historyOf(t, e.id),
     download,
   };
+}
+
+// A title's history grouped by episode once per answer: progress events copy the title but keep its
+// history, so every row of every tick looks its entries up instead of filtering the whole list.
+const byEpisode = new WeakMap<HistoryEntry[], Map<string, HistoryEntry[]>>();
+const NO_HISTORY: HistoryEntry[] = [];
+export function historyOf(t: Title, episode: string): HistoryEntry[] {
+  const all = t.history;
+  if (!all) return NO_HISTORY;
+  let groups = byEpisode.get(all);
+  if (!groups) {
+    groups = new Map();
+    for (const h of all) {
+      if (!h.episode) continue;
+      const list = groups.get(h.episode);
+      if (list) list.push(h);
+      else groups.set(h.episode, [h]);
+    }
+    byEpisode.set(all, groups);
+  }
+  return groups.get(episode) ?? NO_HISTORY;
 }

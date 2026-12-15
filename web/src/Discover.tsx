@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "./api/client";
+import { peek } from "./api/cache";
 import type { TitleSummary } from "./api/types";
 import { Cell } from "./Cell";
 import {
@@ -43,6 +44,20 @@ interface Pages {
   message?: string;
 }
 
+// The first page read on an earlier visit shows at once; the pages after it are asked for as before.
+function remembered(api: Api, key: string, filters: DiscoverFilters): Pages {
+  const first = peek(api).discover(queryOf(filters, 1));
+  return first
+    ? {
+        key,
+        items: first.results,
+        page: 1,
+        total: first.totalPages,
+        status: "ok",
+      }
+    : fresh(key);
+}
+
 // The next page is asked for this far before the end of the grid comes into view, so scrolling rarely meets the end.
 const AHEAD = "0px 0px 900px 0px";
 
@@ -63,7 +78,9 @@ export function Discover({
   onSelect,
 }: Props) {
   const key = searchOf(filters);
-  const [pages, setPages] = useState<Pages>(() => fresh(key));
+  const [pages, setPages] = useState<Pages>(() =>
+    remembered(api, key, filters),
+  );
   const [want, setWant] = useState(1);
   const end = useRef<HTMLDivElement>(null);
   const { width } = useViewport();
@@ -71,7 +88,7 @@ export function Discover({
   const sizes = tileSizes(width);
 
   if (pages.key !== key) {
-    setPages(fresh(key));
+    setPages(remembered(api, key, filters));
     setWant(1);
   }
   const current = pages.key === key ? pages : fresh(key);
@@ -137,6 +154,16 @@ export function Discover({
     [current.items, owned, hidden],
   );
 
+  const latest = useRef({ onSelect, shown });
+  useEffect(() => {
+    latest.current = { onSelect, shown };
+  });
+  const pick = useCallback(
+    (t: TitleSummary) =>
+      latest.current.onSelect(t, latest.current.shown, "discover"),
+    [],
+  );
+
   const retry = () => setPages((p) => ({ ...p, status: "loading" }));
   const clear = () => onFilters({ ...NO_FILTERS, kind: filters.kind });
   const first = current.page === 0;
@@ -184,12 +211,7 @@ export function Discover({
         >
           {shown.map((t) => (
             <li key={t.id}>
-              <Cell
-                api={api}
-                title={t}
-                sizes={sizes}
-                onSelect={(picked) => onSelect(picked, shown, "discover")}
-              />
+              <Cell api={api} title={t} sizes={sizes} onSelect={pick} />
             </li>
           ))}
         </ul>

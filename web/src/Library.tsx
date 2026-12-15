@@ -1,4 +1,11 @@
-import { useMemo, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
 import { Cell, PHONE_MAX, TILE_MAX } from "./Cell";
@@ -60,7 +67,7 @@ interface Props {
   art?: boolean;
 }
 
-export function Library({
+export const Library = memo(function Library({
   api,
   items,
   onSelect,
@@ -87,6 +94,17 @@ export function Library({
   const ofKind = owned.filter((t) => !kind || t.kind === kind);
   const ofState = owned.filter((t) => !state || stateOf(t, moving) === state);
   const shown = ofState.filter((t) => !kind || t.kind === kind);
+  // One handler for every tile, so a tile redraws only when its own title changes; it still opens on the
+  // list as it is now.
+  const latest = useRef({ onSelect, shown });
+  useEffect(() => {
+    latest.current = { onSelect, shown };
+  });
+  const pick = useCallback(
+    (t: TitleSummary) =>
+      latest.current.onSelect?.(t, latest.current.shown, "library"),
+    [],
+  );
   const unknown =
     (state === "downloading" || state === "wanted") && moving === null;
   const loaded = items !== null && (items.length > 0 || exploring);
@@ -186,7 +204,7 @@ export function Library({
                   title={t}
                   art={art}
                   sizes={sizes}
-                  onSelect={(picked) => onSelect?.(picked, shown, "library")}
+                  onSelect={pick}
                 />
               </li>
             ))}
@@ -215,4 +233,4 @@ export function Library({
       )}
     </div>
   );
-}
+});

@@ -7,6 +7,7 @@ import {
   groupState,
   groupSummary,
   groupsOf,
+  reuseGroups,
   summaryOf,
   waitersOf,
 } from "./activity";
@@ -165,6 +166,18 @@ test("groupsOf makes one group per title, in the order its first download comes,
     ["series-1", 4, 4],
     ["movie-1", 1, 0],
   ]);
+});
+
+test("a tick on one group keeps the other group's object", () => {
+  const a = dl("s01e01", { percent: 10 });
+  const b = dl("m", { titleId: "movie-1", titleName: "Dune", percent: 40 });
+  const before = groupsOf([a, b], []);
+
+  const after = reuseGroups(groupsOf([{ ...a, percent: 11 }, b], []), before);
+
+  expect(after[1]).toBe(before[1]);
+  expect(after[0]).not.toBe(before[0]);
+  expect(after[0].downloads[0].percent).toBe(11);
 });
 
 test("a title that only waits is a group without downloads, counted by its episodes or as one", () => {
