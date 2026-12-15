@@ -343,6 +343,7 @@ test("the end of Discover's grid loads the next page once, and a title on two pa
   await page.mouse.wheel(0, 4000);
   await expect(results.last()).toBeInViewport();
   await afterPaint(page);
+  await expect(page.locator(".discover")).toHaveAttribute("aria-busy", "false");
   expect(asked).toEqual(["1", "2"]);
 });
 
