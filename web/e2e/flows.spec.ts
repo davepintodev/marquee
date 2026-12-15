@@ -1,7 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, go, revealHistory, test, type Page } from "./fixtures";
+import {
+  afterPaint,
+  expect,
+  go,
+  revealHistory,
+  test,
+  type Page,
+} from "./fixtures";
 
 const shots = process.env.MARQUEE_SHOTS_DIR ?? join(tmpdir(), "mrq-229-shots");
 mkdirSync(shots, { recursive: true });
@@ -189,7 +196,7 @@ test("the words take the colour of the poster under the pointer, and go back to 
     )
       continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(150);
+    await afterPaint(page);
     hues.add(await slot.evaluate((el) => el.style.getPropertyValue("--th")));
   }
   expect(
@@ -391,8 +398,10 @@ for (const s of screens.slice(0, 2)) {
       "background-color",
       "rgba(0, 0, 0, 0)",
     );
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: join(shots, `grid-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `grid-${s.name}.png`),
+    });
 
     await chips.first().click();
     await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
@@ -536,8 +545,10 @@ for (const s of screens.slice(0, 2)) {
         await rows.first().evaluate((el) => el.scrollWidth - el.clientWidth),
         "the first row runs past the screen",
       ).toBeGreaterThan(0);
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: join(shots, `explore-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `explore-${s.name}.png`),
+    });
 
     const last = rows.first().locator(".cell").last();
     await last.scrollIntoViewIfNeeded();
@@ -596,16 +607,20 @@ for (const s of screens.slice(0, 2)) {
         () => document.documentElement.scrollWidth - innerWidth,
       ),
     ).toBeLessThanOrEqual(0);
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: join(shots, `search-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `search-${s.name}.png`),
+    });
 
     await page.keyboard.press("Escape");
 
     await expect(page.locator(".app")).toHaveAttribute("data-mode", "library");
     await expect(bar).toHaveValue("");
     await expect(bar).toBeFocused();
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: join(shots, `search-esc-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `search-esc-${s.name}.png`),
+    });
 
     await bar.fill("dune");
     await expect(panel).toBeVisible();
@@ -772,9 +787,11 @@ for (const s of pageTitles) {
     await expect(
       title.getByText("Seasons and episodes show up once the series is added."),
     ).toBeVisible();
-    await page.waitForTimeout(500);
     await noSideScroll(page, s.width);
-    await page.screenshot({ path: join(shots, `title-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `title-${s.name}.png`),
+    });
 
     await title.getByRole("button", { name: "Add", exact: true }).click();
 
@@ -782,8 +799,10 @@ for (const s of pageTitles) {
     await expect(
       title.getByRole("button", { name: "Monitored", exact: true }),
     ).toBeVisible();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `title-added-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `title-added-${s.name}.png`),
+    });
 
     await page.keyboard.press("Escape");
     await expect(page.locator(".ts")).toHaveCount(0);
@@ -827,8 +846,10 @@ test("a wall poster opens the title page and a title already in the library read
   await expect(
     title.getByRole("button", { name: "Add", exact: true }),
   ).toHaveCount(0);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "title-library-laptop.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, "title-library-laptop.png"),
+  });
   await title.getByRole("button", { name: "Back" }).click();
   await expect(page.locator(".ts")).toHaveCount(0);
   await expect(page.locator(".app")).toHaveAttribute("data-screen", "grid");
@@ -879,11 +900,13 @@ for (const s of screens.slice(0, 2)) {
       page.getByRole("list", { name: "History" }).getByText("Stuck").first(),
     ).toBeVisible();
     await noSideScroll(page, s.width);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `title-series-${s.name}.png`) });
-    await page.locator(".ts").evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await page.waitForTimeout(300);
     await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `title-series-${s.name}.png`),
+    });
+    await page.locator(".ts").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.screenshot({
+      animations: "disabled",
       path: join(shots, `title-series-${s.name}-scrolled.png`),
     });
   });
@@ -980,8 +1003,10 @@ test("a series page: Search now and Unmonitor on an episode change it in place, 
   await expect(remove).toBeVisible();
   const keep = remove.getByRole("button", { name: "Cancel" });
   await expect(keep).toBeFocused();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: join(shots, "title-remove-laptop.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, "title-remove-laptop.png"),
+  });
   await page.keyboard.press("Escape");
   await expect(remove).toHaveCount(0);
   await expect(more).toBeFocused();
@@ -1028,8 +1053,10 @@ for (const s of retries) {
       .locator("xpath=ancestor::li[1]")
       .getByText(/^S01E\d\d \d+%/);
     const first = await progress.textContent();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(shots, `activity-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `activity-${s.name}.png`),
+    });
     await expect
       .poll(() => progress.textContent(), { timeout: 15_000 })
       .not.toBe(first);
@@ -1044,8 +1071,8 @@ for (const s of retries) {
         .getByText("Searching"),
     ).toBeVisible();
     await expect(page.locator(".toast")).toContainText(s.queued);
-    await page.waitForTimeout(500);
     await page.screenshot({
+      animations: "disabled",
       path: join(shots, `activity-retried-${s.name}.png`),
     });
 
@@ -1104,8 +1131,10 @@ test("Activity folds a season into one group, with row, group and global control
     page.getByRole("status").filter({ hasText: "Downloads paused" }),
   ).toBeVisible();
   await expect(moving.getByText("Paused")).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, `activity-paused-${s.name}.png`) });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, `activity-paused-${s.name}.png`),
+  });
   await page
     .getByRole("button", { name: "Resume all downloads", exact: true })
     .click();
@@ -1230,8 +1259,10 @@ for (const s of screens.slice(0, 2)) {
 
     await pill.click();
     await expect(page.getByRole("heading", { name: "Health" })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: join(shots, `health-page-${s.name}.png`) });
+    await page.screenshot({
+      animations: "disabled",
+      path: join(shots, `health-page-${s.name}.png`),
+    });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("searchbox")).toBeVisible();
 
@@ -1269,7 +1300,7 @@ for (const s of screens.slice(0, 2)) {
         name: "Set by the server (MARQUEE_TMDB_KEY)",
       }),
     ).toBeVisible();
-    await page.waitForTimeout(400);
+    await expect(page.locator(".page-layer .page")).toHaveCSS("opacity", "1");
 
     const overflow = await page.evaluate(() => {
       const layer = document.querySelector(".page-layer")!;
@@ -1397,7 +1428,7 @@ for (const s of screens.slice(0, 2)) {
     ).toContainText(tag);
     await editor.getByLabel("Largest size (MB)").fill("8000");
     await expect(page.locator(".pe-bar")).toBeInViewport();
-    await page.waitForTimeout(400);
+    await expect(page.locator(".page-layer .page")).toHaveCSS("opacity", "1");
     const overflow = await page.evaluate(() => {
       const layer = document.querySelector(".page-layer")!;
       return layer.scrollWidth - layer.clientWidth;
@@ -1466,8 +1497,8 @@ async function openTitle(page: Page, query: string, name: RegExp) {
     .click();
   const title = page.getByRole("main");
   await expect(title.getByRole("heading", { level: 1 })).toBeVisible();
-  // Clicking while the page is still fading in makes the browser scroll to reach it.
-  await page.waitForTimeout(500);
+  await expect(page.locator("html")).not.toHaveAttribute("data-morph");
+  await expect(title).toHaveCSS("opacity", "1");
   return title;
 }
 
@@ -1506,8 +1537,8 @@ for (const s of screens.slice(0, 2)) {
         .getByRole("button", { name: "2160p" }),
     ).toHaveText("2160p");
     await noSideScroll(page, s.width);
-    await page.waitForTimeout(500);
     await page.screenshot({
+      animations: "disabled",
       path: join(shots, `releases-movie-${s.name}.png`),
     });
 
@@ -1555,8 +1586,10 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
     "Downloading soon: Blade.Runner.2049.2017.2160p.WEB-DL",
   );
   await expect(title.getByText("Queued", { exact: true })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, "releases-picked-laptop.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, "releases-picked-laptop.png"),
+  });
 
   // The first Esc folds the releases, the second leaves the page.
   await page.keyboard.press("Escape");
@@ -1566,8 +1599,10 @@ test("picking a release queues it: the toast confirms, the row reads Queued and 
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(page.locator(".board-main").getByText(/^Dune$/)).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, "releases-activity-laptop.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, "releases-activity-laptop.png"),
+  });
 });
 
 test("a series not in the library says to add it first and offers no episodes", async ({
@@ -1610,8 +1645,10 @@ test("a library series lists an episode's releases and a blocklisted one can be 
   const list = title.getByRole("table", { name: /^Releases for/ });
   await expect(list.locator(".rt-row").first()).toBeVisible();
   await noSideScroll(page, screens[0].width);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(shots, "releases-series-phone.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: join(shots, "releases-series-phone.png"),
+  });
 
   await title.getByRole("button", { name: /^Rejected releases, \d+$/ }).click();
   const blocked = title

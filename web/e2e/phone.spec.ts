@@ -1,4 +1,4 @@
-import { expect, go, test, type Page } from "./fixtures";
+import { afterPaint, expect, go, test, type Page } from "./fixtures";
 
 async function swipe(page: Page, from: number, to: number, dy = 10) {
   const main = page.getByRole("main");
@@ -40,11 +40,11 @@ test("a swipe on a title steps: left for the next title, right for the previous 
   expect(page.url()).toBe(at);
 
   await swipe(page, 300, 120, 200);
-  await page.waitForTimeout(300);
+  await afterPaint(page);
   await shows(second);
   expect(page.url()).toBe(at);
   await swipe(page, 300, 280);
-  await page.waitForTimeout(300);
+  await afterPaint(page);
   await shows(second);
   expect(page.url()).toBe(at);
 });

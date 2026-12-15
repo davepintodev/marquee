@@ -1,4 +1,11 @@
-import { expect, go, test, type Errors, type Page } from "./fixtures";
+import {
+  afterPaint,
+  expect,
+  go,
+  test,
+  type Errors,
+  type Page,
+} from "./fixtures";
 import { reshape } from "./reshape";
 
 const library = (page: Page) => page.getByRole("region", { name: "Library" });
@@ -325,14 +332,17 @@ test("the end of Discover's grid loads the next page once, and a title on two pa
   await results.last().scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 4000);
   await expect.poll(() => asked).toEqual(["1", "2"]);
+  await expect(page.locator(".discover")).toHaveAttribute("aria-busy", "false");
   await expect(results.filter({ hasText: /^Parasite/ })).toHaveCount(1);
   const names = await results.evaluateAll((b) =>
     b.map((e) => e.getAttribute("aria-label")),
   );
   expect(new Set(names).size).toBe(names.length);
 
+  await results.last().scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 4000);
-  await page.waitForTimeout(300);
+  await expect(results.last()).toBeInViewport();
+  await afterPaint(page);
   expect(asked).toEqual(["1", "2"]);
 });
 

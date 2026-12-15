@@ -32,6 +32,7 @@ test("a tip that is a control's name sets it once, stays out of the accessibilit
 test("a control with a longer name keeps it; a mouse press puts its tip away, the click still acts, and mouse focus shows none", async ({
   page,
 }) => {
+  await page.clock.install();
   await go(page, "#/title/movie-438631");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
@@ -43,7 +44,7 @@ test("a control with a longer name keeps it; a mouse press puts its tip away, th
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "true");
   await expect(more).toBeFocused();
-  await page.waitForTimeout(600);
+  await page.clock.runFor(600);
   await expect(pill(page)).toHaveCount(0);
 });
 
@@ -66,6 +67,7 @@ test("a hover tip takes the first Esc even with focus elsewhere; the next Esc le
 test("the next title's step button, mounted under the resting pointer, pops no tip to take the Esc", async ({
   page,
 }) => {
+  await page.clock.install();
   await go(page, "#/grid");
   await page.getByRole("button", { name: /^Movies, / }).click();
   await page
@@ -78,7 +80,7 @@ test("the next title's step button, mounted under the resting pointer, pops no t
   const before = await heading.textContent();
   await main.getByRole("button", { name: /^Previous title/ }).click();
   await expect(heading).not.toHaveText(before!);
-  await page.waitForTimeout(600);
+  await page.clock.runFor(600);
   await expect(pill(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".ts")).toHaveCount(0);
@@ -87,6 +89,7 @@ test("the next title's step button, mounted under the resting pointer, pops no t
 test("focus a dialog places after Enter pops no tip that would take its Esc", async ({
   page,
 }) => {
+  await page.clock.install();
   await go(page, "#/person/1001");
   const more = page.getByRole("button", { name: "Read more" });
   await more.focus();
@@ -95,7 +98,7 @@ test("focus a dialog places after Enter pops no tip that would take its Esc", as
   await expect(
     bio.getByRole("button", { name: "Close biography" }),
   ).toBeFocused();
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   await expect(pill(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(bio).toHaveCount(0);
