@@ -55,7 +55,7 @@ func New(o Options) *Client {
 	if c.timeout == 0 {
 		c.timeout = defaultTimeout
 	}
-	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: c.timeout, MaxIdleConns: 2, IdleConnTimeout: 30 * time.Second}}
+	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: c.timeout, MaxIdleConns: 4, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}}
 	return c
 }
 

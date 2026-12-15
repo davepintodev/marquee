@@ -61,7 +61,11 @@ func New(o Options) (*Client, error) {
 	if o.Timeout == 0 {
 		o.Timeout = defaultTimeout
 	}
-	c := &Client{http: &http.Client{Timeout: o.Timeout}}
+	// Go's default transport keeps two idle connections per host, too few
+	// for the searches and pings a screen sends AIOStreams side by side.
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.MaxIdleConns, tr.MaxIdleConnsPerHost, tr.IdleConnTimeout = 16, 8, 30*time.Second
+	c := &Client{http: &http.Client{Timeout: o.Timeout, Transport: tr}}
 	c.target.Store(t)
 	return c, nil
 }
@@ -112,7 +116,11 @@ func (c *Client) Search(ctx context.Context, typ, id string) ([]Stream, error) {
 		}
 		return nil, ErrUnavailable
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() {
+		// Reading what is left lets the connection go back to the pool.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		_ = resp.Body.Close()
+	}()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, ErrRateLimited
@@ -154,7 +162,11 @@ func (c *Client) Ping(ctx context.Context) error {
 		}
 		return ErrUnavailable
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() {
+		// Reading what is left lets the connection go back to the pool.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		_ = resp.Body.Close()
+	}()
 	var body struct {
 		ID    string `json:"id"`
 		Error struct {

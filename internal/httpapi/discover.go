@@ -179,7 +179,7 @@ func (a *api) discover(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, bad)
 		return
 	}
-	library, err := a.Catalog.List(r.Context())
+	library, err := a.Catalog.Entries(r.Context())
 	if err != nil {
 		a.internal(w, r, err)
 		return

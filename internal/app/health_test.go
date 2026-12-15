@@ -33,7 +33,15 @@ func startHealth(t *testing.T, opts ...svcOpt) *healthRig {
 	return &healthRig{realSvc: s, aio: aio, jf: jf}
 }
 
-func (r *healthRig) health() map[string]any { return r.mustCall("GET", "/api/health", "", 200) }
+// health reads Health as a test that changed a fake between two reads
+// needs it: after the probes it remembers have gone stale.
+func (r *healthRig) health() map[string]any {
+	r.later(healthTTL)
+	return r.mustCall("GET", "/api/health", "", 200)
+}
+
+// healthTTL is a little longer than Health remembers what its probes found.
+const healthTTL = 11 * time.Second
 
 func (r *healthRig) check(id string) map[string]any {
 	r.t.Helper()

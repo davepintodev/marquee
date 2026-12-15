@@ -132,12 +132,17 @@ type Fake struct {
 	discovers  []discoverList
 	rules      []*rule
 	hits       map[string]int
+	appends    map[string]int
 	imageDelay time.Duration
 	release    chan struct{}
+
+	slowPrefix       string
+	slowDelay        time.Duration
+	slowNow, slowTop int
 }
 
 func New() *Fake {
-	f := &Fake{hits: map[string]int{}, release: make(chan struct{})}
+	f := &Fake{hits: map[string]int{}, appends: map[string]int{}, release: make(chan struct{})}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	return f
 }
@@ -231,6 +236,22 @@ func (f *Fake) Heal() {
 	f.rules = nil
 }
 
+// Slow holds every request whose path starts with prefix for d before
+// answering it as normal, as a distant TMDB would; PeakSlow then says how
+// many of them were held at once.
+func (f *Fake) Slow(prefix string, d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.slowPrefix, f.slowDelay, f.slowTop = prefix, d, 0
+}
+
+// PeakSlow is the most requests Slow held at the same moment.
+func (f *Fake) PeakSlow() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.slowTop
+}
+
 func (f *Fake) SetImageDelay(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -251,6 +272,14 @@ func (f *Fake) Hits(prefix string) int {
 	return n
 }
 
+// Appended counts the requests for exactly path that appended extra, such
+// as "external_ids", which only a details read asks for.
+func (f *Fake) Appended(path, extra string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.appends[path+"+"+extra]
+}
+
 // ImageBytes is what the fake serves for a poster or backdrop path.
 func ImageBytes(path string) []byte {
 	return append(append([]byte{0xff, 0xd8, 0xff, 0xe0}, path...), 0xff, 0xd9)
@@ -259,6 +288,9 @@ func ImageBytes(path string) []byte {
 func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.hits[r.URL.Path]++
+	for _, extra := range strings.Split(r.URL.Query().Get("append_to_response"), ",") {
+		f.appends[r.URL.Path+"+"+extra]++
+	}
 	var step *Step
 	for _, ru := range f.rules {
 		if strings.HasPrefix(r.URL.Path, ru.prefix) && len(ru.steps) > 0 {
@@ -272,7 +304,26 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	delay := f.imageDelay
 	release := f.release
+	slow := f.slowDelay > 0 && strings.HasPrefix(r.URL.Path, f.slowPrefix)
+	if slow {
+		f.slowNow++
+		f.slowTop = max(f.slowTop, f.slowNow)
+	}
+	slowFor := f.slowDelay
 	f.mu.Unlock()
+
+	if slow {
+		select {
+		case <-time.After(slowFor):
+		case <-r.Context().Done():
+		}
+		f.mu.Lock()
+		f.slowNow--
+		f.mu.Unlock()
+		if r.Context().Err() != nil {
+			return
+		}
+	}
 
 	if step != nil && step.Delay > 0 {
 		select {
@@ -330,6 +381,8 @@ func (f *Fake) api(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/3"), "/"), "/")
 	switch {
+	case len(parts) == 1 && parts[0] == "configuration":
+		writeJSON(w, 200, map[string]any{"images": map[string]any{"secure_base_url": f.srv.URL + "/t/p/"}})
 	case len(parts) == 2 && parts[0] == "search" && parts[1] == "multi":
 		q := strings.ToLower(r.URL.Query().Get("query"))
 		var out []map[string]any

@@ -173,7 +173,11 @@ func personDocOf(p metadata.Person) personDoc {
 }
 
 func (a *api) writePerson(w http.ResponseWriter, r *http.Request, doc personDoc) {
-	library, err := a.libraryByID(r)
+	titles := make([]metadata.Summary, 0, len(doc.Credits))
+	for _, c := range doc.Credits {
+		titles = append(titles, c.Title)
+	}
+	library, err := a.libraryOf(r, titles)
 	if err != nil {
 		a.internal(w, r, err)
 		return

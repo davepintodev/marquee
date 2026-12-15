@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -319,11 +321,75 @@ func (s *Store) Get(ctx context.Context, id string) (Title, error) {
 
 // List returns the library, newest addition first.
 func (s *Store) List(ctx context.Context) ([]Title, error) {
+	s.fullReads.Add(1)
 	ts, err := s.load(ctx, s.r, `ORDER BY added_at DESC, rowid DESC`)
 	if ts == nil {
 		ts = []Title{}
 	}
 	return ts, err
+}
+
+// FullReads counts the calls to List, which reads every title, episode,
+// schedule and download; screens that need a few titles use LookupBadges.
+func (s *Store) FullReads() int64 { return s.fullReads.Load() }
+
+// LookupBadges returns, by id, the titles among ids that are in the
+// library, each as List would give it. Ids not in the library are left out.
+func (s *Store) LookupBadges(ctx context.Context, ids []string) (map[string]Title, error) {
+	out := map[string]Title{}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	for len(ids) > 0 {
+		chunk := ids[:min(len(ids), 500)]
+		ids = ids[len(chunk):]
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		ts, err := s.load(ctx, s.r, `WHERE id IN (?`+strings.Repeat(",?", len(chunk)-1)+`)`, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range ts {
+			out[t.ID] = t
+		}
+	}
+	return out, nil
+}
+
+// Entry is who a library title is, without its episodes or state.
+type Entry struct {
+	ID, Kind string
+	TMDBID   int
+	Title    string
+}
+
+// Entries lists the library's titles, newest addition first, without
+// reading episodes, schedules or downloads.
+func (s *Store) Entries(ctx context.Context) ([]Entry, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT id, kind, tmdb_id, title FROM titles ORDER BY added_at DESC, rowid DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []Entry{}
+	for rows.Next() {
+		var e Entry
+		if err := rows.Scan(&e.ID, &e.Kind, &e.TMDBID, &e.Title); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// IMDbID is the IMDb id kept for a library title; found is false for a
+// title not in the library, and the id is empty when TMDB had none.
+func (s *Store) IMDbID(ctx context.Context, id string) (imdbID string, found bool, err error) {
+	err = s.r.QueryRowContext(ctx, `SELECT imdb_id FROM titles WHERE id = ?`, id).Scan(&imdbID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return imdbID, err == nil, err
 }
 
 // Add stores a title with its episodes in one transaction, monitored, and

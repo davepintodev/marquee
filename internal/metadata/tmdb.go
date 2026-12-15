@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -35,6 +36,11 @@ const (
 	defaultImageTimeout = 30 * time.Second
 	defaultAPIBase      = "https://api.themoviedb.org/3"
 	defaultImgBase      = "https://image.tmdb.org/t/p"
+	// seasonWorkers bounds the season requests one Details call has open,
+	// well inside TMDB's per-IP rate limit.
+	seasonWorkers = 6
+	// maxDrain is how much of an error body is read so the connection can be reused.
+	maxDrain = 64 << 10
 )
 
 type Options struct {
@@ -81,7 +87,16 @@ func New(o Options) *Client {
 	}
 	// Both kinds of call bound the whole exchange themselves; the transport
 	// only cuts a connection that never answers.
-	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: c.timeout, MaxIdleConns: 4, IdleConnTimeout: 30 * time.Second}}
+	// A series' seasons are fetched seasonWorkers at a time, so keep that
+	// many connections warm rather than Go's default of two.
+	c.http = &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ResponseHeaderTimeout: c.timeout,
+		TLSHandshakeTimeout:   10 * time.Second,
+		MaxIdleConns:          16,
+		MaxIdleConnsPerHost:   seasonWorkers + 2,
+		IdleConnTimeout:       30 * time.Second,
+	}}
 	// A screen asks for a burst of 12 to 40 posters at once; Go's default of
 	// two idle connections per host would make most of them dial again.
 	c.images = &http.Client{Transport: &http.Transport{
@@ -260,8 +275,8 @@ func (c *Client) Summary(ctx context.Context, kind string, id int) (Summary, err
 }
 
 // Details fetches a title with its external ids and, for a series, every
-// season but the specials (season 0), one request each. Nothing partial
-// is returned: one failing season fails the call.
+// season but the specials (season 0), one request each, a few at a time.
+// Nothing partial is returned: one failing season fails the call.
 func (c *Client) Details(ctx context.Context, kind string, id int) (Details, error) {
 	var r rawTitle
 	path := "/" + apiKind(kind) + "/" + strconv.Itoa(id)
@@ -278,31 +293,87 @@ func (c *Client) Details(ctx context.Context, kind string, id int) (Details, err
 	if kind != "series" {
 		return d, nil
 	}
+	var numbers []int
 	for _, s := range r.Seasons {
-		if s.SeasonNumber < 1 {
-			continue
+		if s.SeasonNumber >= 1 {
+			numbers = append(numbers, s.SeasonNumber)
 		}
-		var sv struct {
-			Episodes []struct {
-				Number  int     `json:"episode_number"`
-				Name    string  `json:"name"`
-				AirDate *string `json:"air_date"`
-			} `json:"episodes"`
-		}
-		if err := c.getJSON(ctx, fmt.Sprintf("%s/season/%d", path, s.SeasonNumber), nil, &sv); err != nil {
-			return Details{}, err
-		}
-		season := Season{Number: s.SeasonNumber}
-		for _, e := range sv.Episodes {
-			ep := Episode{Number: e.Number, Name: e.Name}
-			if e.AirDate != nil {
-				ep.AirDate = *e.AirDate
-			}
-			season.Episodes = append(season.Episodes, ep)
-		}
-		d.Seasons = append(d.Seasons, season)
 	}
+	seasons, err := c.seasons(ctx, path, numbers)
+	if err != nil {
+		return Details{}, err
+	}
+	d.Seasons = seasons
 	return d, nil
+}
+
+// seasons fetches the numbered seasons seasonWorkers at a time and returns
+// them in the order asked. The first failure cancels the rest and is the
+// one returned.
+func (c *Client) seasons(ctx context.Context, path string, numbers []int) ([]Season, error) {
+	if len(numbers) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	out := make([]Season, len(numbers))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range min(seasonWorkers, len(numbers)) {
+		wg.Go(func() {
+			for i := range next {
+				s, err := c.season(ctx, path, numbers[i])
+				if err != nil {
+					cancel(err)
+					continue
+				}
+				out[i] = s
+			}
+		})
+	}
+feed:
+	for i := range numbers {
+		select {
+		case next <- i:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(next)
+	wg.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *Client) season(ctx context.Context, path string, number int) (Season, error) {
+	var sv struct {
+		Episodes []struct {
+			Number  int     `json:"episode_number"`
+			Name    string  `json:"name"`
+			AirDate *string `json:"air_date"`
+		} `json:"episodes"`
+	}
+	if err := c.getJSON(ctx, fmt.Sprintf("%s/season/%d", path, number), nil, &sv); err != nil {
+		return Season{}, err
+	}
+	season := Season{Number: number}
+	for _, e := range sv.Episodes {
+		ep := Episode{Number: e.Number, Name: e.Name}
+		if e.AirDate != nil {
+			ep.AirDate = *e.AirDate
+		}
+		season.Episodes = append(season.Episodes, ep)
+	}
+	return season, nil
+}
+
+// Ping proves TMDB answers and accepts the key with its smallest
+// authenticated read.
+func (c *Client) Ping(ctx context.Context) error {
+	var v struct{}
+	return c.getJSON(ctx, "/configuration", nil, &v)
 }
 
 // FetchImage streams an image from TMDB's image host; the caller closes it.
@@ -370,7 +441,7 @@ func (c *Client) do(ctx context.Context, hc *http.Client, u *url.URL, withKey bo
 			return resp, nil
 		case http.StatusTooManyRequests:
 			wait := retryAfter(resp.Header.Get("Retry-After"))
-			_ = resp.Body.Close()
+			drain(resp.Body)
 			if attempt > 0 {
 				return nil, ErrRateLimited
 			}
@@ -379,7 +450,7 @@ func (c *Client) do(ctx context.Context, hc *http.Client, u *url.URL, withKey bo
 			}
 			continue
 		}
-		_ = resp.Body.Close()
+		drain(resp.Body)
 		switch resp.StatusCode {
 		case http.StatusNotFound:
 			return nil, ErrNotFound
@@ -411,6 +482,13 @@ func (c *Client) once(ctx context.Context, hc *http.Client, u *url.URL, withKey 
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 	return hc.Do(req)
+}
+
+// drain reads a little of an unwanted body before closing it, so the
+// connection goes back to the pool instead of being torn down.
+func drain(b io.ReadCloser) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(b, maxDrain))
+	_ = b.Close()
 }
 
 func retryAfter(h string) time.Duration {

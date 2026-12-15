@@ -61,7 +61,7 @@ func fixedReason(s string) func([]bool) string { return func([]bool) string { re
 
 // shelfSpecs lists the shelves in the order they are served. library is
 // newest first, which is how the seeds of "because" are picked.
-func (a *api) shelfSpecs(library []catalog.Title) []shelfSpec {
+func (a *api) shelfSpecs(library []catalog.Entry) []shelfSpec {
 	now := a.Now().UTC()
 	day := func(back int) string { return now.AddDate(0, 0, -back).Format(time.DateOnly) }
 	discover := func(kind, key string, fresh time.Duration, q url.Values) listSpec {
@@ -135,7 +135,7 @@ func joinNames(names []string) string {
 }
 
 func (a *api) explore(w http.ResponseWriter, r *http.Request) {
-	library, err := a.Catalog.List(r.Context())
+	library, err := a.Catalog.Entries(r.Context())
 	if err != nil {
 		a.internal(w, r, err)
 		return

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -33,6 +34,8 @@ type Store struct {
 	runMu   sync.Mutex
 	running map[target]int
 	held    map[target]bool
+
+	fullReads atomic.Int64
 }
 
 // FileName is the database file inside the data directory.

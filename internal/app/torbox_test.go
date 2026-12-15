@@ -116,6 +116,7 @@ func TestHealthProbesTorBoxWhenAKeyIsSet(t *testing.T) {
 		}
 	}
 	r.tb.Reject()
+	r.later(healthTTL)
 	for _, c := range r.mustCall("GET", "/api/health", "", 200)["checks"].([]any) {
 		if m := c.(map[string]any); m["id"] == "torbox" {
 			if m["status"] != "error" || strings.Contains(fmt.Sprint(m), torboxfake.Key) {

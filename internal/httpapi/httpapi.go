@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/davepintodev/marquee/internal/aiostreams"
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/config"
 	"github.com/davepintodev/marquee/internal/keylock"
@@ -32,6 +33,7 @@ type TMDB interface {
 	StreamDate(ctx context.Context, id int) (string, error)
 	Summary(ctx context.Context, kind string, id int) (metadata.Summary, error)
 	Details(ctx context.Context, kind string, id int) (metadata.Details, error)
+	Ping(ctx context.Context) error
 	About(ctx context.Context, kind string, id int) (metadata.About, error)
 	Names(ctx context.Context, kind string, id int, title string) (metadata.Names, error)
 	Person(ctx context.Context, id int) (metadata.Person, error)
@@ -120,7 +122,25 @@ type api struct {
 	lists  keylock.Locks
 	images keylock.Locks
 	hub    *hub
+
+	searches  *memo[[]metadata.Summary]
+	streams   *memo[[]aiostreams.Stream]
+	details   *memo[metadata.Details]
+	subStates *memo[[]subfit.FileStatus]
+	probes    *memo[probeResult]
 }
+
+// How long an upstream answer is served from memory. A release list is
+// kept long enough for the owner to pick one and grab it without a second
+// AIOStreams search; the chooser still runs on every request, so a new
+// blocklist entry or profile applies at once.
+const (
+	searchTTL    = time.Minute
+	streamsTTL   = 3 * time.Minute
+	detailsTTL   = 3 * time.Minute
+	subtitlesTTL = 30 * time.Second
+	healthTTL    = 10 * time.Second
+)
 
 var (
 	titleIDRe   = regexp.MustCompile(`^(movie|series)-([0-9]+)$`)
@@ -143,6 +163,12 @@ func (a *api) setLive(l Live) {
 		l.Profiles.Profiles = map[string]config.Profile{config.DefaultProfileName: config.DefaultProfile()}
 	}
 	a.live.Store(&l)
+	if a.probes != nil {
+		// A saved setting may point at another AIOStreams, subfit or key.
+		a.streams.forget()
+		a.subStates.forget()
+		a.probes.forget()
+	}
 }
 
 func (a *api) lv() *Live { return a.live.Load() }
@@ -155,6 +181,11 @@ func New(d Deps) *API {
 	if a.Now == nil {
 		a.Now = time.Now
 	}
+	a.searches = newMemo[[]metadata.Summary](searchTTL, a.Now)
+	a.streams = newMemo[[]aiostreams.Stream](streamsTTL, a.Now)
+	a.details = newMemo[metadata.Details](detailsTTL, a.Now)
+	a.subStates = newMemo[[]subfit.FileStatus](subtitlesTTL, a.Now)
+	a.probes = newMemo[probeResult](healthTTL, a.Now)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", a.health)
 	mux.HandleFunc("GET /api/downloads", a.listDownloads)

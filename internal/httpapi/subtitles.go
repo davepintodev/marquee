@@ -57,7 +57,15 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"files": out})
 		return
 	}
-	known, err := subtitles.Status(r.Context(), asked)
+	// The key holds every file asked about, so an import, a replace or a
+	// delete asks subfit afresh.
+	key := id
+	for _, f := range asked {
+		key += "\x00" + f.Path
+	}
+	known, err := a.subStates.get(r.Context(), key, func(ctx context.Context) ([]subfit.FileStatus, error) {
+		return subtitles.Status(ctx, asked)
+	})
 	if err != nil {
 		if r.Context().Err() == nil {
 			a.Log.Warn("subfit's subtitle states are not available", "err", err)
