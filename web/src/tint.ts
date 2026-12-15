@@ -49,34 +49,55 @@ export function mostColourful(tints: (Tint | null)[]): Tint | null {
   );
 }
 
+function draw(img: HTMLImageElement): Tint | null {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, SIZE, SIZE);
+    return tintFromPixels(ctx.getImageData(0, 0, SIZE, SIZE).data);
+  } catch {
+    return null;
+  }
+}
+
+const idle = (run: () => void) =>
+  typeof requestIdleCallback === "function"
+    ? requestIdleCallback(run, { timeout: 500 })
+    : setTimeout(run, 0);
+
+// The tile on screen already holds the picture, at whichever size srcset chose: a new Image would fetch it again.
+function shownImage(src: string): HTMLImageElement | null {
+  return document.querySelector<HTMLImageElement>(
+    `img[src="${CSS.escape(src)}"]`,
+  );
+}
+
 function sample(src: string): Promise<Tint | null> {
   return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = SIZE;
-        canvas.height = SIZE;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(null);
-        ctx.drawImage(img, 0, 0, SIZE, SIZE);
-        resolve(tintFromPixels(ctx.getImageData(0, 0, SIZE, SIZE).data));
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = src;
+    const img = shownImage(src) ?? new Image();
+    const done = () => idle(() => resolve(draw(img)));
+    if (img.complete && img.src)
+      return img.naturalWidth > 0 ? done() : resolve(null);
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", () => resolve(null), { once: true });
+    if (!img.src) img.src = src;
   });
 }
 
+const LIMIT = 64;
 const cache = new Map<string, Promise<Tint | null>>();
 
 export function tintOf(src: string): Promise<Tint | null> {
   let t = cache.get(src);
-  if (!t) {
+  if (t) {
+    cache.delete(src);
+  } else {
     t = sample(src);
-    cache.set(src, t);
+    if (cache.size >= LIMIT) cache.delete(cache.keys().next().value!);
   }
+  cache.set(src, t);
   return t;
 }

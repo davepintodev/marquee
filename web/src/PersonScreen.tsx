@@ -156,6 +156,8 @@ export function PersonScreen({ api, id, seed, onClose, onOpenTitle }: Props) {
               src={api.imageUrl(backdrop.backdropPath)}
               title=""
               year={backdrop.year}
+              sizes="100vw"
+              eager
             />
           )}
         </div>

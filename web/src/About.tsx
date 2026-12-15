@@ -115,9 +115,11 @@ export function Face({
   if (person.profilePath && !broken) {
     return (
       <img
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
+        decoding="async"
         src={api.imageUrl(person.profilePath)}
         alt=""
-        loading={eager ? "eager" : "lazy"}
         draggable={false}
         onError={() => setBroken(true)}
       />
@@ -191,6 +193,7 @@ export function AboutSections({
                       src={api.imageUrl(s.posterPath)}
                       title={s.title}
                       year={s.year}
+                      sizes="152px"
                     />
                   </span>
                   <b>{s.title}</b>

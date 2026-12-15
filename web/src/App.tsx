@@ -148,6 +148,11 @@ export function App({
   const route = useRoute();
   const { width, height } = useViewport();
   const atFront = route.name === "wall";
+  // Each screen fetches its art once it has shown; until then the one covering it would pay for posters nobody sees.
+  const [wallSeen, setWallSeen] = useState(atFront);
+  if (atFront && !wallSeen) setWallSeen(true);
+  const [gridSeen, setGridSeen] = useState(!atFront);
+  if (!atFront && !gridSeen) setGridSeen(true);
   // The screen under the title and pages that open over it: they leave it as it was, and the front keeps it for the way back.
   const [base, setBase] = useState<"grid" | "explore">(
     route.name === "explore" ? "explore" : "grid",
@@ -564,6 +569,9 @@ export function App({
       data-screen={atFront ? "front" : "grid"}
       data-mode={onPage ? "page" : searching ? "search" : "library"}
       data-after-page={afterPage || undefined}
+      data-cover={
+        route.name === "title" || route.name === "person" || undefined
+      }
     >
       {!onPage && (
         <a className="skip" href={hrefOf(route)} onClick={skip}>
@@ -591,6 +599,7 @@ export function App({
           height={height}
           onEnter={() => enter()}
           onSelect={openTitle}
+          art={wallSeen}
         />
         {atFront && wall.status === "error" && (
           <ErrorState action={{ label: "Try again", onClick: retryWall }}>
@@ -705,6 +714,7 @@ export function App({
                 items={wallTitles}
                 onSelect={openTitle}
                 active={!atFront && !onPage}
+                art={gridSeen}
                 moving={movingTitles}
                 exploring={base === "explore"}
                 exploreControls={

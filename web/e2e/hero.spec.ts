@@ -72,9 +72,11 @@ for (const [name, hash] of [
   test(`the ${name} page's name, facts and text stay readable over a white backdrop`, async ({
     page,
   }) => {
-    await page.route(/\/api\/images\/backdrop\//, (route) =>
-      route.fulfill({ contentType: "image/svg+xml", body: white }),
-    );
+    let stubbed = 0;
+    await page.route(/\/api\/images\/backdrop\//, (route) => {
+      stubbed++;
+      return route.fulfill({ contentType: "image/svg+xml", body: white });
+    });
     // Long dates and birthplace must wrap inside the dark band, not run past it.
     await page.route(/\/api\/people\/1001$/, async (route) => {
       const response = await route.fetch();
@@ -94,11 +96,23 @@ for (const [name, hash] of [
       { width: 1280, height: 800 },
     ]) {
       await page.setViewportSize(size);
+      stubbed = 0;
       await go(page, hash);
       const hero = page.locator(".ts-hero");
       await expect(hero.locator(".ts-overview")).toBeVisible();
       const art = hero.locator(".ts-backdrop img").first();
-      await expect(art).toHaveJSProperty("naturalWidth", 1280);
+      // srcset's w descriptor scales naturalWidth, so the stub's own width no longer shows it loaded.
+      await expect
+        .poll(() =>
+          art.evaluate(
+            (el) =>
+              (el as HTMLImageElement).complete &&
+              (el as HTMLImageElement).currentSrc.includes("/backdrop/") &&
+              (el as HTMLImageElement).naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
+      expect(stubbed).toBeGreaterThan(0);
       await expect(art).toHaveCSS("opacity", "1");
       for (const [part, min] of [
         ["h1", 3],

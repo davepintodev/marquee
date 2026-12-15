@@ -14,9 +14,21 @@ interface Props {
   markOwned?: boolean;
   note?: string;
   onSelect?: (title: TitleSummary) => void;
+  // False while the cell sits hidden behind the wall, so its poster is not fetched for nothing.
+  art?: boolean;
 }
 
-export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
+// A tile is 150-280px wide (colsOf), or half a phone's width.
+const TILE_SIZES = "(max-width: 640px) 50vw, 280px";
+
+export function Cell({
+  api,
+  title: t,
+  markOwned,
+  note,
+  onSelect,
+  art = true,
+}: Props) {
   const cell = useRef<HTMLButtonElement>(null);
   const label = tileName(t);
   const badge = t.inLibrary ? t.badge : undefined;
@@ -31,7 +43,14 @@ export function Cell({ api, title: t, markOwned, note, onSelect }: Props) {
       onClick={() => onSelect?.(t)}
     >
       <span className="cell-art">
-        <Art src={api.imageUrl(t.posterPath)} title={t.title} year={t.year} />
+        {art && (
+          <Art
+            src={api.imageUrl(t.posterPath)}
+            title={t.title}
+            year={t.year}
+            sizes={TILE_SIZES}
+          />
+        )}
         {badge && shape && (
           <Tip text={said(badge, t.nextSearchAt)} glyph host={cell}>
             <span className="cell-dot" data-state={badge.state}>

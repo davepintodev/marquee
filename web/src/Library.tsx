@@ -49,6 +49,8 @@ interface Props {
   exploreControls?: ReactNode;
   onExplore?: () => void;
   onLeaveExplore?: () => void;
+  // Whether the cells show their posters; the wall keeps them off while it covers the grid.
+  art?: boolean;
 }
 
 export function Library({
@@ -63,6 +65,7 @@ export function Library({
   exploreControls,
   onExplore,
   onLeaveExplore,
+  art = true,
 }: Props) {
   const [state, setState] = useStored("marquee.library.state", STATES);
   const [kind, setKind] = useStored("marquee.library.kind", KINDS);
@@ -169,10 +172,11 @@ export function Library({
             style={{ ["--cols" as string]: cols }}
           >
             {shown.map((t, i) => (
-              <li key={`${state}-${kind}-${t.id}`} style={slot(i)}>
+              <li key={t.id} style={slot(i)}>
                 <Cell
                   api={api}
                   title={t}
+                  art={art}
                   onSelect={(picked) => onSelect?.(picked, shown, "library")}
                 />
               </li>

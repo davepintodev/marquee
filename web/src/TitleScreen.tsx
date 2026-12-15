@@ -146,6 +146,8 @@ function primaryOf(t: Title, paused: boolean): Primary {
   }
 }
 
+// The hero's poster column: 96px on a phone, clamp(120px, 16vw, 210px) above (title-screen.css).
+const HERO_POSTER = "(max-width: 760px) 96px, 210px";
 const FOLD_MS = 200;
 const reduced = () =>
   typeof window.matchMedia === "function" &&
@@ -327,6 +329,8 @@ export function TitleScreen({
                 src={api.imageUrl(seed.backdropPath)}
                 title=""
                 year={seed.year}
+                sizes="100vw"
+                eager
               />
             </div>
             <div className="ts-hero-in">
@@ -335,6 +339,8 @@ export function TitleScreen({
                   src={api.imageUrl(seed.posterPath)}
                   title={seed.title}
                   year={seed.year}
+                  sizes={HERO_POSTER}
+                  eager
                 />
               </span>
               <div className="ts-info">
@@ -558,7 +564,13 @@ export function TitleScreen({
 
       <div className="ts-hero">
         <div className="ts-backdrop" aria-hidden="true">
-          <Art src={api.imageUrl(t.backdropPath)} title="" year={t.year} />
+          <Art
+            src={api.imageUrl(t.backdropPath)}
+            title=""
+            year={t.year}
+            sizes="100vw"
+            eager
+          />
         </div>
         <div className="ts-hero-in">
           <span className="ts-poster">
@@ -566,6 +578,8 @@ export function TitleScreen({
               src={api.imageUrl(t.posterPath)}
               title={t.title}
               year={t.year}
+              sizes={HERO_POSTER}
+              eager
             />
           </span>
           <div className="ts-info">
