@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Title, TitleSummary } from "./api/types";
 import { json, setupApp } from "./testkit";
@@ -53,7 +59,13 @@ function serve(
 async function open(name: RegExp, post?: Parameters<typeof serve>[0]) {
   const app = setupApp(serve(post), "#/");
   fireEvent.click((await screen.findAllByRole("button", { name }))[0]);
-  await screen.findByRole("main");
+  // The library's own main goes as the title's page opens, and the page's arrives with its code.
+  await waitFor(() =>
+    expect(document.querySelector(".grid-screen [role=main]")).toBeNull(),
+  );
+  await within(await screen.findByRole("main")).findByRole("button", {
+    name: "Choose what to monitor",
+  });
   return app;
 }
 
