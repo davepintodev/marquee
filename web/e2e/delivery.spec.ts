@@ -25,13 +25,23 @@ test("built assets are immutable and gzipped, and the entry chunk leaves the scr
   for (const r of scripts) {
     expect((await r.body()).length, r.url()).toBeLessThan(500_000);
     expect(r.url()).not.toMatch(
-      /\/(Settings|ProfileEditor|Activity|Health|TitleScreen|PersonScreen|Discover)-/,
+      /\/(Settings|ProfileEditor|Activity|Health|TitleScreen|PersonScreen|Explore|Discover)-/,
     );
   }
   const bytes = await Promise.all(
     scripts.map(async (r) => (await r.body()).toString("utf8")),
   );
-  expect(bytes.join("\n")).not.toContain("start dragging");
+  const initial = bytes.join("\n");
+  // One string only a lazy screen holds each: dnd-kit lives in Settings.
+  for (const inScreen of [
+    "To pick up a draggable item",
+    "Every check passed.",
+    "update Activity. Check that the server",
+    "load this person. Go back",
+    "Choose a release below.",
+    "No series to explore right now.",
+  ])
+    expect(initial, inScreen).not.toContain(inScreen);
 });
 
 test("a screen's code is fetched when the screen opens", async ({ page }) => {
@@ -50,7 +60,7 @@ test("a screen's code is fetched when the screen opens", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the page and the API answers are gzipped, and the event stream is not", async ({
+test("the page and the API answers are gzipped, and the event stream and images are not", async ({
   page,
   baseURL,
 }) => {
@@ -79,6 +89,14 @@ test("the page and the API answers are gzipped, and the event stream is not", as
     expect(res.statusCode, path).toBe(200);
     expect(res.headers["content-encoding"], path).toBe("gzip");
   }
+
+  const wall = await page.request.get("/api/wall");
+  const id = (await wall.json()).items[0].title.id as string;
+  const poster = await ask(`/api/images/poster/${id}`);
+  expect(poster.statusCode).toBe(200);
+  expect(poster.headers["content-type"]).toContain("image/svg+xml");
+  expect(poster.headers["content-encoding"]).toBeUndefined();
+  expect(poster.headers["vary"]).toBeUndefined();
 
   const events = await page.evaluate(async () => {
     const ctl = new AbortController();

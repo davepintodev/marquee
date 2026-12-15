@@ -93,7 +93,7 @@ func get(t *testing.T, base, path string, hdr map[string]string) (answer, []byte
 
 func bigJSON() string { return `{"items":"` + strings.Repeat("marquee ", 400) + `"}` }
 
-func newUI(t *testing.T) (string, *http.ServeMux) {
+func newUI(t *testing.T) string {
 	t.Helper()
 	ui := fstest.MapFS{
 		"index.html":       {Data: []byte("<html>" + strings.Repeat("<p>x</p>", 200) + "</html>")},
@@ -111,8 +111,8 @@ func newUI(t *testing.T) (string, *http.ServeMux) {
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
 	api.HandleFunc("/api/images/poster/t1", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/jpeg")
-		_, _ = io.WriteString(w, strings.Repeat("jpeg", 500))
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = io.WriteString(w, strings.Repeat("<svg/>", 500))
 	})
 	api.HandleFunc("/api/people/7/image", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
@@ -135,11 +135,11 @@ func newUI(t *testing.T) (string, *http.ServeMux) {
 	})
 	srv := httptest.NewServer(New(ui, api))
 	t.Cleanup(srv.Close)
-	return srv.URL, api
+	return srv.URL
 }
 
 func TestAssetsAreImmutableAndCompressed(t *testing.T) {
-	base, _ := newUI(t)
+	base := newUI(t)
 	for _, p := range []string{"/assets/app-1.js", "/assets/app-1.css"} {
 		res, body := get(t, base, p, map[string]string{"Accept-Encoding": "gzip"})
 		if got := res.Header.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
@@ -168,7 +168,7 @@ func TestAssetsAreImmutableAndCompressed(t *testing.T) {
 }
 
 func TestIndexRevalidatesWithAStrongETag(t *testing.T) {
-	base, _ := newUI(t)
+	base := newUI(t)
 	for _, p := range []string{"/", "/some/client/route", "/favicon.svg"} {
 		res, _ := get(t, base, p, nil)
 		if got := res.Header.Get("Cache-Control"); got != "no-cache" {
@@ -182,7 +182,6 @@ func TestIndexRevalidatesWithAStrongETag(t *testing.T) {
 		if again.StatusCode != http.StatusNotModified || len(body) != 0 {
 			t.Errorf("%s with its ETag = %d (%d bytes), want 304", p, again.StatusCode, len(body))
 		}
-		// The compressed variant revalidates against the same tag.
 		zipped, zbody := get(t, base, p, map[string]string{"Accept-Encoding": "gzip", "If-None-Match": etag})
 		if zipped.StatusCode != http.StatusNotModified || len(zbody) != 0 || zipped.Header.Get("Content-Encoding") != "" {
 			t.Errorf("%s gzip revalidation = %d, encoding %q", p, zipped.StatusCode, zipped.Header.Get("Content-Encoding"))
@@ -196,7 +195,7 @@ func TestIndexRevalidatesWithAStrongETag(t *testing.T) {
 }
 
 func TestIndexIsCompressed(t *testing.T) {
-	base, _ := newUI(t)
+	base := newUI(t)
 	res, body := get(t, base, "/", map[string]string{"Accept-Encoding": "gzip"})
 	if res.Header.Get("Content-Encoding") != "gzip" || !strings.HasPrefix(gz(t, body), "<html>") {
 		t.Fatalf("/ Content-Encoding = %q", res.Header.Get("Content-Encoding"))
@@ -208,10 +207,10 @@ func TestIndexIsCompressed(t *testing.T) {
 }
 
 func TestAPIJSONIsCompressedButImagesAndSmallBodiesAreNot(t *testing.T) {
-	base, _ := newUI(t)
-	gzip := map[string]string{"Accept-Encoding": "gzip"}
+	base := newUI(t)
+	acceptGzip := map[string]string{"Accept-Encoding": "gzip"}
 
-	res, body := get(t, base, "/api/wall", gzip)
+	res, body := get(t, base, "/api/wall", acceptGzip)
 	if res.Header.Get("Content-Encoding") != "gzip" || gz(t, body) != bigJSON() {
 		t.Errorf("/api/wall Content-Encoding = %q", res.Header.Get("Content-Encoding"))
 	}
@@ -225,20 +224,20 @@ func TestAPIJSONIsCompressedButImagesAndSmallBodiesAreNot(t *testing.T) {
 	}
 
 	for _, p := range []string{"/api/images/poster/t1", "/api/people/7/image"} {
-		res, body = get(t, base, p, gzip)
-		if res.Header.Get("Content-Encoding") != "" || len(body) != 2000 && len(body) != 3000 {
-			t.Errorf("%s Content-Encoding = %q, %d bytes", p, res.Header.Get("Content-Encoding"), len(body))
+		res, body = get(t, base, p, acceptGzip)
+		if res.Header.Get("Content-Encoding") != "" || res.Header.Get("Vary") != "" || len(body) != 3000 {
+			t.Errorf("%s Content-Encoding = %q, Vary = %q, %d bytes", p, res.Header.Get("Content-Encoding"), res.Header.Get("Vary"), len(body))
 		}
 	}
 
-	res, body = get(t, base, "/api/small", gzip)
+	res, body = get(t, base, "/api/small", acceptGzip)
 	if res.Header.Get("Content-Encoding") != "" || string(body) != `{"ok":true}` {
 		t.Errorf("/api/small Content-Encoding = %q", res.Header.Get("Content-Encoding"))
 	}
 }
 
 func TestEventStreamStaysUncompressedAndFlushes(t *testing.T) {
-	base, _ := newUI(t)
+	base := newUI(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/events", nil)
@@ -251,7 +250,6 @@ func TestEventStreamStaysUncompressedAndFlushes(t *testing.T) {
 	if res.Header.Get("Content-Encoding") != "" {
 		t.Fatalf("Content-Encoding = %q", res.Header.Get("Content-Encoding"))
 	}
-	// The first event arrives while the handler is still open.
 	buf := make([]byte, len("data: one"))
 	if _, err := io.ReadFull(res.Body, buf); err != nil || string(buf) != "data: one" {
 		t.Fatalf("no early event: %q, %v", buf, err)
@@ -259,7 +257,7 @@ func TestEventStreamStaysUncompressedAndFlushes(t *testing.T) {
 }
 
 func TestAFlushedJSONStreamIsDeliveredWhileCompressed(t *testing.T) {
-	base, _ := newUI(t)
+	base := newUI(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/stream", nil)
