@@ -17,9 +17,11 @@ interface Props {
   art?: boolean;
 }
 
-// The widest a grid tile grows (colsOf); a phone fits two to a row.
+// The widest a grid tile grows (colsOf).
 export const TILE_MAX = 280;
-const TILE_SIZES = `(max-width: ${2 * TILE_MAX + 80}px) 50vw, ${TILE_MAX}px`;
+// The phone breakpoint the stylesheets use; a phone fits two tiles to a row.
+const PHONE_MAX = 640;
+const TILE_SIZES = `(max-width: ${PHONE_MAX}px) 50vw, ${TILE_MAX}px`;
 
 export function Cell({
   api,
