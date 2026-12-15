@@ -205,7 +205,7 @@ func (a *api) discover(w http.ResponseWriter, r *http.Request) {
 			p.Items, err = a.splitByStream(r, q, p.Items)
 		}
 		if err == nil {
-			a.rememberImages(r, p.Items)
+			a.rememberImages(r.Context(), p.Items)
 		}
 		return p, err
 	})

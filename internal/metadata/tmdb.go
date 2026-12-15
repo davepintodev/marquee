@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // The errors callers branch on. None of them carries a URL or a key.
@@ -39,8 +40,6 @@ const (
 	// seasonWorkers bounds the season requests one Details call has open,
 	// well inside TMDB's per-IP rate limit.
 	seasonWorkers = 6
-	// maxDrain is how much of an error body is read so the connection can be reused.
-	maxDrain = 64 << 10
 )
 
 type Options struct {
@@ -416,7 +415,7 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 	if err != nil {
 		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { httpx.Close(resp.Body) }()
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxJSONBytes)).Decode(out); err != nil {
 		return fmt.Errorf("%w: unreadable answer", ErrUnavailable)
 	}
@@ -441,7 +440,7 @@ func (c *Client) do(ctx context.Context, hc *http.Client, u *url.URL, withKey bo
 			return resp, nil
 		case http.StatusTooManyRequests:
 			wait := retryAfter(resp.Header.Get("Retry-After"))
-			drain(resp.Body)
+			httpx.Close(resp.Body)
 			if attempt > 0 {
 				return nil, ErrRateLimited
 			}
@@ -450,7 +449,7 @@ func (c *Client) do(ctx context.Context, hc *http.Client, u *url.URL, withKey bo
 			}
 			continue
 		}
-		drain(resp.Body)
+		httpx.Close(resp.Body)
 		switch resp.StatusCode {
 		case http.StatusNotFound:
 			return nil, ErrNotFound
@@ -482,13 +481,6 @@ func (c *Client) once(ctx context.Context, hc *http.Client, u *url.URL, withKey 
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 	return hc.Do(req)
-}
-
-// drain reads a little of an unwanted body before closing it, so the
-// connection goes back to the pool instead of being torn down.
-func drain(b io.ReadCloser) {
-	_, _ = io.Copy(io.Discard, io.LimitReader(b, maxDrain))
-	_ = b.Close()
 }
 
 func retryAfter(h string) time.Duration {

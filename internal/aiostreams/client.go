@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // The errors callers branch on. None carries the instance's address or
@@ -61,11 +62,7 @@ func New(o Options) (*Client, error) {
 	if o.Timeout == 0 {
 		o.Timeout = defaultTimeout
 	}
-	// Go's default transport keeps two idle connections per host, too few
-	// for the searches and pings a screen sends AIOStreams side by side.
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.MaxIdleConns, tr.MaxIdleConnsPerHost, tr.IdleConnTimeout = 16, 8, 30*time.Second
-	c := &Client{http: &http.Client{Timeout: o.Timeout, Transport: tr}}
+	c := &Client{http: &http.Client{Timeout: o.Timeout, Transport: httpx.Transport(8)}}
 	c.target.Store(t)
 	return c, nil
 }
@@ -116,11 +113,7 @@ func (c *Client) Search(ctx context.Context, typ, id string) ([]Stream, error) {
 		}
 		return nil, ErrUnavailable
 	}
-	defer func() {
-		// Reading what is left lets the connection go back to the pool.
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		_ = resp.Body.Close()
-	}()
+	defer func() { httpx.Close(resp.Body) }()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, ErrRateLimited
@@ -162,11 +155,7 @@ func (c *Client) Ping(ctx context.Context) error {
 		}
 		return ErrUnavailable
 	}
-	defer func() {
-		// Reading what is left lets the connection go back to the pool.
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		_ = resp.Body.Close()
-	}()
+	defer func() { httpx.Close(resp.Body) }()
 	var body struct {
 		ID    string `json:"id"`
 		Error struct {

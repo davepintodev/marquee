@@ -109,7 +109,7 @@ func (a *api) person(w http.ResponseWriter, r *http.Request) {
 	for _, c := range doc.Credits {
 		titles = append(titles, c.Title)
 	}
-	a.rememberImages(r, titles)
+	a.rememberImages(r.Context(), titles)
 	if body, err := json.Marshal(doc); err == nil {
 		if err := a.Catalog.RememberList(r.Context(), key, body); err != nil {
 			a.Log.Warn("could not keep a person", "person", id, "err", err)

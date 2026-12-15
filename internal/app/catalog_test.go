@@ -159,12 +159,12 @@ func (r reply) json(t *testing.T) map[string]any {
 	return v
 }
 
-// call sends the request and, when the contract declares the status for
-// it, checks the response against the contract.
 // later moves the service's clock on by d, past the short memory of an
 // upstream answer when a test changes a fake between two reads.
 func (s *realSvc) later(d time.Duration) { s.now.Add(int64(d)) }
 
+// call sends the request and, when the contract declares the status for
+// it, checks the response against the contract.
 func (s *realSvc) call(method, path, body string) reply {
 	s.t.Helper()
 	return s.send(method, path, body, true)

@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // maxStatusPaths is the most files subfit answers for in one request.
@@ -61,6 +63,7 @@ func NewReader(o Options) (*Reader, error) {
 		base: strings.TrimRight(o.URL.Reveal(), "/"),
 		client: &http.Client{
 			Timeout:       timeout,
+			Transport:     httpx.Transport(4),
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
@@ -112,9 +115,8 @@ func (r *Reader) statusChunk(ctx context.Context, files []File) ([]FileStatus, e
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { httpx.Close(resp.Body) }()
 	if resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		return nil, &ErrStatus{Code: resp.StatusCode}
 	}
 	var answer struct {
@@ -157,9 +159,8 @@ func (r *Reader) Ping(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { httpx.Close(resp.Body) }()
 	if resp.StatusCode == http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		return nil
 	}
 	var answer struct {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // The ways OMDb fails to give scores. None carries a URL: the key travels in
@@ -83,7 +84,7 @@ func (c *Client) Scores(ctx context.Context, imdbID string) (Scores, error) {
 	if err != nil {
 		return Scores{}, ErrUnavailable
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { httpx.Close(resp.Body) }()
 	var v struct {
 		Response   string `json:"Response"`
 		Error      string `json:"Error"`

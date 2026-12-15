@@ -40,8 +40,9 @@ func (r *healthRig) health() map[string]any {
 	return r.mustCall("GET", "/api/health", "", 200)
 }
 
-// healthTTL is a little longer than Health remembers what its probes found.
-const healthTTL = 11 * time.Second
+// healthTTL is well past the few seconds Health keeps what its probes
+// found, so a later read probes again whatever that span is tuned to.
+const healthTTL = time.Minute
 
 func (r *healthRig) check(id string) map[string]any {
 	r.t.Helper()

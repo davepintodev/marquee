@@ -258,9 +258,10 @@ func (a *api) listReleases(w http.ResponseWriter, r *http.Request) {
 
 // grabRelease queues the release the owner picked. The same search is
 // answered again to find it, from memory when the list was read a moment
-// ago, since a release's playback link is never sent to the browser; a blocklisted release, one its profile rejected or one
-// dropped for its audio language can be picked, one the chooser drops for
-// being unusable cannot.
+// ago, since a release's playback link is never sent to the browser; a
+// blocklisted release, one its profile rejected or one dropped for its
+// audio language can be picked, one the chooser drops for being unusable
+// cannot.
 func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Episode string `json:"episode"`

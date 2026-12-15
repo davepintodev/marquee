@@ -35,11 +35,7 @@ func (a *api) libraryOf(r *http.Request, found []metadata.Summary, more ...strin
 	return a.Catalog.LookupBadges(r.Context(), ids)
 }
 
-func (a *api) rememberImages(r *http.Request, found []metadata.Summary) {
-	a.rememberImagesCtx(r.Context(), found)
-}
-
-func (a *api) rememberImagesCtx(ctx context.Context, found []metadata.Summary) {
+func (a *api) rememberImages(ctx context.Context, found []metadata.Summary) {
 	var refs []catalog.ImageRef
 	for _, m := range found {
 		refs = append(refs, imageRefs(catalog.TitleID(m.Kind, m.TMDBID), m)...)
@@ -58,7 +54,7 @@ func (a *api) search(w http.ResponseWriter, r *http.Request) {
 	found, err := a.searches.get(r.Context(), q, func(ctx context.Context) ([]metadata.Summary, error) {
 		found, err := a.TMDB.Search(ctx, q)
 		if err == nil {
-			a.rememberImagesCtx(ctx, found)
+			a.rememberImages(ctx, found)
 		}
 		return found, err
 	})

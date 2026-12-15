@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // The errors callers branch on. None carries the API key, a link or the
@@ -88,7 +89,8 @@ func New(o Options) (*Client, error) {
 		base: strings.TrimRight(o.Base, "/"),
 		key:  o.APIKey,
 		http: &http.Client{
-			Timeout: o.Timeout,
+			Timeout:   o.Timeout,
+			Transport: httpx.Transport(4),
 			// A redirect would carry the key to wherever it points.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -207,7 +209,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, cont
 		}
 		return nil, ErrUnavailable
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() { httpx.Close(resp.Body) }()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, ErrRateLimited

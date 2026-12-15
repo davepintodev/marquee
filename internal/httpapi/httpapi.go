@@ -83,6 +83,9 @@ type Live struct {
 	// TorBox is nil when no TorBox key is set: releases the debrid service
 	// has not cached are then unusable, and TorBox is left off Health.
 	TorBox Pinger
+
+	// gen tells one SetLive's settings from another's.
+	gen uint64
 }
 
 type Deps struct {
@@ -115,13 +118,14 @@ type Deps struct {
 
 type api struct {
 	Deps
-	live   atomic.Pointer[Live]
-	adds   keylock.Locks
-	abouts keylock.Locks
-	names  keylock.Locks
-	lists  keylock.Locks
-	images keylock.Locks
-	hub    *hub
+	live    atomic.Pointer[Live]
+	liveGen atomic.Uint64
+	adds    keylock.Locks
+	abouts  keylock.Locks
+	names   keylock.Locks
+	lists   keylock.Locks
+	images  keylock.Locks
+	hub     *hub
 
 	searches  *memo[[]metadata.Summary]
 	streams   *memo[[]aiostreams.Stream]
@@ -162,6 +166,7 @@ func (a *api) setLive(l Live) {
 	if len(l.Profiles.Profiles) == 0 {
 		l.Profiles.Profiles = map[string]config.Profile{config.DefaultProfileName: config.DefaultProfile()}
 	}
+	l.gen = a.liveGen.Add(1)
 	a.live.Store(&l)
 	if a.probes != nil {
 		// A saved setting may point at another AIOStreams, subfit or key.

@@ -256,7 +256,7 @@ func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc
 			}
 		}
 	}
-	a.rememberImages(r, doc.Similar)
+	a.rememberImages(r.Context(), doc.Similar)
 	return doc, photos, outcome, nil
 }
 

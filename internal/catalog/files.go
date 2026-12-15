@@ -252,12 +252,15 @@ func (s *Store) SharesFile(ctx context.Context, titleID, path string, season int
 // download that imported it is still on record, what that download knew of
 // the release.
 type MediaFile struct {
-	Path        string
-	Size        int64
-	Release     string
-	Resolution  string
-	Quality     string
-	ImportedAt  time.Time
+	Path       string
+	Size       int64
+	Release    string
+	Resolution string
+	Quality    string
+	ImportedAt time.Time
+	// Download is the id of the download that imported the file, empty
+	// when none is on record.
+	Download    string
 	Picked      bool
 	FromRelease bool
 }
@@ -284,7 +287,7 @@ func (s *Store) MediaFiles(ctx context.Context, titleID string) (map[EpisodeRef]
 		return out, nil
 	}
 	// The state IN term lets SQLite use the partial index on finished downloads.
-	rows, err := s.r.QueryContext(ctx, `SELECT library_path, release_name, resolution, quality, updated_at, picked FROM downloads
+	rows, err := s.r.QueryContext(ctx, `SELECT id, library_path, release_name, resolution, quality, updated_at, picked FROM downloads
 		WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != ''
 		ORDER BY at_ms DESC, rowid DESC`, titleID)
 	if err != nil {
@@ -295,7 +298,7 @@ func (s *Store) MediaFiles(ctx context.Context, titleID string) (map[EpisodeRef]
 		var lib, updated string
 		var m MediaFile
 		var picked int
-		if err := rows.Scan(&lib, &m.Release, &m.Resolution, &m.Quality, &updated, &picked); err != nil {
+		if err := rows.Scan(&m.Download, &lib, &m.Release, &m.Resolution, &m.Quality, &updated, &picked); err != nil {
 			return nil, err
 		}
 		m.ImportedAt, _ = time.Parse(time.RFC3339Nano, updated)

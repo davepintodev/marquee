@@ -230,7 +230,7 @@ func (a *api) cachedList(r *http.Request, l listSpec) ([]metadata.Summary, error
 		if items == nil {
 			items = []metadata.Summary{}
 		}
-		a.rememberImages(r, items)
+		a.rememberImages(r.Context(), items)
 		return items, nil
 	})
 	return items, err

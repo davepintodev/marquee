@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 const (
@@ -84,7 +84,7 @@ func New(o Options) (*Client, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	trans := http.DefaultTransport.(*http.Transport).Clone()
+	trans := httpx.Transport(workers)
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &Client{
 		hook:  strings.TrimRight(o.URL.Reveal(), "/") + "/hook/marquee",
@@ -201,8 +201,7 @@ func (c *Client) post(e event) error {
 		}
 		return errors.New("subfit is not reachable")
 	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	defer func() { httpx.Close(resp.Body) }()
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("subfit answered HTTP %d", resp.StatusCode)
 	}

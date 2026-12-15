@@ -208,3 +208,28 @@ func TestWarmSubtitleReadsDoNotAskSubfitAgain(t *testing.T) {
 		t.Errorf("subfit asked %d times in all once the answer went stale, want 2", n)
 	}
 }
+
+// A replacement of the same quality lands at the same path, byte for byte
+// the same or not; subfit has a new file to tell about either way.
+func TestASubtitleReadRightAfterAFileIsReplacedInPlaceAsksSubfitAgain(t *testing.T) {
+	sf := newSubfit(t)
+	r, _ := setupWith(t, func(env map[string]string) { env["MARQUEE_SUBFIT_URL"] = sf.URL })
+	data := debridfake.MKV(100 << 10)
+	r.enqueue(movieJob(r.cdn.Add("first.mkv", debridfake.File{Data: data}), "first.mkv"))
+	r.waitHistoryKind("imported", 1)
+	path := r.row("movie-438631", 0, 0).path
+	sf.SetFile("movies", path, subfitfake.File{State: "pending"})
+	if files := subtitleFiles(r.realSvc, "movie-438631"); len(files) != 1 || files[0].(map[string]any)["state"] != "pending" {
+		t.Fatalf("files = %v", files)
+	}
+
+	replaceJob(r, "again.mkv", debridfake.File{Data: data})
+	r.waitHistoryKind("imported", 2)
+	if got := r.row("movie-438631", 0, 0).path; got != path {
+		t.Fatalf("the replacement landed at %q, want the same path %q", got, path)
+	}
+	sf.SetFile("movies", path, subfitfake.File{State: "synced"})
+	if files := subtitleFiles(r.realSvc, "movie-438631"); len(files) != 1 || files[0].(map[string]any)["state"] != "synced" {
+		t.Errorf("after the replacement the subtitles = %v, want subfit asked again", files)
+	}
+}

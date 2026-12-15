@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -40,9 +41,12 @@ type probeResult struct {
 // time. The probes only read: nothing is written to a library, nothing is
 // refreshed, and no message repeats an address, a key or an error text
 // from a client.
-func (a *api) health(w http.ResponseWriter, r *http.Request) {
-	lv := a.lv()
-	p, err := a.probes.get(r.Context(), "", func(ctx context.Context) (probeResult, error) {
+func (a *api) health(w http.ResponseWriter, r *http.Request) { a.healthWith(w, r, a.lv()) }
+
+// healthWith answers Health for the settings lv, whose probes are kept
+// apart from those of any other settings.
+func (a *api) healthWith(w http.ResponseWriter, r *http.Request, lv *Live) {
+	p, err := a.probes.get(r.Context(), strconv.FormatUint(lv.gen, 10), func(ctx context.Context) (probeResult, error) {
 		return a.probe(ctx, lv), nil
 	})
 	if err != nil || r.Context().Err() != nil {
