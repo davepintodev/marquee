@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/davepintodev/marquee/internal/metadata"
 )
 
 type summary struct {
@@ -1052,6 +1054,10 @@ func (f *Fake) image(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 	if t == nil || (kind != "poster" && kind != "backdrop") {
 		fail(w, http.StatusNotFound, "no such image")
+		return
+	}
+	if _, ok := metadata.ImageSize(kind, r.URL.Query()); !ok {
+		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a "+kind)
 		return
 	}
 	if f.serveArt(w, r, kind, t.id()) {

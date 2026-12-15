@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+
+	"github.com/davepintodev/marquee/internal/metadata"
 )
 
 type rating struct {
@@ -78,7 +80,15 @@ func (f *Fake) about(w http.ResponseWriter, r *http.Request) {
 // personImage serves profile-<personId>.jpg from the art folder. Outside the fake's lock, like image.
 func (f *Fake) personImage(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("personId"))
-	if err != nil || id < 1 || f.opts.ArtDir == "" {
+	if err != nil || id < 1 {
+		fail(w, http.StatusNotFound, "no such image")
+		return
+	}
+	if _, ok := metadata.ImageSize("profile", r.URL.Query()); !ok {
+		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a photo")
+		return
+	}
+	if f.opts.ArtDir == "" {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}

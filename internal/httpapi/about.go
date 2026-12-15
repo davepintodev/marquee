@@ -27,9 +27,6 @@ const aboutFresh = 24 * time.Hour
 // quota) is fetched again; the rest of it is served from the cache meanwhile.
 const scoresRetry = 15 * time.Minute
 
-// profileSize is a cast photo shown at most about 120 CSS pixels wide.
-const profileSize = "w185"
-
 type ratingJSON struct {
 	Source string  `json:"source"`
 	Score  float64 `json:"score"`
@@ -267,6 +264,11 @@ func (a *api) personImage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}
+	size, ok := metadata.ImageSize("profile", r.URL.Query())
+	if !ok {
+		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a photo")
+		return
+	}
 	path, found, err := a.Catalog.PersonPhotoPath(r.Context(), id)
 	if err != nil {
 		a.internal(w, r, err)
@@ -276,5 +278,5 @@ func (a *api) personImage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}
-	a.serveImage(w, r, profileSize, path)
+	a.serveImage(w, r, size, path)
 }

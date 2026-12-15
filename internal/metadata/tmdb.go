@@ -54,6 +54,7 @@ type Client struct {
 	timeout            time.Duration
 	imageTimeout       time.Duration
 	http               *http.Client
+	images             *http.Client
 	sleep              func(ctx context.Context, d time.Duration) error
 }
 
@@ -81,6 +82,16 @@ func New(o Options) *Client {
 	// Both kinds of call bound the whole exchange themselves; the transport
 	// only cuts a connection that never answers.
 	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: c.timeout, MaxIdleConns: 4, IdleConnTimeout: 30 * time.Second}}
+	// A screen asks for a burst of 12 to 40 posters at once; Go's default of
+	// two idle connections per host would make most of them dial again.
+	c.images = &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ResponseHeaderTimeout: c.timeout,
+		TLSHandshakeTimeout:   10 * time.Second,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   16,
+		IdleConnTimeout:       30 * time.Second,
+	}}
 	return c
 }
 
@@ -302,7 +313,7 @@ func (c *Client) FetchImage(ctx context.Context, size, filePath string) (io.Read
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + "/" + size + filePath
 	ctx, cancel := context.WithTimeout(ctx, c.imageTimeout)
-	resp, err := c.do(ctx, u, false) //nolint:bodyclose // the caller closes it through deadlineBody
+	resp, err := c.do(ctx, c.images, u, false) //nolint:bodyclose // the caller closes it through deadlineBody
 	if err != nil {
 		cancel()
 		return nil, err
@@ -330,7 +341,7 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + path
 	u.RawQuery = q.Encode()
-	resp, err := c.do(ctx, u, true)
+	resp, err := c.do(ctx, c.http, u, true)
 	if err != nil {
 		return err
 	}
@@ -344,10 +355,10 @@ func (c *Client) getJSON(ctx context.Context, path string, q url.Values, out any
 // do sends one GET, honouring a 429's Retry-After once (capped), and maps
 // every failure to one of the package errors. Errors from net/http quote
 // the URL, which carries the key, so they never leave this function.
-func (c *Client) do(ctx context.Context, u *url.URL, withKey bool) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, hc *http.Client, u *url.URL, withKey bool) (*http.Response, error) {
 	key := c.key.Load()
 	for attempt := 0; ; attempt++ {
-		resp, err := c.once(ctx, u, withKey, key.Reveal())
+		resp, err := c.once(ctx, hc, u, withKey, key.Reveal())
 		if err != nil {
 			if ctx.Err() != nil && !errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				return nil, ctx.Err()
@@ -379,7 +390,7 @@ func (c *Client) do(ctx context.Context, u *url.URL, withKey bool) (*http.Respon
 	}
 }
 
-func (c *Client) once(ctx context.Context, u *url.URL, withKey bool, key string) (*http.Response, error) {
+func (c *Client) once(ctx context.Context, hc *http.Client, u *url.URL, withKey bool, key string) (*http.Response, error) {
 	u2 := *u
 	var bearer string
 	if withKey {
@@ -399,7 +410,7 @@ func (c *Client) once(ctx context.Context, u *url.URL, withKey bool, key string)
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	return c.http.Do(req)
+	return hc.Do(req)
 }
 
 func retryAfter(h string) time.Duration {

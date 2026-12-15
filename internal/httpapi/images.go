@@ -3,23 +3,14 @@ package httpapi
 import (
 	"errors"
 	"net/http"
-	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/davepintodev/marquee/internal/metadata"
 )
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
-
-// TMDB's own size names: a 2:3 poster and a 16:9 backdrop. The backdrop is the full-width header of the title
-// screen, up to 1920 CSS pixels (twice that on a retina screen), so it needs TMDB's w1280, not the w780 that
-// only covers a tile.
-func imageSize(kind string) string {
-	if kind == "backdrop" {
-		return "w1280"
-	}
-	return "w500"
-}
 
 const placeholderPoster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#2a2a2e"/></svg>`
 const placeholderBackdrop = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#2a2a2e"/></svg>`
@@ -34,25 +25,14 @@ func (a *api) image(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such image")
 		return
 	}
-	path, found, err := a.Catalog.ImagePath(r.Context(), id, kind)
-	if err != nil {
-		a.internal(w, r, err)
+	size, ok := metadata.ImageSize(kind, r.URL.Query())
+	if !ok {
+		fail(w, http.StatusBadRequest, "w is not a size marquee serves for a "+kind)
 		return
 	}
-	if !found {
-		m, err := a.TMDB.Summary(r.Context(), tkind, tmdbID)
-		if err != nil {
-			a.upstream(w, r, err)
-			return
-		}
-		if err := a.Catalog.RememberImages(r.Context(), imageRefs(id, m)); err != nil {
-			a.internal(w, r, err)
-			return
-		}
-		path = m.PosterPath
-		if kind == "backdrop" {
-			path = m.BackdropPath
-		}
+	path, ok := a.imagePath(w, r, id, kind, tkind, tmdbID)
+	if !ok {
+		return
 	}
 	if path == "" {
 		svg := placeholderPoster
@@ -64,12 +44,46 @@ func (a *api) image(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(svg))
 		return
 	}
-	a.serveImage(w, r, imageSize(kind), path)
+	a.serveImage(w, r, size, path)
+}
+
+// imagePath is TMDB's file path for a title's image, asking TMDB once for a
+// title marquee has not seen, however many of its images are asked for at once.
+func (a *api) imagePath(w http.ResponseWriter, r *http.Request, id, kind, tkind string, tmdbID int) (string, bool) {
+	path, found, err := a.Catalog.ImagePath(r.Context(), id, kind)
+	if err != nil {
+		a.internal(w, r, err)
+		return "", false
+	}
+	if found {
+		return path, true
+	}
+	unlock := a.images.Lock(id)
+	defer unlock()
+	if path, found, err = a.Catalog.ImagePath(r.Context(), id, kind); err != nil || found {
+		if err != nil {
+			a.internal(w, r, err)
+		}
+		return path, err == nil
+	}
+	m, err := a.TMDB.Summary(r.Context(), tkind, tmdbID)
+	if err != nil {
+		a.upstream(w, r, err)
+		return "", false
+	}
+	if err := a.Catalog.RememberImages(r.Context(), imageRefs(id, m)); err != nil {
+		a.internal(w, r, err)
+		return "", false
+	}
+	if kind == "backdrop" {
+		return m.BackdropPath, true
+	}
+	return m.PosterPath, true
 }
 
 // serveImage serves a TMDB image from the disk cache, fetching it first when the cache has none.
 func (a *api) serveImage(w http.ResponseWriter, r *http.Request, size, path string) {
-	file, err := a.Images.Open(r.Context(), size, path)
+	f, err := a.Images.Open(r.Context(), size, path)
 	if err != nil {
 		if errors.Is(err, metadata.ErrNotFound) {
 			fail(w, http.StatusNotFound, "TMDB no longer has this image")
@@ -82,18 +96,18 @@ func (a *api) serveImage(w http.ResponseWriter, r *http.Request, size, path stri
 		a.upstream(w, r, err)
 		return
 	}
-	f, err := os.Open(file)
-	if err != nil {
-		a.internal(w, r, err)
-		return
-	}
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", metadata.ContentType(file))
-	w.Header().Set("Cache-Control", "public, max-age=604800")
+	// The cached file is named for its size and TMDB path, and TMDB never
+	// changes the bytes behind a path, so the name and length pin the content.
+	name := filepath.Base(f.Name())
+	h := w.Header()
+	h.Set("Content-Type", metadata.ContentType(name))
+	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	h.Set("ETag", `"`+strings.TrimSuffix(name, filepath.Ext(name))+"-"+strconv.FormatInt(st.Size(), 36)+`"`)
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }

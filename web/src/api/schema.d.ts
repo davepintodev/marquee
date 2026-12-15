@@ -648,7 +648,10 @@ export interface paths {
     };
     "/api/images/{kind}/{titleId}": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The TMDB size to serve: w185, w342 or w500 (the default) for a poster, w780 or w1280 (the default) for a backdrop. Any other value, or a size of the other kind, is a 400. */
+                w?: "w185" | "w342" | "w500" | "w780" | "w1280";
+            };
             header?: never;
             path: {
                 kind: "poster" | "backdrop";
@@ -656,7 +659,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A poster (2:3) or backdrop (16:9). Fetched and cached by marquee, so the browser never contacts TMDB. */
+        /**
+         * A poster (2:3) or backdrop (16:9). Fetched and cached by marquee, so the browser never contacts TMDB.
+         * @description A TMDB image carries a strong ETag and is cacheable for a year as immutable; the placeholder for a title TMDB has no image for is not.
+         */
         get: operations["getImage"];
         put?: never;
         post?: never;
@@ -760,7 +766,10 @@ export interface paths {
     };
     "/api/people/{personId}/image": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The TMDB size to serve, w45, w185 (the default) or h632. */
+                w?: "w45" | "w185" | "h632";
+            };
             header?: never;
             path: {
                 personId: number;
@@ -2577,7 +2586,10 @@ export interface operations {
     };
     getImage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The TMDB size to serve: w185, w342 or w500 (the default) for a poster, w780 or w1280 (the default) for a backdrop. Any other value, or a size of the other kind, is a 400. */
+                w?: "w185" | "w342" | "w500" | "w780" | "w1280";
+            };
             header?: never;
             path: {
                 kind: "poster" | "backdrop";
@@ -2590,6 +2602,9 @@ export interface operations {
             /** @description The image. */
             200: {
                 headers: {
+                    /** @description Absent on the placeholder. */
+                    ETag?: string;
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2599,6 +2614,14 @@ export interface operations {
                     "image/webp": string;
                 };
             };
+            /** @description The ETag in If-None-Match still names the image. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
@@ -2734,7 +2757,10 @@ export interface operations {
     };
     getPersonImage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The TMDB size to serve, w45, w185 (the default) or h632. */
+                w?: "w45" | "w185" | "h632";
+            };
             header?: never;
             path: {
                 personId: number;
@@ -2743,9 +2769,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The photo. */
+            /** @description The photo, with a strong ETag, cacheable for a year as immutable. */
             200: {
                 headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2754,6 +2782,14 @@ export interface operations {
                     "image/webp": string;
                 };
             };
+            /** @description The ETag in If-None-Match still names the photo. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
