@@ -66,7 +66,7 @@ func (a *api) target(r *http.Request, id, kind string, tmdbID int) (searchTarget
 	if !errors.Is(err, catalog.ErrNotFound) {
 		return searchTarget{}, err
 	}
-	d, err := a.TMDB.Details(r.Context(), kind, tmdbID)
+	d, err := a.recentDetails(r.Context(), kind, tmdbID)
 	if err != nil {
 		return searchTarget{}, err
 	}
@@ -91,6 +91,14 @@ func (a *api) target(r *http.Request, id, kind string, tmdbID int) (searchTarget
 			return false
 		},
 	}, nil
+}
+
+// recentDetails is TMDB's details of a title not in the library, shared by
+// the release list, the grab that follows it and the add the grab makes.
+func (a *api) recentDetails(ctx context.Context, kind string, tmdbID int) (metadata.Details, error) {
+	return a.details.get(ctx, catalog.TitleID(kind, tmdbID), func(ctx context.Context) (metadata.Details, error) {
+		return a.TMDB.Details(ctx, kind, tmdbID)
+	})
 }
 
 func (t searchTarget) sourceID(season, episode int) (string, bool) {
@@ -198,7 +206,9 @@ func (a *api) searchReleases(w http.ResponseWriter, r *http.Request, id, episode
 		fail(w, http.StatusUnprocessableEntity, "TMDB lists neither a TVDB nor an IMDb id for this series, so AIOStreams cannot be asked about it")
 		return releaseSearch{}, false
 	}
-	streams, err := a.Source.Search(r.Context(), kind, sourceID)
+	streams, err := a.streams.get(r.Context(), kind+"/"+sourceID, func(ctx context.Context) ([]aiostreams.Stream, error) {
+		return a.Source.Search(ctx, kind, sourceID)
+	})
 	if err != nil {
 		a.sourceFailure(w, r, err)
 		return releaseSearch{}, false
@@ -246,11 +256,12 @@ func (a *api) listReleases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// grabRelease queues the release the owner picked. The same search is made
-// again to find it, since a release's playback link is never kept or sent
-// to the browser; a blocklisted release, one its profile rejected or one
-// dropped for its audio language can be picked, one the chooser drops for
-// being unusable cannot.
+// grabRelease queues the release the owner picked. The same search is
+// answered again to find it, from memory when the list was read a moment
+// ago, since a release's playback link is never sent to the browser; a
+// blocklisted release, one its profile rejected or one dropped for its
+// audio language can be picked, one the chooser drops for being unusable
+// cannot.
 func (a *api) grabRelease(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Episode string `json:"episode"`

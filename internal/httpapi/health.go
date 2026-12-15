@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -30,43 +31,30 @@ func healthy(id, name, msg string) check { return check{id, name, "ok", msg} }
 func warn(id, name, msg string) check    { return check{id, name, "warning", msg} }
 func failing(id, name, msg string) check { return check{id, name, "error", msg} }
 
-// health probes every dependency now, side by side and each bounded, so one
-// hung service cannot hold the page. The probes only read: nothing is
-// written to a library, nothing is refreshed, and no message repeats an
-// address, a key or an error text from a client.
-func (a *api) health(w http.ResponseWriter, r *http.Request) {
-	timeout := a.HealthTimeout
-	if timeout <= 0 {
-		timeout = defaultHealthTimeout
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), timeout)
-	defer cancel()
+type probeResult struct {
+	aio, tmdb, jf, tb, sf check
+}
 
+// health probes every dependency, side by side and each bounded, so one
+// hung service cannot hold the page; what the probes found is reused for a
+// few seconds so a page polling Health does not ping every service each
+// time. The probes only read: nothing is written to a library, nothing is
+// refreshed, and no message repeats an address, a key or an error text
+// from a client.
+func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	lv := a.lv()
-	var aio, tmdb, jf, tb, sf check
-	var wg sync.WaitGroup
-	probe := func(into *check, f func(context.Context) check) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			*into = f(ctx)
-		}()
-	}
-	probe(&aio, a.checkAIOStreams)
-	probe(&tmdb, a.checkTMDB)
-	if lv.TorBox != nil {
-		probe(&tb, func(ctx context.Context) check { return a.checkTorBox(ctx, lv.TorBox) })
-	}
-	if lv.Jellyfin != nil {
-		probe(&jf, func(ctx context.Context) check { return a.checkJellyfin(ctx, lv.Jellyfin) })
-	}
-	if lv.Subtitles != nil {
-		probe(&sf, func(ctx context.Context) check { return a.checkSubfit(ctx, lv.Subtitles) })
+	// Keyed by the settings' generation: a read that began before a save
+	// must not leave probes made without, say, TorBox for the reads after it.
+	p, err := a.probes.get(r.Context(), strconv.FormatUint(lv.gen, 10), func(ctx context.Context) (probeResult, error) {
+		return a.probe(ctx, lv), nil
+	})
+	if err != nil || r.Context().Err() != nil {
+		return
 	}
 	library, temp := a.checkLibrary(), a.checkTemp()
-	wg.Wait()
-	if err := r.Context().Err(); err != nil {
-		return
+	aio, tmdb, jf, tb, sf := p.aio, p.tmdb, p.jf, p.tb, p.sf
+	if lv.Jellyfin != nil {
+		jf = a.jellyfinRefreshed(r.Context(), jf)
 	}
 
 	checks := []check{}
@@ -119,6 +107,33 @@ func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *api) probe(ctx context.Context, lv *Live) probeResult {
+	timeout := a.HealthTimeout
+	if timeout <= 0 {
+		timeout = defaultHealthTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var p probeResult
+	var wg sync.WaitGroup
+	probe := func(into *check, f func(context.Context) check) {
+		wg.Go(func() { *into = f(ctx) })
+	}
+	probe(&p.aio, a.checkAIOStreams)
+	probe(&p.tmdb, a.checkTMDB)
+	if lv.TorBox != nil {
+		probe(&p.tb, func(ctx context.Context) check { return a.checkTorBox(ctx, lv.TorBox) })
+	}
+	if lv.Jellyfin != nil {
+		probe(&p.jf, func(ctx context.Context) check { return a.checkJellyfin(ctx, lv.Jellyfin) })
+	}
+	if lv.Subtitles != nil {
+		probe(&p.sf, func(ctx context.Context) check { return a.checkSubfit(ctx, lv.Subtitles) })
+	}
+	wg.Wait()
+	return p
+}
+
 func timedOut(err error) bool { return errors.Is(err, context.DeadlineExceeded) }
 
 func (a *api) checkAIOStreams(ctx context.Context) check {
@@ -139,7 +154,7 @@ func (a *api) checkAIOStreams(ctx context.Context) check {
 
 func (a *api) checkTMDB(ctx context.Context) check {
 	const id, name = "tmdb", "TMDB"
-	_, err := a.TMDB.Trending(ctx)
+	err := a.TMDB.Ping(ctx)
 	switch {
 	case err == nil:
 		return healthy(id, name, "Key accepted.")
@@ -185,9 +200,8 @@ func (a *api) checkTemp() check {
 	return healthy(id, name, "On the same drive as the library, so files move in instantly.")
 }
 
-// checkJellyfin separates two failures: a server that does not answer, seen
-// by pinging it now, and one that answers but refused the last refresh, which
-// the importer recorded.
+// checkJellyfin pings Jellyfin; jellyfinRefreshed adds whether it refused
+// the last refresh.
 func (a *api) checkJellyfin(ctx context.Context, jf Pinger) check {
 	const id, name = "jellyfin", "Jellyfin"
 	if err := jf.Ping(ctx); err != nil {
@@ -196,8 +210,18 @@ func (a *api) checkJellyfin(ctx context.Context, jf Pinger) check {
 		}
 		return failing(id, name, "Cannot reach Jellyfin. Files still arrive, but Jellyfin will not show them until it rescans. Check the Jellyfin URL in Settings → Integrations.")
 	}
-	if st, found, err := a.Catalog.GetComponentStatus(ctx, id); err == nil && found && !st.OK {
-		return warn(id, name, st.Message)
-	}
 	return healthy(id, name, "Reachable.")
+}
+
+// jellyfinRefreshed turns a reachable Jellyfin into a warning when it
+// refused the last refresh, which the importer recorded. It is read on every
+// request, unlike the ping, so a later import that succeeds clears it at once.
+func (a *api) jellyfinRefreshed(ctx context.Context, ping check) check {
+	if ping.Status != "ok" {
+		return ping
+	}
+	if st, found, err := a.Catalog.GetComponentStatus(ctx, ping.ID); err == nil && found && !st.OK {
+		return warn(ping.ID, ping.Name, st.Message)
+	}
+	return ping
 }

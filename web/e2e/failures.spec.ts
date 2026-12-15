@@ -180,6 +180,9 @@ test("Activity that failed to load says why with one way to try again", async ({
     "The queue is unreadable.",
     "GET",
   );
+  // A live event would refetch the queue on its own once it is readable
+  // and race the click; with the stream held, Try again is the only way back.
+  await page.route(/\/api\/events$/, () => {});
   await go(page, "#/activity");
   await expect(
     page.getByRole("alert").filter({ hasText: "The queue is unreadable." }),

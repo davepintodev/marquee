@@ -159,6 +159,10 @@ func (r reply) json(t *testing.T) map[string]any {
 	return v
 }
 
+// later moves the service's clock on by d, past the short memory of an
+// upstream answer when a test changes a fake between two reads.
+func (s *realSvc) later(d time.Duration) { s.now.Add(int64(d)) }
+
 // call sends the request and, when the contract declares the status for
 // it, checks the response against the contract.
 func (s *realSvc) call(method, path, body string) reply {
@@ -859,6 +863,7 @@ func TestARateLimitedRequestIsRetriedOnceAfterTheBoundedWait(t *testing.T) {
 	}
 
 	tm.Script("/3/search", tmdbfake.Step{Status: 429, RetryAfter: "86400"})
+	s.later(time.Minute)
 	s.mustCall("GET", "/api/search?q=dune", "", 200)
 	if len(s.sleeps) != 2 || s.sleeps[1] > 30*time.Second {
 		t.Errorf("the wait must be bounded: %v", s.sleeps)

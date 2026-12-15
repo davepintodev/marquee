@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,24 +26,21 @@ func decode(r *http.Request, v any) error {
 	return nil
 }
 
-func (a *api) libraryByID(r *http.Request) (map[string]catalog.Title, error) {
-	ts, err := a.Catalog.List(r.Context())
-	if err != nil {
-		return nil, err
+// libraryOf returns, by id, those of found that are in the library.
+func (a *api) libraryOf(r *http.Request, found []metadata.Summary, more ...string) (map[string]catalog.Title, error) {
+	ids := more
+	for _, m := range found {
+		ids = append(ids, catalog.TitleID(m.Kind, m.TMDBID))
 	}
-	m := make(map[string]catalog.Title, len(ts))
-	for _, t := range ts {
-		m[t.ID] = t
-	}
-	return m, nil
+	return a.Catalog.LookupBadges(r.Context(), ids)
 }
 
-func (a *api) rememberImages(r *http.Request, found []metadata.Summary) {
+func (a *api) rememberImages(ctx context.Context, found []metadata.Summary) {
 	var refs []catalog.ImageRef
 	for _, m := range found {
 		refs = append(refs, imageRefs(catalog.TitleID(m.Kind, m.TMDBID), m)...)
 	}
-	if err := a.Catalog.RememberImages(r.Context(), refs); err != nil {
+	if err := a.Catalog.RememberImages(ctx, refs); err != nil {
 		a.Log.Warn("could not remember image paths", "err", err)
 	}
 }
@@ -53,17 +51,22 @@ func (a *api) search(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "send a search term in q")
 		return
 	}
-	found, err := a.TMDB.Search(r.Context(), q)
+	found, err := a.searches.get(r.Context(), q, func(ctx context.Context) ([]metadata.Summary, error) {
+		found, err := a.TMDB.Search(ctx, q)
+		if err == nil {
+			a.rememberImages(ctx, found)
+		}
+		return found, err
+	})
 	if err != nil {
 		a.upstream(w, r, err)
 		return
 	}
-	library, err := a.libraryByID(r)
+	library, err := a.libraryOf(r, found)
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
-	a.rememberImages(r, found)
 	results := make([]summaryJSON, 0, len(found))
 	for _, m := range found {
 		results = append(results, fromTMDB(m, library))
@@ -89,11 +92,10 @@ func (a *api) wall(w http.ResponseWriter, r *http.Request) {
 		in[t.ID] = true
 		items = append(items, item{"library", fromLibrary(t)})
 	}
-	trending, err := a.TMDB.Trending(r.Context())
+	trending, err := a.cachedList(r, listSpec{key: "trending", fresh: trendingFresh, fetch: a.TMDB.Trending})
 	if err != nil {
 		a.Log.Warn("the wall has no trending titles", "err", err)
 	} else {
-		a.rememberImages(r, trending)
 		for _, m := range trending {
 			if id := catalog.TitleID(m.Kind, m.TMDBID); !in[id] {
 				items = append(items, item{"trending", fromTMDB(m, nil)})
@@ -224,7 +226,7 @@ func (a *api) ensureTitle(r *http.Request, id, kind string, tmdbID int) error {
 	} else if !errors.Is(err, catalog.ErrNotFound) {
 		return err
 	}
-	d, err := a.TMDB.Details(r.Context(), kind, tmdbID)
+	d, err := a.recentDetails(r.Context(), kind, tmdbID)
 	if err != nil {
 		return err
 	}

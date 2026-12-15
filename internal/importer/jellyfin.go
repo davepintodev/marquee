@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/config"
+	"github.com/davepintodev/marquee/internal/httpx"
 )
 
 // Jellyfin refreshes a Jellyfin library.
@@ -21,7 +21,7 @@ type Jellyfin struct {
 
 // NewJellyfin returns a client for the server at url; timeout bounds one call.
 func NewJellyfin(url string, key config.Secret, timeout time.Duration) *Jellyfin {
-	return &Jellyfin{base: strings.TrimRight(url, "/"), key: key, client: &http.Client{Timeout: timeout}}
+	return &Jellyfin{base: strings.TrimRight(url, "/"), key: key, client: &http.Client{Timeout: timeout, Transport: httpx.Transport(4)}}
 }
 
 // Refresh starts a library scan. Its errors never hold the URL or the key.
@@ -39,8 +39,7 @@ func (j *Jellyfin) Refresh(ctx context.Context) error {
 		}
 		return errors.New("Jellyfin is not reachable")
 	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	defer func() { httpx.Close(resp.Body) }()
 	switch {
 	case resp.StatusCode/100 == 2:
 		return nil
@@ -69,8 +68,7 @@ func (j *Jellyfin) Ping(ctx context.Context) error {
 		}
 		return errors.New("Jellyfin is not reachable")
 	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	defer func() { httpx.Close(resp.Body) }()
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("Jellyfin answered HTTP %d", resp.StatusCode)
 	}

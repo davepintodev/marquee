@@ -77,6 +77,9 @@ type Options struct {
 	// OnScheduler is called with the scheduler once it is built; tests
 	// drive it with Step.
 	OnScheduler func(*scheduler.Scheduler)
+	// OnCatalog is called with the catalog once it is open; tests read
+	// how often a screen made it load the whole library.
+	OnCatalog func(*catalog.Store)
 	// EventsEvery is how often the live event stream looks for changes;
 	// zero is one second.
 	EventsEvery time.Duration
@@ -140,6 +143,9 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			return err
 		}
 		defer func() { _ = store.Close() }()
+		if opts.OnCatalog != nil {
+			opts.OnCatalog(store)
+		}
 		mgr, err := settings.New(context.Background(), base, store)
 		if err != nil {
 			return err

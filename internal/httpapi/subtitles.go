@@ -57,7 +57,14 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"files": out})
 		return
 	}
-	known, err := subtitles.Status(r.Context(), asked)
+	key, err := a.subtitlesKey(r.Context(), id, files)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	known, err := a.subStates.get(r.Context(), key, func(ctx context.Context) ([]subfit.FileStatus, error) {
+		return subtitles.Status(ctx, asked)
+	})
 	if err != nil {
 		if r.Context().Err() == nil {
 			a.Log.Warn("subfit's subtitle states are not available", "err", err)
@@ -85,6 +92,30 @@ func (a *api) subtitles(w http.ResponseWriter, r *http.Request) {
 		out = append(out, e)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"files": out})
+}
+
+// subtitlesKey names what subfit is asked about: each file's path, size,
+// content and the download that imported it. A replacement at the same
+// path, even with the same bytes, or a delete and a fresh import, gives a
+// new key, so subfit is asked again instead of answering for the file that
+// was there before.
+func (a *api) subtitlesKey(ctx context.Context, id string, files []catalog.TrackedFile) (string, error) {
+	media, err := a.Catalog.MediaFiles(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	imported := map[string]string{}
+	for _, m := range media {
+		imported[m.Path] = m.Download
+	}
+	var b strings.Builder
+	b.WriteString(id)
+	for _, f := range files {
+		if f.Have && f.Path != "" {
+			fmt.Fprintf(&b, "\x00%s\x00%d\x00%s\x00%s", f.Path, f.Size, f.Fingerprint, imported[f.Path])
+		}
+	}
+	return b.String(), nil
 }
 
 const maxSubfitProblems = 3

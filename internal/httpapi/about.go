@@ -175,8 +175,27 @@ const (
 	scoresRefused                      // key or quota refused: cached without scores, asked again soon
 )
 
-// fetchAbout asks TMDB, then OMDb when it is set up.
+type scoresAnswer struct {
+	imdbID string
+	scores omdb.Scores
+	err    error
+}
+
+// fetchAbout asks TMDB and, when it is set up, OMDb. With the IMDb id
+// already in the library both are asked at once; otherwise OMDb waits for
+// the id TMDB gives.
 func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc, photos []catalog.PersonPhoto, outcome scoresOutcome, err error) {
+	scorer := a.lv().OMDb
+	var early chan scoresAnswer
+	if scorer != nil {
+		if imdbID, found, err := a.Catalog.IMDbID(r.Context(), catalog.TitleID(kind, tmdbID)); err == nil && found && imdbID != "" {
+			early = make(chan scoresAnswer, 1)
+			go func() {
+				s, err := scorer.Scores(r.Context(), imdbID)
+				early <- scoresAnswer{imdbID, s, err}
+			}()
+		}
+	}
 	m, err := a.TMDB.About(r.Context(), kind, tmdbID)
 	if err != nil {
 		return aboutDoc{}, nil, scoresDone, err
@@ -202,8 +221,18 @@ func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc
 		}
 		doc.Cast = append(doc.Cast, cj)
 	}
-	if scores := a.lv().OMDb; scores != nil && m.IMDbID != "" {
-		s, err := scores.Scores(r.Context(), m.IMDbID)
+	if scorer != nil && m.IMDbID != "" {
+		var s omdb.Scores
+		var err error
+		var an scoresAnswer
+		if early != nil {
+			an = <-early
+		}
+		if early != nil && an.imdbID == m.IMDbID {
+			s, err = an.scores, an.err
+		} else {
+			s, err = scorer.Scores(r.Context(), m.IMDbID)
+		}
 		switch {
 		case errors.Is(err, omdb.ErrNotFound):
 			// OMDb answered: it has no scores for this title.
@@ -227,7 +256,7 @@ func (a *api) fetchAbout(r *http.Request, kind string, tmdbID int) (doc aboutDoc
 			}
 		}
 	}
-	a.rememberImages(r, doc.Similar)
+	a.rememberImages(r.Context(), doc.Similar)
 	return doc, photos, outcome, nil
 }
 
@@ -240,7 +269,7 @@ func (a *api) keepAbout(r *http.Request, id string, doc aboutDoc, photos []catal
 }
 
 func (a *api) writeAbout(w http.ResponseWriter, r *http.Request, id string, doc aboutDoc) {
-	library, err := a.libraryByID(r)
+	library, err := a.libraryOf(r, doc.Similar, id)
 	if err != nil {
 		a.internal(w, r, err)
 		return
