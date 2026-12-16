@@ -15,12 +15,14 @@ interface Props {
   note?: string;
   onSelect?: (title: TitleSummary) => void;
   art?: boolean;
+  sizes?: string;
 }
 
 // The widest a grid tile grows (colsOf).
 export const TILE_MAX = 280;
-// The phone breakpoint the stylesheets use; a phone fits two tiles to a row.
-const PHONE_MAX = 640;
+// The phone breakpoint the stylesheets use.
+export const PHONE_MAX = 640;
+// For surfaces that do not know their tile's width (shelves, search results, a person's credits): an upper bound, 50vw on a phone and the widest a tile grows elsewhere. The library and Discover grids pass their real slot width.
 const TILE_SIZES = `(max-width: ${PHONE_MAX}px) 50vw, ${TILE_MAX}px`;
 
 export function Cell({
@@ -30,6 +32,7 @@ export function Cell({
   note,
   onSelect,
   art = true,
+  sizes = TILE_SIZES,
 }: Props) {
   const cell = useRef<HTMLButtonElement>(null);
   const label = tileName(t);
@@ -50,7 +53,7 @@ export function Cell({
             src={api.imageUrl(t.posterPath)}
             title={t.title}
             year={t.year}
-            sizes={TILE_SIZES}
+            sizes={sizes}
           />
         )}
         {badge && shape && (
