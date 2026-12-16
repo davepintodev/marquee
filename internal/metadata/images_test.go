@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -145,6 +146,29 @@ func TestAnImageEvictedAsSoonAsItIsWrittenIsStillServed(t *testing.T) {
 	defer func() { _ = f.Close() }()
 	if b, _ := io.ReadAll(f); len(b) != testImageBytes {
 		t.Errorf("read %d bytes, want %d", len(b), testImageBytes)
+	}
+}
+
+func TestOpenUnderTheBoundSendsNoKick(t *testing.T) {
+	var mu sync.Mutex
+	var events []string
+	img := newImages(t.TempDir(), DefaultCacheBytes, fourKiB, func(e string) {
+		mu.Lock()
+		defer mu.Unlock()
+		events = append(events, e)
+	})
+	t.Cleanup(img.Close)
+
+	f, err := img.Open(context.Background(), "w500", "/small.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+
+	mu.Lock()
+	defer mu.Unlock()
+	if slices.Contains(events, "kicked") {
+		t.Errorf("an Open under the bound recorded a kick: %v", events)
 	}
 }
 
