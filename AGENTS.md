@@ -38,7 +38,9 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 
 ## Gate
 
-`make gate` is the one check before a commit and the CI job named `gate`. Each check runs once. It runs, in order:
+`make gate` is the one check before a commit and the CI job named `gate`. Each check runs once. It runs in three phases.
+
+First the Go and web checks side by side, at most `GATE_JOBS` at once (4 by default, set in the `Makefile`; `make gate GATE_JOBS=1` runs them one by one). Each step's output is kept whole, every failing step is named in a `make[1]: ***` line, and the gate stops before the build if any failed:
 
 1. format check: `gofmt -l` for Go and `prettier --check` for `web/` (`make format` rewrites both; fails and lists the offending files)
 2. `golangci-lint run`, which is also the gate's `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml`, and `make lint` first runs `scripts/check-govet-parity.sh`, which fails when `go tool vet help` lists an analyzer missing from that pin (`make vet` still runs `go vet` alone)
@@ -47,7 +49,13 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 5. web typecheck (`tsc --noEmit`), the gate's only `tsc` run
 6. web lint (`eslint`)
 7. web tests (`vitest`)
-8. build: Vite build into `web/dist` (no `tsc`; `npm run build`, which the Dockerfile uses, still runs both), then `go build -o bin/marquee ./cmd/marquee`
-9. E2E (`make e2e`): Playwright in `web/e2e/`, `smoke.spec.ts` included, against the built binaries; retries 0 locally (fix a flake, never hide it), 1 in CI with a trace kept
+
+Then the build, after every check passed (Vite empties `web/dist`, which the Go packages embed):
+
+8. build: Vite build into `web/dist` (no `tsc`; `npm run build`, which the Dockerfile uses, still runs both), then `go build` of `bin/marquee` and `bin/smokeserve` side by side
+
+Then E2E:
+
+9. E2E (`make e2e` outside the gate): Playwright in `web/e2e/`, `smoke.spec.ts` included, against the built binaries; retries 0 locally (fix a flake, never hide it), 1 in CI with a trace kept
 
 CI also runs a `gitleaks` job.
