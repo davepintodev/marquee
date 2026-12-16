@@ -93,7 +93,6 @@ export function Discover({
   }
   const current = pages.key === key ? pages : fresh(key);
 
-  // filters is named by key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: filters is named by key
   useEffect(() => {
     if (current.page >= want || current.status === "error") return;
