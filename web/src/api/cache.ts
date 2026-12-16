@@ -48,7 +48,10 @@ export function createCache(now: () => number = Date.now) {
 
   const entryOf = (key: string) => {
     let e = entries.get(key);
-    if (!e) entries.set(key, (e = { has: false, at: 0 }));
+    if (!e) {
+      e = { has: false, at: 0 };
+      entries.set(key, e);
+    }
     return e;
   };
 

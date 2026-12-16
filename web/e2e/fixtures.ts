@@ -65,7 +65,7 @@ export type Errors = {
 };
 
 export const test = base.extend<{ errors: Errors }>({
-  // eslint-disable-next-line no-empty-pattern
+  // biome-ignore lint/correctness/noEmptyPattern: fixture takes no dependencies
   errors: async ({}, provide) => {
     // The contract answers 404 for a title outside the library; the title
     // page then shows it from search instead.

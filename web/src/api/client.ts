@@ -33,18 +33,29 @@ import type {
 
 export class ApiError extends Error {
   readonly status?: number;
-  constructor(message: string, status?: number) {
-    super(message);
+  constructor(
+    message: string,
+    statusOrOptions?: number | { status?: number; cause?: unknown },
+  ) {
+    const options =
+      typeof statusOrOptions === "number"
+        ? { status: statusOrOptions }
+        : statusOrOptions;
+    super(message, options);
     this.name = "ApiError";
-    this.status = status;
+    this.status = options?.status;
   }
 }
 
 // A save marquee refused: nothing was stored, and `failures` names each setting and why.
 export class SettingsRefused extends ApiError {
   readonly failures: SettingFailure[];
-  constructor(message: string, failures: SettingFailure[]) {
-    super(message, 400);
+  constructor(
+    message: string,
+    failures: SettingFailure[],
+    options?: { cause?: unknown },
+  ) {
+    super(message, { status: 400, cause: options?.cause });
     this.name = "SettingsRefused";
     this.failures = failures;
   }
@@ -53,8 +64,12 @@ export class SettingsRefused extends ApiError {
 // A profile marquee refused: nothing was stored, and `failures` names each field and why.
 export class ProfileRefused extends ApiError {
   readonly failures: ProfileFailure[];
-  constructor(message: string, failures: ProfileFailure[]) {
-    super(message, 400);
+  constructor(
+    message: string,
+    failures: ProfileFailure[],
+    options?: { cause?: unknown },
+  ) {
+    super(message, { status: 400, cause: options?.cause });
     this.name = "ProfileRefused";
     this.failures = failures;
   }
@@ -219,6 +234,7 @@ async function call<T>(
     if (isAbort(e)) throw e;
     throw new ApiError(
       "Can’t reach the server. Check that it is running, then try again.",
+      { cause: e },
     );
   }
   if (res.error !== undefined || res.data === undefined) {
@@ -251,6 +267,7 @@ async function callVoid(
     if (isAbort(e)) throw e;
     throw new ApiError(
       "Can’t reach the server. Check that it is running, then try again.",
+      { cause: e },
     );
   }
   if (res.error !== undefined || !res.response.ok) {
@@ -290,7 +307,7 @@ async function refusable<T>(run: (failures: ProfileFailure[]) => Promise<T>) {
     return await run(failures);
   } catch (e) {
     if (e instanceof ApiError && e.status === 400)
-      throw new ProfileRefused(e.message, failures);
+      throw new ProfileRefused(e.message, failures, { cause: e });
     throw e;
   }
 }
@@ -795,7 +812,7 @@ export function createApi({
         );
       } catch (e) {
         if (e instanceof ApiError && e.status === 400)
-          throw new SettingsRefused(e.message, failures);
+          throw new SettingsRefused(e.message, failures, { cause: e });
         throw e;
       }
     },

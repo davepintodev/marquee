@@ -1,6 +1,0 @@
-dist
-node_modules
-src/api/schema.d.ts
-pnpm-lock.yaml
-playwright-report
-test-results

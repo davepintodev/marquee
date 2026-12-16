@@ -42,12 +42,12 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 
 First the Go and web checks side by side, at most `GATE_JOBS` at once (4 by default, set in the `Makefile`; `make gate GATE_JOBS=1` runs them one by one). Each step's output is kept whole, every failing step is named in a `make[1]: ***` line, and the gate stops before the build if any failed:
 
-1. format check: `gofmt -l` for Go and `prettier --check` for `web/` (`make format` rewrites both; fails and lists the offending files)
+1. format check: `gofmt -l` for Go and `biome format` for `web/` (`make format` rewrites both; fails and lists the offending files)
 2. `golangci-lint run`, which is also the gate's `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml`, and `make lint` first runs `scripts/check-govet-parity.sh`, which fails when `go tool vet help` lists an analyzer missing from that pin (`make vet` still runs `go vet` alone)
 3. `go test` (includes the contract test: `api/openapi.yaml` must validate and every operation must match the fake)
 4. web API types check: `web/src/api/schema.d.ts` is generated from the contract and committed; the gate regenerates it and fails when it differs (`make api` rewrites it)
 5. web typecheck (`tsc --noEmit`), the gate's only `tsc` run
-6. web lint (`eslint`)
+6. web lint (`biome lint`)
 7. web tests (`vitest`)
 
 Then the build, after every check passed (Vite empties `web/dist`, which the Go packages embed):

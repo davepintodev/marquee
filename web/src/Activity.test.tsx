@@ -234,11 +234,13 @@ test("a live refetch keeps the older pages already loaded, without repeating an 
 
 test("a live refetch that does not reach the older pages starts over instead of hiding what lies between", async () => {
   const world: World = { downloads: [], history: [], titles: [] };
-  const more = ["a", "b", "c"].map((id): HistoryEntry => ({
-    ...newest,
-    id: `h-${id}`,
-    message: `Searched ${id}.`,
-  }));
+  const more = ["a", "b", "c"].map(
+    (id): HistoryEntry => ({
+      ...newest,
+      id: `h-${id}`,
+      message: `Searched ${id}.`,
+    }),
+  );
   let rows = [failed, fake, imported];
   const { handler, asked } = paged(world, () => rows, 2);
   setupApp(handler, "#/activity");

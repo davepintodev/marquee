@@ -12,7 +12,10 @@ import { place } from "./tipPlace";
 
 // Each test starts well past the last one's skip-delay window.
 let clock = Date.now();
-const fake = () => vi.useFakeTimers({ now: (clock += 60_000) });
+const fake = () => {
+  clock += 60_000;
+  vi.useFakeTimers({ now: clock });
+};
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
