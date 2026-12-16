@@ -20,7 +20,7 @@ One small Go service with one React screen: it searches AIOStreams for releases,
 
 ## Fresh checkout
 
-Needs Go (see `go.mod`), Node 24 with npm, `golangci-lint` v2.15+ on `PATH`, and Playwright's Chromium (`cd web && npx playwright install chromium`). `make gate` runs `npm ci` in `web/` by itself the first time; run `cd web && npm ci` to set up the web side without the gate.
+Needs Go (see `go.mod`), Node 24 with pnpm, `golangci-lint` v2.15+ on `PATH`, and Playwright's Chromium (`cd web && pnpm exec playwright install chromium`). `make gate` runs `pnpm install --frozen-lockfile` in `web/` by itself the first time (from `web/pnpm-lock.yaml`); run `cd web && pnpm install --frozen-lockfile` to set up the web side without the gate.
 
 ## Previews
 
@@ -52,7 +52,7 @@ First the Go and web checks side by side, at most `GATE_JOBS` at once (4 by defa
 
 Then the build, after every check passed (Vite empties `web/dist`, which the Go packages embed):
 
-8. build: Vite build into `web/dist` (no `tsc`; `npm run build`, which the Dockerfile uses, still runs both), then `go build` of `bin/marquee` and `bin/smokeserve` side by side
+8. build: Vite build into `web/dist` (no `tsc`; `pnpm run build`, which the Dockerfile uses, still runs both), then `go build` of `bin/marquee` and `bin/smokeserve` side by side
 
 Then E2E:
 

@@ -181,7 +181,7 @@ func TestRepositoryHasNoPrivateNames(t *testing.T) {
 		"private name": regexp.MustCompile(`(?i)\.ts\.net|\.lan\b|\.home\.arpa|tailscale\.com/`),
 	}
 	for _, f := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
-		if f == "web/package-lock.json" || f == "AGENTS.md" || f == "CLAUDE.md" || f == "cmd/marquee/install_test.go" {
+		if f == "web/pnpm-lock.yaml" || f == "AGENTS.md" || f == "CLAUDE.md" || f == "cmd/marquee/install_test.go" {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join("..", "..", f))
