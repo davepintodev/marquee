@@ -3,7 +3,7 @@ WEB := web
 
 .PHONY: gate e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
-gate: vet format-check lint test web-api-check web-typecheck web-lint web-test build e2e
+gate: format-check lint test web-api-check web-typecheck web-lint web-test build e2e
 
 $(WEB)/node_modules: $(WEB)/package-lock.json
 	cd $(WEB) && npm ci
@@ -32,6 +32,7 @@ format: $(WEB)/node_modules
 	cd $(WEB) && npm run format
 
 lint:
+	scripts/check-govet-parity.sh
 	golangci-lint run $(GO_PKGS)
 
 test:
@@ -56,9 +57,11 @@ web-test: $(WEB)/node_modules
 	cd $(WEB) && npm test
 
 # Vite empties dist/, which removes the placeholder that lets the Go
-# embed compile before the first web build.
+# embed compile before the first web build. No tsc here: the gate
+# typechecks in web-typecheck (npm run build, used by the Dockerfile, still
+# does both).
 web-build: $(WEB)/node_modules
-	cd $(WEB) && npm run build
+	cd $(WEB) && npx vite build
 	@touch $(WEB)/dist/.gitkeep
 
 build: web-build
