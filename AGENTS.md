@@ -41,7 +41,7 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 `make gate` is the one check before a commit and the CI job named `gate`. Each check runs once. It runs, in order:
 
 1. format check: `gofmt -l` for Go and `prettier --check` for `web/` (`make format` rewrites both; fails and lists the offending files)
-2. `golangci-lint run`, which is also the gate's `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml` (`make vet` still runs `go vet` alone)
+2. `golangci-lint run`, which is also the gate's `go vet`: its `govet` linter has every analyzer `go vet` runs pinned in `.golangci.yml`, and `make lint` first runs `scripts/check-govet-parity.sh`, which fails when `go tool vet help` lists an analyzer missing from that pin (`make vet` still runs `go vet` alone)
 3. `go test` (includes the contract test: `api/openapi.yaml` must validate and every operation must match the fake)
 4. web API types check: `web/src/api/schema.d.ts` is generated from the contract and committed; the gate regenerates it and fails when it differs (`make api` rewrites it)
 5. web typecheck (`tsc --noEmit`), the gate's only `tsc` run

@@ -7,7 +7,10 @@ if [[ ! -f "$config" ]]; then
   exit 1
 fi
 
-vet_list=$(go tool vet help | awk '
+# Read the whole help first: piping it into an awk that exits early kills
+# go tool vet with SIGPIPE, which pipefail turns into a failure.
+vet_help=$(go tool vet help)
+vet_list=$(printf '%s\n' "$vet_help" | awk '
   /^Registered analyzers:/ { in_list = 1; next }
   in_list && /^$/ { if (seen) exit; next }
   in_list && /^    [a-z]/ { seen = 1; print $1 }
