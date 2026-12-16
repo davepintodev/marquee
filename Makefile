@@ -7,7 +7,7 @@ WEB := web
 # by one).
 GATE_JOBS ?= 4
 
-PLAYWRIGHT = cd $(WEB) && npx playwright test
+PLAYWRIGHT = cd $(WEB) && pnpm exec playwright test
 
 # The Go and web checks share nothing, so they run together, each step's
 # output kept whole and every failing step named (-k). The build waits for
@@ -21,8 +21,8 @@ gate:
 
 gate-checks: format-check lint test web-api-check web-typecheck web-lint web-test
 
-$(WEB)/node_modules: $(WEB)/package-lock.json
-	cd $(WEB) && npm ci
+$(WEB)/node_modules: $(WEB)/pnpm-lock.yaml
+	cd $(WEB) && pnpm install --frozen-lockfile
 	@touch $@
 
 vet:
@@ -39,13 +39,13 @@ go-format-check:
 	if [ -n "$$out" ]; then echo "$$out"; echo "not gofmt-formatted: run 'make format' and commit"; exit 1; fi
 
 web-format-check: $(WEB)/node_modules
-	cd $(WEB) && npm run format:check
+	cd $(WEB) && pnpm run format:check
 
 format-check: go-format-check web-format-check
 
 format: $(WEB)/node_modules
 	gofmt -w $(GO_FILES)
-	cd $(WEB) && npm run format
+	cd $(WEB) && pnpm run format
 
 lint:
 	scripts/check-govet-parity.sh
@@ -57,27 +57,27 @@ test:
 api: web-api
 
 web-api: $(WEB)/node_modules
-	cd $(WEB) && npm run api
+	cd $(WEB) && pnpm run api
 
 web-api-check: $(WEB)/node_modules
-	cd $(WEB) && npx openapi-typescript ../api/openapi.yaml | diff -u src/api/schema.d.ts - \
+	cd $(WEB) && pnpm exec openapi-typescript ../api/openapi.yaml | diff -u src/api/schema.d.ts - \
 		|| { echo "web/src/api/schema.d.ts is stale: run 'make api' and commit it"; exit 1; }
 
 web-typecheck: $(WEB)/node_modules
-	cd $(WEB) && npm run typecheck
+	cd $(WEB) && pnpm run typecheck
 
 web-lint: $(WEB)/node_modules
-	cd $(WEB) && npm run lint
+	cd $(WEB) && pnpm run lint
 
 web-test: $(WEB)/node_modules
-	cd $(WEB) && npm test
+	cd $(WEB) && pnpm run test
 
 # Vite empties dist/, which removes the placeholder that lets the Go
 # embed compile before the first web build. No tsc here: the gate
-# typechecks in web-typecheck (npm run build, used by the Dockerfile, still
+# typechecks in web-typecheck (pnpm run build, used by the Dockerfile, still
 # does both).
 web-build: $(WEB)/node_modules
-	cd $(WEB) && npx vite build
+	cd $(WEB) && pnpm exec vite build
 	@touch $(WEB)/dist/.gitkeep
 
 build: web-build
@@ -88,14 +88,14 @@ build: web-build
 smokeserve: web-build
 	go build -o bin/smokeserve ./cmd/smokeserve
 
-# Needs a Playwright browser (`cd web && npx playwright install chromium`).
+# Needs a Playwright browser (`cd web && pnpm exec playwright install chromium`).
 e2e: build smokeserve
 	$(PLAYWRIGHT)
 
 # The same run with every test recorded; screenshots and recordings go to
 # MARQUEE_SHOTS_DIR.
 smoke: build smokeserve
-	cd $(WEB) && MARQUEE_RECORD=1 npx playwright test
+	cd $(WEB) && MARQUEE_RECORD=1 pnpm exec playwright test
 
 # Not part of the gate: downloads the fixture titles' real posters and
 # backdrops into ART_DIR for `marquee --fake`. Needs MARQUEE_TMDB_KEY.

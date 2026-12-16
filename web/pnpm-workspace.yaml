@@ -1,0 +1,2 @@
+overrides:
+  openapi-typescript>typescript: ~6.0.0
