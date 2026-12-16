@@ -61,7 +61,10 @@ test("one caller leaving does not abort the read the other waits for; the last o
   const cache = createCache();
   const d = deferred<string>();
   let signal!: AbortSignal;
-  const load = (s: AbortSignal) => ((signal = s), d.promise);
+  const load = (s: AbortSignal) => {
+    signal = s;
+    return d.promise;
+  };
   const first = new AbortController();
   const second = new AbortController();
   const a = cache.get("k", 1000, load, first.signal);
@@ -75,7 +78,15 @@ test("one caller leaving does not abort the read the other waits for; the last o
   const e = deferred<string>();
   const only = new AbortController();
   cache.invalidate("k");
-  const c = cache.get("k", 1000, (s) => ((signal = s), e.promise), only.signal);
+  const c = cache.get(
+    "k",
+    1000,
+    (s) => {
+      signal = s;
+      return e.promise;
+    },
+    only.signal,
+  );
   only.abort();
   await expect(c).rejects.toMatchObject({ name: "AbortError" });
   expect(signal.aborted).toBe(true);

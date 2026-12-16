@@ -585,8 +585,9 @@ export function ProfilePage({
                   setStart(value);
                   setBase(d);
                   setDraft({ ...d, name });
-                  setErrors((all): Record<string, string> =>
-                    all.name ? { name: all.name } : {},
+                  setErrors(
+                    (all): Record<string, string> =>
+                      all.name ? { name: all.name } : {},
                   );
                 };
                 if (sameDraft({ ...draft, name: "" }, base)) apply();

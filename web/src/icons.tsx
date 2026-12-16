@@ -246,10 +246,8 @@ export const IconCloud = () => (
   </svg>
 );
 
-interface IbProps extends Omit<
-  ComponentPropsWithRef<"button">,
-  "children" | "title"
-> {
+interface IbProps
+  extends Omit<ComponentPropsWithRef<"button">, "children" | "title"> {
   label: string;
   name?: string;
   children: ReactNode;

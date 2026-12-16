@@ -214,8 +214,7 @@ test("every listener shares one stream, which closes with the last of them", () 
   const api = createApi({
     baseUrl: "http://host.test",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
   const a: unknown[] = [];
@@ -382,8 +381,7 @@ test("while a token is held, the stream opens only after a request with it has b
     fetch: answer as unknown as typeof fetch,
     getToken: () => "t0ken",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
   const got: unknown[] = [];
@@ -409,8 +407,7 @@ test("a stream nobody listens to any more is not opened when the answer comes", 
     fetch: (async () => ok({ items: [] })) as unknown as typeof fetch,
     getToken: () => "t0ken",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
 
@@ -433,8 +430,7 @@ test("a refused token makes the next stream wait for a request that is answered"
           })) as unknown as typeof fetch,
     getToken: () => "t0ken",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
 
@@ -463,8 +459,7 @@ test("a refused token closes the stream it opened, and the next answer opens a n
           })) as unknown as typeof fetch,
     getToken: () => "t0ken",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
   api.events(() => {});
@@ -499,8 +494,7 @@ test("a late refusal of a token that is no longer held leaves the stream alone",
         : ok({ items: [] })) as unknown as typeof fetch,
     getToken: () => token,
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
 
@@ -519,8 +513,7 @@ test("with no token held the stream opens at once", () => {
   const api = createApi({
     baseUrl: "http://host.test",
     eventSource: () => (
-      streams.push(new Stream()),
-      streams.at(-1) as unknown as EventSource
+      streams.push(new Stream()), streams.at(-1) as unknown as EventSource
     ),
   });
   api.events(() => {});

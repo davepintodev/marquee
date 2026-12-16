@@ -93,6 +93,8 @@ export function Discover({
   }
   const current = pages.key === key ? pages : fresh(key);
 
+  // filters is named by key.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filters is named by key
   useEffect(() => {
     if (current.page >= want || current.status === "error") return;
     const ctl = new AbortController();
@@ -125,8 +127,6 @@ export function Discover({
         ),
     );
     return () => ctl.abort();
-    // filters is named by key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, key, want, current.page, current.status]);
 
   const more = current.page < current.total;

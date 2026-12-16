@@ -39,7 +39,7 @@ const logos: Record<Rating["source"], () => React.ReactElement> = {
   rotten_tomatoes: () => <LogoRottenTomatoes />,
 };
 
-const valueOf = (r: Rating) =>
+const formatRating = (r: Rating) =>
   r.scale === 100 ? `${Math.round(r.score)}%` : r.score.toFixed(1);
 
 export function Ratings({ about }: { about: AboutLoad }) {
@@ -52,12 +52,12 @@ export function Ratings({ about }: { about: AboutLoad }) {
         const detail =
           r.scale === 100
             ? `${fullNames[r.source]} rating: ${Math.round(r.score)} percent`
-            : `${fullNames[r.source]} rating: ${valueOf(r)} out of 10${r.votes ? `, ${r.votes.toLocaleString()} votes` : ""}`;
+            : `${fullNames[r.source]} rating: ${formatRating(r)} out of 10${r.votes ? `, ${r.votes.toLocaleString()} votes` : ""}`;
         return (
           <Tip key={r.source} text={detail} glyph>
             <li data-source={r.source} aria-label={detail}>
               {logos[r.source]()}
-              <b aria-hidden="true">{valueOf(r)}</b>
+              <b aria-hidden="true">{formatRating(r)}</b>
             </li>
           </Tip>
         );

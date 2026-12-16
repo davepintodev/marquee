@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -107,11 +108,11 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
     return () => clearTimeout(t);
   }, [need, nudges]);
 
-  const nudge = () => {
+  const nudge = useCallback(() => {
     input.current?.focus();
     setNudges((n) => n + 1);
     setNeed(true);
-  };
+  }, []);
 
   useEffect(() => {
     if (!asking) return;
@@ -132,7 +133,7 @@ export function Unlock({ rejected, attempt, phase, onSubmit }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [asking]);
+  }, [asking, nudge]);
 
   const track = (e: PointerEvent<HTMLDivElement>) => {
     if (

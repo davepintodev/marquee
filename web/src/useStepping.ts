@@ -59,7 +59,10 @@ export function useStepping(
   return {
     onTouchStart(e: TouchEvent) {
       const t = e.touches[0];
-      if (!active) return void (from.current = null);
+      if (!active) {
+        from.current = null;
+        return;
+      }
       const own = e.target instanceof Element && e.target.closest(OWN_ARROWS);
       from.current =
         e.touches.length === 1 &&

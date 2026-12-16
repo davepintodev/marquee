@@ -51,7 +51,8 @@ let clock = Date.now();
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.useFakeTimers({ now: (clock += 60_000) });
+  clock += 60_000;
+  vi.useFakeTimers({ now: clock });
 });
 afterEach(() => {
   cleanup();
