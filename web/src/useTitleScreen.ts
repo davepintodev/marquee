@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type Api } from "./api/client";
+import { peek } from "./api/cache";
 import type { LiveEvent, Title, TitleSummary } from "./api/types";
 import { useLive } from "./useLive";
 import { failed } from "./failure";
@@ -19,6 +20,11 @@ const unadded = (s: TitleSummary): Title => ({
   historySummary: "",
   history: [],
 });
+
+const FLIGHT = new Set(["caching", "downloading", "stalled"]);
+const inFlight = (t: Title) =>
+  FLIGHT.has(t.badge?.state ?? "") ||
+  t.seasons.some((s) => s.episodes.some((e) => FLIGHT.has(e.state)));
 
 function withProgress(
   t: Title,
@@ -65,7 +71,11 @@ export function useTitleScreen({
   onRemoved,
   onToast,
 }: Opts) {
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  // A title read moments ago (stepping back to it, opening it again) shows at once while it is read again.
+  const [load, setLoad] = useState<Load>(() => {
+    const title = peek(api).title(id);
+    return title ? { status: "ok", title } : { status: "loading" };
+  });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +118,12 @@ export function useTitleScreen({
   }, [api, id]);
 
   useLive(api, (e: LiveEvent) => {
-    if (e.type === "reconnected" || e.type === "downloads") return refetch();
+    if (e.type === "reconnected") return refetch();
+    // Pause all changes only a title with something in flight.
+    if (e.type === "downloads")
+      return load.status === "ok" && inFlight(load.title)
+        ? refetch()
+        : undefined;
     if (e.data.titleId !== id) return;
     if (e.type === "title") return refetch();
     setLoad((l) =>

@@ -130,6 +130,23 @@ export function groupsOf(downloads: Download[], waiters: Waiter[]): Group[] {
   return [...groups.values()];
 }
 
+// Keeps the previous Group object for every group whose downloads, waiting count and wait entry are the same
+// objects as before, so a progress tick gives a new object only to the group it moved.
+export function reuseGroups(next: Group[], prev: Group[]): Group[] {
+  const before = new Map(prev.map((g) => [g.id, g]));
+  return next.map((g) => {
+    const old = before.get(g.id);
+    return old &&
+      old.name === g.name &&
+      old.waiting === g.waiting &&
+      old.wait === g.wait &&
+      old.downloads.length === g.downloads.length &&
+      old.downloads.every((d, i) => d === g.downloads[i])
+      ? old
+      : g;
+  });
+}
+
 export const runningOf = (g: Group) =>
   g.downloads.filter((d) => d.state !== "queued" || resumed(d));
 
