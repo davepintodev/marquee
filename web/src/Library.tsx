@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
-import { Cell, TILE_MAX } from "./Cell";
+import { Cell, PHONE_MAX, TILE_MAX } from "./Cell";
 import { IconFilm, IconTv } from "./icons";
 import { FilterChip } from "./FilterChip";
 import { StateFilter } from "./StateFilter";
@@ -32,6 +32,14 @@ export function colsOf(width: number) {
   const w = Math.min(width, 1760);
   const target = Math.min(TILE_MAX, Math.max(150, w / 6));
   return Math.max(2, Math.round((w - 32 + 16) / (target + 16)));
+}
+
+// The width one tile gets in a grid of colsOf(width) columns: the stage's side margin (--edge) and the 16px column gap leave the rest, and the stage stops growing at 1760px.
+export function tileSizes(width: number) {
+  const edge = width <= PHONE_MAX ? 12 : 16;
+  const inner = Math.min(width - 2 * edge, 1760);
+  const cols = colsOf(width);
+  return `${Math.ceil((inner - (cols - 1) * 16) / cols)}px`;
 }
 
 interface Props {
@@ -70,6 +78,7 @@ export function Library({
   const [kind, setKind] = useStored("marquee.library.kind", KINDS);
   const { width } = useViewport();
   const cols = colsOf(width);
+  const sizes = tileSizes(width);
   const owned = useMemo(
     () => (items ?? []).filter((t) => t.inLibrary),
     [items],
@@ -176,6 +185,7 @@ export function Library({
                   api={api}
                   title={t}
                   art={art}
+                  sizes={sizes}
                   onSelect={(picked) => onSelect?.(picked, shown, "library")}
                 />
               </li>

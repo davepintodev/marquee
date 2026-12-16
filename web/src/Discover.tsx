@@ -16,7 +16,7 @@ import {
   searchOf,
   type DiscoverFilters,
 } from "./discover";
-import { colsOf } from "./Library";
+import { colsOf, tileSizes } from "./Library";
 import { Notice } from "./Notice";
 import { Pick } from "./Pick";
 import { Say } from "./Skeleton";
@@ -68,6 +68,7 @@ export function Discover({
   const end = useRef<HTMLDivElement>(null);
   const { width } = useViewport();
   const cols = colsOf(width);
+  const sizes = tileSizes(width);
 
   if (pages.key !== key) {
     setPages(fresh(key));
@@ -186,6 +187,7 @@ export function Discover({
               <Cell
                 api={api}
                 title={t}
+                sizes={sizes}
                 onSelect={(picked) => onSelect(picked, shown, "discover")}
               />
             </li>
