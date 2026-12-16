@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { Api } from "./api/client";
 import type { Download } from "./api/types";
 import {
@@ -93,6 +101,11 @@ function useAsk(stoppable: boolean) {
   };
 }
 
+// Scaling the fill instead of sizing it keeps every progress tick off layout.
+const fill = (percent: number): CSSProperties => ({
+  transform: `scaleX(${Math.min(100, Math.max(0, percent)) / 100})`,
+});
+
 function successor(row: HTMLElement | null): HTMLElement | null {
   for (let n = row?.nextElementSibling; n; n = n.nextElementSibling) {
     const button = n.querySelector<HTMLElement>(".drow-act button");
@@ -103,7 +116,7 @@ function successor(row: HTMLElement | null): HTMLElement | null {
   );
 }
 
-function Row({
+const Row = memo(function Row({
   d,
   name,
   paused,
@@ -155,7 +168,7 @@ function Row({
       )}
       {!alone && d.state !== "queued" && (
         <span className="drow-bar" aria-hidden="true">
-          <i style={{ width: `${d.percent}%` }} />
+          <i style={fill(d.percent)} />
         </span>
       )}
       <div className="drow-act">
@@ -214,18 +227,25 @@ function Row({
       )}
     </li>
   );
-}
+});
 
 interface CardProps {
   api: Api;
   g: Group;
   paused: boolean;
   open: boolean;
-  onToggle: () => void;
+  onToggle: (id: string) => void;
   ops: Ops;
 }
 
-export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
+export const GroupCard = memo(function GroupCard({
+  api,
+  g,
+  paused,
+  open,
+  onToggle,
+  ops,
+}: CardProps) {
   const rowsId = useId();
   const running = runningOf(g);
   const alone = g.downloads.length === 1 && g.waiting === 0;
@@ -272,11 +292,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
               aria-valuemax={100}
               aria-valuenow={alone ? g.downloads[0].percent : percent}
             >
-              <i
-                style={{
-                  width: `${alone ? g.downloads[0].percent : percent}%`,
-                }}
-              />
+              <i style={fill(alone ? g.downloads[0].percent : percent)} />
             </span>
           )}
         </div>
@@ -323,7 +339,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
               aria-expanded={open}
               aria-controls={rowsId}
               aria-label={`${count} ${noun} of ${g.name}`}
-              onClick={onToggle}
+              onClick={() => onToggle(g.id)}
             >
               {count} {noun}
               <IconChevron open={open} />
@@ -370,7 +386,7 @@ export function GroupCard({ api, g, paused, open, onToggle, ops }: CardProps) {
       )}
     </li>
   );
-}
+});
 
 function waitNote(g: Group) {
   const eps = g.wait?.episodes ?? [];

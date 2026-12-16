@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { Api } from "./api/client";
+import { peek } from "./api/cache";
 import type {
   Badge,
   CastMember,
@@ -38,6 +39,7 @@ import {
 import { keepSequence, neighboursOf, scopeOf, sequenceOf } from "./sequence";
 import { Toaster, type ToastMsg, type ToastRaise } from "./Toast";
 import { useLive } from "./useLive";
+import { sameIds, withBadge } from "./liveBadges";
 import { useViewport } from "./useViewport";
 import { QMark, Wordmark } from "./Wordmark";
 import { IconDownloads, IconHealth, IconSettings } from "./icons";
@@ -446,7 +448,7 @@ export function App({
               percent: e.data.percent,
             };
     setLive((l) =>
-      l[id] === null && e.type === "progress" ? l : { ...l, [id]: badge },
+      l[id] === null && e.type === "progress" ? l : withBadge(l, id, badge),
     );
   });
 
@@ -482,7 +484,7 @@ export function App({
           : null,
     [wall, current],
   );
-  const ownedIds = useMemo(() => {
+  const owned = useMemo(() => {
     const ids = new Set<string>();
     for (const t of wallTitles ?? []) if (t.inLibrary) ids.add(t.id);
     for (const t of Object.values(changed)) {
@@ -492,8 +494,14 @@ export function App({
     for (const [id, badge] of Object.entries(live)) if (badge) ids.add(id);
     return ids;
   }, [wallTitles, changed, live, current]);
-  const results: Load<TitleSummary[]> =
-    answer.query !== q
+  // A new step of a download's ring changes the wall but not who is in the library, so Explore keeps its set.
+  const [ownedIds, setOwnedIds] = useState(owned);
+  if (!sameIds(ownedIds, owned)) setOwnedIds(owned);
+  // A query answered before (a backspace back to it) shows that answer while it is asked again.
+  const held = answer.query !== q && q ? peek(api).search(q) : undefined;
+  const results: Load<TitleSummary[]> = held
+    ? { status: "ok", data: held.map(current) }
+    : answer.query !== q
       ? { status: "loading" }
       : answer.load.status === "ok"
         ? { status: "ok", data: answer.load.data.map(current) }
@@ -563,6 +571,50 @@ export function App({
 
   const dismissToast = useCallback(() => setToast(null), []);
 
+  // Built once per change, so the library (memoised) skips the keystrokes and ticks that do not touch it.
+  const exploreControls = useMemo(
+    () => (
+      <ExploreControls
+        discover={exploreView}
+        onView={viewExplore}
+        kind={shelfKind}
+        onKind={setShelfKind}
+      />
+    ),
+    [exploreView, viewExplore, shelfKind, setShelfKind],
+  );
+  const explore = useMemo(
+    () => (
+      <Suspense fallback={null}>
+        <Explore
+          api={api}
+          owned={ownedIds}
+          hidden={offExplore.ids}
+          undone={offExplore.undone}
+          onSelect={openTitle}
+          discover={exploreView}
+          onView={viewExplore}
+          kind={shelfKind}
+        />
+      </Suspense>
+    ),
+    [api, ownedIds, offExplore, openTitle, exploreView, viewExplore, shelfKind],
+  );
+  const notice = useMemo(
+    () =>
+      wall.status === "error" ? (
+        <ErrorState action={{ label: "Try again", onClick: retryWall }}>
+          {wall.message}
+        </ErrorState>
+      ) : wall.status === "ok" && wall.data.length === 0 ? (
+        <EmptyState>
+          Your library is empty. Search for a movie or series to add it.
+        </EmptyState>
+      ) : undefined,
+    [wall, retryWall],
+  );
+  const enterEmpty = useCallback(() => enter(), [enter]);
+
   return (
     <div
       className="app"
@@ -597,7 +649,7 @@ export function App({
           items={wallTitles}
           width={width}
           height={height}
-          onEnter={() => enter()}
+          onEnter={enterEmpty}
           onSelect={openTitle}
           art={wallSeen}
         />
@@ -717,44 +769,11 @@ export function App({
                 art={gridSeen}
                 moving={movingTitles}
                 exploring={base === "explore"}
-                exploreControls={
-                  <ExploreControls
-                    discover={exploreView}
-                    onView={viewExplore}
-                    kind={shelfKind}
-                    onKind={setShelfKind}
-                  />
-                }
+                exploreControls={exploreControls}
                 onExplore={openExplore}
                 onLeaveExplore={leaveExplore}
-                explore={
-                  <Suspense fallback={null}>
-                    <Explore
-                      api={api}
-                      owned={ownedIds}
-                      hidden={offExplore.ids}
-                      undone={offExplore.undone}
-                      onSelect={openTitle}
-                      discover={exploreView}
-                      onView={viewExplore}
-                      kind={shelfKind}
-                    />
-                  </Suspense>
-                }
-                notice={
-                  wall.status === "error" ? (
-                    <ErrorState
-                      action={{ label: "Try again", onClick: retryWall }}
-                    >
-                      {wall.message}
-                    </ErrorState>
-                  ) : wall.status === "ok" && wall.data.length === 0 ? (
-                    <EmptyState>
-                      Your library is empty. Search for a movie or series to add
-                      it.
-                    </EmptyState>
-                  ) : undefined
-                }
+                explore={explore}
+                notice={notice}
               />
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { rels } from "../src/fixtures";
 import { reshape, serveQueue } from "./reshape";
 import { chooseRelease, expect, go, test, type Page } from "./fixtures";
+import { settled } from "./stream";
 
 const library = (page: Page) =>
   page.getByRole("list", { name: "Library titles" });
@@ -40,7 +41,7 @@ test("a cut overview offers More and Less; one that fits has no button", async (
   ).toHaveCount(0);
 });
 
-test("with nothing moving the Activity link has no badge; coming back from Health checks again", async ({
+test("with nothing moving the Activity link has no badge; Health checks once and coming back reads its answer", async ({
   page,
 }) => {
   await serveQueue(page, {
@@ -69,8 +70,11 @@ test("with nothing moving the Activity link has no badge; coming back from Healt
   await expect.poll(() => checks).toBeGreaterThan(0);
   const before = checks;
   await nav.getByRole("link", { name: "Health" }).click();
+  await expect.poll(() => checks).toBe(before + 1);
   await page.getByRole("button", { name: "Close" }).click();
-  await expect.poll(() => checks).toBeGreaterThan(before + 1);
+  await expect(page).toHaveURL(/#\/grid$/);
+  await settled(page);
+  expect(checks).toBe(before + 1);
 });
 
 test("a typed #/explore is the current place; Library from it after the wall shows the library, and from the grid steps back", async ({

@@ -115,10 +115,10 @@ func (i *Images) Open(ctx context.Context, size, filePath string) (*os.File, err
 	if i.used.Add(n) > i.maxBytes {
 		select {
 		case i.kick <- struct{}{}:
+			i.note("kicked")
 		default:
 		}
 	}
-	i.note("kicked")
 	return f, nil
 }
 

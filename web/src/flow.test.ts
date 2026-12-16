@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { Download, HistoryEntry } from "./api/types";
-import { flowOf, wouldGrabName, type FlowInput } from "./flow";
+import type { Download, HistoryEntry, Title } from "./api/types";
+import { flowOf, historyOf, wouldGrabName, type FlowInput } from "./flow";
 
 const entry = (
   kind: HistoryEntry["kind"],
@@ -137,4 +137,18 @@ test("the release name comes from the queue, the file, or the dry-run sentence",
       ),
     ),
   ).toBe("House.S04.1080p");
+});
+
+test("historyOf gives an episode its own entries, the same list on every call for one answer", () => {
+  const h = (id: string, episode?: string) =>
+    ({ id, episode }) as unknown as HistoryEntry;
+  const t = {
+    history: [h("1", "s01e01"), h("2"), h("3", "s01e02"), h("4", "s01e01")],
+  } as Title;
+  expect(historyOf(t, "s01e01").map((e) => e.id)).toEqual(["1", "4"]);
+  expect(historyOf(t, "s01e03")).toEqual([]);
+  expect(historyOf({ ...t, badge: undefined }, "s01e01")).toBe(
+    historyOf(t, "s01e01"),
+  );
+  expect(historyOf({} as Title, "s01e01")).toEqual([]);
 });

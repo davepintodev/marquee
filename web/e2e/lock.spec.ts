@@ -1,5 +1,5 @@
 import { servers } from "./servers";
-import { expect, test, type Page } from "./fixtures";
+import { afterPaint, expect, test, type Page } from "./fixtures";
 
 // A marquee that wants an API token: every API call without it answers 401.
 test.use({ baseURL: `http://${servers.locked}` });
@@ -299,7 +299,7 @@ test("a touch pointer and a mouse over the form itself leave the words' colour a
     clientY: other.y,
   });
   await locked(page).hover();
-  await page.waitForTimeout(100);
+  await afterPaint(page);
   expect(await hue()).toBe(rest);
 });
 

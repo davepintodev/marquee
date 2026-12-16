@@ -1,7 +1,14 @@
-import { useMemo, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import type { Api } from "./api/client";
 import type { TitleSummary } from "./api/types";
-import { Cell, TILE_MAX } from "./Cell";
+import { Cell, PHONE_MAX, TILE_MAX } from "./Cell";
 import { IconFilm, IconTv } from "./icons";
 import { FilterChip } from "./FilterChip";
 import { StateFilter } from "./StateFilter";
@@ -34,6 +41,14 @@ export function colsOf(width: number) {
   return Math.max(2, Math.round((w - 32 + 16) / (target + 16)));
 }
 
+// The width one tile gets in a grid of colsOf(width) columns: the stage's side margin (--edge) and the 16px column gap leave the rest, and the stage stops growing at 1760px.
+export function tileSizes(width: number) {
+  const edge = width <= PHONE_MAX ? 12 : 16;
+  const inner = Math.min(width - 2 * edge, 1760);
+  const cols = colsOf(width);
+  return `${Math.ceil((inner - (cols - 1) * 16) / cols)}px`;
+}
+
 interface Props {
   api: Api;
   items: TitleSummary[] | null;
@@ -52,7 +67,7 @@ interface Props {
   art?: boolean;
 }
 
-export function Library({
+export const Library = memo(function Library({
   api,
   items,
   onSelect,
@@ -70,6 +85,7 @@ export function Library({
   const [kind, setKind] = useStored("marquee.library.kind", KINDS);
   const { width } = useViewport();
   const cols = colsOf(width);
+  const sizes = tileSizes(width);
   const owned = useMemo(
     () => (items ?? []).filter((t) => t.inLibrary),
     [items],
@@ -78,6 +94,17 @@ export function Library({
   const ofKind = owned.filter((t) => !kind || t.kind === kind);
   const ofState = owned.filter((t) => !state || stateOf(t, moving) === state);
   const shown = ofState.filter((t) => !kind || t.kind === kind);
+  // One handler for every tile, so a tile redraws only when its own title changes; it still opens on the
+  // list as it is now.
+  const latest = useRef({ onSelect, shown });
+  useEffect(() => {
+    latest.current = { onSelect, shown };
+  });
+  const pick = useCallback(
+    (t: TitleSummary) =>
+      latest.current.onSelect?.(t, latest.current.shown, "library"),
+    [],
+  );
   const unknown =
     (state === "downloading" || state === "wanted") && moving === null;
   const loaded = items !== null && (items.length > 0 || exploring);
@@ -176,7 +203,8 @@ export function Library({
                   api={api}
                   title={t}
                   art={art}
-                  onSelect={(picked) => onSelect?.(picked, shown, "library")}
+                  sizes={sizes}
+                  onSelect={pick}
                 />
               </li>
             ))}
@@ -205,4 +233,4 @@ export function Library({
       )}
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { expect, go, test, type Page } from "./fixtures";
+import { afterPaint, expect, go, test, type Page } from "./fixtures";
 
 function imageRequests(page: Page) {
   const urls: string[] = [];
@@ -170,7 +170,7 @@ test("hovering the wall tints the invite from the tiles on screen, fetching noth
   await expect(page.locator(".ptile .art-fallback").first()).toBeVisible();
   for (const tile of await page.locator(".ptile").all()) {
     await tile.hover({ force: true });
-    await page.waitForTimeout(30);
+    await afterPaint(page);
   }
   await settle(page);
 
@@ -179,3 +179,27 @@ test("hovering the wall tints the invite from the tiles on screen, fetching noth
   expect(fetchedTwice).toEqual([]);
   for (const u of urls) expect(u).toMatch(/[?&]w=w\d+\b/);
 });
+
+for (const width of [390, 500, 640])
+  test(`library posters at ${width}px load a source close to their tile width`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await go(page, "#/grid");
+    await expect(page.locator(".cell-art img").first()).toBeVisible();
+    await settle(page);
+    const picked = await page.locator(".cell-art img").evaluateAll((els) =>
+      els.map((el) => {
+        const img = el as HTMLImageElement;
+        return {
+          src: Number(/[?&]w=w(\d+)/.exec(img.currentSrc)?.[1]),
+          drawn: img.getBoundingClientRect().width,
+        };
+      }),
+    );
+    expect(picked.length).toBeGreaterThan(0);
+    for (const { src, drawn } of picked)
+      expect(src, `w${src} for a ${drawn}px tile`).toBeLessThanOrEqual(
+        drawn * 1.5,
+      );
+  });

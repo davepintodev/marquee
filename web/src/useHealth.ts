@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Api } from "./api/client";
+import { recheckHealth } from "./api/cache";
 import type { Health } from "./api/types";
 import { failed } from "./failure";
 
@@ -15,6 +16,8 @@ export function useHealth(api: Api) {
 
   useEffect(() => {
     const ctl = new AbortController();
+    // The page runs the checks afresh; the header's dot reads what it found.
+    recheckHealth(api);
     api.health(ctl.signal).then(
       (data) =>
         !ctl.signal.aborted && setLoad({ status: "ok", data, busy: false }),

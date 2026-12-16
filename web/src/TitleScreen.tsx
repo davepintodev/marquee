@@ -79,17 +79,16 @@ interface Props {
   keys?: boolean;
 }
 
-// Changes when a file arrives or goes, which is when subfit's answer may have changed.
-const filesKey = (t: Title) =>
-  t.kind === "series"
-    ? String(
-        t.seasons.reduce(
-          (n, s) =>
-            n + s.episodes.filter((e) => e.state === "downloaded").length,
-          0,
-        ),
-      )
-    : (t.badge?.state ?? "");
+// Changes when a file arrives or goes, which is when subfit's answer may have changed; null while the title
+// has no file, as subfit has nothing to say about it then.
+const filesKey = (t: Title): string | null => {
+  if (t.kind !== "series") return t.file ? t.file.name : null;
+  const onDisk = t.seasons.reduce(
+    (n, s) => n + s.episodes.filter((e) => e.state === "downloaded").length,
+    0,
+  );
+  return onDisk > 0 ? String(onDisk) : null;
+};
 
 type Primary =
   | "search"

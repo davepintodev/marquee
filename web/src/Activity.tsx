@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "./api/client";
 import type {
   Download,
@@ -9,6 +9,7 @@ import type {
 } from "./api/types";
 import {
   groupsOf,
+  reuseGroups,
   moving,
   pausable,
   runningOf,
@@ -147,11 +148,39 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     );
   }, [fetchAll]);
 
-  // The server emits a burst of events for one change; they share one refetch.
-  const refetchSoon = useCallback(() => {
-    clearTimeout(pending.current);
-    pending.current = setTimeout(refetch, BURST);
-  }, [refetch]);
+  // Only the queue: a download it has not seen yet, or Pause all flipping, changes neither history nor the
+  // titles waiting.
+  const refetchQueue = useCallback(() => {
+    api.downloads().then(
+      (q) =>
+        setLoad((l) =>
+          l.status === "ok"
+            ? {
+                status: "ok",
+                data: { ...l.data, downloads: q.downloads, paused: q.paused },
+              }
+            : l,
+        ),
+      () => {},
+    );
+  }, [api]);
+
+  // The server emits a burst of events for one change, and an action of the page's own is followed by its
+  // events: they share one read, the whole page's when any of them needs it.
+  const wants = useRef<"queue" | "all" | null>(null);
+  const refetchSoon = useCallback(
+    (what: "queue" | "all" = "all") => {
+      if (wants.current !== "all") wants.current = what;
+      clearTimeout(pending.current);
+      pending.current = setTimeout(() => {
+        const all = wants.current === "all";
+        wants.current = null;
+        if (all) refetch();
+        else refetchQueue();
+      }, BURST);
+    },
+    [refetch, refetchQueue],
+  );
   useEffect(() => () => clearTimeout(pending.current), []);
 
   useLive(api, (e: LiveEvent) => {
@@ -161,15 +190,13 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
           ? { status: "ok", data: { ...l.data, paused: e.data.paused } }
           : l,
       );
-      return refetchSoon();
+      return refetchSoon("queue");
     }
     if (e.type !== "progress") return refetchSoon();
     const p = e.data;
-    if (
-      load.status !== "ok" ||
-      !load.data.downloads.some((d) => d.id === p.downloadId)
-    )
-      return refetchSoon();
+    if (load.status !== "ok") return refetchSoon();
+    if (!load.data.downloads.some((d) => d.id === p.downloadId))
+      return refetchSoon("queue");
     setLoad((l) =>
       l.status !== "ok"
         ? l
@@ -198,12 +225,15 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   const data = useRef<Data>(undefined);
   data.current = load.status === "ok" ? load.data : undefined;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const toggle = useCallback(
+    (id: string) =>
+      setOpen((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
 
   const hold = useHeldFocus();
 
@@ -273,7 +303,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       : undefined;
   };
 
-  const ops: Ops = {
+  const fresh: Ops = {
     pause: function pause(d) {
       hold(d.titleId);
       const ids = new Set([d.id]);
@@ -302,7 +332,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
         async () => {
           await api.cancelDownload(d.id);
           onToast(`Cancelled ${labelOf(d)}. Looking for another release.`);
-          refetch();
+          refetchSoon();
         },
         () => cancel(d),
       );
@@ -355,12 +385,28 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
           onToast(
             `Cancelled ${ids.size === 1 ? "the download" : `${ids.size} downloads`} of ${g.name}. Looking for other releases.`,
           );
-          refetch();
+          refetchSoon();
         },
         again,
       );
     },
   };
+
+  // The cards keep one set of actions across renders, so a progress tick redraws only the row it moved;
+  // each call still runs the newest closure.
+  const latestOps = useRef(fresh);
+  latestOps.current = fresh;
+  const ops = useMemo<Ops>(
+    () => ({
+      pause: (d) => latestOps.current.pause(d),
+      resume: (d) => latestOps.current.resume(d),
+      cancel: (d) => latestOps.current.cancel(d),
+      pauseGroup: (g) => latestOps.current.pauseGroup(g),
+      resumeGroup: (g) => latestOps.current.resumeGroup(g),
+      cancelGroup: (g) => latestOps.current.cancelGroup(g),
+    }),
+    [],
+  );
 
   const settle = (queue: DownloadQueue) =>
     edit((d) => ({ ...d, downloads: queue.downloads, paused: queue.paused }));
@@ -399,11 +445,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       const title = await api.retry(h.id);
       onChanged(title);
       onToast(`Searching for “${h.titleName}” again.`);
-      const data = await fetchAll();
-      setLoad((l) => ({
-        status: "ok",
-        data: merged(l.status === "ok" ? l.data : undefined, data),
-      }));
+      refetchSoon();
     } catch (e) {
       onToast(messageOf(e), {
         kind: "error",
@@ -451,6 +493,18 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
     }
   };
 
+  const loadedDownloads = load.status === "ok" ? load.data.downloads : null;
+  const loadedWaiting = load.status === "ok" ? load.data.waiting : null;
+  const lastGroups = useRef<Group[]>([]);
+  const groups = useMemo(() => {
+    const next = reuseGroups(
+      groupsOf(loadedDownloads ?? [], loadedWaiting ?? []),
+      lastGroups.current,
+    );
+    lastGroups.current = next;
+    return next;
+  }, [loadedDownloads, loadedWaiting]);
+
   if (load.status !== "ok") {
     return (
       <Page heading="Activity" onClose={onClose} className="page-activity">
@@ -474,7 +528,6 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
   }
 
   const { downloads, history, paused } = load.data;
-  const groups = groupsOf(downloads, load.data.waiting);
   const going = groups.filter((g) => runningOf(g).length > 0);
   const waiting = groups.filter((g) => runningOf(g).length === 0);
   if (groups.length === 0 && history.length === 0 && !paused) {
@@ -500,7 +553,7 @@ export function Activity({ api, onClose, onChanged, onToast }: Props) {
       g={g}
       paused={paused}
       open={open.has(g.id)}
-      onToggle={() => toggle(g.id)}
+      onToggle={toggle}
       ops={ops}
     />
   );

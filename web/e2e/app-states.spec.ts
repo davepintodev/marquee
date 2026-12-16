@@ -12,10 +12,11 @@ test("a blank query never reaches the API and keeps the library", async ({
   page.on("request", (r) => {
     if (/\/api\/search/.test(r.url())) searches++;
   });
+  await page.clock.install();
   await go(page, "#/grid");
   await expect(cells(page).first()).toBeVisible();
   await page.getByRole("searchbox").fill("   ");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   expect(searches).toBe(0);
   await expect(page.getByRole("list", { name: "Results" })).toHaveCount(0);
 });
