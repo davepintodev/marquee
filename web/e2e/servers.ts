@@ -28,7 +28,9 @@ export type ServerSpec = {
 const bin = (name: string) =>
   fileURLToPath(new URL(`../../bin/${name}`, import.meta.url));
 
-const specs: Record<Server, ServerSpec> = {
+const marqueeAddr = /addr=(127\.0\.0\.1:\d+)(?=\s)/;
+
+export const specs: Record<Server, ServerSpec> = {
   fake: {
     command: bin("marquee"),
     args: ["--fake"],
@@ -37,7 +39,7 @@ const specs: Record<Server, ServerSpec> = {
       MARQUEE_API_TOKEN: "",
       MARQUEE_FAKE_TORBOX: "",
     },
-    addr: /addr=(127\.0\.0\.1:\d+)/,
+    addr: marqueeAddr,
     startup: 30_000,
   },
   locked: {
@@ -48,7 +50,7 @@ const specs: Record<Server, ServerSpec> = {
       MARQUEE_API_TOKEN: token,
       MARQUEE_FAKE_TORBOX: "",
     },
-    addr: /addr=(127\.0\.0\.1:\d+)/,
+    addr: marqueeAddr,
     startup: 30_000,
   },
   // TorBox's settings and Health check only show with TorBox configured.
@@ -60,7 +62,7 @@ const specs: Record<Server, ServerSpec> = {
       MARQUEE_API_TOKEN: "",
       MARQUEE_FAKE_TORBOX: "1",
     },
-    addr: /addr=(127\.0\.0\.1:\d+)/,
+    addr: marqueeAddr,
     startup: 30_000,
   },
   // The real service with TMDB, AIOStreams, the debrid file server, TorBox,
@@ -69,7 +71,7 @@ const specs: Record<Server, ServerSpec> = {
     command: bin("smokeserve"),
     args: ["--listen", "127.0.0.1:0"],
     env: {},
-    addr: /listening on (127\.0\.0\.1:\d+)/,
+    addr: /listening on (127\.0\.0\.1:\d+)(?=\s)/,
     startup: 60_000,
   },
 };

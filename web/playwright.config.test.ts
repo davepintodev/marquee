@@ -4,6 +4,7 @@ import config from "./playwright.config";
 import {
   Servers,
   defaultWorkers,
+  specs,
   type Server,
   type ServerSpec,
   workerCount,
@@ -26,6 +27,8 @@ process.on("SIGTERM", () => {
 });
 `;
 
+const marqueeAddr = specs.fake.addr;
+
 function makeSpecs(
   mode: "clean" | "leak" | "ignore-sigterm",
 ): Record<Server, ServerSpec> {
@@ -33,7 +36,7 @@ function makeSpecs(
     command: process.execPath,
     args: ["-e", fakeServerScript(mode)],
     env: {},
-    addr: /addr=(127\.0\.0\.1:\d+)/,
+    addr: marqueeAddr,
     startup: 5_000,
   };
   return { fake: spec, locked: spec, torbox: spec, real: spec };
@@ -51,12 +54,11 @@ async function exists(path: string): Promise<boolean> {
 describe("playwright config", () => {
   it("runs parallel workers with no shared webServer processes", () => {
     expect(config.webServer).toBeUndefined();
-    expect(config.workers).toBe(defaultWorkers);
+    expect(config.workers).toBe(workerCount());
   });
 
   it("caps default workers at 4 and honors MARQUEE_E2E_WORKERS", () => {
     expect(defaultWorkers).toBe(4);
-    expect(workerCount(undefined)).toBe(4);
     expect(workerCount("")).toBe(4);
     expect(workerCount("2")).toBe(2);
     expect(workerCount("8")).toBe(8);
@@ -64,6 +66,44 @@ describe("playwright config", () => {
     expect(workerCount("-1")).toBe(4);
     expect(workerCount("abc")).toBe(4);
     expect(workerCount("1.5")).toBe(4);
+  });
+});
+
+describe("server startup output", () => {
+  it("waits for a whole port before resolving the address", async () => {
+    const script = `
+      process.stdout.write("addr=127.0.0.1:123");
+      setTimeout(() => process.stdout.write("45\\n"), 100);
+    `;
+    const spec: ServerSpec = {
+      ...specs.fake,
+      command: process.execPath,
+      args: ["-e", script],
+      env: {},
+      startup: 5_000,
+    };
+    const w = new Servers(5, {
+      fake: spec,
+      locked: spec,
+      torbox: spec,
+      real: spec,
+    });
+    try {
+      await expect(w.url("fake")).resolves.toBe("http://127.0.0.1:12345");
+    } finally {
+      await w.stop();
+    }
+  });
+
+  it("matches only complete addresses for the built binaries", () => {
+    expect(specs.fake.addr.exec("addr=127.0.0.1:123")).toBeNull();
+    expect(specs.fake.addr.exec("time=x addr=127.0.0.1:12345 msg=x")?.[1]).toBe(
+      "127.0.0.1:12345",
+    );
+    expect(specs.real.addr.exec("listening on 127.0.0.1:123")).toBeNull();
+    expect(specs.real.addr.exec("listening on 127.0.0.1:12345\n")?.[1]).toBe(
+      "127.0.0.1:12345",
+    );
   });
 });
 
@@ -112,7 +152,7 @@ describe("per-worker Servers", () => {
       command: "/nonexistent-marquee-binary-for-test",
       args: [],
       env: {},
-      addr: /addr=(127\.0\.0\.1:\d+)/,
+      addr: marqueeAddr,
       startup: 1_000,
     };
     const w = new Servers(4, {

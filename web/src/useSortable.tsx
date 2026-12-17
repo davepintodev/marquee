@@ -87,7 +87,13 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
   const [over, setOver] = useState<string | null>(null);
   const handles = useRef(new Map<string, HTMLElement>());
   const nodes = useRef(new Map<string, HTMLElement>());
-  const rects = useRef(new Map<string, DOMRect>());
+  const rects = useRef(
+    new Map<
+      string,
+      { left: number; top: number; right: number; bottom: number }
+    >(),
+  );
+  const anchor = useRef<HTMLElement | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const stopPointer = useRef<(() => void) | null>(null);
   const register = useCallback<Register>((item, element) => {
@@ -195,8 +201,21 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
   const start = (e: DragStartEvent) => {
     stop();
     rects.current.clear();
-    for (const [id, el] of nodes.current) {
-      rects.current.set(id, el.getBoundingClientRect());
+    const base = nodes.current.values().next().value?.parentElement ?? null;
+    anchor.current = base;
+    if (base) {
+      const box = base.getBoundingClientRect();
+      const originX = box.left - base.scrollLeft;
+      const originY = box.top - base.scrollTop;
+      for (const [id, el] of nodes.current) {
+        const r = el.getBoundingClientRect();
+        rects.current.set(id, {
+          left: r.left - originX,
+          right: r.right - originX,
+          top: r.top - originY,
+          bottom: r.bottom - originY,
+        });
+      }
     }
     pointer.current = null;
     const watch = (ev: PointerEvent) => {
@@ -218,11 +237,20 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
     const item = String(e.active.id);
     const at = pointer.current;
     pointer.current = null;
-    const target = at
-      ? targetAt(at.x, at.y)
-      : e.over
-        ? String(e.over.id)
-        : null;
+    const base = anchor.current;
+    anchor.current = null;
+    const target =
+      at && base
+        ? (() => {
+            const box = base.getBoundingClientRect();
+            return targetAt(
+              at.x - box.left + base.scrollLeft,
+              at.y - box.top + base.scrollTop,
+            );
+          })()
+        : e.over
+          ? String(e.over.id)
+          : null;
     rects.current.clear();
     if (!target || target === item) return;
     if (moveTo(item, latest.current.indexOf(target))) said(item);
@@ -232,6 +260,7 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
     setOver(null);
     stop();
     pointer.current = null;
+    anchor.current = null;
     rects.current.clear();
   };
   const preview =
@@ -318,12 +347,16 @@ export function SortItem({
   const { setNodeRef, listeners, isDragging, transform, transition } =
     useDndSortable({ id });
   const register = useContext(SortNodes);
+  const setRef = useCallback(
+    (el: HTMLLIElement | null) => {
+      setNodeRef(el);
+      register?.(id, el);
+    },
+    [setNodeRef, register, id],
+  );
   return (
     <li
-      ref={(el) => {
-        setNodeRef(el);
-        register?.(id, el);
-      }}
+      ref={setRef}
       {...rest}
       {...listeners}
       data-dragging={isDragging || undefined}

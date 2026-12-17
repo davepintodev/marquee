@@ -433,6 +433,25 @@ test("a fast drag keeps the row and drops it where the pointer lands", async ({
   await expect(names.nth(4)).toHaveText(first);
 });
 
+test("a drag dropped after the page scrolls lands on the row under the pointer", async ({
+  page,
+}) => {
+  await go(page, "#/settings/new-profile");
+  const names = qualities(page).locator(".pe-q-name");
+  const first = (await names.first().textContent())!;
+  const at = await grabRow(page, 0);
+  await page.mouse.move(at.x, at.y + 9);
+  const step = await names
+    .first()
+    .evaluate((el) => el.closest("li")!.getBoundingClientRect().height);
+  await page.evaluate((by) => {
+    (document.querySelector(".page-layer") as HTMLElement).scrollTop += by;
+  }, step);
+  await page.mouse.up();
+  await expect(page.locator(".pe-lifted")).toHaveCount(0);
+  await expect(names.nth(1)).toHaveText(first);
+});
+
 test("Esc mid-drag puts the row back where it was and keeps the page open", async ({
   page,
 }) => {
