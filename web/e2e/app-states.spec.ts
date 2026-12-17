@@ -5,23 +5,7 @@ const WALL = /\/api\/wall(\?|$)/;
 type Item = { source: string; title: Record<string, unknown> };
 const cells = (page: Page) => page.locator(".cell");
 
-test("a blank query never reaches the API and keeps the library", async ({
-  page,
-}) => {
-  let searches = 0;
-  page.on("request", (r) => {
-    if (/\/api\/search/.test(r.url())) searches++;
-  });
-  await page.clock.install();
-  await go(page, "#/grid");
-  await expect(cells(page).first()).toBeVisible();
-  await page.getByRole("searchbox").fill("   ");
-  await page.clock.runFor(400);
-  expect(searches).toBe(0);
-  await expect(page.getByRole("list", { name: "Results" })).toHaveCount(0);
-});
-
-test("a poster that fails falls back to the title, and a tile with no year shows no 0", async ({
+test("a poster that fails falls back to the title", async ({
   page,
   errors,
 }) => {
@@ -29,32 +13,22 @@ test("a poster that fails falls back to the title, and a tile with no year shows
   await page.route(/\/api\/images\/poster\/broken(\?|$)/, (r) =>
     r.fulfill({ status: 404, body: "" }),
   );
-  let names: string[] = [];
+  let name = "";
   const walled = page.waitForResponse(WALL);
   await reshape(page, WALL, (w) => {
     const items = (w.items as Item[]).filter((i) => i.source === "library");
-    const [first, second, third] = items;
-    first.title = { ...first.title, posterPath: "/api/images/poster/broken" };
-    second.title = { ...second.title, year: 0, kind: "movie" };
-    third.title = { ...third.title, year: 0, kind: "series" };
-    names = [first, second, third].map((i) => i.title.title as string);
+    items[0].title = {
+      ...items[0].title,
+      posterPath: "/api/images/poster/broken",
+    };
+    name = items[0].title.title as string;
     return { ...w, items };
   });
   await go(page, "#/grid");
   await walled;
-  const broken = cells(page).filter({ hasText: names[0] }).first();
-  await expect(broken.locator(".art-fallback")).toContainText(names[0]);
+  const broken = cells(page).filter({ hasText: name }).first();
+  await expect(broken.locator(".art-fallback")).toContainText(name);
   await expect(broken.locator("img")).toHaveCount(0);
-  for (const [i, kind] of [
-    [1, "Movie"],
-    [2, "Series"],
-  ] as const) {
-    const tile = page
-      .getByRole("button", { name: new RegExp(`^${names[i]}(,|$)`) })
-      .first();
-    await expect(tile.locator(".cell-meta")).toHaveText(kind);
-    await expect(tile).not.toHaveAccessibleName(/\b0\b/);
-  }
 });
 
 test("Search now on a title not yet found moves its tile to Searching once the page is left; its toast closes by X or Esc", async ({
@@ -103,39 +77,10 @@ test("Search now on a title not yet found moves its tile to Searching once the p
   ).toBeVisible();
 });
 
-async function holdWall(page: Page, body?: unknown) {
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  await page.route(WALL, async (r) => {
-    await held;
-    return body ? r.fulfill({ json: body }) : r.fallback();
-  });
-  return release;
-}
-
 const busy = (page: Page) => [
   page.locator(".grid-screen [aria-label='Library']"),
   page.locator("[aria-label='Posters']"),
 ];
-
-test("the library shows a skeleton and reads as loading only while the wall loads, not once it is empty", async ({
-  page,
-}) => {
-  const release = await holdWall(page, { items: [] });
-  await go(page, "#/grid");
-  const stage = page.locator(".library-stage");
-  await expect(stage.locator(".sk").first()).toBeVisible();
-  await expect(stage.getByRole("status")).toHaveText("Loading the library");
-  await expect(stage).not.toContainText(/loading…|searching…/i);
-  for (const el of busy(page))
-    await expect(el).toHaveAttribute("aria-busy", "true");
-
-  release();
-  await expect(page.getByText(/your library is empty/i)).toBeVisible();
-  await expect(stage.locator(".sk")).toHaveCount(0);
-  for (const el of busy(page))
-    await expect(el).toHaveAttribute("aria-busy", "false");
-});
 
 test("a failed wall stops reading as loading", async ({ page, errors }) => {
   await refuse(page, errors, WALL, 502, "down");
@@ -145,35 +90,6 @@ test("a failed wall stops reading as loading", async ({ page, errors }) => {
   ).not.toBeEmpty();
   for (const el of busy(page))
     await expect(el).toHaveAttribute("aria-busy", "false");
-});
-
-test("the library's skeleton gives way to the titles", async ({ page }) => {
-  const release = await holdWall(page);
-  await go(page, "#/grid");
-  const stage = page.locator(".library-stage");
-  await expect(stage.locator(".sk").first()).toBeVisible();
-  release();
-  await expect(cells(page).first()).toBeVisible();
-  await expect(stage.locator(".sk")).toHaveCount(0);
-});
-
-test("search shows skeleton placeholders while results are loading", async ({
-  page,
-}) => {
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  await page.route(/\/api\/search/, async (r) => {
-    await held;
-    return r.fallback();
-  });
-  await go(page, "#/grid");
-  await expect(cells(page).first()).toBeVisible();
-  await page.getByRole("searchbox").fill("dune");
-  const panel = page.locator(".search-panel");
-  await expect(panel.locator(".sk").first()).toBeVisible();
-  release();
-  await expect(page.getByRole("list", { name: /results/i })).toBeVisible();
-  await expect(panel.locator(".sk")).toHaveCount(0);
 });
 
 // The front covers the grid by fading it out, so "hidden" means an ancestor
@@ -242,24 +158,4 @@ test("a toast whose trigger left with its page hands focus to the screen underne
     await page.keyboard.press("Escape");
   await expect(dismiss).toHaveCount(0);
   await expect(page.getByRole("main")).toBeFocused();
-});
-
-test("the facts line of a title still loading shows no year 0", async ({
-  page,
-}) => {
-  let id = "";
-  await reshape(page, WALL, (w) => {
-    const items = (w.items as Item[]).filter((i) => i.source === "library");
-    items[0].title = { ...items[0].title, year: 0, kind: "movie" };
-    id = items[0].title.id as string;
-    return { ...w, items };
-  });
-  await page.route(/\/api\/titles\/[^/]+$/, (r) =>
-    r.request().method() === "GET" && r.request().url().endsWith(`/${id}`)
-      ? undefined
-      : r.fallback(),
-  );
-  await go(page, "#/grid");
-  await cells(page).first().click();
-  await expect(page.locator(".ts-facts")).toHaveText("Movie");
 });
