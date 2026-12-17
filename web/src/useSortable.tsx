@@ -19,6 +19,9 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  createContext,
+  useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -27,6 +30,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useEscape } from "./useEscape";
+
+type Register = (item: string, element: HTMLElement | null) => void;
+const SortNodes = createContext<Register | null>(null);
 
 interface Options {
   items: string[];
@@ -80,11 +86,20 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
   const [active, setActive] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const handles = useRef(new Map<string, HTMLElement>());
+  const nodes = useRef(new Map<string, HTMLElement>());
+  const rects = useRef(new Map<string, DOMRect>());
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const stopPointer = useRef<(() => void) | null>(null);
+  const register = useCallback<Register>((item, element) => {
+    if (element) nodes.current.set(item, element);
+    else nodes.current.delete(item);
+  }, []);
   const latest = useRef(items);
   const refocus = useRef<string | null>(null);
   useEffect(() => {
     latest.current = items;
   });
+  useEffect(() => () => stopPointer.current?.(), []);
   useEffect(() => {
     const item = refocus.current;
     if (!item) return;
@@ -158,21 +173,66 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
     if (step(item, e.key)) e.preventDefault();
   };
 
+  const stop = () => {
+    stopPointer.current?.();
+    stopPointer.current = null;
+  };
+  const targetAt = (x: number, y: number) => {
+    let nearest: string | null = null;
+    let nearestD = Number.POSITIVE_INFINITY;
+    for (const [id, r] of rects.current) {
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      const d = dx * dx + dy * dy;
+      if (d === 0) return id;
+      if (d < nearestD) {
+        nearestD = d;
+        nearest = id;
+      }
+    }
+    return nearest;
+  };
   const start = (e: DragStartEvent) => {
+    stop();
+    rects.current.clear();
+    for (const [id, el] of nodes.current) {
+      rects.current.set(id, el.getBoundingClientRect());
+    }
+    pointer.current = null;
+    const watch = (ev: PointerEvent) => {
+      pointer.current = { x: ev.clientX, y: ev.clientY };
+    };
+    window.addEventListener("pointermove", watch, true);
+    stopPointer.current = () =>
+      window.removeEventListener("pointermove", watch, true);
     setActive(String(e.active.id));
     setOver(null);
   };
   const move = (e: DragOverEvent) => setOver(e.over ? String(e.over.id) : null);
+  // dnd-kit reads its last rendered over on release; a fast release can beat
+  // that render, so the release point itself picks the row.
   const end = (e: DragEndEvent) => {
     setActive(null);
     setOver(null);
+    stop();
     const item = String(e.active.id);
-    if (!e.over || e.over.id === e.active.id) return;
-    if (moveTo(item, latest.current.indexOf(String(e.over.id)))) said(item);
+    const at = pointer.current;
+    pointer.current = null;
+    const target = at
+      ? targetAt(at.x, at.y)
+      : e.over
+        ? String(e.over.id)
+        : null;
+    rects.current.clear();
+    if (!target || target === item) return;
+    if (moveTo(item, latest.current.indexOf(target))) said(item);
   };
   const cancel = () => {
     setActive(null);
     setOver(null);
+    stop();
+    pointer.current = null;
+    rects.current.clear();
   };
   const preview =
     active !== null && over !== null
@@ -184,6 +244,7 @@ export function useSortable({ items, onChange, announce, noun }: Options) {
     items,
     active,
     sensors,
+    register,
     handle,
     rowKeys,
     start,
@@ -220,12 +281,14 @@ export function SortArea({
         screenReaderInstructions: { draggable: "" },
       }}
     >
-      <SortableContext
-        items={sort.items}
-        strategy={wrap ? rectSortingStrategy : verticalListSortingStrategy}
-      >
-        {children}
-      </SortableContext>
+      <SortNodes.Provider value={sort.register}>
+        <SortableContext
+          items={sort.items}
+          strategy={wrap ? rectSortingStrategy : verticalListSortingStrategy}
+        >
+          {children}
+        </SortableContext>
+      </SortNodes.Provider>
       {createPortal(
         <DragOverlay
           dropAnimation={
@@ -254,9 +317,13 @@ export function SortItem({
 }: { id: string; children?: ReactNode } & HTMLAttributes<HTMLLIElement>) {
   const { setNodeRef, listeners, isDragging, transform, transition } =
     useDndSortable({ id });
+  const register = useContext(SortNodes);
   return (
     <li
-      ref={setNodeRef}
+      ref={(el) => {
+        setNodeRef(el);
+        register?.(id, el);
+      }}
       {...rest}
       {...listeners}
       data-dragging={isDragging || undefined}

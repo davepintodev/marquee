@@ -4,6 +4,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { Servers, type Server } from "./servers";
 
 export { expect };
 export type { Locator, Page };
@@ -12,6 +13,13 @@ export async function go(page: Page, hash: string) {
   // A navigation that only changes the hash keeps the old page's state.
   await page.goto("about:blank");
   await page.goto(`/${hash}`);
+  if (hash.startsWith("#/title/")) {
+    // Extras arriving late shift the file rows down, which can swallow a click.
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(
+      page.locator("main [aria-busy='true'], main .ts-rates[data-wait='true']"),
+    ).toHaveCount(0);
+  }
 }
 
 export async function revealHistory(page: Page, entry: Locator) {
@@ -64,7 +72,23 @@ export type Errors = {
   watch(page: Page): Promise<void>;
 };
 
-export const test = base.extend<{ errors: Errors }>({
+export const test = base.extend<
+  { errors: Errors; server: Server },
+  { servers: Servers }
+>({
+  server: ["fake", { option: true }],
+  servers: [
+    // biome-ignore lint/correctness/noEmptyPattern: worker fixture takes no dependencies
+    async ({}, provide, workerInfo) => {
+      const servers = new Servers(workerInfo.workerIndex);
+      await provide(servers);
+      await servers.stop();
+    },
+    { scope: "worker" },
+  ],
+  baseURL: async ({ server, servers }, provide) => {
+    await provide(await servers.url(server));
+  },
   // biome-ignore lint/correctness/noEmptyPattern: fixture takes no dependencies
   errors: async ({}, provide) => {
     // The contract answers 404 for a title outside the library; the title

@@ -1,5 +1,5 @@
 import { queued, rels } from "../src/fixtures";
-import { reshape } from "./reshape";
+import { quietStream, reshape } from "./reshape";
 import { chooseRelease, expect, go, test, type Page } from "./fixtures";
 
 const scan = (over: Record<string, number> = {}) => ({
@@ -265,6 +265,7 @@ test("an episode that is not downloaded has no Wrong file", async ({
 test("a title removed with its files kept leaves the grid and its counts, and comes back when a rescan adopts it again", async ({
   page,
 }) => {
+  await quietStream(page);
   const tile = page.getByRole("button", {
     name: /^A Charlie Brown Christmas \(1965\)/,
   });
