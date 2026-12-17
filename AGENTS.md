@@ -38,7 +38,7 @@ The general preview rules (plain HTTP over the tailnet, a detached process group
 
 ## Gate
 
-`make gate` is the one check before a commit and the CI job named `gate`. Each check runs once. It runs in three phases.
+`make gate` is the one check before a commit and the CI job named `gate`. `make check` is a local speed-up while editing: it runs only the gate steps the changed files can affect (Go packages and their dependents, the web track, the contract test and web API types check for `api/openapi.yaml`, and changed e2e specs), and falls back to `make gate` when it cannot tell (go.mod, lockfiles, the Makefile, CI, configuration, fixtures, embedded assets or an unknown path). `make check FOCUS=<pattern>` runs one Go test, vitest file or e2e spec. `make gate` stays required before a commit. Each check runs once. It runs in three phases.
 
 First the Go and web checks side by side, at most `GATE_JOBS` at once (4 by default, set in the `Makefile`; `make gate GATE_JOBS=1` runs them one by one). Each step's output is kept whole, every failing step is named in a `make[1]: ***` line, and the gate stops before the build if any failed:
 

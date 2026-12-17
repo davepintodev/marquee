@@ -1,13 +1,22 @@
-GO_PKGS := ./cmd/... ./internal/... ./web
+GO_PKGS ?= ./cmd/... ./internal/... ./web
+GO_TEST_ARGS ?=
+WEB_TEST_ARGS ?=
+PLAYWRIGHT_ARGS ?=
 WEB := web
 
-.PHONY: gate gate-checks e2e smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
+.PHONY: gate check gate-checks e2e playwright smoke smokeserve fake-art preview api vet format format-check go-format-check web-format-check lint test web-api web-api-check web-typecheck web-lint web-test web-build build
 
 # The most gate steps that run at once (make gate GATE_JOBS=1 runs them one
 # by one).
 GATE_JOBS ?= 4
 
 PLAYWRIGHT = cd $(WEB) && pnpm exec playwright test
+
+# Runs the gate steps the changed files can affect (or one test or spec with
+# FOCUS=...), falling back to the full gate when it cannot tell. `make gate`
+# stays the one check before a commit.
+check:
+	scripts/check.sh '$(subst ','\'',$(value FOCUS))'
 
 # The Go and web checks share nothing, so they run together, each step's
 # output kept whole and every failing step named (-k). The build waits for
@@ -51,8 +60,9 @@ lint:
 	scripts/check-govet-parity.sh
 	golangci-lint run $(GO_PKGS)
 
+# $(value) keeps a `$` in a FOCUS -run pattern from being expanded by make.
 test:
-	go test $(GO_PKGS)
+	go test $(value GO_TEST_ARGS) $(GO_PKGS)
 
 api: web-api
 
@@ -70,7 +80,7 @@ web-lint: $(WEB)/node_modules
 	cd $(WEB) && pnpm run lint
 
 web-test: $(WEB)/node_modules
-	cd $(WEB) && pnpm run test
+	cd $(WEB) && pnpm exec vitest run $(WEB_TEST_ARGS)
 
 # Vite empties dist/, which removes the placeholder that lets the Go
 # embed compile before the first web build. No tsc here: the gate
@@ -89,8 +99,11 @@ smokeserve: web-build
 	go build -o bin/smokeserve ./cmd/smokeserve
 
 # Needs a Playwright browser (`cd web && pnpm exec playwright install chromium`).
+playwright:
+	$(PLAYWRIGHT) $(PLAYWRIGHT_ARGS)
+
 e2e: build smokeserve
-	$(PLAYWRIGHT)
+	$(PLAYWRIGHT) $(PLAYWRIGHT_ARGS)
 
 # The same run with every test recorded; screenshots and recordings go to
 # MARQUEE_SHOTS_DIR.
