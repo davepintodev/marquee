@@ -89,10 +89,13 @@ interface World {
 
 function serve(
   w: World,
-  extra?: (url: URL, init: Request) => Response | undefined,
+  extra?: (
+    url: URL,
+    init: Request,
+  ) => Response | undefined | Promise<Response | undefined>,
 ) {
-  return (url: URL, init: Request) => {
-    const special = extra?.(url, init);
+  return async (url: URL, init: Request) => {
+    const special = await extra?.(url, init);
     if (special) return special;
     if (url.pathname === "/api/wall") return json({ items: [] });
     if (url.pathname === "/api/downloads")
@@ -311,4 +314,498 @@ test("leaving Activity cancels a refetch still waiting for its burst to end", as
   await later(500);
 
   expect(asked.history).toBe(before);
+});
+
+const GB_SIZE = 1024 ** 3;
+const ep = (n: number, over: Partial<Download> = {}): Download => ({
+  id: `dl-${n}`,
+  titleId: "series-1668",
+  titleName: "Friends",
+  episode: `s01e${String(n).padStart(2, "0")}`,
+  releaseName: `Friends.S01E${String(n).padStart(2, "0")}.1080p`,
+  state: "queued",
+  percent: 0,
+  bytesDone: 0,
+  bytesTotal: Math.round(3.6 * GB_SIZE),
+  stalled: false,
+  bytesPerSecond: 0,
+  ...over,
+});
+const runEp = (n: number, percent: number, over: Partial<Download> = {}) =>
+  ep(n, {
+    state: "downloading",
+    percent,
+    bytesDone: Math.round((3.6 * GB_SIZE * percent) / 100),
+    bytesPerSecond: 48 * 1024 ** 2,
+    ...over,
+  });
+const mov = (over: Partial<Download> = {}): Download => ({
+  id: "dl-dune",
+  titleId: "movie-693134",
+  titleName: "Dune",
+  releaseName: "Dune.2021.2160p",
+  state: "downloading",
+  percent: 43,
+  bytesDone: 4 * GB_SIZE,
+  bytesTotal: 9 * GB_SIZE,
+  stalled: false,
+  bytesPerSecond: 0,
+  ...over,
+});
+const libT = (over: Partial<TitleSummary> = {}): TitleSummary => ({
+  id: "movie-1",
+  tmdbId: 1,
+  kind: "movie",
+  title: "",
+  year: 2020,
+  overview: "",
+  posterPath: "",
+  backdropPath: "",
+  inLibrary: true,
+  ...over,
+});
+const friendsCard = () =>
+  screen
+    .getByRole("heading", { level: 3, name: "Friends" })
+    .closest("li") as HTMLElement;
+const downloadCards = () =>
+  [
+    ...screen.getByRole("list", { name: "Downloads" }).children,
+  ] as HTMLElement[];
+const friendsRows = () =>
+  within(screen.getByRole("list", { name: "Friends downloads" })).getAllByRole(
+    "listitem",
+  );
+const epRow = (code: string) =>
+  friendsRows().find((li) => within(li).queryByText(code)) as
+    | HTMLElement
+    | undefined;
+const descriptionOf = (el: Element) =>
+  (el.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+
+test("a row with no speed shows no time left; a verifying or importing row offers no buttons", async () => {
+  setupApp(
+    serve({
+      downloads: [
+        runEp(1, 50, { bytesPerSecond: 0 }),
+        ep(2, { state: "verifying", percent: 100 }),
+        ep(3, { state: "importing", percent: 100 }),
+        runEp(4, 5),
+      ],
+      history: [],
+      titles: [],
+    }),
+    "#/activity",
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "4 episodes of Friends" }),
+  );
+  await screen.findByRole("list", { name: "Friends downloads" });
+  expect(epRow("S01E01")?.textContent).toContain("1.8 of 3.6 GB");
+  expect(epRow("S01E01")?.textContent).not.toMatch(/left|\/s/);
+  expect(within(epRow("S01E02")!).queryAllByRole("button")).toHaveLength(0);
+  expect(within(epRow("S01E03")!).queryAllByRole("button")).toHaveLength(0);
+  expect(within(epRow("S01E04")!).getAllByRole("button")).toHaveLength(2);
+});
+
+test("a movie's buttons are named for it, and a group with one paused episode offers Pause all and Resume", async () => {
+  setupApp(
+    serve({
+      downloads: [
+        mov({}),
+        runEp(1, 86),
+        ep(3, { state: "paused", percent: 40 }),
+        ep(4),
+      ],
+      history: [],
+      titles: [],
+    }),
+    "#/activity",
+  );
+  await screen.findByRole("heading", { level: 3, name: "Friends" });
+  expect(screen.getByRole("button", { name: "Pause Dune" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel Dune" })).toBeTruthy();
+  expect(
+    screen.queryAllByRole("button", { name: /all downloads of Dune/ }),
+  ).toHaveLength(0);
+  const friends = friendsCard();
+  expect(
+    within(friends).getByRole("button", {
+      name: "Pause all downloads of Friends",
+    }),
+  ).toBeTruthy();
+  expect(
+    within(friends).getByRole("button", {
+      name: "Resume downloads of Friends",
+    }),
+  ).toBeTruthy();
+});
+
+test("with nothing downloading the switch stays while downloads are paused", async () => {
+  setupApp(
+    serve({ downloads: [], paused: true, history: [], titles: [] }),
+    "#/activity",
+  );
+  expect(
+    await screen.findByRole("button", { name: "Resume all downloads" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Nothing is downloading.")).toBeTruthy();
+});
+
+test("a title waiting on its own episodes folds into its group, a title that only waits keeps one compact row, and queued-only waits as one row", async () => {
+  setupApp(
+    serve({
+      downloads: [runEp(1, 50), ep(2)],
+      history: [],
+      titles: [
+        libT({
+          id: "series-1668",
+          kind: "series",
+          title: "Friends",
+          searchingEpisodes: ["s02e01", "s02e02"],
+          badge: { state: "wanted", label: "Wanted" },
+        }),
+        libT({
+          id: "series-1408",
+          kind: "series",
+          title: "House",
+          searchingEpisodes: ["s04e02"],
+          badge: { state: "not_found", label: "Not found" },
+        }),
+      ],
+    }),
+    "#/activity",
+  );
+  await screen.findByRole("heading", { level: 3, name: "Friends" });
+  expect(within(friendsCard()).getByText("S01E01 50% · 3 queued")).toBeTruthy();
+  const queue = screen.getByRole("region", { name: "Up next" });
+  expect(within(queue).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(queue).getByRole("link", { name: "House" })).toBeTruthy();
+  expect(within(queue).getByText("Not found · S04E02")).toBeTruthy();
+});
+
+test("a title with only queued episodes waits as one compact row that can still be paused or cancelled", async () => {
+  setupApp(
+    serve({ downloads: [ep(1), ep(2)], history: [], titles: [] }),
+    "#/activity",
+  );
+  const queue = await screen.findByRole("region", { name: "Up next" });
+  expect(within(queue).getByText("2 queued")).toBeTruthy();
+  expect(
+    within(queue).getByRole("button", {
+      name: "Pause all downloads of Friends",
+    }),
+  ).toBeTruthy();
+  expect(
+    within(queue).getByRole("button", {
+      name: "Cancel all downloads of Friends",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("Nothing is downloading.")).toBeTruthy();
+});
+
+test("the summary counts paused downloads as paused, and with everything paused says so", async () => {
+  const world: World = {
+    downloads: [
+      runEp(1, 86),
+      runEp(2, 82),
+      ep(3, { state: "paused", percent: 40 }),
+      ep(4, { state: "paused", percent: 10 }),
+      ep(5, { state: "paused" }),
+      ep(6),
+    ],
+    history: [],
+    titles: [],
+  };
+  setupApp(serve(world), "#/activity");
+  expect(
+    await screen.findByText("2 downloading · 3 paused · 1 queued"),
+  ).toBeTruthy();
+  expect(
+    within(friendsCard()).getByText(
+      "S01E01 86% · S01E02 82% · 3 paused · 1 queued",
+    ),
+  ).toBeTruthy();
+
+  world.downloads = [
+    runEp(1, 86, { state: "paused" }),
+    ep(2, { state: "paused", percent: 10 }),
+    ...Array.from({ length: 3 }, (_, i) => ep(i + 3)),
+  ];
+  world.paused = true;
+  cleanup();
+  window.location.hash = "";
+  setupApp(serve(world), "#/activity");
+  expect(await screen.findByText("Downloads paused · 3 queued")).toBeTruthy();
+  expect(screen.queryByText(/downloading ·/)).toBeNull();
+});
+
+test("a title both downloading and searching shows once, and the summary counts what runs, waits and failed", async () => {
+  setupApp(
+    serve({
+      downloads: [
+        mov({ titleName: "Dune: Part Two" }),
+        mov({
+          id: "dl-2",
+          titleId: "movie-329865",
+          titleName: "Arrival",
+          stalled: true,
+        }),
+        ep(1, { titleId: "series-1408", titleName: "House" }),
+      ],
+      history: [failed, fake, imported],
+      titles: [
+        libT({
+          id: "movie-693134",
+          title: "Dune: Part Two",
+          badge: { state: "searching", label: "Searching" },
+        }),
+        libT({
+          id: "movie-157336",
+          title: "Heat",
+          badge: { state: "searching", label: "Searching" },
+        }),
+      ],
+    }),
+    "#/activity",
+  );
+  expect(
+    await screen.findByText("2 downloading · 2 queued · 1 failed"),
+  ).toBeTruthy();
+  const queue = screen.getByRole("region", { name: "Up next" });
+  expect(within(queue).queryByText("Dune: Part Two")).toBeNull();
+});
+
+test("with nothing going on Activity says so in one sentence", async () => {
+  setupApp(serve({ downloads: [], history: [], titles: [] }), "#/activity");
+  expect(
+    await screen.findByText(/Nothing yet\. Downloads and searches/),
+  ).toBeTruthy();
+});
+
+test("a series waiting on episodes waits under Up next by name, and one with none waits for a release", async () => {
+  setupApp(
+    serve({
+      downloads: [],
+      history: [],
+      titles: [
+        libT({
+          id: "series-1408",
+          kind: "series",
+          title: "House",
+          searchingEpisodes: ["s04e02", "s04e03"],
+          badge: { state: "partial_season", label: "Season 4" },
+        }),
+        libT({ id: "series-60622", kind: "series", title: "Fargo" }),
+        libT({
+          id: "series-226745",
+          kind: "series",
+          title: "Severance",
+          badge: { state: "searching", label: "Searching" },
+        }),
+      ],
+    }),
+    "#/activity",
+  );
+  const queue = await screen.findByRole("region", { name: "Up next" });
+  const house = await within(queue).findByRole("link", { name: /^House/ });
+  expect(descriptionOf(house)).toMatch(/S04E02, S04E03/);
+  expect(house.closest("[data-state]")?.getAttribute("data-state")).toBe(
+    "wanted",
+  );
+  const severance = within(queue).getByRole("link", { name: /^Severance/ });
+  expect(descriptionOf(severance)).toMatch(/Waiting for a release to appear\./);
+  expect(within(queue).queryByRole("link", { name: /^Fargo/ })).toBeNull();
+});
+
+test("Show more reveals five history entries at a time", async () => {
+  const history = Array.from({ length: 12 }, (_, i) => ({
+    ...imported,
+    id: `entry-${i}`,
+  }));
+  setupApp(
+    serve({ downloads: [], history: [], titles: [] }, (url, init) =>
+      url.pathname === "/api/history" && init.method === "GET"
+        ? json({ history })
+        : undefined,
+    ),
+    "#/activity",
+  );
+  const region = await screen.findByRole("region", { name: "History" });
+  const rows = () => within(region).getAllByRole("listitem");
+  expect(rows()).toHaveLength(5);
+  fireEvent.click(within(region).getByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(rows()).toHaveLength(10));
+  fireEvent.click(within(region).getByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(rows()).toHaveLength(12));
+  expect(
+    within(region).queryByRole("button", { name: "Show more" }),
+  ).toBeNull();
+});
+
+test("older history comes a page at a time, offered only while there is more", async () => {
+  const all = [failed, fake, imported];
+  const asked: string[] = [];
+  setupApp(
+    serve({ downloads: [], history: [], titles: [] }, (url, init) => {
+      if (url.pathname !== "/api/history" || init.method !== "GET")
+        return undefined;
+      asked.push(url.search);
+      const cursor = url.searchParams.get("cursor");
+      const from = cursor ? all.findIndex((h) => h.id === cursor) + 1 : 0;
+      const rows = all.slice(from, from + 2);
+      return json(
+        from + 2 < all.length
+          ? { history: rows, nextCursor: rows[rows.length - 1].id }
+          : { history: rows },
+      );
+    }),
+    "#/activity",
+  );
+  const history = await screen.findByRole("region", { name: "History" });
+  expect(await within(history).findByText(/no data for 1 minute/)).toBeTruthy();
+  expect(within(history).getAllByRole("listitem")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(
+    await within(history).findByText(/Imported House - S04E01/),
+  ).toBeTruthy();
+  expect(within(history).getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  expect(asked).toEqual(["?limit=100", "?limit=100&cursor=h-fake"]);
+});
+
+test("a caching download says Fetching on TorBox with its own percent and bar, not Downloading", async () => {
+  setupApp(
+    serve({
+      downloads: [
+        mov({}),
+        mov({
+          id: "dl-5",
+          titleId: "movie-335984",
+          titleName: "Blade Runner 2049",
+          state: "caching",
+          percent: 42,
+          bytesDone: 0,
+          bytesTotal: 3 * GB_SIZE,
+        }),
+      ],
+      history: [],
+      titles: [],
+    }),
+    "#/activity",
+  );
+  await screen.findByRole("list", { name: "Downloads" });
+  const cards = downloadCards();
+  expect(cards).toHaveLength(2);
+  expect(cards[1].getAttribute("data-state")).toBe("caching");
+  expect(within(cards[1]).getByText("Fetching on TorBox")).toBeTruthy();
+  expect(within(cards[1]).getByText("42%")).toBeTruthy();
+  expect(within(cards[1]).queryByText("Downloading")).toBeNull();
+  expect(
+    within(cards[1])
+      .getByRole("progressbar", {
+        name: "Blade Runner 2049 progress",
+      })
+      .getAttribute("aria-valuenow"),
+  ).toBe("42");
+});
+
+test("an empty board is quiet: its note is no alert and offers nothing to press", async () => {
+  setupApp(serve({ downloads: [], history: [], titles: [] }), "#/activity");
+  await waitFor(() =>
+    expect(document.querySelector(".page-activity .state")).not.toBeNull(),
+  );
+  const empty = document.querySelector<HTMLElement>(".page-activity .state")!;
+  expect(empty.textContent).toMatch(/^Nothing yet\. Downloads and searches/);
+  expect(within(empty).queryByRole("alert")).toBeNull();
+  expect(within(empty).queryByRole("button")).toBeNull();
+});
+
+test("nothing downloading and nothing in history are quiet notes, not alerts", async () => {
+  const world: World = { downloads: [], history: [failed], titles: [] };
+  setupApp(serve(world), "#/activity");
+  expect(await screen.findByText("Nothing is downloading.")).toBeTruthy();
+  expect(
+    screen
+      .queryAllByRole("alert")
+      .filter((el) => el.textContent?.includes("Nothing is downloading.")),
+  ).toHaveLength(0);
+
+  world.downloads = [mov({})];
+  world.history = [];
+  cleanup();
+  window.location.hash = "";
+  setupApp(serve(world), "#/activity");
+  expect(await screen.findByText("Nothing has happened yet.")).toBeTruthy();
+  expect(
+    screen
+      .queryAllByRole("alert")
+      .filter((el) => el.textContent?.includes("Nothing has happened yet.")),
+  ).toHaveLength(0);
+});
+
+test("the page shows a skeleton of the board while it loads, then the board", async () => {
+  const world: World = { downloads: [mov({})], history: [], titles: [] };
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  setupApp(
+    serve(world, async (url, init) => {
+      if (url.pathname === "/api/downloads" && init.method === "GET")
+        await held;
+      return undefined;
+    }),
+    "#/activity",
+  );
+  await screen.findByText("Loading activity");
+  expect(document.querySelector(".page-activity .sk")).not.toBeNull();
+  release();
+  await screen.findByRole("list", { name: "Downloads" });
+  expect(document.querySelectorAll(".page-activity .sk")).toHaveLength(0);
+});
+
+test("a resumed movie still waiting for a slot keeps its place in Downloading", async () => {
+  const world: World = {
+    downloads: [
+      mov({ state: "paused", bytesPerSecond: 0 }),
+      mov({
+        id: "dl-arrival",
+        titleId: "movie-329865",
+        titleName: "Arrival",
+        releaseName: "Arrival.2016.1080p",
+        percent: 12,
+      }),
+    ],
+    history: [],
+    titles: [],
+  };
+  const queued = mov({ state: "queued", bytesPerSecond: 0 });
+  setupApp(
+    serve(world, (url, init) => {
+      if (
+        url.pathname === "/api/downloads/dl-dune/resume" &&
+        init.method === "POST"
+      ) {
+        world.downloads[0] = queued;
+        return json(queued);
+      }
+      return undefined;
+    }),
+    "#/activity",
+  );
+  await screen.findByRole("list", { name: "Downloads" });
+  const names = () =>
+    [...document.querySelectorAll('[aria-label="Downloads"] > li h3')].map(
+      (e) => e.textContent,
+    );
+  expect(names()).toEqual(["Dune", "Arrival"]);
+  fireEvent.click(screen.getByRole("button", { name: "Resume Dune" }));
+  expect(
+    await screen.findByRole("button", { name: "Pause Dune" }),
+  ).toBeTruthy();
+  expect(names()).toEqual(["Dune", "Arrival"]);
+  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
 });

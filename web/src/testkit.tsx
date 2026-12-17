@@ -24,7 +24,10 @@ await Promise.all([
 // jsdom's Request rejects relative URLs, so tests use an absolute base.
 export const BASE = "http://marquee.test";
 
-export type Handler = (url: URL, init: Request) => Response | Promise<Response>;
+export type Handler = (
+  url: URL,
+  init: Request,
+) => Response | void | Promise<Response | void>;
 
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -95,7 +98,10 @@ export function setupApp(handler: Handler, hash: string) {
 // Serves one title's page: an empty wall, the title itself and, when given, its about; `extra` answers first.
 export function titleApi(
   title: Title,
-  extra?: (url: URL, init: Request) => Response | Promise<Response> | undefined,
+  extra?: (
+    url: URL,
+    init: Request,
+  ) => Response | void | Promise<Response | void>,
   about: TitleAbout | null = null,
 ): Handler {
   return async (url, init) => {
