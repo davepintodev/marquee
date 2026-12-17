@@ -922,7 +922,8 @@ func TestAnAdoptedSeriesFromBeforeTheFixIsRefreshedAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	// What the database looked like when adoption left no refresh row behind.
-	if _, err := db.Exec(`ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; 
+	if _, err := db.Exec(`DROP INDEX IF EXISTS downloads_by_torbox_torrent; DROP INDEX IF EXISTS downloads_finished_by_title; DROP INDEX IF EXISTS activity_by_title_at; DROP INDEX IF EXISTS about_cache_by_fetched; DROP INDEX IF EXISTS explore_cache_by_fetched; DROP INDEX IF EXISTS episodes_wanted; DROP INDEX IF EXISTS schedule_forced; DROP INDEX IF EXISTS series_refresh_by_due;
+		ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; 
 		ALTER TABLE titles DROP COLUMN profile; ALTER TABLE titles ADD COLUMN preferred_quality TEXT;
 		DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
 		ALTER TABLE downloads DROP COLUMN at_ms; ALTER TABLE activity DROP COLUMN at_ms; ALTER TABLE titles DROP COLUMN monitor_new;

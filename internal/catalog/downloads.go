@@ -451,7 +451,7 @@ func (s *Store) ResumeDownload(ctx context.Context, id string) (Download, error)
 
 // PausedAll reports whether Pause all is on.
 func (s *Store) PausedAll(ctx context.Context) (bool, error) {
-	return pausedAll(ctx, s.w)
+	return pausedAll(ctx, s.r)
 }
 
 func pausedAll(ctx context.Context, q queryer) (bool, error) {
@@ -584,7 +584,10 @@ func (s *Store) UncachedActive(ctx context.Context) (int, error) {
 // TorrentUsers are the unfinished downloads other than exceptID that refer
 // to the TorBox torrent, which must not be deleted while any of them runs.
 func (s *Store) TorrentUsers(ctx context.Context, torrentID int, exceptID string) ([]string, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND id != ? AND state NOT IN ('done', 'failed')`,
+	if torrentID == 0 {
+		return nil, nil
+	}
+	rows, err := s.r.QueryContext(ctx, `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`,
 		torrentID, exceptID)
 	if err != nil {
 		return nil, err

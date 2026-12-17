@@ -185,7 +185,7 @@ func (s *Store) ResetWrongFile(ctx context.Context, w WrongFile) (WrongFileResul
 // adopted from disk has no download and so no release to blame.
 func (s *Store) blocklistMaker(ctx context.Context, tx *sql.Tx, titleID, rel string) (bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT info_hash, file_name, size, library_path FROM downloads
-		WHERE title_id = ? AND state = 'done' AND library_path != '' ORDER BY at_ms DESC, rowid DESC`, titleID)
+		WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != '' ORDER BY at_ms DESC, rowid DESC`, titleID)
 	if err != nil {
 		return false, err
 	}

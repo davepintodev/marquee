@@ -35,7 +35,9 @@ type Store struct {
 	running map[target]int
 	held    map[target]bool
 
-	fullReads atomic.Int64
+	fullReads       atomic.Int64
+	scanTitleReads  atomic.Int64
+	applyScanWrites atomic.Int64
 }
 
 // FileName is the database file inside the data directory.
@@ -56,6 +58,7 @@ func Open(dir string, now func() time.Time) (*Store, error) {
 	}
 	dsn := (&url.URL{Scheme: "file", Path: abs, RawQuery: url.Values{"_pragma": {
 		"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)", "synchronous(NORMAL)",
+		"cache_size(-16000)", "temp_store(MEMORY)",
 	}}.Encode()}).String()
 
 	s := &Store{now: now, activityKeep: ActivityKeep, downloadsKeep: DownloadsKeep}
@@ -329,6 +332,15 @@ CREATE TABLE not_interested (
 ) WITHOUT ROWID;
 `, `
 ALTER TABLE downloads ADD COLUMN picked INTEGER NOT NULL DEFAULT 0;
+`, `
+CREATE INDEX IF NOT EXISTS downloads_by_torbox_torrent ON downloads (torbox_torrent_id) WHERE torbox_torrent_id != 0;
+CREATE INDEX IF NOT EXISTS downloads_finished_by_title ON downloads (title_id, at_ms) WHERE state IN ('done', 'failed');
+CREATE INDEX IF NOT EXISTS activity_by_title_at ON activity (title_id, at_ms);
+CREATE INDEX IF NOT EXISTS about_cache_by_fetched ON about_cache (fetched_ms);
+CREATE INDEX IF NOT EXISTS explore_cache_by_fetched ON explore_cache (fetched_ms);
+CREATE INDEX IF NOT EXISTS episodes_wanted ON episodes (air_date) WHERE monitored = 1 AND have_file = 0;
+CREATE INDEX IF NOT EXISTS schedule_forced ON schedule (forced, title_id, season, number) WHERE forced = 1;
+CREATE INDEX IF NOT EXISTS series_refresh_by_due ON series_refresh (due_at);
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {

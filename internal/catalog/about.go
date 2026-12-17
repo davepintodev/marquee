@@ -47,10 +47,17 @@ func (s *Store) RememberAbout(ctx context.Context, titleID string, body []byte, 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM about_cache WHERE fetched_ms < ?`, now.Add(-aboutKeep).UnixMilli()); err != nil {
 		return err
 	}
-	for _, p := range people {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
-			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`, p.ID, p.Path); err != nil {
+	if len(people) > 0 {
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
+			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`)
+		if err != nil {
 			return err
+		}
+		defer func() { _ = stmt.Close() }()
+		for _, p := range people {
+			if _, err := stmt.ExecContext(ctx, p.ID, p.Path); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()
@@ -68,11 +75,24 @@ func (s *Store) PersonPhotoPath(ctx context.Context, personID int) (path string,
 
 // RememberPeople stores the photos of people shown outside a title's cast.
 func (s *Store) RememberPeople(ctx context.Context, people []PersonPhoto) error {
+	if len(people) == 0 {
+		return nil
+	}
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
+		ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stmt.Close() }()
 	for _, p := range people {
-		if _, err := s.w.ExecContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
-			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`, p.ID, p.Path); err != nil {
+		if _, err := stmt.ExecContext(ctx, p.ID, p.Path); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }

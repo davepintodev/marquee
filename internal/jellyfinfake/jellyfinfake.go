@@ -20,6 +20,7 @@ type Server struct {
 	rejects int
 	status  int
 	auth    []string
+	hold    <-chan struct{}
 }
 
 func New() *Server {
@@ -59,6 +60,14 @@ func (s *Server) FailWith(status int) {
 	s.mu.Unlock()
 }
 
+// Hold blocks every refresh request until gate is closed or the request
+// context ends; nil unblocks future requests.
+func (s *Server) Hold(gate <-chan struct{}) {
+	s.mu.Lock()
+	s.hold = gate
+	s.mu.Unlock()
+}
+
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	// The public info page answers anyone, whatever FailWith says: a server
 	// that is up but refuses refreshes is still reachable.
@@ -70,6 +79,16 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost || r.URL.Path != "/Library/Refresh" {
 		http.NotFound(w, r)
 		return
+	}
+	s.mu.Lock()
+	gate := s.hold
+	s.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-r.Context().Done():
+			return
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

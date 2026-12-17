@@ -45,11 +45,18 @@ func (s *Store) Adopt(ctx context.Context, n NewTitle, f Found) (Title, bool, er
 	created := false
 	if rows, _ := res.RowsAffected(); rows == 1 {
 		created = true
-		for _, e := range n.Episodes {
-			monitored := ownedSeasons[e.Season] || e.AirDate > today
-			if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored, have_file) VALUES (?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT DO NOTHING`, id, e.Season, e.Number, e.Name, e.AirDate, b2i(monitored), b2i(owned[EpisodeRef{e.Season, e.Number}])); err != nil {
+		if len(n.Episodes) > 0 {
+			stmt, err := tx.PrepareContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored, have_file) VALUES (?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT DO NOTHING`)
+			if err != nil {
 				return Title{}, false, err
+			}
+			defer func() { _ = stmt.Close() }()
+			for _, e := range n.Episodes {
+				monitored := ownedSeasons[e.Season] || e.AirDate > today
+				if _, err := stmt.ExecContext(ctx, id, e.Season, e.Number, e.Name, e.AirDate, b2i(monitored), b2i(owned[EpisodeRef{e.Season, e.Number}])); err != nil {
+					return Title{}, false, err
+				}
 			}
 		}
 		for _, im := range n.Images {
