@@ -1,4 +1,4 @@
-import ts from "typescript";
+import { parseSync } from "vite";
 import { expect, test } from "vitest";
 
 // The glossary's "Retire" column: words the app no longer shows. A bare
@@ -57,40 +57,49 @@ const files = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
+type AstNode = { type: string; start?: number; [key: string]: unknown };
+
 function texts(file: string, source: string): { line: number; text: string }[] {
-  const sf = ts.createSourceFile(
-    file,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const program = parseSync(file, source, {
+    lang: file.endsWith("x") ? "tsx" : "ts",
+  }).program as unknown as AstNode;
+  const lineOf = (node: AstNode) => {
+    let offset = Number(node.start ?? 0);
+    if (node.type === "JSXText")
+      while (/\s/.test(source[offset] ?? "")) offset++;
+    return source.slice(0, offset).split("\n").length;
+  };
   const out: { line: number; text: string }[] = [];
-  const visit = (n: ts.Node) => {
+  const visit = (node: AstNode) => {
     if (
-      ts.isImportDeclaration(n) ||
-      ts.isExportDeclaration(n) ||
-      ts.isPropertyAccessExpression(n)
+      node.type === "ImportDeclaration" ||
+      (node.type === "ExportNamedDeclaration" && !node.declaration) ||
+      node.type === "ExportAllDeclaration" ||
+      (node.type === "MemberExpression" && !node.computed)
     )
       return;
-    if (
-      ts.isStringLiteral(n) ||
-      ts.isNoSubstitutionTemplateLiteral(n) ||
-      ts.isJsxText(n) ||
-      ts.isTemplateHead(n) ||
-      ts.isTemplateMiddle(n) ||
-      ts.isTemplateTail(n)
-    ) {
-      const text = n.text.replace(/\s+/g, " ").trim();
-      if (text && !isCode(text))
-        out.push({
-          line: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1,
-          text,
-        });
+    const value =
+      node.type === "Literal" || node.type === "JSXText"
+        ? node.value
+        : node.type === "TemplateElement"
+          ? ((node.value as { cooked?: string | null; raw: string }).cooked ??
+            (node.value as { raw: string }).raw)
+          : undefined;
+    if (typeof value === "string") {
+      const text = value.replace(/\s+/g, " ").trim();
+      if (text && !isCode(text)) out.push({ line: lineOf(node), text });
     }
-    ts.forEachChild(n, visit);
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) {
+        for (const item of child)
+          if (item && typeof item === "object" && "type" in item)
+            visit(item as AstNode);
+      } else if (child && typeof child === "object" && "type" in child) {
+        visit(child as AstNode);
+      }
+    }
   };
-  visit(sf);
+  visit(program);
   return out;
 }
 

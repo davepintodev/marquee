@@ -1,2 +1,9 @@
+# openapi-typescript loads the classic TypeScript compiler API, which
+# TypeScript 7 no longer ships; give it its own TypeScript 6 and drop its
+# peer so it is not linked against the app's TypeScript 7.
 overrides:
-  openapi-typescript>typescript: ~6.0.0
+  "openapi-typescript>typescript:peer": "-"
+packageExtensions:
+  openapi-typescript:
+    dependencies:
+      typescript: ~6.0.0

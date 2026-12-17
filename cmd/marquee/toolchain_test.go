@@ -78,3 +78,40 @@ func TestWebDependenciesUsePNPM(t *testing.T) {
 		t.Error("AGENTS.md Gate does not name pnpm run build")
 	}
 }
+
+func TestWebTypecheckUsesTypeScript7(t *testing.T) {
+	var pkg struct {
+		DevDependencies map[string]string `json:"devDependencies"`
+		Scripts         map[string]string `json:"scripts"`
+	}
+	if err := json.Unmarshal([]byte(repoFile(t, "web/package.json")), &pkg); err != nil {
+		t.Fatal(err)
+	}
+	if got := pkg.DevDependencies["typescript"]; !regexp.MustCompile(`^~?7\.\d+\.\d+$`).MatchString(got) {
+		t.Errorf("typescript devDependency = %q, want 7.x", got)
+	}
+	for name, want := range map[string]string{
+		"typecheck": "tsc --noEmit",
+		"build":     "tsc --noEmit && vite build",
+	} {
+		if got := pkg.Scripts[name]; got != want {
+			t.Errorf("%s script = %q, want %q", name, got, want)
+		}
+	}
+	lock := repoFile(t, "web/pnpm-lock.yaml")
+	if !regexp.MustCompile(`(?m)^  typescript@7\.\d+\.\d+:`).MatchString(lock) {
+		t.Error("pnpm-lock.yaml does not resolve typescript 7.x")
+	}
+	if got := regexp.MustCompile(`(?m)^      typescript: 6\.\d+\.\d+$`).FindAllString(lock, -1); len(got) != 1 {
+		t.Errorf("pnpm-lock.yaml links TypeScript 6 into %d dependency edges, want only openapi-typescript", len(got))
+	}
+	workspace := repoFile(t, "web/pnpm-workspace.yaml")
+	for _, want := range []string{
+		`"openapi-typescript>typescript:peer": "-"`,
+		"packageExtensions:\n  openapi-typescript:\n    dependencies:\n      typescript: ~6.0.0",
+	} {
+		if !strings.Contains(workspace, want) {
+			t.Errorf("pnpm-workspace.yaml lacks %q:\n%s", want, workspace)
+		}
+	}
+}
