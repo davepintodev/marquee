@@ -22,6 +22,7 @@ import (
 	"github.com/davepintodev/marquee/internal/download"
 	"github.com/davepintodev/marquee/internal/importer"
 	"github.com/davepintodev/marquee/internal/naming"
+	"github.com/davepintodev/marquee/internal/signal"
 	"github.com/davepintodev/marquee/internal/subfit"
 	"github.com/davepintodev/marquee/internal/torbox"
 )
@@ -53,6 +54,10 @@ type Tuning struct {
 	JellyfinTimeout time.Duration
 	// Download tunes the HTTP downloader.
 	Download download.Options
+	// SaveEvery is how often a running download's bytes are written to the
+	// database; default 10 s. Listeners get them live, so this only bounds
+	// what a crash forgets and how much the write connection is used.
+	SaveEvery time.Duration
 	// HoldDispatch, when set, is called by a dispatch pass that found
 	// downloads, after it read the Pause all flag and before it starts any,
 	// so a test can land a pause in that window.
@@ -170,6 +175,7 @@ type Manager struct {
 	idSource func() string
 	// meters are the rates of the downloads moving bytes, by id, under mu.
 	meters map[string]*meter
+	ticks  signal.Bus
 
 	// leaving holds the downloads that are giving up on their TorBox torrent,
 	// so that two downloads of one torrent failing together do not each
@@ -267,6 +273,9 @@ func New(o Options) *Manager {
 	}
 	if t.Poll <= 0 {
 		t.Poll = 5 * time.Second
+	}
+	if t.SaveEvery <= 0 {
+		t.SaveEvery = 10 * time.Second
 	}
 	if t.JellyfinTimeout <= 0 {
 		t.JellyfinTimeout = 10 * time.Second
@@ -567,6 +576,23 @@ func (m *Manager) Speed(id string) int64 {
 	return mt.rate(time.Now())
 }
 
+// Progress is a transferring download's bytes as they are now, which the
+// database lags behind by up to Tuning.SaveEvery; ok is false when none is
+// moving bytes.
+func (m *Manager) Progress(id string) (done, total int64, ok bool) {
+	m.mu.Lock()
+	mt := m.meters[id]
+	m.mu.Unlock()
+	if mt == nil {
+		return 0, 0, false
+	}
+	return mt.bytes()
+}
+
+// Ticks returns a channel that gets a signal each time a transfer reports
+// its bytes, and a func that ends the subscription.
+func (m *Manager) Ticks() (<-chan struct{}, func()) { return m.ticks.Subscribe() }
+
 const cancelMessage = "Cancelled; this release will not be tried again."
 
 // Cancel stops a download, deletes what it fetched and its TorBox torrent
@@ -767,6 +793,7 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 	}
 	fctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	saved := &saver{every: m.tune.SaveEvery}
 	var removed bool
 	var mu sync.Mutex
 	gone := func() {
@@ -794,7 +821,7 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 		},
 		Progress: func(done, total int64) {
 			if transferring {
-				m.meterOf(d.ID).add(time.Now(), done)
+				m.meterOf(d.ID).add(time.Now(), done, total)
 			}
 			if !transferring {
 				if err := m.cat.SetDownloadState(fctx, d.ID, catalog.StateDownloading); err == nil {
@@ -804,14 +831,23 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 					m.mu.Unlock()
 				}
 			}
-			if err := m.cat.SetDownloadProgress(fctx, d.ID, done, total); errors.Is(err, catalog.ErrNotFound) {
-				gone()
+			// A stall is told by updated_at, which moves with the bytes: write
+			// as soon as they stop, so it is not hidden by the coarse interval.
+			if saved.due(time.Now(), done, total) {
+				if err := m.cat.SetDownloadProgress(fctx, d.ID, done, total); errors.Is(err, catalog.ErrNotFound) {
+					gone()
+				}
 			}
+			m.ticks.Fire()
 		},
 	})
 	mu.Lock()
 	wasRemoved := removed
 	mu.Unlock()
+	if done, total, ok := saved.unsaved(); ok && !wasRemoved {
+		// A pause or a failure leaves bytes the database has not seen.
+		_ = m.cat.SetDownloadProgress(context.WithoutCancel(ctx), d.ID, done, total)
+	}
 	switch {
 	case wasRemoved:
 		m.removeTemp(d.ID)

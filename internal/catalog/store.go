@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/davepintodev/marquee/internal/signal"
 	_ "modernc.org/sqlite"
 )
 
@@ -26,7 +27,9 @@ var (
 // Writes share one connection so they never contend; WAL lets the read
 // pool run during a write.
 type Store struct {
-	w, r          *sql.DB
+	w             *writer
+	r             *sql.DB
+	ch            signal.Bus
 	now           func() time.Time
 	activityKeep  int
 	downloadsKeep int
@@ -59,11 +62,13 @@ func Open(dir string, now func() time.Time) (*Store, error) {
 	}}.Encode()}).String()
 
 	s := &Store{now: now, activityKeep: ActivityKeep, downloadsKeep: DownloadsKeep}
-	if s.w, err = sql.Open("sqlite", dsn); err != nil {
+	wdb, err := sql.Open("sqlite", dsn)
+	if err != nil {
 		return nil, err
 	}
+	s.w = &writer{DB: wdb, changed: s.changed}
 	s.w.SetMaxOpenConns(1)
-	if err := migrate(context.Background(), s.w); err != nil {
+	if err := migrate(context.Background(), s.w.DB); err != nil {
 		_ = s.w.Close()
 		return nil, err
 	}

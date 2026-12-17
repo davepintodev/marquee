@@ -62,6 +62,12 @@ type Transfers interface {
 	ResumeAll(ctx context.Context) error
 	// Speed is the bytes a second a download is moving, zero when it is not.
 	Speed(id string) int64
+	// Progress is a transferring download's bytes as they are now; the
+	// database lags behind them. ok is false when none is moving.
+	Progress(id string) (done, total int64, ok bool)
+	// Ticks returns a channel that gets a signal each time a transfer
+	// reports its bytes, and a func that ends the subscription.
+	Ticks() (<-chan struct{}, func())
 }
 
 // Live is what saved settings change while marquee runs; SetLive replaces
@@ -108,9 +114,6 @@ type Deps struct {
 	Paths config.Paths
 	// HealthTimeout bounds each probe a Health read makes; zero is eight seconds.
 	HealthTimeout time.Duration
-	// EventsEvery is how often the event stream looks for changes while a
-	// client is connected; zero is one second.
-	EventsEvery time.Duration
 	// Stop ends every open event stream when closed, so that shutdown does
 	// not wait for browsers to hang up; nil never ends them.
 	Stop <-chan struct{}
@@ -182,7 +185,7 @@ func (a *api) lv() *Live { return a.live.Load() }
 func New(d Deps) *API {
 	a := &api{Deps: d}
 	a.setLive(d.Live)
-	a.hub = newHub(a, d.EventsEvery)
+	a.hub = newHub(a)
 	if a.Now == nil {
 		a.Now = time.Now
 	}

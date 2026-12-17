@@ -563,7 +563,7 @@ func (s *Store) SetSeasonMonitored(ctx context.Context, id string, season int, m
 // queueing downloads for it. A negative season or number matches every
 // one; the backoff is kept, so monitoring it again resumes the normal
 // schedule.
-func stopSearching(ctx context.Context, tx *sql.Tx, titleID string, season, number int) error {
+func stopSearching(ctx context.Context, tx dbtx, titleID string, season, number int) error {
 	_, err := tx.ExecContext(ctx, `UPDATE schedule SET forced = 0, follow_up = 0
 		WHERE title_id = ?1 AND (?2 < 0 OR season = ?2) AND (?3 < 0 OR number = ?3)`, titleID, season, number)
 	return err

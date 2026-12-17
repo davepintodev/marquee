@@ -167,6 +167,7 @@ type stream struct {
 type sseEvent struct {
 	name string
 	data map[string]any
+	at   time.Time
 }
 
 func (r *realSvc) openStream() *stream {
@@ -198,7 +199,7 @@ func (r *realSvc) openStream() *stream {
 				if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &data); err != nil {
 					data = map[string]any{"bad": line}
 				}
-				s.events <- sseEvent{name, data}
+				s.events <- sseEvent{name, data, time.Now()}
 			}
 		}
 	}()

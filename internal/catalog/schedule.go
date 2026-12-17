@@ -351,7 +351,7 @@ func (s *Store) AddActivity(ctx context.Context, a Activity) error {
 	return tx.Commit()
 }
 
-func (s *Store) addActivity(ctx context.Context, tx *sql.Tx, a Activity) error {
+func (s *Store) addActivity(ctx context.Context, tx dbtx, a Activity) error {
 	now := s.now()
 	res, err := tx.ExecContext(ctx, `INSERT INTO activity (id, title_id, season, number, kind, reason, message, release_id, at, at_ms)
 		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ? FROM titles WHERE id = ?`,
@@ -404,4 +404,41 @@ func (s *Store) LastWouldGrab(ctx context.Context, titleID string, season, numbe
 		return "", false, nil
 	}
 	return id, err == nil, err
+}
+
+// NextDue is the soonest moment after now at which the scheduler may have
+// something to do that it does not have at now: a series refresh coming
+// due, the source's backoff ending, a wanted target's next search, or an
+// unaired episode of a monitored series airing. It is the zero time when
+// nothing is waiting on the clock. A refresh already due is returned as is.
+func (s *Store) NextDue(ctx context.Context, now time.Time) (time.Time, error) {
+	var ms sql.NullInt64
+	var air sql.NullString
+	err := s.r.QueryRowContext(ctx, `
+SELECT
+  (SELECT MIN(m) FROM (
+     SELECT MIN(r.due_at) AS m FROM series_refresh r JOIN titles t ON t.id = r.title_id WHERE t.monitored = 1
+     UNION ALL SELECT until FROM source_backoff WHERE until > ?1
+     UNION ALL SELECT MIN(s.next_at) FROM schedule s JOIN titles t ON t.id = s.title_id
+       WHERE s.next_at > ?1 AND t.monitored = 1 AND (
+         (s.season = 0 AND t.kind = 'movie' AND t.have_file = 0) OR
+         (s.season > 0 AND EXISTS (SELECT 1 FROM episodes e WHERE e.title_id = s.title_id AND e.season = s.season AND e.number = s.number
+            AND e.have_file = 0 AND e.monitored = 1 AND e.air_date <= ?2)))
+  )),
+  (SELECT MIN(e.air_date) FROM episodes e JOIN titles t ON t.id = e.title_id
+     WHERE e.season > 0 AND e.have_file = 0 AND e.monitored = 1 AND t.monitored = 1 AND e.air_date > ?2)`,
+		now.UnixMilli(), now.UTC().Format(time.DateOnly)).Scan(&ms, &air)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var next time.Time
+	if ms.Valid {
+		next = time.UnixMilli(ms.Int64).UTC()
+	}
+	if air.Valid {
+		if d, err := time.Parse(time.DateOnly, air.String); err == nil && (next.IsZero() || d.Before(next)) {
+			next = d
+		}
+	}
+	return next, nil
 }

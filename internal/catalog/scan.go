@@ -167,7 +167,7 @@ func (s *Store) ApplyScan(ctx context.Context, titleID string, found []FileFound
 // dropSchedule forgets the backoff and any Search now request of a target
 // whose file state a scan has settled, as a finished download does; a
 // forced request would otherwise outlive the unmonitoring.
-func dropSchedule(ctx context.Context, tx *sql.Tx, titleID string, season, number int) error {
+func dropSchedule(ctx context.Context, tx dbtx, titleID string, season, number int) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM schedule WHERE title_id = ? AND season = ? AND number = ?`, titleID, season, number)
 	return err
 }

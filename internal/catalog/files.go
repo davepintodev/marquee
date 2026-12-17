@@ -183,7 +183,7 @@ func (s *Store) ResetWrongFile(ctx context.Context, w WrongFile) (WrongFileResul
 // blocklistMaker blocklists the release of the latest finished download
 // that placed the file at path, and reports whether there was one. A file
 // adopted from disk has no download and so no release to blame.
-func (s *Store) blocklistMaker(ctx context.Context, tx *sql.Tx, titleID, rel string) (bool, error) {
+func (s *Store) blocklistMaker(ctx context.Context, tx dbtx, titleID, rel string) (bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT info_hash, file_name, size, library_path FROM downloads
 		WHERE title_id = ? AND state = 'done' AND library_path != '' ORDER BY at_ms DESC, rowid DESC`, titleID)
 	if err != nil {

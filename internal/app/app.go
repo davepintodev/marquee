@@ -80,9 +80,6 @@ type Options struct {
 	// OnCatalog is called with the catalog once it is open; tests read
 	// how often a screen made it load the whole library.
 	OnCatalog func(*catalog.Store)
-	// EventsEvery is how often the live event stream looks for changes;
-	// zero is one second.
-	EventsEvery time.Duration
 }
 
 // Run loads and checks the configuration, then serves until ctx ends.
@@ -252,8 +249,8 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		httpAPI := httpapi.New(httpapi.Deps{
 			Catalog: store, Transfers: transfers, TMDB: tmdb, Source: source, Scanner: scanner, Now: opts.Now, Log: log, Wake: sched.Wake,
 			Paths: cfg.Paths(), Live: live.api, Settings: mgr, HealthTimeout: opts.HealthTimeout,
-			Images:      images,
-			EventsEvery: opts.EventsEvery, Stop: streamsStop,
+			Images: images,
+			Stop:   streamsStop,
 		})
 		svc.api = httpAPI
 		api = httpAPI

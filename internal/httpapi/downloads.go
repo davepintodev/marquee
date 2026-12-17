@@ -56,6 +56,7 @@ func (a *api) downloadsOf(ds []catalog.Download, pausedAll bool) []map[string]an
 }
 
 func (a *api) downloadOf(d catalog.Download, now time.Time, pausedAll bool) map[string]any {
+	d = a.withLiveBytes(d)
 	state := d.APIState(pausedAll)
 	item := map[string]any{
 		"id": d.ID, "titleId": d.TitleID, "titleName": d.TitleName, "releaseName": d.ReleaseName,
@@ -73,6 +74,17 @@ func (a *api) downloadOf(d catalog.Download, now time.Time, pausedAll bool) map[
 		item["covers"] = covers
 	}
 	return item
+}
+
+// withLiveBytes gives d the bytes its transfer has written now, which the
+// database trails by up to the save interval.
+func (a *api) withLiveBytes(d catalog.Download) catalog.Download {
+	if a.Transfers != nil {
+		if done, total, ok := a.Transfers.Progress(d.ID); ok {
+			d.BytesDone, d.BytesTotal = done, total
+		}
+	}
+	return d
 }
 
 // rateOf is a download's transfer rate, which only a file that is

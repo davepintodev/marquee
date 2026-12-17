@@ -35,11 +35,13 @@ import (
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
 type rig struct {
 	*realSvc
-	t    *testing.T
-	cdn  *debridfake.Server
-	jf   *jellyfinfake.Server
-	mgr  *pipeline.Manager
-	stop func()
+	t   *testing.T
+	cdn *debridfake.Server
+	jf  *jellyfinfake.Server
+	mgr *pipeline.Manager
+	// store is the catalog of the running service.
+	store atomic.Pointer[catalog.Store]
+	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
 	stallTimeout time.Duration
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
@@ -86,9 +88,9 @@ func (r *rig) startService() {
 				}
 			},
 		},
-		OnPipeline:  func(m *pipeline.Manager) { r.mgr = m },
-		Scheduler:   scheduler.Tuning{Tick: -1},
-		EventsEvery: 20 * time.Millisecond,
+		OnPipeline: func(m *pipeline.Manager) { r.mgr = m },
+		OnCatalog:  func(c *catalog.Store) { r.store.Store(c) },
+		Scheduler:  scheduler.Tuning{Tick: -1},
 	}
 	adopted := make(chan error, 1)
 	opts.OnAdopted = func(err error) { adopted <- err }

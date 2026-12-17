@@ -17,12 +17,14 @@ func (s *Store) Searching(titleID string, season, number int) (done func()) {
 	}
 	s.running[k]++
 	s.runMu.Unlock()
+	s.changed()
 	return func() {
 		s.runMu.Lock()
-		defer s.runMu.Unlock()
 		if s.running[k]--; s.running[k] <= 0 {
 			delete(s.running, k)
 		}
+		s.runMu.Unlock()
+		s.changed()
 	}
 }
 
@@ -31,17 +33,22 @@ func (s *Store) Searching(titleID string, season, number int) (done func()) {
 // not read as searching. ReleaseHolds ends every hold.
 func (s *Store) Hold(titleID string, season, number int) {
 	s.runMu.Lock()
-	defer s.runMu.Unlock()
 	if s.held == nil {
 		s.held = map[target]bool{}
 	}
 	s.held[target{titleID, season, number}] = true
+	s.runMu.Unlock()
+	s.changed()
 }
 
 func (s *Store) ReleaseHolds() {
 	s.runMu.Lock()
-	defer s.runMu.Unlock()
+	had := len(s.held) > 0
 	clear(s.held)
+	s.runMu.Unlock()
+	if had {
+		s.changed()
+	}
 }
 
 func (s *Store) isRunning(k target) bool {

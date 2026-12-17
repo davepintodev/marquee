@@ -3,7 +3,6 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
-	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
 )
@@ -82,7 +81,7 @@ func TestDiffSaysOnlyWhatChanged(t *testing.T) {
 }
 
 func TestAClientThatFallsBehindIsDroppedRatherThanBuffered(t *testing.T) {
-	h := newHub(nil, time.Hour)
+	h := newHub(nil)
 	slow := make(chan event, 1)
 	quick := make(chan event, 8)
 	h.subs[slow], h.subs[quick] = struct{}{}, struct{}{}
