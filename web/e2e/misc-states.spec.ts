@@ -513,6 +513,7 @@ test("a searching tile's arc holds still when motion is reduced, and spins other
   });
   const arc = page.locator('.cell .state-dot[data-shape="arc"]').first();
   const spin = () => arc.evaluate((e) => getComputedStyle(e).animationName);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await go(page, "#/grid");
   await expect(arc).toBeVisible();
   expect(await spin()).not.toBe("none");
@@ -547,6 +548,7 @@ const headerRightAfter = async (page: Page, close: () => Promise<unknown>) => {
 test("the library header is there on the first frames after Settings, Activity or a title closes", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await go(page, "#/grid");
   const header = page.getByRole("link", { name: "marquee, home" });
   await expect(header).toBeVisible();

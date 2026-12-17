@@ -1,4 +1,25 @@
-import { expect, go, test, type Locator, type Page } from "./fixtures";
+import {
+  afterPaint,
+  expect,
+  go,
+  test,
+  type Locator,
+  type Page,
+} from "./fixtures";
+
+// Reduced motion still gives every property a 0.01ms transition, so the
+// hidden text is only fully transparent once the frame and transition settle.
+async function motions(page: Page) {
+  await afterPaint(page);
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+}
 
 // The lowest tenth of the contrast between an element's text colour and the
 // pixels behind its lines, read from a screenshot with the hero's text hidden.
@@ -17,8 +38,10 @@ async function contrast(page: Page, target: Locator) {
   const hidden = await page.addStyleTag({
     content: ".ts-info * { color: transparent !important; }",
   });
+  await motions(page);
   const shot = (await page.screenshot({ scale: "css" })).toString("base64");
   await hidden.evaluate((style) => (style as HTMLStyleElement).remove());
+  await motions(page);
   return page.evaluate(
     async ({ shot, text }) => {
       const img = new Image();
