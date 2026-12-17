@@ -90,21 +90,22 @@ done
 
 go_pkgs=()
 if [ -z "$fallback" ] && [ ${#go_files[@]} -gt 0 ]; then
-	if ! pkg_lines=$(go list -f '{{.ImportPath}}{{"\t"}}{{.Dir}}{{"\t"}}{{range .Deps}}{{.}} {{end}}{{"\t"}}{{range .TestImports}}{{.}} {{end}}{{"\t"}}{{range .XTestImports}}{{.}} {{end}}' ./cmd/... ./internal/... ./api/... ./web 2>/dev/null); then
+	if ! pkg_lines=$(go list -f '{{.ImportPath}}{{"|"}}{{.Dir}}{{"|"}}{{range .Deps}}{{.}} {{end}}{{"|"}}{{range .TestImports}}{{.}} {{end}}{{"|"}}{{range .XTestImports}}{{.}} {{end}}' ./cmd/... ./internal/... ./api/... ./web 2>/dev/null); then
 		note_fallback "go list could not resolve the changed Go packages"
 	elif [ -z "$pkg_lines" ]; then
 		note_fallback "go list found no Go packages"
 	else
-		declare -A rel_of=() imports_of=() rel_to_ip=()
+		declare -A rel_of=() deps_of=() test_imports_of=() rel_to_ip=()
 		declare -a all_ips=()
-		while IFS=$'\t' read -r ip dir deps timps ximps; do
+		while IFS='|' read -r ip dir deps timps ximps; do
 			[ -n "$ip" ] || continue
 			rel=${dir#"$root"/}
 			target="./$rel"
 			[ "$rel" = "." ] && target="."
 			rel_of[$ip]=$target
 			rel_to_ip[$rel]=$ip
-			imports_of[$ip]=" $deps $timps $ximps "
+			deps_of[$ip]=" $deps "
+			test_imports_of[$ip]=" $timps $ximps "
 			all_ips+=("$ip")
 		done <<<"$pkg_lines"
 
@@ -124,18 +125,37 @@ if [ -z "$fallback" ] && [ ${#go_files[@]} -gt 0 ]; then
 		done
 
 		if [ -z "$fallback" ]; then
-			declare -A affected=()
-			for ip in "${!changed_test[@]}" "${!changed_non_test[@]}"; do
+			declare -A non_test_affected=() affected=()
+			for ip in "${!changed_non_test[@]}"; do
+				non_test_affected[$ip]=1
+			done
+			if [ ${#non_test_affected[@]} -gt 0 ]; then
+				for ip in "${all_ips[@]}"; do
+					if [ -n "${non_test_affected[$ip]:-}" ]; then
+						continue
+					fi
+					imps=${deps_of[$ip]}
+					for base_ip in "${!non_test_affected[@]}"; do
+						case "$imps" in
+						*" $base_ip "*)
+							non_test_affected[$ip]=1
+							break
+							;;
+						esac
+					done
+				done
+			fi
+			for ip in "${!changed_test[@]}" "${!non_test_affected[@]}"; do
 				affected[$ip]=1
 			done
-			if [ ${#changed_non_test[@]} -gt 0 ]; then
+			if [ ${#non_test_affected[@]} -gt 0 ]; then
 				for ip in "${all_ips[@]}"; do
 					if [ -n "${affected[$ip]:-}" ]; then
 						continue
 					fi
-					imps=${imports_of[$ip]}
-					for base_ip in "${!changed_non_test[@]}"; do
-						case "$imps" in
+					timps=${test_imports_of[$ip]}
+					for base_ip in "${!non_test_affected[@]}"; do
+						case "$timps" in
 						*" $base_ip "*)
 							affected[$ip]=1
 							break
@@ -150,6 +170,16 @@ if [ -z "$fallback" ] && [ ${#go_files[@]} -gt 0 ]; then
 		fi
 	fi
 fi
+
+sh_quote() {
+	local rest=$1 out="'"
+	while [[ $rest == *"'"* ]]; do
+		out+="${rest%%"'"*}"
+		out+="'\\''"
+		rest=${rest#*"'"}
+	done
+	printf '%s' "$out$rest'"
+}
 
 run() {
 	printf 'check: run make'
@@ -180,7 +210,7 @@ if [ -n "$focus" ]; then
 	esac
 	pkgs="${go_pkgs[*]:-./cmd/... ./internal/... ./web}"
 	echo "check: focus Go test $focus"
-	run test GO_PKGS="$pkgs" GO_TEST_ARGS="-run=$focus"
+	run test GO_PKGS="$pkgs" GO_TEST_ARGS="$(sh_quote "-run=$focus")"
 	exit 0
 fi
 

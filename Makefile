@@ -60,8 +60,9 @@ lint:
 	scripts/check-govet-parity.sh
 	golangci-lint run $(GO_PKGS)
 
+# $(value) keeps a `$` in a FOCUS -run pattern from being expanded by make.
 test:
-	go test $(GO_TEST_ARGS) $(GO_PKGS)
+	go test $(value GO_TEST_ARGS) $(GO_PKGS)
 
 api: web-api
 

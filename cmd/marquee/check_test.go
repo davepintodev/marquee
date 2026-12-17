@@ -21,6 +21,7 @@ func checkRepo(t *testing.T) (repo, stubDir, logPath string) {
 		"internal/lib/lib.go":           "package lib\n\nfunc Hello() {}\n",
 		"internal/lib/lib_test.go":      "package lib\n\nimport \"testing\"\n\nfunc TestHello(t *testing.T) { Hello() }\n",
 		"internal/other/other.go":       "package other\n\nfunc Other() {}\n",
+		"internal/audit/audit_test.go":  "package audit_test\n\nimport (\n\t\"testing\"\n\n\t\"example.invalid/check/internal/app\"\n)\n\nfunc TestAudit(t *testing.T) { app.Run() }\n",
 		"internal/fake/fixtures/a.json": "{}\n",
 		"api/openapi.yaml":              "openapi: 3.1.0\n",
 		"api/embed.go":                  "package api\n\nimport _ \"embed\"\n\n//go:embed openapi.yaml\nvar Spec []byte\n",
@@ -104,8 +105,8 @@ func TestCheckGoChangeRunsAffectedPackagesAndDependents(t *testing.T) {
 	out, log := runCheck(t, repo, stub, logPath)
 	for _, want := range []string{
 		"go-format-check",
-		"lint GO_PKGS=./cmd/app ./internal/app ./internal/lib",
-		"test GO_PKGS=./cmd/app ./internal/app ./internal/lib",
+		"lint GO_PKGS=./cmd/app ./internal/app ./internal/audit ./internal/lib",
+		"test GO_PKGS=./cmd/app ./internal/app ./internal/audit ./internal/lib",
 		"build smokeserve",
 	} {
 		if !strings.Contains(log, want) {
@@ -131,7 +132,7 @@ func TestCheckGoTestOnlyChangeSkipsDependents(t *testing.T) {
 	if !strings.Contains(log, "test GO_PKGS=./internal/lib\n") {
 		t.Errorf("test-only change did not limit itself to the package:\n%s", log)
 	}
-	if strings.Contains(log, "./internal/app") || strings.Contains(log, "./cmd/app") {
+	if strings.Contains(log, "./internal/app") || strings.Contains(log, "./cmd/app") || strings.Contains(log, "./internal/audit") {
 		t.Errorf("test-only change ran dependents:\n%s", log)
 	}
 }
@@ -222,7 +223,7 @@ func TestCheckFocusRunsOneTestOrSpec(t *testing.T) {
 		repo, stub, logPath := checkRepo(t)
 		changeFile(t, repo, "internal/lib/lib.go", "package lib\n\nfunc Hello() {}\n\nfunc Extra() {}\n")
 		out, log := runCheck(t, repo, stub, logPath, "TestHello")
-		if !strings.Contains(log, "test GO_PKGS=./cmd/app ./internal/app ./internal/lib GO_TEST_ARGS=-run=TestHello") {
+		if !strings.Contains(log, "test GO_PKGS=./cmd/app ./internal/app ./internal/audit ./internal/lib GO_TEST_ARGS='-run=TestHello'") {
 			t.Errorf("focused go test not limited to the affected packages:\n%s", log)
 		}
 		for _, unwanted := range []string{"go-format-check", "lint", "web-", "build", "playwright"} {
@@ -237,7 +238,7 @@ func TestCheckFocusRunsOneTestOrSpec(t *testing.T) {
 	t.Run("go test with no go changes", func(t *testing.T) {
 		repo, stub, logPath := checkRepo(t)
 		_, log := runCheck(t, repo, stub, logPath, "TestHello")
-		if !strings.Contains(log, "test GO_PKGS=./cmd/... ./internal/... ./web GO_TEST_ARGS=-run=TestHello") {
+		if !strings.Contains(log, "test GO_PKGS=./cmd/... ./internal/... ./web GO_TEST_ARGS='-run=TestHello'") {
 			t.Errorf("focus without Go changes did not search all packages:\n%s", log)
 		}
 	})
@@ -268,6 +269,41 @@ func TestCheckFocusRunsOneTestOrSpec(t *testing.T) {
 			t.Errorf("vitest focus ran go steps:\n%s", log)
 		}
 	})
+}
+
+func TestCheckGoChangeReachesTransitiveTestImportDependents(t *testing.T) {
+	repo, stub, logPath := checkRepo(t)
+	changeFile(t, repo, "internal/lib/lib.go", "package lib\n\nfunc Hello() {}\n\nfunc Extra() {}\n")
+	out, log := runCheck(t, repo, stub, logPath)
+	if !strings.Contains(log, "test GO_PKGS=./cmd/app ./internal/app ./internal/audit ./internal/lib\n") {
+		t.Errorf("package whose test imports a dependent of the changed package was skipped:\n%s", log)
+	}
+	if !strings.Contains(out, "./internal/audit") {
+		t.Errorf("output does not name the test-import dependent:\n%s", out)
+	}
+}
+
+func TestCheckFocusQuotesGoRunPatterns(t *testing.T) {
+	for _, tc := range []struct {
+		name, pattern, want string
+	}{
+		{"alternation", "TestA|TestB", "-run=TestA|TestB"},
+		{"anchors", "^TestA$", "-run=^TestA$"},
+		{"space", "TestA TestB", "-run=TestA TestB"},
+		{"single quote", "TestA'B", "-run=TestA'B"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, stub, logPath := checkRepo(t)
+			_, log := runCheck(t, repo, stub, logPath, tc.pattern)
+			if !strings.Contains(log, "GO_TEST_ARGS="+shQuote(tc.want)) {
+				t.Errorf("focus pattern %q not single-quoted for make:\n%s", tc.pattern, log)
+			}
+		})
+	}
+}
+
+func shQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
 }
 
 func TestCheckWithNoChangesRunsNothing(t *testing.T) {
