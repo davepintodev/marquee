@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
@@ -41,7 +42,9 @@ type rig struct {
 	mgr  *pipeline.Manager
 	stop func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
-	stallTimeout time.Duration
+	stallTimeout    time.Duration
+	tuneDownload    func(*download.Options)
+	jellyfinTimeout time.Duration
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
 	// its read of the Pause all flag and the start of any download.
 	holdDispatch atomic.Pointer[func()]
@@ -73,13 +76,20 @@ func (r *rig) startService() {
 	if r.stallTimeout > 0 {
 		dl.StallTimeout = r.stallTimeout
 	}
+	if r.tuneDownload != nil {
+		r.tuneDownload(&dl)
+	}
+	jfTimeout := r.jellyfinTimeout
+	if jfTimeout == 0 {
+		jfTimeout = time.Second
+	}
 	opts := app.Options{
 		Now:           func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:   r.tmdb.APIBase(),
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
 			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
-			JellyfinTimeout: time.Second, Download: dl,
+			JellyfinTimeout: jfTimeout, Download: dl,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
 					(*h)()
@@ -296,9 +306,7 @@ func TestADownloadedMovieLandsUnderRadarrsNameAndJellyfinIsToldOnce(t *testing.T
 	}
 	waitFor(t, "the Jellyfin refresh", 5*time.Second, func() bool { return r.jf.Refreshes() >= 1 })
 	time.Sleep(100 * time.Millisecond)
-	if n := r.jf.Refreshes(); n != 1 {
-		t.Errorf("Jellyfin got %d refreshes, want 1", n)
-	}
+	waitFor(t, "the resumed import to refresh Jellyfin", 5*time.Second, func() bool { return r.jf.Refreshes() == 1 })
 	if d := r.downloads(); len(d) != 0 {
 		t.Errorf("the queue still holds %v after the import", d)
 	}
@@ -1070,4 +1078,53 @@ func TestAMovieIsNeverCheckedForDuplicateEpisodes(t *testing.T) {
 	r.waitHistoryKind("imported", 1)
 	r.enqueue(movieJob(r.cdn.Add("m.mkv", debridfake.File{Data: data}), "m.mkv"))
 	r.waitHistoryKind("imported", 2)
+}
+
+func TestBlockedPostImportRefreshLeavesBothDownloadSlotsAvailable(t *testing.T) {
+	refresh := make(chan struct{}, 1)
+	release := make(chan struct{})
+	jf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path != "/Library/Refresh" {
+			http.NotFound(w, req)
+			return
+		}
+		select {
+		case refresh <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+		case <-req.Context().Done():
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer jf.Close()
+	defer close(release)
+	r, _ := setupWith(t, func(env map[string]string) { env["MARQUEE_JELLYFIN_URL"] = jf.URL })
+	r.stop()
+	r.jellyfinTimeout = 10 * time.Second
+	r.startService()
+	for i := range 3 {
+		name := fmt.Sprintf("episode-%d.mkv", i+1)
+		j := episodeJob(r.cdn.Add(name, debridfake.File{Data: debridfake.MKV((i + 2) << 20)}), name)
+		j.Number = i + 1
+		r.enqueue(j)
+	}
+	select {
+	case <-refresh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Jellyfin never got a refresh request")
+	}
+	waitFor(t, "all three imports while the Jellyfin request is blocked", 5*time.Second, func() bool {
+		history := r.history()
+		if len(history) != 3 {
+			return false
+		}
+		for _, event := range history {
+			if event.(map[string]any)["kind"] != "imported" {
+				return false
+			}
+		}
+		return true
+	})
 }

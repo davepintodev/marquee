@@ -85,7 +85,7 @@ func (t *TorBox) Download(ctx context.Context, req Request) (Result, error) {
 		id = created.ID
 		if err := t.report(ctx, req, 0, id, 0); err != nil {
 			if errors.Is(err, ErrRemoved) {
-				t.delete(ctx, req, id)
+				t.removed(ctx, req, id)
 			}
 			return Result{}, err
 		}
@@ -114,7 +114,7 @@ func (t *TorBox) Download(ctx context.Context, req Request) (Result, error) {
 	}
 	if err := t.report(ctx, req, 100, id, file.ID); err != nil {
 		if errors.Is(err, ErrRemoved) {
-			t.delete(ctx, req, id)
+			t.removed(ctx, req, id)
 		}
 		return Result{}, err
 	}
@@ -159,7 +159,7 @@ func (t *TorBox) cache(ctx context.Context, req Request, id int) (torbox.Torrent
 			best = max(best, tor.Progress)
 			if rerr := t.report(ctx, req, int(best*100), id, 0); rerr != nil {
 				if errors.Is(rerr, ErrRemoved) {
-					t.delete(ctx, req, id)
+					t.removed(ctx, req, id)
 				}
 				return torbox.Torrent{}, rerr
 			}
@@ -191,6 +191,14 @@ func (t *TorBox) report(ctx context.Context, req Request, percent, torrentID, fi
 		return nil
 	}
 	return err
+}
+
+func (t *TorBox) removed(ctx context.Context, req Request, id int) {
+	if req.OnRemoved != nil {
+		req.OnRemoved(id, t.o.Client)
+		return
+	}
+	t.delete(ctx, req, id)
 }
 
 // delete removes the torrent from the account, best effort: marquee has

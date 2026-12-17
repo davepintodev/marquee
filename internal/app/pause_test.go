@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -109,6 +111,9 @@ func TestAResumedDownloadContinuesFromTheBytesOnDisk(t *testing.T) {
 	}
 	low := int64(-1)
 	for _, q := range r.cdn.Requests()[seen:] {
+		if q.Playback || q.Probe {
+			t.Errorf("resuming issued a new probe: %+v", q)
+		}
 		if !q.Probe && !q.Playback && q.RangeStart >= 0 && (low < 0 || q.RangeStart < low) {
 			low = q.RangeStart
 		}
@@ -427,9 +432,7 @@ func TestCancellingACachingDownloadDeletesItsTorrentUnlessASiblingStillNeedsIt(t
 	if resp := r.call("POST", "/api/downloads/"+two+"/cancel", ""); resp.status != 204 {
 		t.Fatalf("cancel: %d %s", resp.status, resp.body)
 	}
-	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
-		t.Errorf("deleted %v, want the pack once its last download was cancelled", got)
-	}
+	waitFor(t, "the last cancellation to delete the pack", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{id}) })
 	if len(r.downloads()) != 0 {
 		t.Errorf("queue: %v", r.downloads())
 	}
@@ -494,9 +497,7 @@ func TestCancellingADownloadPausedWhileItsTorrentWasCreatedDeletesTheTorrent(t *
 	if resp := r.call("POST", "/api/downloads/"+id+"/cancel", ""); resp.status != 204 {
 		t.Fatalf("cancel: %d %s", resp.status, resp.body)
 	}
-	if got := r.tb.Deleted(); !slices.Equal(got, []int{1}) {
-		t.Errorf("deleted %v, want the torrent the paused download had made", got)
-	}
+	waitFor(t, "the cancelled download to delete its torrent", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{1}) })
 }
 
 func TestResumingADownloadPausedWhileItsTorrentWasCreatedKeepsThatTorrent(t *testing.T) {
@@ -506,5 +507,84 @@ func TestResumingADownloadPausedWhileItsTorrentWasCreatedKeepsThatTorrent(t *tes
 	waitFor(t, "the resumed download to poll TorBox", 10*time.Second, func() bool { return r.tb.Hits("/torrents/mylist") > polled })
 	if n := len(r.tb.Magnets()); n != 1 {
 		t.Errorf("the resumed download asked TorBox for %d torrents, want the one it had", n)
+	}
+}
+
+func TestCancelAnswersWhileTorBoxDeletionWaits(t *testing.T) {
+	r := newTBRig(t, nil)
+	r.seasonPack()
+	r.mustCall("POST", "/api/titles", seriesBody, 201)
+	r.grabEpisodes("s01e01")
+	torrent := r.torrentIDs(1)[0]
+	r.waitStates("caching", 1)
+	id := r.downloads()[0].(map[string]any)["id"].(string)
+
+	release := make(chan struct{})
+	defer func() {
+		if release != nil {
+			close(release)
+		}
+	}()
+	r.tb.Script("/torrents/controltorrent", torboxfake.Step{Until: release})
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.base+"/api/downloads/"+id+"/cancel", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+r.env["MARQUEE_API_TOKEN"])
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("cancel waited on TorBox: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("cancel answered %d", resp.StatusCode)
+	}
+	waitFor(t, "background deletion request", time.Second, func() bool {
+		return r.tb.Hits("/torrents/controltorrent") == 1
+	})
+	if slices.Contains(r.tb.Deleted(), torrent) {
+		t.Fatal("TorBox deleted the torrent before being released")
+	}
+	close(release)
+	release = nil
+	waitFor(t, "the cancelled torrent to be deleted", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{torrent}) })
+}
+
+func TestResumeReResolvesAnExpiredCDNURL(t *testing.T) {
+	for _, status := range []int{401, 403, 404, 410} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			r, root := setup(t)
+			r.noStall()
+			data := debridfake.MKV(3 << 20)
+			const name = "expiring.mkv"
+			d := r.enqueue(movieJob(r.cdn.Add(name, debridfake.File{Data: data, HoldAt: 1 << 20}), name))
+			r.waitPercent(d.ID, 15)
+			r.mustCall("POST", "/api/downloads/"+d.ID+"/pause", "", 200)
+			r.cdn.Expire(name, status)
+			r.cdn.Release(name)
+			seen := len(r.cdn.Requests())
+			r.mustCall("POST", "/api/downloads/"+d.ID+"/resume", "", 200)
+			r.waitHistoryKind("imported", 1)
+
+			requests := r.cdn.Requests()[seen:]
+			if len(requests) == 0 || requests[0].Status != status || requests[0].Playback {
+				t.Fatalf("first resume request did not try the expired CDN link: %v", requests)
+			}
+			probes := 0
+			for _, req := range requests {
+				if req.Playback {
+					probes++
+				}
+			}
+			if probes != 1 {
+				t.Errorf("resume made %d playback probes, want one", probes)
+			}
+			file, err := os.ReadFile(filepath.Join(root, "movies", "Dune (2021)", "Dune (2021) [WEBDL-1080p].mkv"))
+			if err != nil || !bytes.Equal(file, data) {
+				t.Fatalf("the resumed file differs from what the CDN served: %v", err)
+			}
+		})
 	}
 }

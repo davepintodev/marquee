@@ -160,6 +160,7 @@ type Manager struct {
 	log     *slog.Logger
 	tune    Tuning
 	wake    chan struct{}
+	cleanup chan func(context.Context)
 	mu      sync.Mutex
 	running map[string]bool
 	// caching holds the running downloads that are waiting for TorBox rather
@@ -242,7 +243,7 @@ func (m *Manager) onPresent(ctx context.Context, d *catalog.Download) func(int, 
 type run struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
-	discard bool
+	discard atomic.Bool
 }
 
 // claim is a verified download's place in its series until it has been
@@ -281,7 +282,7 @@ func New(o Options) *Manager {
 	m := &Manager{
 		cat: o.Catalog, httpDL: download.NewHTTP(t.Download), movies: o.MoviesPath, series: o.SeriesPath,
 		tempDir: filepath.Join(o.TempPath, "marquee"), log: log, tune: t,
-		wake: make(chan struct{}, 1), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
+		wake: make(chan struct{}, 1), cleanup: make(chan func(context.Context), 64), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
 		claims: map[string]claim{}, leaving: map[string]bool{}, deleted: map[int]bool{}, idSource: newID,
 	}
 	m.SetLive(o.Live)
@@ -359,6 +360,15 @@ func (m *Manager) kick() {
 // flight has stopped, leaving partial files for the next run to resume.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
+	wg.Go(func() {
+		for ctx.Err() == nil {
+			select {
+			case <-ctx.Done():
+			case job := <-m.cleanup:
+				job(ctx)
+			}
+		}
+	})
 	tick := time.NewTicker(m.tune.Poll)
 	defer tick.Stop()
 	pruned := false
@@ -443,7 +453,7 @@ func (m *Manager) dispatch(ctx context.Context, wg *sync.WaitGroup) {
 				delete(m.caching, d.ID)
 				delete(m.runs, d.ID)
 				delete(m.meters, d.ID)
-				discard := r.discard
+				discard := r.discard.Load()
 				m.mu.Unlock()
 				m.leaveMu.Lock()
 				delete(m.leaving, d.ID)
@@ -452,7 +462,7 @@ func (m *Manager) dispatch(ctx context.Context, wg *sync.WaitGroup) {
 				delete(m.claims, d.ID)
 				m.claimMu.Unlock()
 				if discard {
-					m.discard(ctx, d.ID)
+					m.removeTemp(d.ID)
 				}
 				r.cancel()
 				close(r.done)
@@ -468,7 +478,7 @@ func (m *Manager) dispatch(ctx context.Context, wg *sync.WaitGroup) {
 			if now, err := m.cat.PausedAll(dctx); err != nil || (now && transferable(fresh)) {
 				return
 			}
-			m.process(dctx, fresh)
+			m.process(dctx, fresh, r.discard.Load)
 		}()
 	}
 }
@@ -504,13 +514,21 @@ func (m *Manager) cachingSlotsUsed(active []catalog.Download) int {
 // Pause stops a download and keeps what it fetched, and returns once its
 // transfer has stopped or ctx ends. See catalog.PauseDownload for the errors.
 func (m *Manager) Pause(ctx context.Context, id string) (catalog.Download, error) {
+	d, r, err := m.pause(ctx, id)
+	waitHalted(ctx, r)
+	m.kick()
+	return d, err
+}
+
+func (m *Manager) pause(ctx context.Context, id string) (catalog.Download, *run, error) {
 	d, err := m.cat.PauseDownload(ctx, id)
 	if err != nil {
-		return catalog.Download{}, err
+		return d, nil, err
 	}
-	m.halt(ctx, id, false)
-	m.kick()
-	return d, nil
+	m.mu.Lock()
+	r := m.haltLocked(id, false)
+	m.mu.Unlock()
+	return d, r, nil
 }
 
 // Resume lets a paused download continue from what it fetched.
@@ -536,11 +554,15 @@ func (m *Manager) PauseAll(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var stopping []*run
+	m.mu.Lock()
 	for _, d := range active {
 		if transferable(d) {
-			m.halt(ctx, d.ID, false)
+			stopping = append(stopping, m.haltLocked(d.ID, false))
 		}
 	}
+	m.mu.Unlock()
+	waitHalted(ctx, stopping...)
 	m.kick()
 	return nil
 }
@@ -569,18 +591,33 @@ func (m *Manager) Speed(id string) int64 {
 
 const cancelMessage = "Cancelled; this release will not be tried again."
 
-// Cancel stops a download, deletes what it fetched and its TorBox torrent
-// unless another download needs it, and blocklists the release, so that the
-// next search finds another. It returns once that is done or ctx ends.
+// Cancel stops a download, removes its partial file, and blocklists its release.
 func (m *Manager) Cancel(ctx context.Context, id string) error {
-	if _, err := m.cat.CancelDownload(ctx, id, cancelMessage); err != nil {
-		return err
-	}
-	if !m.halt(ctx, id, true) {
-		m.discard(ctx, id)
-	}
+	_, r, err := m.cancel(ctx, id)
+	waitHalted(ctx, r)
 	m.kick()
-	return nil
+	return err
+}
+
+func (m *Manager) cancel(ctx context.Context, id string) (catalog.Download, *run, error) {
+	m.mu.Lock()
+	d, err := m.cat.CancelDownload(ctx, id, cancelMessage)
+	if err != nil {
+		m.mu.Unlock()
+		return d, nil, err
+	}
+	r := m.haltLocked(id, true)
+	m.mu.Unlock()
+	if r == nil {
+		m.removeTemp(id)
+	}
+	torrentID := d.TorBoxTorrentID
+	if lv := m.live.Load(); lv.TorBoxCleanup != nil && torrentID != 0 {
+		m.enqueueCleanup(func(ctx context.Context) {
+			m.deleteTorrent(ctx, id, torrentID, lv.TorBoxCleanup)
+		})
+	}
+	return d, r, nil
 }
 
 func (m *Manager) meterOf(id string) *meter {
@@ -594,58 +631,52 @@ func (m *Manager) meterOf(id string) *meter {
 	return mt
 }
 
-func (m *Manager) halt(ctx context.Context, id string, discard bool) bool {
-	m.mu.Lock()
-	r, ok := m.runs[id]
-	if ok {
-		r.discard = r.discard || discard
+func (m *Manager) haltLocked(id string, discard bool) *run {
+	r := m.runs[id]
+	if r != nil {
+		if discard {
+			r.discard.Store(true)
+		}
 		r.cancel()
 	}
-	m.mu.Unlock()
-	if !ok {
-		return false
-	}
-	select {
-	case <-r.done:
-	case <-ctx.Done():
-	}
-	return true
+	return r
 }
 
-func (m *Manager) discard(ctx context.Context, id string) {
-	m.removeTemp(id)
-	ctx = context.WithoutCancel(ctx)
-	d, err := m.cat.GetDownload(ctx, id)
-	if err != nil {
-		if !errors.Is(err, catalog.ErrNotFound) {
-			m.log.Warn("cannot read a cancelled download", "download", id, "err", err)
+func waitHalted(ctx context.Context, runs ...*run) {
+	for _, r := range runs {
+		if r == nil {
+			continue
 		}
-		return
+		select {
+		case <-r.done:
+		case <-ctx.Done():
+			return
+		}
 	}
-	m.deleteTorrent(ctx, d, m.live.Load())
 }
 
 // PauseTitle pauses every download of a title that can still be paused
 // and returns them. A title that is not in the library answers
 // catalog.ErrNotFound.
 func (m *Manager) PauseTitle(ctx context.Context, titleID string) ([]catalog.Download, error) {
-	return m.eachOf(ctx, titleID, func(catalog.Download) bool { return true }, m.Pause)
+	return m.eachOf(ctx, titleID, func(catalog.Download) bool { return true }, m.pause)
 }
 
 // ResumeTitle resumes every paused download of a title and returns them.
 func (m *Manager) ResumeTitle(ctx context.Context, titleID string) ([]catalog.Download, error) {
-	return m.eachOf(ctx, titleID, func(d catalog.Download) bool { return d.Paused }, m.Resume)
+	return m.eachOf(ctx, titleID, func(d catalog.Download) bool { return d.Paused }, func(ctx context.Context, id string) (catalog.Download, *run, error) {
+		d, err := m.Resume(ctx, id)
+		return d, nil, err
+	})
 }
 
 // CancelTitle cancels every download of a title that can still be cancelled.
 func (m *Manager) CancelTitle(ctx context.Context, titleID string) error {
-	_, err := m.eachOf(ctx, titleID, func(catalog.Download) bool { return true }, func(ctx context.Context, id string) (catalog.Download, error) {
-		return catalog.Download{}, m.Cancel(ctx, id)
-	})
+	_, err := m.eachOf(ctx, titleID, func(catalog.Download) bool { return true }, m.cancel)
 	return err
 }
 
-func (m *Manager) eachOf(ctx context.Context, titleID string, pick func(catalog.Download) bool, change func(context.Context, string) (catalog.Download, error)) ([]catalog.Download, error) {
+func (m *Manager) eachOf(ctx context.Context, titleID string, pick func(catalog.Download) bool, change func(context.Context, string) (catalog.Download, *run, error)) ([]catalog.Download, error) {
 	if _, err := m.cat.Get(ctx, titleID); err != nil {
 		return nil, err
 	}
@@ -654,11 +685,19 @@ func (m *Manager) eachOf(ctx context.Context, titleID string, pick func(catalog.
 		return nil, err
 	}
 	out := []catalog.Download{}
+	var stopping []*run
+	defer func() {
+		waitHalted(ctx, stopping...)
+		m.kick()
+	}()
 	for _, d := range active {
 		if d.TitleID != titleID || !pick(d) {
 			continue
 		}
-		got, err := change(ctx, d.ID)
+		got, r, err := change(ctx, d.ID)
+		if r != nil {
+			stopping = append(stopping, r)
+		}
 		switch {
 		case errors.Is(err, catalog.ErrNotFound), errors.Is(err, catalog.ErrFinished), errors.Is(err, catalog.ErrSettling):
 		case err != nil:
@@ -730,7 +769,7 @@ func (m *Manager) fail(ctx context.Context, d catalog.Download, reason, detail s
 	m.log.Warn("download failed", "download", d.ID, "title", d.TitleID, "reason", reason, "detail", detail)
 }
 
-func (m *Manager) process(ctx context.Context, d catalog.Download) {
+func (m *Manager) process(ctx context.Context, d catalog.Download, discard func() bool) {
 	lv := m.live.Load()
 	if d.Uncached && lv.TorBoxMaxActive == 0 {
 		m.fail(ctx, d, ReasonLocalError, "TorBox is not set up, so an uncached release cannot be fetched", false)
@@ -738,20 +777,23 @@ func (m *Manager) process(ctx context.Context, d catalog.Download) {
 	}
 	state := d.State
 	if state == catalog.StateQueued || state == catalog.StateCaching || state == catalog.StateDownloading {
-		if !m.fetch(ctx, &d, lv) {
+		if !m.fetch(ctx, &d, lv, discard) {
 			return
 		}
 		state = catalog.StateVerifying
 	}
+	var fingerprint string
 	if state == catalog.StateVerifying {
-		if !m.verify(ctx, d) {
+		var ok bool
+		fingerprint, ok = m.verify(ctx, d)
+		if !ok {
 			return
 		}
 	}
-	m.place(ctx, d, lv)
+	m.place(ctx, d, lv, fingerprint)
 }
 
-func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool {
+func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live, discard func() bool) bool {
 	if err := os.MkdirAll(m.tempDir, 0o750); err != nil {
 		m.fail(ctx, *d, ReasonLocalError, "cannot create the temp folder", false)
 		return false
@@ -780,6 +822,11 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 		Cached: !d.Uncached, InfoHash: d.Release.InfoHash, FileName: d.Release.FileName,
 		Season: d.Season, Number: d.Number, TorBoxTorrentID: d.TorBoxTorrentID, TorBoxFileID: d.TorBoxFileID,
 		StartedAt: d.CachingStartedAt, Keep: m.keepTorrent(d.ID), OnPresent: m.onPresent(fctx, d),
+		Discard: discard,
+		OnRemoved: func(torrentID int, deleter download.TorBoxClient) {
+			id := d.ID
+			m.enqueueCleanup(func(ctx context.Context) { m.deleteTorrent(ctx, id, torrentID, deleter) })
+		},
 		OnCaching: func(percent, torrentID, fileID int) error {
 			err := m.cat.SetDownloadCaching(fctx, d.ID, percent, torrentID, fileID)
 			if errors.Is(err, catalog.ErrNotFound) {
@@ -805,7 +852,10 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 				}
 			}
 			if err := m.cat.SetDownloadProgress(fctx, d.ID, done, total); errors.Is(err, catalog.ErrNotFound) {
+				// Cancel commits the terminal row before signalling discard.
+				m.mu.Lock()
 				gone()
+				m.mu.Unlock()
 			}
 		},
 	})
@@ -854,17 +904,17 @@ func (m *Manager) gone(ctx context.Context, d catalog.Download, err error) {
 	}
 }
 
-func (m *Manager) verify(ctx context.Context, d catalog.Download) bool {
+func (m *Manager) verify(ctx context.Context, d catalog.Download) (string, bool) {
 	part := m.partPath(d.ID)
 	fi, err := os.Stat(part)
 	if err != nil {
 		m.fail(ctx, d, ReasonLocalError, "the downloaded file is gone from the temp folder", false)
-		return false
+		return "", false
 	}
 	t, err := m.cat.Get(ctx, d.TitleID)
 	if err != nil {
 		m.gone(ctx, d, err)
-		return false
+		return "", false
 	}
 	floor := m.tune.EpisodeFloor
 	if t.Kind == "movie" {
@@ -882,36 +932,36 @@ func (m *Manager) verify(ctx context.Context, d catalog.Download) bool {
 		}
 	case fi.Size() < floor:
 		m.fail(ctx, d, "too_small", fmt.Sprintf("the file is %d bytes, under the %d-byte minimum, so it is a sample or a stub", fi.Size(), floor), true)
-	case m.isDuplicate(ctx, d, t, part):
 	default:
+		var fingerprint string
+		if t.Kind != "movie" {
+			fingerprint, err = importer.Fingerprint(part)
+			if err != nil {
+				if ctx.Err() == nil {
+					m.fail(ctx, d, ReasonLocalError, "the downloaded file could not be read", false)
+				}
+				return "", false
+			}
+			if m.isDuplicate(ctx, d, fingerprint) {
+				return "", false
+			}
+		}
 		if err := m.cat.SetDownloadState(ctx, d.ID, catalog.StateImporting); err != nil {
 			m.gone(ctx, d, err)
-			return false
+			return "", false
 		}
-		return true
+		return fingerprint, true
 	}
-	return false
+	return "", false
 }
 
 // isDuplicate fails the download and reports true when an episode's file is
 // byte-for-byte what another episode of the series already has, which is
-// how a pack's mislabelled file looks. A fingerprint that cannot be read
-// fails it on marquee's side. The other episode may be one still being
+// how a pack's mislabelled file looks. The other episode may be one still being
 // imported, so the check and the claim on the fingerprint are made under one
 // lock, and the claim is only dropped after the import has been recorded
 // (see dispatch). A shutdown leaves the download untouched to resume.
-func (m *Manager) isDuplicate(ctx context.Context, d catalog.Download, t catalog.Title, part string) bool {
-	if t.Kind == "movie" {
-		return false
-	}
-	fp, err := importer.Fingerprint(part)
-	if err != nil {
-		if ctx.Err() != nil {
-			return true
-		}
-		m.fail(ctx, d, ReasonLocalError, "the downloaded file could not be read", false)
-		return true
-	}
+func (m *Manager) isDuplicate(ctx context.Context, d catalog.Download, fp string) bool {
 	own := episodesOf(d)
 	m.claimMu.Lock()
 	season, number, found, err := m.cat.DuplicateEpisode(ctx, d.TitleID, fp, d.Season, own)
@@ -943,7 +993,7 @@ func (m *Manager) isDuplicate(ctx context.Context, d catalog.Download, t catalog
 	return true
 }
 
-func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live) {
+func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live, fingerprint string) {
 	t, err := m.cat.Get(ctx, d.TitleID)
 	if err != nil {
 		m.gone(ctx, d, err)
@@ -989,7 +1039,7 @@ func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live) {
 	// The old file goes before the download is recorded as done, so a crash
 	// in between leaves the download importing and the next run finishes the job.
 	replaced := m.removeReplaced(ctx, d, root, old, rel)
-	if err := m.cat.FinishDownload(ctx, d.ID, m.recordFile(t, d, dst)); err != nil {
+	if err := m.cat.FinishDownload(ctx, d.ID, m.recordFile(t, d, dst, fingerprint)); err != nil {
 		m.gone(ctx, d, err)
 		return
 	}
@@ -999,41 +1049,48 @@ func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live) {
 	} else {
 		lv.Subfit.Import(subfit.Library(t.Kind), rel)
 	}
-	m.deleteTorrent(ctx, d, lv)
-	m.refreshJellyfin(ctx, lv)
+	id, torrentID := d.ID, d.TorBoxTorrentID
+	if (lv.TorBoxCleanup != nil && torrentID != 0) || lv.jf != nil {
+		m.enqueueCleanup(func(ctx context.Context) {
+			if lv.TorBoxCleanup != nil && torrentID != 0 {
+				m.deleteTorrent(ctx, id, torrentID, lv.TorBoxCleanup)
+			}
+			m.refreshJellyfin(ctx, lv)
+		})
+	}
 }
 
-// deleteTorrent removes the torrent TorBox fetched for an imported download
-// from the account, unless another unfinished download still reads from it.
-// The file is in the library already, so a failure is only logged.
-func (m *Manager) deleteTorrent(ctx context.Context, d catalog.Download, lv *live) {
-	if lv.TorBoxCleanup == nil || d.TorBoxTorrentID == 0 {
+func (m *Manager) enqueueCleanup(job func(context.Context)) {
+	select {
+	case m.cleanup <- job:
+	default:
+		m.log.Warn("download cleanup queue is full")
+	}
+}
+
+// Pack siblings can finish or be cancelled separately. Check their current
+// state in the worker, since it may pick up the deletion long after enqueue.
+func (m *Manager) deleteTorrent(ctx context.Context, id string, torrentID int, deleter TorrentDeleter) {
+	if m.deleted[torrentID] {
 		return
 	}
-	// One lock for the check and the delete: a sibling that gives up marks
-	// itself leaving before it fails, so it no longer counts as a user, and
-	// two siblings finishing together delete the torrent once.
-	m.leaveMu.Lock()
-	defer m.leaveMu.Unlock()
-	if m.deleted[d.TorBoxTorrentID] {
-		return
-	}
-	users, err := m.cat.TorrentUsers(ctx, d.TorBoxTorrentID, d.ID)
+	users, err := m.cat.TorrentUsers(ctx, torrentID, id)
 	if err != nil {
 		if ctx.Err() == nil {
-			m.log.Warn("cannot tell whether a TorBox torrent is still in use", "download", d.ID, "err", err)
+			m.log.Warn("cannot tell whether a TorBox torrent is still in use", "download", id, "err", err)
 		}
 		return
 	}
-	for _, u := range users {
-		if !m.leaving[u] {
-			return
+	if len(users) > 0 {
+		return
+	}
+	if err := deleter.DeleteTorrent(ctx, torrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) {
+		if ctx.Err() == nil {
+			m.log.Warn("cannot delete the download's torrent", "download", id, "err", err)
 		}
+		return
 	}
-	m.deleted[d.TorBoxTorrentID] = true
-	if err := lv.TorBoxCleanup.DeleteTorrent(context.WithoutCancel(ctx), d.TorBoxTorrentID); err != nil && !errors.Is(err, torbox.ErrNotFound) && ctx.Err() == nil {
-		m.log.Warn("cannot delete the torrent of a file already in the library", "download", d.ID, "err", err)
-	}
+	m.deleted[torrentID] = true
 }
 
 // keepTorrent answers whether a download about to delete its torrent from
@@ -1114,15 +1171,17 @@ func (m *Manager) removeReplaced(ctx context.Context, d catalog.Download, root, 
 // recordFile describes the placed file for the catalog. A fingerprint that
 // cannot be read is left empty rather than failing an import that already
 // happened.
-func (m *Manager) recordFile(t catalog.Title, d catalog.Download, dst string) catalog.File {
-	f := catalog.File{Path: m.relPath(t, dst), Size: d.BytesTotal}
+func (m *Manager) recordFile(t catalog.Title, d catalog.Download, dst, fingerprint string) catalog.File {
+	f := catalog.File{Path: m.relPath(t, dst), Size: d.BytesTotal, Fingerprint: fingerprint}
 	if fi, err := os.Stat(dst); err == nil {
 		f.Size = fi.Size()
 	}
-	if fp, err := importer.Fingerprint(dst); err == nil {
-		f.Fingerprint = fp
-	} else {
-		m.log.Warn("cannot fingerprint a file already in the library", "download", d.ID, "err", err)
+	if f.Fingerprint == "" {
+		if fp, err := importer.Fingerprint(dst); err == nil {
+			f.Fingerprint = fp
+		} else {
+			m.log.Warn("cannot fingerprint a file already in the library", "download", d.ID, "err", err)
+		}
 	}
 	return f
 }

@@ -560,16 +560,26 @@ func (s *Store) CancelDownload(ctx context.Context, id, message string) (Downloa
 // can delete it and a resume reuses it. A download that is gone or finished
 // answers ErrNotFound.
 func (s *Store) SetDownloadCaching(ctx context.Context, id string, percent, torrentID, fileID int) error {
-	stamp := s.stamp()
 	res, err := s.w.ExecContext(ctx, `UPDATE downloads SET
-		torbox_torrent_id = CASE WHEN state IN ('queued', 'caching') THEN ?1 ELSE torbox_torrent_id END,
-		torbox_file_id = CASE WHEN state IN ('queued', 'caching') THEN ?2 ELSE torbox_file_id END,
-		caching_started_at = CASE WHEN state IN ('queued', 'caching') AND paused = 0 AND caching_started_at = '' THEN ?3 ELSE caching_started_at END,
-		cache_percent = CASE WHEN state IN ('queued', 'caching') AND paused = 0 THEN ?4 ELSE cache_percent END,
-		updated_at = CASE WHEN state IN ('queued', 'caching') AND paused = 0 THEN ?3 ELSE updated_at END,
-		state = CASE WHEN state IN ('queued', 'caching') AND paused = 0 THEN 'caching' ELSE state END
-		WHERE id = ?5 AND state NOT IN ('done', 'failed')`, torrentID, fileID, stamp, percent, id)
-	return affected(res, err)
+        torbox_torrent_id = ?1,
+        torbox_file_id = ?2,
+        caching_started_at = CASE WHEN paused = 0 AND caching_started_at = '' THEN ?3 ELSE caching_started_at END,
+        cache_percent = CASE WHEN paused = 0 THEN ?4 ELSE cache_percent END,
+        updated_at = CASE WHEN paused = 0 THEN ?3 ELSE updated_at END,
+        state = CASE WHEN paused = 0 THEN 'caching' ELSE state END
+        WHERE id = ?5 AND state IN ('queued', 'caching') AND (
+            torbox_torrent_id != ?1 OR torbox_file_id != ?2 OR
+            (paused = 0 AND (state = 'queued' OR caching_started_at = '' OR cache_percent != ?4))
+        )`, torrentID, fileID, s.stamp(), percent, id)
+	if err := affected(res, err); !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	var exists int
+	err = s.r.QueryRowContext(ctx, `SELECT 1 FROM downloads WHERE id = ? AND state NOT IN ('done', 'failed')`, id).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
 }
 
 // UncachedActive counts the downloads waiting for TorBox or being fetched by

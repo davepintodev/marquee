@@ -3,6 +3,7 @@ package download
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -23,6 +24,7 @@ type plan struct {
 	minSteal int64
 	Total    int64      `json:"total"`
 	Segs     []*segment `json:"segments"`
+	Boot     string     `json:"boot,omitempty"`
 }
 
 func newPlan(path string, total int64, n int, minSteal int64) *plan {
@@ -34,6 +36,13 @@ func newPlan(path string, total int64, n int, minSteal int64) *plan {
 	return p
 }
 
+// An active checkpoint can include writes still in the kernel page cache.
+// After a reboot only a checkpoint written after Sync is safe to resume.
+var bootID = sync.OnceValue(func() string {
+	b, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return strings.TrimSpace(string(b))
+})
+
 // loadPlan returns the saved plan at path, or nil if there is none or it is
 // for a different file.
 func loadPlan(path string, total, minSteal int64) *plan {
@@ -42,7 +51,7 @@ func loadPlan(path string, total, minSteal int64) *plan {
 		return nil
 	}
 	p := &plan{path: path, minSteal: minSteal}
-	if json.Unmarshal(b, p) != nil || p.Total != total {
+	if json.Unmarshal(b, p) != nil || p.Total != total || (p.Boot != "" && p.Boot != bootID()) {
 		return nil
 	}
 	for _, s := range p.Segs {
@@ -129,7 +138,7 @@ func (p *plan) remaining() int64 {
 
 // save writes the plan atomically, dropping finished segments. A segment only
 // advances after its bytes are written, so the plan never claims missing data.
-func (p *plan) save() error {
+func (p *plan) save(boot string) error {
 	p.mu.Lock()
 	live := p.Segs[:0]
 	for _, s := range p.Segs {
@@ -138,6 +147,7 @@ func (p *plan) save() error {
 		}
 	}
 	p.Segs = live
+	p.Boot = boot
 	b, err := json.Marshal(p)
 	p.mu.Unlock()
 	if err != nil {

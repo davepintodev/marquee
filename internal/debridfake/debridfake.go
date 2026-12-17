@@ -65,6 +65,8 @@ type Server struct {
 	mu         sync.Mutex
 	files      map[string]*File // by name
 	paths      map[string]string
+	locations  map[string]string
+	expired    map[string]int
 	reqs       []Request
 	inflight   map[string]int // streaming responses per file name
 	maxPerFile map[string]int
@@ -77,7 +79,7 @@ type Server struct {
 // New starts the server. Call Close when done.
 func New() *Server {
 	s := &Server{
-		files: map[string]*File{}, paths: map[string]string{},
+		files: map[string]*File{}, paths: map[string]string{}, locations: map[string]string{}, expired: map[string]int{},
 		inflight: map[string]int{}, maxPerFile: map[string]int{}, closing: make(chan struct{}),
 	}
 	s.srv = httptest.NewServer(http.HandlerFunc(s.handle))
@@ -98,8 +100,20 @@ func (s *Server) Add(name string, f File) string {
 		f.released = make(chan struct{})
 	}
 	s.files[name] = &f
-	s.paths["/cdn/SECRETCDN-"+name] = name
+	location := "/cdn/SECRETCDN-" + name
+	s.locations[name] = location
+	s.paths[location] = name
 	return s.srv.URL + "/play/SECRETPLAY-" + name
+}
+
+// Expire switches the playback redirect and makes the old CDN URL fail.
+func (s *Server) Expire(name string, status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.locations[name]
+	s.expired[old] = status
+	location := old + "/renewed"
+	s.locations[name], s.paths[location] = location, name
 }
 
 // Release lets the responses held at the file's HoldAt go on to the end.
@@ -204,7 +218,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	rangeHdr := r.Header.Get("Range")
 	if name, ok := strings.CutPrefix(r.URL.Path, "/play/SECRETPLAY-"); ok {
 		s.mu.Lock()
-		_, known := s.files[name]
+		location, known := s.locations[name]
 		s.mu.Unlock()
 		rec := Request{Path: r.URL.Path, RangeStart: -1, Playback: true, Probe: rangeHdr == "bytes=0-0"}
 		if !known {
@@ -215,13 +229,19 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		rec.Status = http.StatusFound
 		s.record(rec)
-		http.Redirect(w, r, "/cdn/SECRETCDN-"+name, http.StatusFound)
+		http.Redirect(w, r, location, http.StatusFound)
 		return
 	}
 	s.mu.Lock()
 	name, ok := s.paths[r.URL.Path]
 	f := s.files[name]
+	status := s.expired[r.URL.Path]
 	s.mu.Unlock()
+	if status != 0 {
+		s.record(Request{Path: r.URL.Path, Status: status})
+		w.WriteHeader(status)
+		return
+	}
 	if !ok {
 		http.NotFound(w, r)
 		return

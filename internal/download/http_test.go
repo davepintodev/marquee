@@ -343,3 +343,87 @@ func TestNeverMoreThanTenConnectionsPerFile(t *testing.T) {
 		t.Errorf("%d concurrent requests for one file, want between 2 and %d", n, download.MaxConnections)
 	}
 }
+
+func TestResumeReportsImmediatelyAndOpensAllTenRangesWithinHalfASecond(t *testing.T) {
+	cdn := debridfake.New()
+	defer cdn.Close()
+	const name = "ranged.mkv"
+	url := cdn.Add(name, debridfake.File{Data: debridfake.MKV(12 << 20), HoldAt: 1 << 20})
+	d := download.NewHTTP(download.Options{ProgressEvery: time.Hour})
+	r := req(url, filepath.Join(t.TempDir(), name))
+
+	start := func() (context.CancelFunc, <-chan error, <-chan int64) {
+		ctx, cancel := context.WithCancel(t.Context())
+		t.Cleanup(cancel)
+		stopped, progress := make(chan error, 1), make(chan int64, 2)
+		request := r
+		request.Progress = func(done, _ int64) { progress <- done }
+		go func() {
+			_, err := d.Download(ctx, request)
+			stopped <- err
+		}()
+		return cancel, stopped, progress
+	}
+	cancel, stopped, _ := start()
+	timeout := time.After(4 * time.Second)
+	for cdn.Streaming() < download.MaxConnections {
+		select {
+		case <-timeout:
+			t.Fatal("the first transfer did not open all ranges")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-stopped; !errors.Is(err, context.Canceled) {
+		t.Fatalf("pause returned %v", err)
+	}
+
+	before := len(cdn.Requests())
+	deadline := time.After(500 * time.Millisecond)
+	cancel, stopped, progress := start()
+	select {
+	case <-progress:
+	case <-deadline:
+		t.Fatal("resume did not report progress at startup")
+	}
+	for cdn.Streaming() < download.MaxConnections {
+		select {
+		case <-deadline:
+			t.Fatal("resume did not reach ten ranges within 500 ms")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-stopped; !errors.Is(err, context.Canceled) {
+		t.Fatalf("second pause returned %v", err)
+	}
+	for _, q := range cdn.Requests()[before:] {
+		if q.Probe || q.Playback {
+			t.Fatal("resume probed the playback link again")
+		}
+	}
+}
+
+func TestDiscardSkipsWritingTheResumePlan(t *testing.T) {
+	cdn := debridfake.New()
+	defer cdn.Close()
+	const name = "discard.mkv"
+	url := cdn.Add(name, debridfake.File{Data: debridfake.MKV(3 << 20), HoldAt: 1 << 20})
+	r := req(url, filepath.Join(t.TempDir(), name))
+	r.Discard = func() bool { return true }
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	r.Progress = func(done, _ int64) {
+		if done > 0 {
+			cancel()
+		}
+	}
+	o := fast(download.Options{Connections: 1})
+	o.SaveEvery = time.Hour
+	if _, err := download.NewHTTP(o).Download(ctx, r); !errors.Is(err, context.Canceled) {
+		t.Fatalf("discard returned %v", err)
+	}
+	if _, err := os.Stat(r.Dest + ".plan"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("discard wrote a resume plan: %v", err)
+	}
+}
