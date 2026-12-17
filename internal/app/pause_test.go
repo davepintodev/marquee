@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davepintodev/marquee/internal/app"
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/debridfake"
 	"github.com/davepintodev/marquee/internal/torboxfake"
@@ -125,7 +126,7 @@ func TestAPausedDownloadGivesItsConnectionToTheNextInTheQueueAndKeepsItsPlace(t 
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
-		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), Pace: 40 * time.Millisecond})
+		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), HoldAt: 1 << 20})
 	}
 	first := r.enqueue(movieJob(file("a.mkv", 6000), "a.mkv"))
 	second := r.enqueue(episodeJob(file("b.mkv", 6001), "b.mkv"))
@@ -153,8 +154,10 @@ func TestAPausedDownloadGivesItsConnectionToTheNextInTheQueueAndKeepsItsPlace(t 
 }
 
 func TestCancellingARunningDownloadDeletesThePartialBlocklistsItAndSearchesForAnotherRelease(t *testing.T) {
-	r := newSchedRig(t, false)
-	slow := r.cdn.Add("first.mkv", debridfake.File{Data: debridfake.MKV(epSize), Pace: 10 * time.Millisecond})
+	r := newSchedRigTweaked(t, false, newTMDB(t), nil, func(o *app.Options) {
+		o.Transfers.Download.StallTimeout = time.Minute
+	})
+	slow := r.cdn.Add("first.mkv", debridfake.File{Data: debridfake.MKV(epSize), HoldAt: 1 << 20})
 	fast := r.cdn.Add("second.mkv", debridfake.File{Data: debridfake.MKV(epSize)})
 	r.aio.Answer("series", ep1ID, results(
 		listed{name: "Dune.Prophecy.S01E01.1080p.first.mkv", size: epSize, url: slow, season: 1, ep: 1},
@@ -224,7 +227,7 @@ func TestCancellingAQueuedDownloadBlocklistsItWithoutEverFetchingIt(t *testing.T
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
-		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), Pace: 40 * time.Millisecond})
+		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), HoldAt: 1 << 20})
 	}
 	first := r.enqueue(movieJob(file("a.mkv", 6000), "a.mkv"))
 	second := r.enqueue(episodeJob(file("b.mkv", 6001), "b.mkv"))
@@ -244,6 +247,8 @@ func TestCancellingAQueuedDownloadBlocklistsItWithoutEverFetchingIt(t *testing.T
 	if !r.blocked(third.Release) {
 		t.Error("the cancelled release is not blocklisted")
 	}
+	r.cdn.Release("a.mkv")
+	r.cdn.Release("b.mkv")
 	r.waitHistoryKind("imported", 2)
 	if streamedFrom(r.cdn, 0, "c.mkv") {
 		t.Error("the cancelled download was fetched")
@@ -254,7 +259,7 @@ func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *t
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
-		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), Pace: 40 * time.Millisecond})
+		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), HoldAt: 1 << 20})
 	}
 	movie := r.enqueue(movieJob(file("a.mkv", 6000), "a.mkv"))
 	ep1 := r.enqueue(episodeJob(file("b.mkv", 6001), "b.mkv"))
@@ -313,6 +318,7 @@ func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *t
 	if n := len(r.waitHistoryKind("cancelled", 2)); n < 2 {
 		t.Errorf("history: %v", r.history())
 	}
+	r.cdn.Release("a.mkv")
 	r.waitHistoryKind("imported", 1)
 }
 
