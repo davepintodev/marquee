@@ -306,6 +306,38 @@ func shQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
 }
 
+func TestMakeCheckPassesFocusRaw(t *testing.T) {
+	makefile, err := filepath.Abs(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pattern := range []string{"^TestFoo$/^Sub$", "TestA'B", "TestA|TestB", "TestA TestB"} {
+		t.Run(pattern, func(t *testing.T) {
+			dir, logPath := t.TempDir(), filepath.Join(t.TempDir(), "args")
+			stub := "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" >> \"$FOCUS_LOG\"\n"
+			path := filepath.Join(dir, "scripts", "check.sh")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(stub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("make", "-s", "-C", dir, "-f", makefile, "check", "FOCUS="+pattern)
+			cmd.Env = append(os.Environ(), "FOCUS_LOG="+logPath)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("make check FOCUS=%q: %v\n%s", pattern, err, out)
+			}
+			got, err := os.ReadFile(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := pattern + "\n"; string(got) != want {
+				t.Errorf("make check FOCUS=%q passed %q, want %q", pattern, got, want)
+			}
+		})
+	}
+}
+
 func TestCheckWithNoChangesRunsNothing(t *testing.T) {
 	repo, stub, logPath := checkRepo(t)
 	out, log := runCheck(t, repo, stub, logPath)

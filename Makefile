@@ -16,7 +16,7 @@ PLAYWRIGHT = cd $(WEB) && pnpm exec playwright test
 # FOCUS=...), falling back to the full gate when it cannot tell. `make gate`
 # stays the one check before a commit.
 check:
-	scripts/check.sh "$(FOCUS)"
+	scripts/check.sh '$(subst ','\'',$(value FOCUS))'
 
 # The Go and web checks share nothing, so they run together, each step's
 # output kept whole and every failing step named (-k). The build waits for
