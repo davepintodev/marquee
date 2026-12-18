@@ -29,6 +29,7 @@ func newClient(t *testing.T, fake *torboxfake.Fake) *torbox.Client {
 }
 
 func TestPingAcceptsTheKeyAndRejectsAnother(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	if err := newClient(t, fake).Ping(context.Background()); err != nil {
@@ -44,12 +45,14 @@ func TestPingAcceptsTheKeyAndRejectsAnother(t *testing.T) {
 }
 
 func TestNewNeedsAKey(t *testing.T) {
+	t.Parallel()
 	if _, err := torbox.New(torbox.Options{}); err == nil {
 		t.Fatal("want an error for a missing key")
 	}
 }
 
 func TestStatusesMapToTheSentinels(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		status int
 		want   error
@@ -93,6 +96,7 @@ func TestStatusesMapToTheSentinels(t *testing.T) {
 }
 
 func TestCreateTorrentStartsCachingAndGetTorrentFollowsIt(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	c := newClient(t, fake)
@@ -137,6 +141,7 @@ func TestCreateTorrentStartsCachingAndGetTorrentFollowsIt(t *testing.T) {
 }
 
 func TestCreateTorrentRejectsAMalformedHash(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	for _, h := range []string{"", "xyz", hash + "&dn=x", "magnet:?xt=urn:btih:" + hash} {
@@ -150,6 +155,7 @@ func TestCreateTorrentRejectsAMalformedHash(t *testing.T) {
 }
 
 func TestAlreadyCachedTorrentIsPresentAtOnce(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.Cached(hash)
@@ -168,6 +174,7 @@ func TestAlreadyCachedTorrentIsPresentAtOnce(t *testing.T) {
 }
 
 func TestSeasonPackFileList(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.SetFiles(hash,
@@ -193,6 +200,7 @@ func TestSeasonPackFileList(t *testing.T) {
 }
 
 func TestRequestDownloadLinkNeedsAPresentTorrentAndHidesTheToken(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.SetFiles(hash, torboxfake.File{ID: 7, Name: "Movie.mkv", Size: 4, Body: []byte("data")})
@@ -227,6 +235,7 @@ func TestRequestDownloadLinkNeedsAPresentTorrentAndHidesTheToken(t *testing.T) {
 }
 
 func TestRequestDownloadLinkSendsTheKeyAsTheTokenParameterTorBoxDocuments(t *testing.T) {
+	t.Parallel()
 	var query string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.RawQuery
@@ -248,6 +257,7 @@ func TestRequestDownloadLinkSendsTheKeyAsTheTokenParameterTorBoxDocuments(t *tes
 }
 
 func TestDeleteTorrentIsRecordedAndForgetsTheTorrent(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	c := newClient(t, fake)
@@ -272,6 +282,7 @@ func TestDeleteTorrentIsRecordedAndForgetsTheTorrent(t *testing.T) {
 }
 
 func TestScriptedFailuresThenRecovery(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.Script("/user/me", torboxfake.Step{Status: 429, RetryAfter: "1"}, torboxfake.Step{Status: 500})
@@ -296,6 +307,7 @@ func TestScriptedFailuresThenRecovery(t *testing.T) {
 }
 
 func TestStallKeepsProgressButDropsTheSpeed(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	c := newClient(t, fake)
@@ -312,6 +324,7 @@ func TestStallKeepsProgressButDropsTheSpeed(t *testing.T) {
 }
 
 func TestMalformedAnswersAreUnavailable(t *testing.T) {
+	t.Parallel()
 	for name, body := range map[string]string{
 		"not json":      "<html>oops",
 		"success false": `{"success":false,"error":"BOOM","detail":"x"}`,
@@ -341,6 +354,7 @@ func TestMalformedAnswersAreUnavailable(t *testing.T) {
 }
 
 func TestANullTorrentIsNotFound(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"success":true,"data":null}`))
 	}))
@@ -355,6 +369,7 @@ func TestANullTorrentIsNotFound(t *testing.T) {
 }
 
 func TestCancelledContextReturnsItsError(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.Script("/user/me", torboxfake.Step{Hang: true})
@@ -366,6 +381,7 @@ func TestCancelledContextReturnsItsError(t *testing.T) {
 }
 
 func TestClientTimeoutIsUnavailable(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	fake.Script("/user/me", torboxfake.Step{Hang: true})
@@ -384,6 +400,7 @@ const (
 )
 
 func TestNoErrorOrLogLineRepeatsTheKeyOrALinkToken(t *testing.T) {
+	t.Parallel()
 	echo := func(status int, body string) *httptest.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(status)

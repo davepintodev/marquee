@@ -22,6 +22,7 @@ func house() catalog.NewTitle {
 }
 
 func TestChangesSignalsEachCommittedWriteAndTheSearchingState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	ch, stop := s.Changes()
@@ -71,6 +72,7 @@ func TestChangesSignalsEachCommittedWriteAndTheSearchingState(t *testing.T) {
 }
 
 func TestChangesSkipsAFailedWriteAndTheByteCounter(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	if _, _, err := s.Add(ctx, house()); err != nil {
@@ -94,6 +96,7 @@ func TestChangesSkipsAFailedWriteAndTheByteCounter(t *testing.T) {
 }
 
 func TestNextDueIsTheSoonestMomentTheClockMakesSomethingWanted(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	s := openAt(t, now)

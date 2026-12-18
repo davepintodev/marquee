@@ -9,6 +9,7 @@ import (
 )
 
 func TestReplacingProblemsUnderAFolderLeavesFoldersWhoseNameStartsTheSame(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, err := catalog.Open(t.TempDir(), nil)
 	if err != nil {
@@ -46,6 +47,7 @@ func TestReplacingProblemsUnderAFolderLeavesFoldersWhoseNameStartsTheSame(t *tes
 }
 
 func TestAScanDropsASearchNowRequestSoADeletedFileIsNotDownloadedAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	file := catalog.File{Path: "Show/Season 01/a.mkv", Size: 1, Fingerprint: "f"}
@@ -114,6 +116,7 @@ func TestAScanDropsASearchNowRequestSoADeletedFileIsNotDownloadedAgain(t *testin
 }
 
 func TestAScanLeavesAFileThatChangedAfterItWasReadAlone(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	s := openAt(t, now)

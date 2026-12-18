@@ -55,6 +55,7 @@ func episodeOf(t *testing.T, s *catalog.Store, season, number int) catalog.Episo
 }
 
 func TestFinishingAMultiEpisodeDownloadRecordsTheSharedFileOnEveryCoveredEpisode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -104,6 +105,7 @@ func TestFinishingAMultiEpisodeDownloadRecordsTheSharedFileOnEveryCoveredEpisode
 }
 
 func TestADownloadOfOneEpisodeCoversNothingElse(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -124,6 +126,7 @@ func TestADownloadOfOneEpisodeCoversNothingElse(t *testing.T) {
 }
 
 func TestACoveredEpisodeIsNotSearchedWhileTheFileThatCoversItIsComing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	s := openAt(t, now)
@@ -178,6 +181,7 @@ func TestACoveredEpisodeIsNotSearchedWhileTheFileThatCoversItIsComing(t *testing
 }
 
 func TestTheSharedFingerprintOfACoveredEpisodeIsNoDuplicate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -197,6 +201,7 @@ func TestTheSharedFingerprintOfACoveredEpisodeIsNoDuplicate(t *testing.T) {
 }
 
 func TestOwnedEpisodesAreTheSeasonsEpisodesWithAFile(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	if _, _, err := s.Adopt(ctx, catalog.NewTitle{Kind: "series", TMDBID: 7, Title: "House", Episodes: append(houseSeason(),
@@ -217,6 +222,7 @@ func TestOwnedEpisodesAreTheSeasonsEpisodesWithAFile(t *testing.T) {
 }
 
 func TestEachEpisodeHasItsOwnDailySearchBudget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -268,6 +274,7 @@ DROP TABLE run_mode; DROP TABLE pause_all; PRAGMA user_version = 14;
 `
 
 func TestTheSearchBudgetMigrationKeepsEveryTitlesCountAndGivesEpisodesTheirOwn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
@@ -340,6 +347,7 @@ func TestTheSearchBudgetMigrationKeepsEveryTitlesCountAndGivesEpisodesTheirOwn(t
 }
 
 func TestAPackLeadsFileIsRecordedUnlessAnotherDownloadHoldsAnEpisodeOfIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)

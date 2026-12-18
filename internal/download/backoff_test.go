@@ -2,10 +2,12 @@ package download
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
 func TestBackoffHonoursRetryAfterAndCapsIt(t *testing.T) {
+	t.Parallel()
 	h := NewHTTP(Options{RateLimitWait: time.Second, MaxRateLimitWait: 10 * time.Second})
 	for i := 0; i < 50; i++ {
 		if d := h.backoff(1, 1, 5*time.Second); d < 5*time.Second || d > 7500*time.Millisecond {
@@ -21,6 +23,7 @@ func TestBackoffHonoursRetryAfterAndCapsIt(t *testing.T) {
 }
 
 func TestBackoffAfterOtherErrorsDoublesFromTheRetryUnit(t *testing.T) {
+	t.Parallel()
 	h := NewHTTP(Options{RetryUnit: time.Second})
 	if d := h.backoff(3, 0, 0); d < 8*time.Second || d > 12*time.Second {
 		t.Errorf("third failure waited %s, want 8s plus jitter", d)
@@ -31,24 +34,27 @@ func TestBackoffAfterOtherErrorsDoublesFromTheRetryUnit(t *testing.T) {
 }
 
 func TestLimiterClosesAConnectionOnABurstAndGrowsBackWhenCalm(t *testing.T) {
-	l := newLimiter(10, 0, 10*time.Millisecond)
-	for i := 0; i < 10; i++ {
-		if !l.grow() {
-			t.Fatalf("connection %d was refused below the target", i)
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		l := newLimiter(10, 0, 10*time.Millisecond)
+		for i := 0; i < 10; i++ {
+			if !l.grow() {
+				t.Fatalf("connection %d was refused below the target", i)
+			}
 		}
-	}
-	if l.grow() {
-		t.Fatal("an eleventh connection was granted")
-	}
-	closed, target := l.throttled()
-	if !closed || target != 7 {
-		t.Fatalf("throttled() = %v, %d; want the caller closed and a target of 7 (3/4 of 10)", closed, target)
-	}
-	time.Sleep(20 * time.Millisecond)
-	l.leave()
-	l.leave()
-	l.leave()
-	if !l.grow() {
-		t.Error("no connection added back after a calm period")
-	}
+		if l.grow() {
+			t.Fatal("an eleventh connection was granted")
+		}
+		closed, target := l.throttled()
+		if !closed || target != 7 {
+			t.Fatalf("throttled() = %v, %d; want the caller closed and a target of 7 (3/4 of 10)", closed, target)
+		}
+		time.Sleep(20 * time.Millisecond)
+		l.leave()
+		l.leave()
+		l.leave()
+		if !l.grow() {
+			t.Error("no connection added back after a calm period")
+		}
+	})
 }

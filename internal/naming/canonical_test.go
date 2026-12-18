@@ -9,6 +9,7 @@ import (
 )
 
 func TestCanonicalQuality(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ resolution, quality, want string }{
 		{"2160p", "BluRay REMUX", "Remux-2160p"},
 		{"1080p", "BluRay REMUX", "Remux-1080p"},
@@ -40,6 +41,7 @@ func TestCanonicalQuality(t *testing.T) {
 }
 
 func TestCanonicalQualityIsAlwaysAProfileTier(t *testing.T) {
+	t.Parallel()
 	tiers := config.QualityTiers()
 	for _, res := range []string{"", "Unknown", "360p", "480p", "576p", "720p", "1080p", "1440p", "2160p", "4320p"} {
 		for _, q := range []string{"", "Unknown", "BluRay", "BluRay REMUX", "WEB-DL", "WEBRip", "HDRip", "HDTV", "DVD", "BDRip", "CAM", "TS", "TC", "SCR"} {

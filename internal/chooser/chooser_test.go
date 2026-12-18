@@ -48,6 +48,7 @@ func names(cs []chooser.Candidate) []string {
 }
 
 func TestEachDropHasItsReasonInWords(t *testing.T) {
+	t.Parallel()
 	movie := chooser.Context{Kind: "movie", Now: now, Profile: anyProfile}
 	episode := chooser.Context{Kind: "series", Season: 1, Episode: 2, Now: now, Profile: anyProfile}
 	blocked := rel("Show.S01E02.blocked.mkv", 800*mb, parsed([]int{1}, []int{2}))
@@ -96,6 +97,7 @@ func TestEachDropHasItsReasonInWords(t *testing.T) {
 }
 
 func TestAFileJustOverTheFloorAndAMultiEpisodeFileAreCandidates(t *testing.T) {
+	t.Parallel()
 	episode := chooser.Context{Kind: "series", Season: 1, Episode: 2, Now: now, Profile: anyProfile}
 	got := chooser.Choose([]aiostreams.Stream{
 		rel("S01E02.mkv", 50*mb, parsed([]int{1}, []int{2})),
@@ -113,6 +115,7 @@ func TestAFileJustOverTheFloorAndAMultiEpisodeFileAreCandidates(t *testing.T) {
 }
 
 func TestTheBlocklistExpiresAfterThirtyDays(t *testing.T) {
+	t.Parallel()
 	r := rel("Film.mkv", 2000*mb)
 	blockedAt := func(ago time.Duration) chooser.Context {
 		return chooser.Context{Kind: "movie", Now: now, Profile: anyProfile, Blocklist: map[string]time.Time{chooser.Identity(r): now.Add(-ago)}}
@@ -130,6 +133,7 @@ func TestTheBlocklistExpiresAfterThirtyDays(t *testing.T) {
 }
 
 func TestTheIdentityIgnoresTheURLAndTheAddon(t *testing.T) {
+	t.Parallel()
 	a := rel("Film.mkv", 2000*mb)
 	b := a
 	b.URL, b.Addon = "https://example.test/other-token", "Comet"
@@ -147,6 +151,7 @@ func TestTheIdentityIgnoresTheURLAndTheAddon(t *testing.T) {
 }
 
 func TestTheSameFileFromTwoAddonsIsListedOnceInAIOStreamsOrder(t *testing.T) {
+	t.Parallel()
 	a := rel("Film.mkv", 2000*mb)
 	b := a
 	b.Addon = "Comet"
@@ -168,6 +173,7 @@ func pf(name string, size int64, resolution, quality string, tags ...string) aio
 }
 
 func TestAReleaseTheProfileRefusesIsDroppedInWords(t *testing.T) {
+	t.Parallel()
 	p := config.DefaultProfile()
 	p.SizeLimits = config.SizeLimits{MinMB: 1000, MaxMB: 5000}
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: p}
@@ -205,6 +211,7 @@ func TestAReleaseTheProfileRefusesIsDroppedInWords(t *testing.T) {
 }
 
 func TestTheProfileChecksComeAfterTheSafetyChecksAndBeforeTheBlocklist(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: config.DefaultProfile()}
 	trueHD := func(name string, size int64, opts ...opt) aiostreams.Stream {
 		s := pf(name, size, "1080p", "WEB-DL", "TrueHD")
@@ -234,6 +241,7 @@ func TestTheProfileChecksComeAfterTheSafetyChecksAndBeforeTheBlocklist(t *testin
 }
 
 func TestAnEpisodeOfAnotherNumberIsWrongBeforeItIsProfileRejected(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "series", Season: 1, Episode: 2, Now: now, Profile: config.DefaultProfile()}
 	s := pf("S01E03.TrueHD.mkv", 800*mb, "1080p", "WEB-DL", "TrueHD")
 	s.ParsedFile.Seasons, s.ParsedFile.Episodes = []int{1}, []int{3}
@@ -244,6 +252,7 @@ func TestAnEpisodeOfAnotherNumberIsWrongBeforeItIsProfileRejected(t *testing.T) 
 }
 
 func TestEarlierQualitiesWinThenPreferBoostsThenAIOStreamsOrder(t *testing.T) {
+	t.Parallel()
 	p := profile(
 		[]string{"WEBDL-2160p", "WEBDL-1080p", "Bluray-1080p", "WEBDL-720p"},
 		nil,
@@ -267,6 +276,7 @@ func TestEarlierQualitiesWinThenPreferBoostsThenAIOStreamsOrder(t *testing.T) {
 }
 
 func TestThePreferBoostIsTheSumOfLenMinusIndexForEveryMatchedTag(t *testing.T) {
+	t.Parallel()
 	// dv scores 3, hdr10+ 2, dd+ 1: dv alone and hdr10+ with dd+ both make 3, so AIOStreams' order settles it
 	p := profile([]string{"WEBDL-1080p"}, nil, []string{config.TagDV, config.TagHDR10Plus, config.TagDDP})
 	dv := pf("dv.mkv", 2000*mb, "1080p", "WEB-DL")
@@ -290,6 +300,7 @@ func TestThePreferBoostIsTheSumOfLenMinusIndexForEveryMatchedTag(t *testing.T) {
 }
 
 func TestAReleaseWithoutParsedFieldsRanksAsUnknownQuality(t *testing.T) {
+	t.Parallel()
 	p := profile([]string{"WEBDL-1080p", "Unknown"}, nil, nil)
 	list := []aiostreams.Stream{rel("x.mkv", 2000*mb, noParse), pf("y.mkv", 3000*mb, "1080p", "WEB-DL")}
 	got := chooser.Choose(list, chooser.Context{Kind: "movie", Now: now, Profile: p})
@@ -299,6 +310,7 @@ func TestAReleaseWithoutParsedFieldsRanksAsUnknownQuality(t *testing.T) {
 }
 
 func TestNothingToChooseFromGivesEmptyListsNotNil(t *testing.T) {
+	t.Parallel()
 	got := chooser.Choose(nil, chooser.Context{Kind: "movie", Now: now, Profile: anyProfile})
 	if got.Candidates == nil || got.Dropped == nil {
 		t.Errorf("want empty, non-nil lists: %+v", got)
@@ -306,6 +318,7 @@ func TestNothingToChooseFromGivesEmptyListsNotNil(t *testing.T) {
 }
 
 func TestASingleEpisodeBeatsAMultiEpisodeFileThatOverlapsAnEpisodeOnDisk(t *testing.T) {
+	t.Parallel()
 	multi := pf("Show.S01E01E02.mkv", 3000*mb, "1080p", "WEB-DL")
 	multi.ParsedFile.Seasons, multi.ParsedFile.Episodes = []int{1}, []int{1, 2}
 	single := pf("Show.S01E01.mkv", 1500*mb, "1080p", "WEB-DL")
@@ -353,6 +366,7 @@ func TestASingleEpisodeBeatsAMultiEpisodeFileThatOverlapsAnEpisodeOnDisk(t *test
 }
 
 func TestCoveredEpisodesAreOnlyTheOnesAReleaseOfOneSeasonNames(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		release aiostreams.Stream
@@ -375,6 +389,7 @@ func TestCoveredEpisodesAreOnlyTheOnesAReleaseOfOneSeasonNames(t *testing.T) {
 }
 
 func TestWithTorBoxEveryCachedReleaseRanksBeforeEveryUncachedOne(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: anyProfile, AllowUncached: true}
 	got := chooser.Choose([]aiostreams.Stream{
 		rel("Uncached.2160p.mkv", 9000*mb, uncached, res("2160p")),
@@ -389,6 +404,7 @@ func TestWithTorBoxEveryCachedReleaseRanksBeforeEveryUncachedOne(t *testing.T) {
 }
 
 func TestWithoutTorBoxUncachedReleasesAreStillDropped(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: anyProfile}
 	got := chooser.Choose([]aiostreams.Stream{rel("Uncached.mkv", 4000*mb, uncached)}, ctx)
 	if len(got.Candidates) != 0 || len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.NotCached {
@@ -397,6 +413,7 @@ func TestWithoutTorBoxUncachedReleasesAreStillDropped(t *testing.T) {
 }
 
 func TestAnUncachedReleaseWithoutAnInfoHashCannotBeFetchedAndIsDropped(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: anyProfile, AllowUncached: true}
 	noHash := rel("Uncached.mkv", 4000*mb, uncached, func(s *aiostreams.Stream) { s.InfoHash = "" })
 	got := chooser.Choose([]aiostreams.Stream{noHash}, ctx)
@@ -407,6 +424,7 @@ func TestAnUncachedReleaseWithoutAnInfoHashCannotBeFetchedAndIsDropped(t *testin
 }
 
 func TestUncachedReleasesStillFaceEveryOtherRule(t *testing.T) {
+	t.Parallel()
 	ctx := chooser.Context{Kind: "movie", Now: now, Profile: config.Profile{Qualities: []string{"1080p"}}, AllowUncached: true}
 	got := chooser.Choose([]aiostreams.Stream{rel("Uncached.mkv", 4000*mb, uncached, res("2160p"))}, ctx)
 	if len(got.Candidates) != 0 || len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.ProfileRejected {
@@ -415,6 +433,7 @@ func TestUncachedReleasesStillFaceEveryOtherRule(t *testing.T) {
 }
 
 func TestUpscaledAndRegradedReleasesAreRejectedOnlyWhenTheProfileSaysSo(t *testing.T) {
+	t.Parallel()
 	upscaled := rel("Dune.2160p.Upscaled.mkv", 800*mb, func(s *aiostreams.Stream) { s.ParsedFile.Upscaled = true })
 	regraded := rel("Dune.1080p.Regraded.mkv", 800*mb, func(s *aiostreams.Stream) { s.ParsedFile.Regraded = true })
 	both := []aiostreams.Stream{upscaled, regraded}

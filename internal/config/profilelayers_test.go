@@ -14,6 +14,7 @@ var essentials = map[string]string{
 }
 
 func TestProfileNormalizeNamesEveryProblemByItsAPIField(t *testing.T) {
+	t.Parallel()
 	_, problems := config.Profile{
 		Qualities:         []string{"nope"},
 		Reject:            []string{"x"},
@@ -41,6 +42,7 @@ func TestProfileNormalizeNamesEveryProblemByItsAPIField(t *testing.T) {
 }
 
 func TestCheckProfileName(t *testing.T) {
+	t.Parallel()
 	for name, ok := range map[string]bool{
 		"kids": true, "TV safe 4K": true, "été": true,
 		"": false, "  ": false, " x": false, "x ": false, "a/b": false, "a\nb": false, strings.Repeat("x", 65): false,
@@ -52,6 +54,7 @@ func TestCheckProfileName(t *testing.T) {
 }
 
 func TestSavedProfilesBeatFileProfilesWhichBeatTheBuiltInOneAndEachSaysWhereItCameFrom(t *testing.T) {
+	t.Parallel()
 	saved := map[string]config.Profile{"a": {Qualities: []string{"DVD"}}, "default": {Qualities: []string{"SDTV"}}}
 	b := config.NewBase(nil, essentials, nil).WithSavedProfiles(saved)
 	cfg, err := b.Resolve(nil)
@@ -80,6 +83,7 @@ func TestSavedProfilesBeatFileProfilesWhichBeatTheBuiltInOneAndEachSaysWhereItCa
 }
 
 func TestProfileUsageCountsTitlesThatNameNoneAgainstTheDefaultOfTheirKind(t *testing.T) {
+	t.Parallel()
 	ps := config.ProfileSet{
 		Profiles:     map[string]config.Profile{"a": {}, "b": {}, "default": {}},
 		DefaultMovie: "a", DefaultSeries: "b",

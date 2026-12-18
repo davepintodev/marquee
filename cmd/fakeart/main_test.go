@@ -14,6 +14,7 @@ import (
 )
 
 func TestDownloadsTheArtAndNeverPrintsTheKey(t *testing.T) {
+	t.Parallel()
 	tm := tmdbfake.New()
 	defer tm.Close()
 	for _, ti := range fake.Titles() {
@@ -38,6 +39,7 @@ func TestDownloadsTheArtAndNeverPrintsTheKey(t *testing.T) {
 }
 
 func TestFailsNamingWhatIsMissing(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		env  map[string]string
 		args []string

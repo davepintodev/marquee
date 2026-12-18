@@ -10,6 +10,7 @@ package naming
 import "testing"
 
 func TestQualityName(t *testing.T) {
+	t.Parallel()
 	// Inputs are the resolution and quality strings of an AIOStreams parsed file.
 	for _, tc := range []struct {
 		resolution, quality string

@@ -49,6 +49,7 @@ func assertNoSecrets(t *testing.T, what, s string) {
 }
 
 func TestLoadFromEnvironment(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.Load(envOf(fullEnv()))
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +63,7 @@ func TestLoadFromEnvironment(t *testing.T) {
 }
 
 func TestTheOMDbKeyIsOptionalAndComesFromEnvironmentOrFile(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	delete(env, "MARQUEE_OMDB_KEY")
 	cfg, err := config.Load(envOf(env))
@@ -91,6 +93,7 @@ func TestTheOMDbKeyIsOptionalAndComesFromEnvironmentOrFile(t *testing.T) {
 }
 
 func TestLoadFromFileWithEnvironmentOverride(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "marquee.json")
 	body := `{"aiostreams_manifest_url":"` + manifestVal + `","tmdb_key":"` + tmdbVal + `",
 	"movies_path":"/a","series_path":"/b","temp_path":"/c","data_dir":"/d","dry_run":true,"listen":":9000"}`
@@ -110,6 +113,7 @@ func TestLoadFromFileWithEnvironmentOverride(t *testing.T) {
 }
 
 func TestMissingEssentialsAreNamed(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ env, key string }{
 		{"MARQUEE_AIOSTREAMS_MANIFEST_URL", "aiostreams_manifest_url"},
 		{"MARQUEE_TMDB_KEY", "tmdb_key"},
@@ -134,6 +138,7 @@ func TestMissingEssentialsAreNamed(t *testing.T) {
 }
 
 func TestInvalidValuesNeverEchoSecrets(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	env["MARQUEE_AIOSTREAMS_MANIFEST_URL"] = "ht!tp://SECRET123"
 	_, err := config.Load(envOf(env))
@@ -155,6 +160,7 @@ func TestInvalidValuesNeverEchoSecrets(t *testing.T) {
 }
 
 func TestMalformedConfigFileErrorNamesNoSecret(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "marquee.json")
 	if err := os.WriteFile(file, []byte(`{"tmdb_key": SECRET456}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -167,6 +173,7 @@ func TestMalformedConfigFileErrorNamesNoSecret(t *testing.T) {
 }
 
 func TestNonJSONConfigFileErrorLeaksNoContent(t *testing.T) {
+	t.Parallel()
 	content := "QJ#Z%K^W~9&Y@V!U"
 	file := filepath.Join(t.TempDir(), "marquee.json")
 	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
@@ -193,6 +200,7 @@ func TestNonJSONConfigFileErrorLeaksNoContent(t *testing.T) {
 }
 
 func TestSecretsAreRedactedEverywhere(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.Load(envOf(fullEnv()))
 	if err != nil {
 		t.Fatal(err)
@@ -209,6 +217,7 @@ func TestSecretsAreRedactedEverywhere(t *testing.T) {
 }
 
 func TestCheckPathsRefusesTempOnAnotherFilesystem(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat("/proc/self"); err != nil {
 		t.Skip("no /proc to stand in for a second filesystem")
 	}
@@ -240,6 +249,7 @@ func TestCheckPathsRefusesTempOnAnotherFilesystem(t *testing.T) {
 }
 
 func TestCheckPathsAcceptsSameFilesystemAndCreatesDirs(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	movies, series := filepath.Join(root, "movies"), filepath.Join(root, "series")
 	for _, d := range []string{movies, series} {
@@ -262,6 +272,7 @@ func TestCheckPathsAcceptsSameFilesystemAndCreatesDirs(t *testing.T) {
 }
 
 func TestCheckPathsRefusesMissingLibrary(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	cfg := config.Config{
 		MoviesPath: filepath.Join(root, "nope"), SeriesPath: root, TempPath: filepath.Join(root, "tmp"), DataDir: filepath.Join(root, "data"),
@@ -273,6 +284,7 @@ func TestCheckPathsRefusesMissingLibrary(t *testing.T) {
 }
 
 func TestTheRescanIntervalDefaultsToThirtyMinutesAndComesFromEnvironmentOrFile(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.Load(envOf(fullEnv()))
 	if err != nil || cfg.RescanInterval != 30*time.Minute {
 		t.Fatalf("default: %v, %v", cfg.RescanInterval, err)
@@ -299,6 +311,7 @@ func TestTheRescanIntervalDefaultsToThirtyMinutesAndComesFromEnvironmentOrFile(t
 }
 
 func TestARescanIntervalOfZeroDisablesTheTimerAndABadOneStopsStartup(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	env["MARQUEE_RESCAN_INTERVAL"] = "0"
 	if cfg, err := config.Load(envOf(env)); err != nil || cfg.RescanInterval != 0 {
@@ -316,6 +329,7 @@ func TestARescanIntervalOfZeroDisablesTheTimerAndABadOneStopsStartup(t *testing.
 const torboxVal = "torbox-SECRETghi"
 
 func TestTorBoxSettingsDefaultToCachedOnlyAndComeFromEnvironmentOrFile(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.Load(envOf(fullEnv()))
 	if err != nil {
 		t.Fatal(err)
@@ -355,6 +369,7 @@ func TestTorBoxSettingsDefaultToCachedOnlyAndComeFromEnvironmentOrFile(t *testin
 }
 
 func TestBadTorBoxSettingsStopStartupNamingTheSetting(t *testing.T) {
+	t.Parallel()
 	for env, value := range map[string]string{
 		"MARQUEE_TORBOX_MAX_ACTIVE":         "0",
 		"MARQUEE_TORBOX_STALL_TIMEOUT":      "soon",
@@ -371,6 +386,7 @@ func TestBadTorBoxSettingsStopStartupNamingTheSetting(t *testing.T) {
 }
 
 func TestTheTorBoxKeyIsRedactedEverywhere(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	env["MARQUEE_TORBOX_API_KEY"] = torboxVal
 	cfg, err := config.Load(envOf(env))
@@ -387,6 +403,7 @@ func TestTheTorBoxKeyIsRedactedEverywhere(t *testing.T) {
 }
 
 func TestTheSubfitURLIsOptionalAndComesFromEnvironmentOrFile(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.Load(envOf(fullEnv()))
 	if err != nil || cfg.SubfitURL != "" {
 		t.Fatalf("subfit is off by default: %q, %v", cfg.SubfitURL, err)
@@ -413,6 +430,7 @@ func TestTheSubfitURLIsOptionalAndComesFromEnvironmentOrFile(t *testing.T) {
 }
 
 func TestABadSubfitURLStopsStartupNamingTheSettingWithoutQuotingIt(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"subfit-SECRETbad", "ftp://user:SECRETbad@host", "http://"} {
 		env := fullEnv()
 		env["MARQUEE_SUBFIT_URL"] = bad
@@ -424,6 +442,7 @@ func TestABadSubfitURLStopsStartupNamingTheSettingWithoutQuotingIt(t *testing.T)
 }
 
 func TestTheSubfitURLIsRedactedEverywhere(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	env["MARQUEE_SUBFIT_URL"] = "http://user:SECRETsub@subfit.example.test"
 	cfg, err := config.Load(envOf(env))
@@ -438,6 +457,7 @@ func TestTheSubfitURLIsRedactedEverywhere(t *testing.T) {
 }
 
 func TestTheSubfitTokenIsReadFromTheEnvironmentOrFileAndRedactedEverywhere(t *testing.T) {
+	t.Parallel()
 	const subfitVal = "subfit-SECRETjkl"
 	env := fullEnv()
 	env["MARQUEE_SUBFIT_TOKEN"] = subfitVal

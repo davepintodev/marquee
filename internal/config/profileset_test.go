@@ -20,6 +20,7 @@ func twoProfiles(t *testing.T) config.ProfileSet {
 }
 
 func TestAProfileSetNamesItsProfilesInOrderAndItsDefaultsPerKind(t *testing.T) {
+	t.Parallel()
 	set := twoProfiles(t)
 	if got := set.Names(); !reflect.DeepEqual(got, []string{"anything", "tv-safe"}) {
 		t.Errorf("names = %v", got)
@@ -30,6 +31,7 @@ func TestAProfileSetNamesItsProfilesInOrderAndItsDefaultsPerKind(t *testing.T) {
 }
 
 func TestResolveFindsTheNamedProfileOrFallsBackToTheKindsDefault(t *testing.T) {
+	t.Parallel()
 	set := twoProfiles(t)
 	for _, c := range []struct {
 		kind, stored, want string
@@ -49,6 +51,7 @@ func TestResolveFindsTheNamedProfileOrFallsBackToTheKindsDefault(t *testing.T) {
 }
 
 func TestAnEmptyProfileSetResolvesToTheBuiltInDefault(t *testing.T) {
+	t.Parallel()
 	p, name, fellBack := config.ProfileSet{}.Resolve("movie", "")
 	if name != config.DefaultProfileName || fellBack || !reflect.DeepEqual(p, config.DefaultProfile()) {
 		t.Errorf("%q %v %+v", name, fellBack, p)

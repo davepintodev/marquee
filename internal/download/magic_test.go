@@ -9,6 +9,7 @@ import (
 )
 
 func TestCheckVideo(t *testing.T) {
+	t.Parallel()
 	pad := func(head []byte) []byte { return append(head, make([]byte, 500)...) }
 	ts := func(offset, size int) []byte {
 		b := make([]byte, 500)

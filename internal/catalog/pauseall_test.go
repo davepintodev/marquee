@@ -12,6 +12,7 @@ import (
 )
 
 func TestPauseAllSurvivesReopeningTheCatalogAndAnOlderLibraryStartsWithItOff(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := func() time.Time { return time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC) }
 	dir := t.TempDir()

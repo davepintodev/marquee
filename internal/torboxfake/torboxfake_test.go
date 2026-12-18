@@ -34,6 +34,7 @@ func get(t *testing.T, url, auth string) (int, []byte) {
 }
 
 func TestRequiresTheBearerKey(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	for _, auth := range []string{"", "Bearer wrong", torboxfake.Key} {
@@ -47,6 +48,7 @@ func TestRequiresTheBearerKey(t *testing.T) {
 }
 
 func TestListsEveryTorrentWithoutAnID(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	_, raw := get(t, fake.APIBase()+"/torrents/mylist", "Bearer "+torboxfake.Key)
@@ -63,6 +65,7 @@ func TestListsEveryTorrentWithoutAnID(t *testing.T) {
 }
 
 func TestCreatingAHashTheAccountHoldsAnswersWithThatTorrent(t *testing.T) {
+	t.Parallel()
 	fake := torboxfake.New()
 	defer fake.Close()
 	c, err := torbox.New(torbox.Options{APIKey: config.Secret(torboxfake.Key), Base: fake.APIBase()})

@@ -14,6 +14,7 @@ import (
 )
 
 func TestTheCensusCountsCachedCandidatesPerFolderAndKeepsSourceErrorsApart(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, d := range []string{"movies/Dune (2021)", "movies/Unknown Film (1999)", "series/Dune Prophecy"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o750); err != nil {
@@ -73,6 +74,7 @@ func TestTheCensusCountsCachedCandidatesPerFolderAndKeepsSourceErrorsApart(t *te
 }
 
 func TestTheCensusNamesWhatIsMissingAndDoesNotRunWithoutIt(t *testing.T) {
+	t.Parallel()
 	var out, errs bytes.Buffer
 	if code := run(context.Background(), func(string) string { return "" }, &out, &errs, runOptions{}); code != 1 || !strings.Contains(errs.String(), "MARQUEE_AIOSTREAMS_MANIFEST_URL") {
 		t.Errorf("%d %s", code, errs.String())

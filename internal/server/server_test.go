@@ -14,6 +14,7 @@ import (
 )
 
 func TestIconFilesAreServedWithTheirContentType(t *testing.T) {
+	t.Parallel()
 	ui := fstest.MapFS{
 		"index.html":           {Data: []byte("<html></html>")},
 		"favicon.svg":          {Data: []byte("<svg/>")},
@@ -139,6 +140,7 @@ func newUI(t *testing.T) string {
 }
 
 func TestAssetsAreImmutableAndCompressed(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	for _, p := range []string{"/assets/app-1.js", "/assets/app-1.css"} {
 		res, body := get(t, base, p, map[string]string{"Accept-Encoding": "gzip"})
@@ -168,6 +170,7 @@ func TestAssetsAreImmutableAndCompressed(t *testing.T) {
 }
 
 func TestIndexRevalidatesWithAStrongETag(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	for _, p := range []string{"/", "/some/client/route", "/favicon.svg"} {
 		res, _ := get(t, base, p, nil)
@@ -195,6 +198,7 @@ func TestIndexRevalidatesWithAStrongETag(t *testing.T) {
 }
 
 func TestIndexIsCompressed(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	res, body := get(t, base, "/", map[string]string{"Accept-Encoding": "gzip"})
 	if res.Header.Get("Content-Encoding") != "gzip" || !strings.HasPrefix(gz(t, body), "<html>") {
@@ -207,6 +211,7 @@ func TestIndexIsCompressed(t *testing.T) {
 }
 
 func TestAPIJSONIsCompressedButImagesAndSmallBodiesAreNot(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	acceptGzip := map[string]string{"Accept-Encoding": "gzip"}
 
@@ -237,6 +242,7 @@ func TestAPIJSONIsCompressedButImagesAndSmallBodiesAreNot(t *testing.T) {
 }
 
 func TestEventStreamStaysUncompressedAndFlushes(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -257,6 +263,7 @@ func TestEventStreamStaysUncompressedAndFlushes(t *testing.T) {
 }
 
 func TestAFlushedJSONStreamIsDeliveredWhileCompressed(t *testing.T) {
+	t.Parallel()
 	base := newUI(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

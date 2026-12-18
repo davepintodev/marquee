@@ -36,6 +36,7 @@ func viewOf(marks map[string]string, ds ...catalog.Download) view {
 }
 
 func TestDiffSaysOnlyWhatChanged(t *testing.T) {
+	t.Parallel()
 	same := viewOf(map[string]string{"movie-1": "searching"}, dl("d1", "movie-1", "downloading", 10))
 	if got := diff(same, same); len(got) != 0 {
 		t.Errorf("nothing changed, yet %v", names(got))
@@ -81,6 +82,7 @@ func TestDiffSaysOnlyWhatChanged(t *testing.T) {
 }
 
 func TestAClientThatFallsBehindIsDroppedRatherThanBuffered(t *testing.T) {
+	t.Parallel()
 	h := newHub(nil)
 	slow := make(chan event, 1)
 	quick := make(chan event, 8)

@@ -12,6 +12,7 @@ import (
 )
 
 func TestCleanFileName(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, in, want string }{
 		// CleanFilenameFixture, Sonarr and Radarr.
 		{"colon space", "Law & Order: Criminal Intent - S10E07 - Icarus [HDTV-720p]", "Law & Order - Criminal Intent - S10E07 - Icarus [HDTV-720p]"},
@@ -41,6 +42,7 @@ func TestCleanFileName(t *testing.T) {
 }
 
 func TestReplaceReservedDeviceNames(t *testing.T) {
+	t.Parallel()
 	// ReservedDeviceNameFixture (adapted: upstream builds the name from a
 	// "{Series.Title}" token pattern that dots the title; the function under
 	// test is the same).
@@ -57,6 +59,7 @@ func TestReplaceReservedDeviceNames(t *testing.T) {
 }
 
 func TestMovieNames(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		title        string
 		year         int
@@ -79,6 +82,7 @@ func TestMovieNames(t *testing.T) {
 }
 
 func TestEpisodeNames(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                                string
 		series                              string
@@ -105,6 +109,7 @@ func TestEpisodeNames(t *testing.T) {
 }
 
 func TestSeriesFolder(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ in, want string }{
 		{"House", "House"},
 		{"CSI: Vegas", "CSI - Vegas"},
@@ -118,6 +123,7 @@ func TestSeriesFolder(t *testing.T) {
 }
 
 func TestEpisodeFileFitsTheFileNameLimit(t *testing.T) {
+	t.Parallel()
 	long := ""
 	for len(long) < 400 {
 		long += "Very Long Episode Title "
@@ -137,6 +143,7 @@ func TestEpisodeFileFitsTheFileNameLimit(t *testing.T) {
 }
 
 func TestMultiEpisodeFile(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		numbers []int
@@ -165,6 +172,7 @@ func TestMultiEpisodeFile(t *testing.T) {
 }
 
 func TestMultiEpisodeFileOfASingleEpisodeIsEpisodeFile(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("Very Long Episode Title ", 20)
 	for _, title := range []string{"Autopsy", "", "Who Is It?", long} {
 		want := EpisodeFile("House", 2, 3, title, "WEBDL-1080p", ".mkv")
@@ -175,6 +183,7 @@ func TestMultiEpisodeFileOfASingleEpisodeIsEpisodeFile(t *testing.T) {
 }
 
 func TestMultiEpisodeFileFitsTheFileNameLimit(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("Very Long Episode Title ", 12)
 	for _, tc := range []struct {
 		name   string

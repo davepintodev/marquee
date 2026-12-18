@@ -12,6 +12,7 @@ import (
 )
 
 func TestQueryPlansUseIndexesWithNoScanOrTempBTree(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	s := openAt(t, now)
@@ -87,6 +88,7 @@ func TestQueryPlansUseIndexesWithNoScanOrTempBTree(t *testing.T) {
 }
 
 func TestStoreConfiguresCacheSizeAndTempStorePragmas(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
 	wCache, wTemp, rCache, rTemp, err := s.PragmaValues(ctx)
@@ -102,6 +104,7 @@ func TestStoreConfiguresCacheSizeAndTempStorePragmas(t *testing.T) {
 }
 
 func TestIndexMigrationOnExistingMixedDatabase(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
@@ -168,6 +171,7 @@ func TestIndexMigrationOnExistingMixedDatabase(t *testing.T) {
 }
 
 func TestHasActivityAndRememberPeople(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
 	if _, _, err := s.Add(ctx, catalog.NewTitle{Kind: "movie", TMDBID: 1, Title: "Film"}); err != nil {

@@ -16,6 +16,7 @@ func web(s *aiostreams.Stream)  { s.ParsedFile.Quality = "WEB-DL" }
 func hash(h string) opt         { return func(s *aiostreams.Stream) { s.InfoHash = h } }
 
 func TestIsSeasonPack(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		s    aiostreams.Stream
@@ -39,6 +40,7 @@ func TestIsSeasonPack(t *testing.T) {
 }
 
 func TestPacksRankCachedFirstAndHonourProfileAndBlocklist(t *testing.T) {
+	t.Parallel()
 	season := func(s *aiostreams.Stream) { parsed([]int{1}, []int{})(s); web(s) }
 	p1080 := rel("Show.S01.1080p.mkv", 9000*mb, season, hash("1111111111111111111111111111111111111111"))
 	p2160Uncached := rel("Show.S01.2160p.mkv", 9000*mb, season, res("2160p"), uncached, hash("2222222222222222222222222222222222222222"))
@@ -61,6 +63,7 @@ func TestPacksRankCachedFirstAndHonourProfileAndBlocklist(t *testing.T) {
 }
 
 func TestMatchPackTakesEveryWantedEpisodeAndNothingElse(t *testing.T) {
+	t.Parallel()
 	files := []chooser.PackFile{
 		{ID: 0, Name: "Show.S01/Show.S01E01.1080p.mkv", Size: 900 * mb},
 		{ID: 1, Name: "Show.S01/Show.S01E02.1080p.mkv", Size: 900 * mb},

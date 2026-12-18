@@ -10,6 +10,7 @@ import (
 )
 
 func TestAResponseReadToTheEndIsNoLongerStreaming(t *testing.T) {
+	t.Parallel()
 	s := debridfake.New()
 	t.Cleanup(s.Close)
 	url := s.Add("a.mkv", debridfake.File{Data: debridfake.MKV(100 << 10), Pace: 50 * time.Millisecond})
@@ -27,6 +28,7 @@ func TestAResponseReadToTheEndIsNoLongerStreaming(t *testing.T) {
 }
 
 func TestAHeldResponseSendsUpToTheHoldAndNeverFinishes(t *testing.T) {
+	t.Parallel()
 	s := debridfake.New()
 	t.Cleanup(s.Close)
 	url := s.Add("a.mkv", debridfake.File{Data: debridfake.MKV(256 << 10), HoldAt: 64 << 10})
