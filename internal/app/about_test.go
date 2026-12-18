@@ -40,7 +40,7 @@ type aboutRig struct {
 	omdb *omdbfake.Fake
 }
 
-func startAbout(t *testing.T, tm *tmdbfake.Fake, withKey bool) aboutRig {
+func startAbout(t *testing.T, tm *tmdbfake.Fake, withKey bool, opts ...svcOpt) aboutRig {
 	t.Helper()
 	om := omdbfake.New()
 	t.Cleanup(om.Close)
@@ -50,7 +50,7 @@ func startAbout(t *testing.T, tm *tmdbfake.Fake, withKey bool) aboutRig {
 			env["MARQUEE_OMDB_KEY"] = omdbfake.Key
 		}
 	}
-	s := startRealWith(t, tm, "", prep, func(o *app.Options) { o.OMDbBase = om.URL() })
+	s := startRealWith(t, tm, "", prep, append([]svcOpt{func(o *app.Options) { o.OMDbBase = om.URL() }}, opts...)...)
 	return aboutRig{s, om}
 }
 
@@ -310,17 +310,19 @@ func TestAboutAnswersTMDBsFailuresInTheContractsShape(t *testing.T) {
 		name   string
 		break_ func(*tmdbfake.Fake)
 		want   int
+		opts   []svcOpt
 	}{
-		{"no such title", func(*tmdbfake.Fake) {}, 404},
-		{"down", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 500) }, 502},
-		{"rate limited", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 429) }, 503},
-		{"refused key", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 401) }, 502},
-		{"hanging", func(f *tmdbfake.Fake) { f.Script("/3/movie/438631", tmdbfake.Step{Hang: true}) }, 502},
+		{"no such title", func(*tmdbfake.Fake) {}, 404, nil},
+		{"down", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 500) }, 502, nil},
+		{"rate limited", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 429) }, 503, nil},
+		{"refused key", func(f *tmdbfake.Fake) { f.Down("/3/movie/438631", 401) }, 502, nil},
+		{"hanging", func(f *tmdbfake.Fake) { f.Script("/3/movie/438631", tmdbfake.Step{Hang: true}) }, 502,
+			[]svcOpt{func(o *app.Options) { o.TMDBTimeout = 200 * time.Millisecond }}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tm := aboutTMDB(t)
 			tc.break_(tm)
-			r := startAbout(t, tm, true)
+			r := startAbout(t, tm, true, tc.opts...)
 			id := "movie-438631"
 			if tc.want == 404 {
 				id = "movie-424242"
