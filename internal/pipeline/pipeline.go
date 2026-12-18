@@ -363,10 +363,9 @@ func (m *Manager) kick() {
 
 // Run works the queue until ctx ends and returns once every download in
 // flight has stopped, leaving partial files for the next run to resume.
-func (m *Manager) Run(ctx context.Context) {
+// cleanupCtx supplies the service's shared shutdown deadline.
+func (m *Manager) Run(ctx, cleanupCtx context.Context) {
 	var wg sync.WaitGroup
-	cleanupCtx, cancelCleanup := context.WithCancel(context.WithoutCancel(ctx))
-	defer cancelCleanup()
 	producersDone, cleanupDone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
@@ -386,11 +385,10 @@ func (m *Manager) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
-			deadline := time.AfterFunc(cleanupShutdownTimeout, cancelCleanup)
 			wg.Wait()
 			close(producersDone)
 			<-cleanupDone
-			if !deadline.Stop() {
+			if cleanupCtx.Err() != nil {
 				m.log.Warn("download cleanup exceeded the shutdown deadline")
 			}
 			return

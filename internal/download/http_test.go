@@ -153,10 +153,10 @@ func TestOneStalledRangeRetriesFromTheLastWrittenByte(t *testing.T) {
 	}))
 	defer cdn.Close()
 
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	dest := filepath.Join(t.TempDir(), "ranged.part")
-	opts := fast(download.Options{Connections: 2, StallTimeout: 150 * time.Millisecond})
+	opts := fast(download.Options{Connections: 2, StallTimeout: time.Second})
 	if _, err := download.NewHTTP(opts).Download(ctx, req(cdn.URL, dest)); err != nil {
 		t.Fatalf("the download failed before its stalled range could recover: %v", err)
 	}
@@ -165,6 +165,39 @@ func TestOneStalledRangeRetriesFromTheLastWrittenByte(t *testing.T) {
 	}
 	if got, err := os.ReadFile(dest); err != nil || !bytes.Equal(got, data) {
 		t.Fatalf("the retried download differs from the source: %v", err)
+	}
+}
+
+func TestRangeThatTricklesThenStallsFailsOnTheThirdAttempt(t *testing.T) {
+	data := debridfake.MKV(256 << 10)
+	var attempts atomic.Int32
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "bytes=0-0" {
+			http.ServeContent(w, r, "ranged.mkv", time.Time{}, bytes.NewReader(data))
+			return
+		}
+		attempt := int(attempts.Add(1))
+		start := attempt - 1
+		if r.Header.Get("Range") != fmt.Sprintf("bytes=%d-%d", start, len(data)-1) {
+			t.Errorf("attempt %d requested %q", attempt, r.Header.Get("Range"))
+		}
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(data)-1, len(data)))
+		w.Header().Set("Content-Length", fmt.Sprint(len(data)-start))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(data[start:attempt])
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}))
+	defer cdn.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dest := filepath.Join(t.TempDir(), "ranged.part")
+	opts := fast(download.Options{Connections: 1, StallTimeout: 100 * time.Millisecond})
+	_, err := download.NewHTTP(opts).Download(ctx, req(cdn.URL, dest))
+	_ = fails(t, err, download.ReasonStalled)
+	if got := attempts.Load(); got != 3 {
+		t.Errorf("issued %d transfer requests, want 3", got)
 	}
 }
 

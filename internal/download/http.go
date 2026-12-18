@@ -22,12 +22,14 @@ import (
 // HTTP 429.
 const MaxConnections = 10
 
+const maxRangeStallAttempts = 3
+
 // Options tunes the HTTP downloader; the zero value is production.
 type Options struct {
 	// Connections is the parallel ranges per file, at most MaxConnections.
 	Connections int
 	// StallTimeout bounds the idle time of a single request before it is cancelled.
-	// Default one minute.
+	// Three stalled attempts end a ranged transfer. Default one minute.
 	StallTimeout time.Duration
 	// RateLimitWait is the first wait after HTTP 429/503 without a
 	// Retry-After; it doubles per repeat up to MaxRateLimitWait.
@@ -417,8 +419,8 @@ func (h *HTTP) parallel(ctx context.Context, req Request, p *plan, src *cdn, pla
 }
 
 // conn is one connection's loop: take a segment, download it, repeat until
-// no work is left. It resumes after errors and gives up only after
-// MaxRetries consecutive attempts without progress. It returns nil when
+// no work is left. A segment can fail after three stalled requests or
+// MaxRetries consecutive retries without progress. It returns nil when
 // finished or closed by the limiter.
 func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src *cdn, playback string, tr *tracker) error {
 	buf := make([]byte, 256<<10)
@@ -432,7 +434,7 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 			lim.leave()
 		}
 	}()
-	stalls, limited := 0, 0
+	failures, limited, stalled := 0, 0, 0
 	for {
 		if s == nil {
 			if s = p.take(); s == nil {
@@ -445,16 +447,24 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 		n, status, retryAfter, err := h.getRange(ctx, f, link.url, p, s, buf, tr)
 		if err == nil {
 			p.release(s)
-			s, stalls, limited = nil, 0, 0
+			s, failures, limited, stalled = nil, 0, 0, 0
 			continue
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if n > 0 {
-			stalls = 0
+			failures = 0
 		}
-		stalls++
+		if errors.Is(err, errStalled) {
+			limited = 0
+			stalled++
+			if stalled >= maxRangeStallAttempts {
+				return err
+			}
+			continue
+		}
+		failures++
 		rateLimited := status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
 		if rateLimited {
 			var target int
@@ -466,19 +476,19 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 		} else {
 			limited = 0
 		}
-		if stalls > h.opt.MaxRetries {
+		if failures > h.opt.MaxRetries {
 			pos, _ := p.bounds(s)
 			return fmt.Errorf("at byte %d: %w", pos, err)
 		}
 		if expiredLink(status) && h.refresh(ctx, src, playback, link) {
 			continue
 		}
-		wait := h.backoff(stalls, limited, retryAfter)
-		h.opt.Log.Info("retrying a range", "err", err, "attempt", stalls, "of", h.opt.MaxRetries, "in", wait.Round(time.Millisecond))
+		wait := h.backoff(failures, limited, retryAfter)
+		h.opt.Log.Info("retrying a range", "err", err, "attempt", failures, "of", h.opt.MaxRetries, "in", wait.Round(time.Millisecond))
 		sleep(ctx, wait)
 		// Re-resolve only when the link may have expired: on 429/503 another
 		// request to the same link only adds to the load the CDN is refusing.
-		if !rateLimited && stalls >= 3 {
+		if !rateLimited && failures >= 3 {
 			h.refresh(ctx, src, playback, link)
 		}
 	}
@@ -488,12 +498,12 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 // 429/503 it doubles from RateLimitWait (at least Retry-After, at most
 // MaxRateLimitWait); after other errors it doubles from RetryUnit up to sixty
 // units. Jitter of up to 50% keeps connections from retrying in lockstep.
-func (h *HTTP) backoff(stalls, limited int, retryAfter time.Duration) time.Duration {
+func (h *HTTP) backoff(failures, limited int, retryAfter time.Duration) time.Duration {
 	var d time.Duration
 	if limited > 0 {
 		d = min(max(h.opt.RateLimitWait<<min(limited-1, 8), retryAfter), h.opt.MaxRateLimitWait)
 	} else {
-		d = time.Duration(min(1<<stalls, 60)) * h.opt.RetryUnit
+		d = time.Duration(min(1<<failures, 60)) * h.opt.RetryUnit
 	}
 	return d + rand.N(d/2+1)
 }

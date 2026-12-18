@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -31,6 +32,8 @@ import (
 	"github.com/davepintodev/marquee/internal/pipeline"
 	"github.com/davepintodev/marquee/internal/scheduler"
 	"github.com/davepintodev/marquee/internal/tmdbfake"
+	"github.com/davepintodev/marquee/internal/torbox"
+	"github.com/davepintodev/marquee/internal/torboxfake"
 )
 
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
@@ -1141,4 +1144,75 @@ func TestBlockedPostImportRefreshLeavesBothDownloadSlotsAvailable(t *testing.T) 
 		}
 		return true
 	})
+}
+
+func TestCancelBacklogKeepsEveryTorBoxDeletion(t *testing.T) {
+	r := newTBRig(t, nil)
+	r.mustCall("POST", "/api/downloads/pause", "", http.StatusOK)
+	const count = 70
+	const control = "/torrents/controltorrent"
+	episodes := make([]catalog.NewEpisode, count)
+	for i := range episodes {
+		episodes[i] = catalog.NewEpisode{Season: 1, Number: i + 1, AirDate: "2026-01-02"}
+	}
+	ctx := t.Context()
+	store, err := catalog.Open(r.env["MARQUEE_DATA_DIR"], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	series, _, err := store.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1408, Title: "Dune: Prophecy", Episodes: episodes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, err := torbox.New(torbox.Options{APIKey: torboxfake.Key, Base: r.tb.APIBase()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, count)
+	torrents := make([]int, count)
+	for i := range ids {
+		hash := fmt.Sprintf("%040x", i+1)
+		torrent, err := tb.CreateTorrent(ctx, hash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i], torrents[i] = fmt.Sprintf("episode-%d", i+1), torrent.ID
+		if _, err := store.AddDownload(ctx, catalog.NewDownload{
+			ID: ids[i], TitleID: series.ID, Season: 1, Number: i + 1, PackTorrentID: torrent.ID,
+			Uncached: true, Release: catalog.ReleaseID{InfoHash: hash, FileName: "episode.mkv"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	release := make(chan struct{})
+	defer func() {
+		if release != nil {
+			close(release)
+		}
+	}()
+	r.tb.Script(control, torboxfake.Step{Until: release})
+	for i, id := range ids {
+		r.mustCall("POST", "/api/downloads/"+id+"/cancel", "", http.StatusNoContent)
+		if i == 0 {
+			waitFor(t, "the first TorBox request to block", 2*time.Second, func() bool {
+				return r.tb.Hits(control) == 1
+			})
+		}
+	}
+	if got := r.tb.Deleted(); len(got) != 0 {
+		t.Fatalf("deletions escaped the blocked worker: %v", got)
+	}
+	close(release)
+	release = nil
+	waitFor(t, "all 70 cancelled torrents to be deleted", 5*time.Second, func() bool {
+		return len(r.tb.Deleted()) >= count
+	})
+	deleted := r.tb.Deleted()
+	slices.Sort(deleted)
+	slices.Sort(torrents)
+	if !slices.Equal(deleted, torrents) {
+		t.Errorf("deleted %v, want %v", deleted, torrents)
+	}
 }

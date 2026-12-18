@@ -3,10 +3,7 @@ package pipeline
 import (
 	"context"
 	"sync"
-	"time"
 )
-
-const cleanupShutdownTimeout = 30 * time.Second
 
 type torrentCleanup struct {
 	downloadID string
