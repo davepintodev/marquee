@@ -16,6 +16,7 @@ func exploreItems(s *realSvc) map[string]string {
 }
 
 func TestNotInterestedHidesATitleFromEveryShelfAndUndoBringsItBack(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	before := exploreItems(s)
 	if !strings.Contains(before["trending"], "series-301") || !strings.Contains(before["because"], "series-301") {
@@ -40,6 +41,7 @@ func TestNotInterestedHidesATitleFromEveryShelfAndUndoBringsItBack(t *testing.T)
 }
 
 func TestNotInterestedIsIdempotentBothWays(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.mustCall("PUT", "/api/titles/movie-7/not-interested", "", 204)
 	s.mustCall("PUT", "/api/titles/movie-7/not-interested", "", 204)
@@ -48,6 +50,7 @@ func TestNotInterestedIsIdempotentBothWays(t *testing.T) {
 }
 
 func TestTheAboutOfATitleSaysWhetherItIsNotInterested(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	if got := s.mustCall("GET", "/api/titles/movie-7/about", "", 200)["notInterested"]; got != false {
 		t.Errorf("before: %v", got)
@@ -63,6 +66,7 @@ func TestTheAboutOfATitleSaysWhetherItIsNotInterested(t *testing.T) {
 }
 
 func TestANotInterestedTitleStaysHiddenAcrossARestart(t *testing.T) {
+	parallelService(t)
 	tm := exploreTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("PUT", "/api/titles/series-301/not-interested", "", 204)
@@ -82,6 +86,7 @@ func TestANotInterestedTitleStaysHiddenAcrossARestart(t *testing.T) {
 }
 
 func TestATitleInTheLibraryCannotBeMarkedNotInterested(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	if r := s.call("PUT", "/api/titles/movie-438631/not-interested", ""); r.status != 409 {
 		t.Errorf("library title: %d %s", r.status, r.body)
@@ -95,6 +100,7 @@ func TestATitleInTheLibraryCannotBeMarkedNotInterested(t *testing.T) {
 }
 
 func TestAddingAHiddenTitleForgetsThatItWasHidden(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.mustCall("PUT", "/api/titles/movie-7/not-interested", "", 204)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":7}`, 201)
@@ -105,6 +111,7 @@ func TestAddingAHiddenTitleForgetsThatItWasHidden(t *testing.T) {
 }
 
 func TestAGrabbedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Poster: "/dune-p.jpg", Backdrop: "/dune-b.jpg", IMDb: "tt1160419", Language: "en"})
 	tm.SetTrending(7, 438631)
@@ -128,6 +135,7 @@ func TestAGrabbedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing
 }
 
 func TestAnAdoptedTitleForgetsItsMarkSoRemovingItBringsItBackToExplore(t *testing.T) {
+	parallelService(t)
 	tm := adoptTMDB(t)
 	tm.SetTrending(438631, 329865)
 	s, err := startAdopt(t, tm, nil)

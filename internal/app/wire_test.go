@@ -39,6 +39,7 @@ func tileOf(items []any, id string) map[string]any {
 }
 
 func TestAMoviesBadgeFollowsItsDownloadOnTheWallSearchAndDetail(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	r.slowMovie()
@@ -71,6 +72,7 @@ func TestAMoviesBadgeFollowsItsDownloadOnTheWallSearchAndDetail(t *testing.T) {
 }
 
 func TestASeriesBadgesFollowAnEpisodeDownload(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	r.enqueue(episodeJob(r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 100 * time.Millisecond}), "ep.mkv"))
@@ -102,6 +104,7 @@ func TestASeriesBadgesFollowAnEpisodeDownload(t *testing.T) {
 }
 
 func TestABadgeSaysStalledWhenBytesStopMoving(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.stop()
 	r.stallTimeout = time.Minute
@@ -127,6 +130,7 @@ func TestABadgeSaysStalledWhenBytesStopMoving(t *testing.T) {
 }
 
 func TestATitleCarriesItsHistoryAndASummaryOfIt(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	if got := r.getTitle("movie-438631"); got["historySummary"] != "Nothing tried yet." {
 		t.Errorf("a new title: %v", got["historySummary"])
@@ -175,7 +179,7 @@ func (r *realSvc) openStream() *stream {
 	ctx, cancel := context.WithCancel(context.Background())
 	req, _ := http.NewRequestWithContext(ctx, "GET", r.base+"/api/events", nil)
 	req.Header.Set("Authorization", "Bearer "+testToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		cancel()
 		r.t.Fatal(err)
@@ -239,6 +243,7 @@ func isTitle(id string, state string) func(sseEvent) bool {
 }
 
 func TestTheEventStreamReportsProgressAndEveryBadgeChangeOfATitle(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	s := r.openStream()
@@ -256,6 +261,7 @@ func TestTheEventStreamReportsProgressAndEveryBadgeChangeOfATitle(t *testing.T) 
 }
 
 func TestTheEventStreamNamesTheEpisodeAndReportsATitleAddedAndRemoved(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	s := r.openStream()
 	r.enqueue(episodeJob(r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 100 * time.Millisecond}), "ep.mkv"))
@@ -271,6 +277,7 @@ func TestTheEventStreamNamesTheEpisodeAndReportsATitleAddedAndRemoved(t *testing
 }
 
 func TestAFailedDownloadReachesTheStreamAsTheTitleWantedAgain(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	s := r.openStream()
 	r.enqueue(movieJob(r.cdn.Add("stuck.mkv", debridfake.File{Data: debridfake.MKV(400 << 10), StallAt: 100 << 10}), "stuck.mkv"))
@@ -280,6 +287,7 @@ func TestAFailedDownloadReachesTheStreamAsTheTitleWantedAgain(t *testing.T) {
 }
 
 func TestOpenStreamsDoNotHoldUpShutdown(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.openStream()
 	r.openStream()
@@ -291,6 +299,7 @@ func TestOpenStreamsDoNotHoldUpShutdown(t *testing.T) {
 }
 
 func TestAnUnmonitoredSeriesStillShowsItsDownload(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.mustCall("PATCH", "/api/titles/series-1408", `{"monitored":false}`, 200)
 	r.enqueue(episodeJob(r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 100 * time.Millisecond}), "ep.mkv"))

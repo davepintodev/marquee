@@ -11,6 +11,7 @@ import (
 )
 
 func TestLookupBadgesGivesWhatListGivesForTheTitlesAsked(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
 	add := func(n catalog.NewTitle) {

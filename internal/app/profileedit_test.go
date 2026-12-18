@@ -55,6 +55,7 @@ func profileJSON(name string, qualities ...string) string {
 }
 
 func TestProfilesListEachWithItsFieldsSourceDefaultFlagAndTheTitlesUsingIt(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	r.mustCall("POST", "/api/profiles", `{"name":"spare","qualities":["WEBDL-2160p"],"reject":["truehd"],"prefer":["dd+"],"sizeLimits":{"minMb":100,"maxMb":9000},"audioLanguages":["es"],"subtitleLanguages":["en","es-419"]}`, 201)
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"high"}`, 201)
@@ -94,6 +95,7 @@ func TestProfilesListEachWithItsFieldsSourceDefaultFlagAndTheTitlesUsingIt(t *te
 }
 
 func TestTheBuiltInProfileIsListedAsTheDefaultAndASavedOneOfTheSameNameBeatsIt(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	d := r.profile("default")
 	if d["source"] != "default" || d["isDefault"] != true || d["titles"] != float64(0) {
@@ -111,6 +113,7 @@ func TestTheBuiltInProfileIsListedAsTheDefaultAndASavedOneOfTheSameNameBeatsIt(t
 }
 
 func TestASavedProfileBeatsAFileProfileOfTheSameNameAndDeletingItGivesTheFileOneBack(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	v := r.mustCall("PUT", "/api/profiles/low", `{"qualities":["WEBDL-1080p"],"reject":["dd"]}`, 200)
 	if v["name"] != "low" || v["source"] != "saved" || fmt.Sprint(v["qualities"]) != "[WEBDL-1080p]" {
@@ -129,6 +132,7 @@ func TestASavedProfileBeatsAFileProfileOfTheSameNameAndDeletingItGivesTheFileOne
 }
 
 func TestANewOrEditedProfileRanksTheNextSearchWithoutARestart(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 300 << 20, url: url}))
@@ -153,6 +157,7 @@ func TestANewOrEditedProfileRanksTheNextSearchWithoutARestart(t *testing.T) {
 }
 
 func TestTheSchedulersNextSearchUsesAnEditedProfile(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, ep: 1}))
@@ -175,6 +180,7 @@ func TestTheSchedulersNextSearchUsesAnEditedProfile(t *testing.T) {
 }
 
 func TestEditingAProfileOfATitleWithFilesSearchesNothingAndReplacesNoFile(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, ep: 1}))
@@ -250,6 +256,7 @@ func (r *schedRig) scheduleRows() string {
 }
 
 func TestAnInvalidProfileAnswers400NamingEachFieldAndStoresNothing(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	r.mustCall("POST", "/api/profiles", `{"name":"x","qualities":["WEBDL-1080p","Ultra-HD"]}`, 400)
 	for _, c := range []struct {
@@ -306,6 +313,7 @@ func TestAnInvalidProfileAnswers400NamingEachFieldAndStoresNothing(t *testing.T)
 }
 
 func TestAddingAProfileWhoseNameIsTakenAndEditingOrDeletingOneThatIsNotThereAreRefused(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	if v := r.mustCall("POST", "/api/profiles", profileJSON("low", "DVD"), 409); v["error"] == "" {
 		t.Errorf("a file profile's name is taken: %v", v)
@@ -315,6 +323,7 @@ func TestAddingAProfileWhoseNameIsTakenAndEditingOrDeletingOneThatIsNotThereAreR
 }
 
 func TestADeleteOfAProfileInUseOrADefaultAnswers409WithTheReasonAndKeepsIt(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	r.mustCall("POST", "/api/profiles", profileJSON("used", "DVD"), 201)
 	r.mustCall("POST", "/api/profiles", profileJSON("fallback", "DVD"), 201)
@@ -353,6 +362,7 @@ func TestADeleteOfAProfileInUseOrADefaultAnswers409WithTheReasonAndKeepsIt(t *te
 }
 
 func TestAnUnusedProfileIsDeletedFromTheListAndTheDatabase(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	r.mustCall("POST", "/api/profiles", profileJSON("spare", "DVD"), 201)
 	if n := r.count(`SELECT COUNT(*) FROM profiles`); n != 1 {
@@ -369,6 +379,7 @@ func TestAnUnusedProfileIsDeletedFromTheListAndTheDatabase(t *testing.T) {
 }
 
 func TestASavedProfileSurvivesARestartAndIsStillUsed(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 300 << 20, url: url, languages: []string{"en"}}))

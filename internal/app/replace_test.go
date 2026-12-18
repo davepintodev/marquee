@@ -62,6 +62,7 @@ func replaceJob(r *rig, name string, f debridfake.File) {
 }
 
 func TestAReplacementLeavesTheOldFileUntilItIsVerifiedThenSwapsItInAndDeletesTheOld(t *testing.T) {
+	parallelService(t)
 	r := ownedDune(t)
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], duneOldOther)
 	data := debridfake.MKV(2 << 20)
@@ -102,6 +103,7 @@ func TestAReplacementLeavesTheOldFileUntilItIsVerifiedThenSwapsItInAndDeletesThe
 }
 
 func TestAReplacementWithTheSameNameRenamesOverTheOldFileAndDropsOnlyItsSidecars(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	same := "Dune (2021)/Dune (2021) [WEBDL-1080p].mkv"
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], same, "Dune (2021)/Dune (2021) [WEBDL-1080p].en.srt")
@@ -130,6 +132,7 @@ func TestAReplacementWithTheSameNameRenamesOverTheOldFileAndDropsOnlyItsSidecars
 }
 
 func TestAFailedReplacementLeavesTheOldFileAndItsSidecarsAndBlocklistsTheRelease(t *testing.T) {
+	parallelService(t)
 	notVideo := append([]byte("MZ\x90\x00"), make([]byte, 100<<10)...)
 	for name, f := range map[string]debridfake.File{
 		"not a video": {Data: notVideo},
@@ -165,6 +168,7 @@ func TestAFailedReplacementLeavesTheOldFileAndItsSidecarsAndBlocklistsTheRelease
 }
 
 func TestAReplacementNeverOverwritesAnUnrelatedFileAlreadyAtTheNewName(t *testing.T) {
+	parallelService(t)
 	r := ownedDune(t)
 	taken := "Dune (2021)/Dune (2021) [WEBDL-1080p].mkv"
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], taken)
@@ -185,6 +189,7 @@ func TestAReplacementNeverOverwritesAnUnrelatedFileAlreadyAtTheNewName(t *testin
 }
 
 func TestAReplacementIsStillCheckedAgainstTheOtherEpisodesOfTheSeriesButNotAgainstItself(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	one, two := debridfake.MKV(100<<10), debridfake.MKV(100<<10)
 	two[len(two)-1] = 7
@@ -219,6 +224,7 @@ func TestAReplacementIsStillCheckedAgainstTheOtherEpisodesOfTheSeriesButNotAgain
 }
 
 func TestReplacingOneEpisodeOfATwoEpisodeFileLeavesTheOtherEpisodesFileAlone(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	shared := "Dune - Prophecy/Season 01/Dune - Prophecy - S01E01-E02 - Two [HDTV-720p].mkv"
 	sidecar := "Dune - Prophecy/Season 01/Dune - Prophecy - S01E01-E02 - Two [HDTV-720p].en.srt"
@@ -247,6 +253,7 @@ func TestReplacingOneEpisodeOfATwoEpisodeFileLeavesTheOtherEpisodesFileAlone(t *
 }
 
 func TestReplaceOnATitleWithNoFileIsAPlainImport(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	replaceJob(r, "new.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.waitHistoryKind("imported", 1)
@@ -256,6 +263,7 @@ func TestReplaceOnATitleWithNoFileIsAPlainImport(t *testing.T) {
 }
 
 func TestAReplacementThatCrashedAfterTheMoveFinishesByDeletingTheOldFile(t *testing.T) {
+	parallelService(t)
 	r := ownedDune(t)
 	data := debridfake.MKV(80 << 10)
 	r.stop()
@@ -293,6 +301,7 @@ func TestAReplacementThatCrashedAfterTheMoveFinishesByDeletingTheOldFile(t *test
 }
 
 func TestAnOwnedMovieOrEpisodeCannotBeGrabbedWithoutReplaceAndNothingIsQueued(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], duneOld)
@@ -323,6 +332,7 @@ func TestAnOwnedMovieOrEpisodeCannotBeGrabbedWithoutReplaceAndNothingIsQueued(t 
 }
 
 func TestGrabbingWithReplaceSwapsAnOwnedEpisodeForTheChosenRelease(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	lay(t, r.env["MARQUEE_SERIES_PATH"], prophecyE1)
@@ -350,6 +360,7 @@ func TestGrabbingWithReplaceSwapsAnOwnedEpisodeForTheChosenRelease(t *testing.T)
 }
 
 func TestGrabbingAnOwnedItemInDryRunIsRefusedForDryRunNotForReplace(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	r.addMovie()
 	got := r.mustCall("POST", "/api/titles/movie-438631/releases/anything/grab", `{"replace":true}`, 409)
@@ -359,6 +370,7 @@ func TestGrabbingAnOwnedItemInDryRunIsRefusedForDryRunNotForReplace(t *testing.T
 }
 
 func TestAFailedReplacementCannotBeRetried(t *testing.T) {
+	parallelService(t)
 	r := ownedDune(t)
 	notVideo := append([]byte("MZ\x90\x00"), make([]byte, 100<<10)...)
 	replaceJob(r, "bad.mkv", debridfake.File{Data: notVideo})

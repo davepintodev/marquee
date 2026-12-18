@@ -11,6 +11,7 @@ import (
 )
 
 func TestStatusAsksInChunksOfFiveHundredAndOnlyOnceForARepeatedFile(t *testing.T) {
+	t.Parallel()
 	sf := subfitfake.New()
 	t.Cleanup(sf.Close)
 	r, err := subfit.NewReader(subfit.Options{URL: config.Secret(sf.URL)})
@@ -44,6 +45,7 @@ func TestStatusAsksInChunksOfFiveHundredAndOnlyOnceForARepeatedFile(t *testing.T
 }
 
 func TestStatusLeavesOutWhatSubfitDoesNotKnowAndAStateItDoesNotMean(t *testing.T) {
+	t.Parallel()
 	sf := subfitfake.New()
 	t.Cleanup(sf.Close)
 	sf.SetFile("movies", "A/a.mkv", subfitfake.File{State: "skipped", ProcessedAt: "not a time"})
@@ -62,6 +64,7 @@ func TestStatusLeavesOutWhatSubfitDoesNotKnowAndAStateItDoesNotMean(t *testing.T
 }
 
 func TestNewReaderRefusesAnAddressThatIsNotHTTP(t *testing.T) {
+	t.Parallel()
 	if _, err := subfit.NewReader(subfit.Options{URL: "ftp://x"}); err == nil {
 		t.Error("an ftp address was accepted")
 	}

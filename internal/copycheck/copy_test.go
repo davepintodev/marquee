@@ -80,6 +80,7 @@ func check(where, text string, found *[]string) {
 }
 
 func TestNoRetiredWordIsShownToUsers(t *testing.T) {
+	t.Parallel()
 	var found []string
 	err := filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -146,6 +147,7 @@ func TestNoRetiredWordIsShownToUsers(t *testing.T) {
 }
 
 func TestARetiredWordIsCaughtAloneHyphenatedOrWithAFullStop(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"Dry-run":                     "Dry-run",
 		"Read-only":                   "Read only",

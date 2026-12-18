@@ -37,6 +37,7 @@ func withConfigFile(t *testing.T, body string) func(map[string]string) {
 }
 
 func TestProfilesListsTheBuiltInDefaultWhenTheConfigDefinesNone(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	v := s.mustCall("GET", "/api/profiles", "", 200)
 	profiles := v["profiles"].([]any)
@@ -59,6 +60,7 @@ func TestProfilesListsTheBuiltInDefaultWhenTheConfigDefinesNone(t *testing.T) {
 }
 
 func TestProfilesListsTheConfiguredProfilesByNameWithTheirLimitsAndTheDefaultOfEachKind(t *testing.T) {
+	parallelService(t)
 	s := startRealWith(t, newTMDB(t), "", withConfigFile(t, twoProfilesConfig))
 	v := s.mustCall("GET", "/api/profiles", "", 200)
 	if v["defaultMovieProfile"] != "tv-safe" || v["defaultSeriesProfile"] != "anything" {
@@ -83,6 +85,7 @@ func TestProfilesListsTheConfiguredProfilesByNameWithTheirLimitsAndTheDefaultOfE
 }
 
 func TestATitleTakesAProfileByNameAndNullMeansTheKindsDefault(t *testing.T) {
+	parallelService(t)
 	s := startRealWith(t, newTMDB(t), "", withConfigFile(t, twoProfilesConfig))
 	if v := s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"anything"}`, 201); v["profile"] != "anything" {
 		t.Errorf("added with a profile: %v", v["profile"])
@@ -109,6 +112,7 @@ func TestATitleTakesAProfileByNameAndNullMeansTheKindsDefault(t *testing.T) {
 }
 
 func TestAnUnknownProfileOrTheOldPreferredQualityIsRefused(t *testing.T) {
+	parallelService(t)
 	s := startRealWith(t, newTMDB(t), "", withConfigFile(t, twoProfilesConfig))
 	for _, c := range [][3]string{
 		{"POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"nonsense"}`},
@@ -132,6 +136,7 @@ func TestAnUnknownProfileOrTheOldPreferredQualityIsRefused(t *testing.T) {
 }
 
 func TestAStoredProfileTheConfigNoLongerDefinesFallsBackToTheDefaultWithAWarning(t *testing.T) {
+	parallelService(t)
 	aio := newAIO(t)
 	aio.Answer("movie", "tt1160419", results(
 		listed{name: "Dune.2021.1080p.WEB-DL.TrueHD.7.1.mkv", size: 3000 << 20, url: "http://127.0.0.1:1/a"},
@@ -163,6 +168,7 @@ func TestAStoredProfileTheConfigNoLongerDefinesFallsBackToTheDefaultWithAWarning
 }
 
 func TestReleasesCarryTheirFormatTagsAndAreRankedByTheProfile(t *testing.T) {
+	parallelService(t)
 	aio := newAIO(t)
 	aio.Answer("movie", "tt1160419", results(
 		listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 3000 << 20, url: "http://127.0.0.1:1/a"},
@@ -202,6 +208,7 @@ func TestReleasesCarryTheirFormatTagsAndAreRankedByTheProfile(t *testing.T) {
 }
 
 func TestAProfileSizeLimitDropsAReleaseInWords(t *testing.T) {
+	parallelService(t)
 	aio := newAIO(t)
 	aio.Answer("movie", "tt1160419", results(
 		listed{name: "Dune.2021.1080p.WEB-DL.small.mkv", size: 220 << 20, url: "http://127.0.0.1:1/a"},
@@ -219,6 +226,7 @@ func TestAProfileSizeLimitDropsAReleaseInWords(t *testing.T) {
 }
 
 func TestInteractiveSearchCanGrabAProfileRejectedReleaseButNotAnUnusableOne(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(
@@ -252,6 +260,7 @@ func TestInteractiveSearchCanGrabAProfileRejectedReleaseButNotAnUnusableOne(t *t
 }
 
 func TestAWrongEpisodeStillCannotBeGrabbedWhileAProfileRejectedOneCan(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(
@@ -269,8 +278,9 @@ func TestAWrongEpisodeStillCannotBeGrabbedWhileAProfileRejectedOneCan(t *testing
 }
 
 func TestTheSchedulerNeverPicksAProfileRejectedReleaseAndSaysSo(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.TrueHD.7.1.mkv", size: 3000 << 20, url: url}))
 	r.addMovie()
 	r.step()
@@ -284,11 +294,12 @@ func TestTheSchedulerNeverPicksAProfileRejectedReleaseAndSaysSo(t *testing.T) {
 }
 
 func TestATitleOnAProfileThatAllowsAReleaseHasItGrabbedByTheScheduler(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, newTMDB(t), withConfigFile(t, `{"profiles":{
 		"strict":{"qualities":["WEBDL-1080p"],"reject":["truehd"]},
 		"open":{"qualities":["WEBDL-1080p"]}},
 		"default_movie_profile":"strict","default_series_profile":"strict"}`))
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.TrueHD.7.1.mkv", size: 3000 << 20, url: url}))
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"open"}`, 201)
 	r.step()

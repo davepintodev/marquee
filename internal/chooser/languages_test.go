@@ -25,6 +25,7 @@ func movieIn(p config.Profile, original string) chooser.Context {
 }
 
 func TestAProfileWithoutLanguagesChoosesAsBeforeForAnEnglishTitle(t *testing.T) {
+	t.Parallel()
 	in := []aiostreams.Stream{
 		rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb),
 		rel("Film.2021.1080p.WEB-DL.x264.mkv", 2000*mb),
@@ -38,6 +39,7 @@ func TestAProfileWithoutLanguagesChoosesAsBeforeForAnEnglishTitle(t *testing.T) 
 }
 
 func TestASpanishDubIsDroppedForEnglishAudioAndTheEnglishReleaseIsChosen(t *testing.T) {
+	t.Parallel()
 	dub := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("Spanish"))
 	english := rel("Film.2021.1080p.WEB-DL.x264.mkv", 2000*mb, langs("English"))
 	for _, p := range []config.Profile{anyProfile, lang([]string{"en"}, nil)} {
@@ -52,6 +54,7 @@ func TestASpanishDubIsDroppedForEnglishAudioAndTheEnglishReleaseIsChosen(t *test
 }
 
 func TestADubNamedOnlyInTheFileNameIsDroppedToo(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"Film.2021.LATINO.1080p.WEB-DL.mkv",
 		"Film.2021.1080p.SPANISH.WEB-DL.mkv",
@@ -67,6 +70,7 @@ func TestADubNamedOnlyInTheFileNameIsDroppedToo(t *testing.T) {
 }
 
 func TestAReleaseWithEnglishAndSpanishAudioPasses(t *testing.T) {
+	t.Parallel()
 	for name, s := range map[string]aiostreams.Stream{
 		"parsed languages": rel("Film.2021.1080p.mkv", 2000*mb, langs("Spanish", "English")),
 		"names":            rel("Film.2021.ENG.SPA.1080p.mkv", 2000*mb),
@@ -83,6 +87,7 @@ func TestAReleaseWithEnglishAndSpanishAudioPasses(t *testing.T) {
 }
 
 func TestAWebDLIsNotADualLanguageRelease(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.GERMAN.1080p.WEB-DL.mkv", 2000*mb)
 	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(anyProfile, "en"))
 	if len(got.Dropped) != 1 || got.Dropped[0].Reason != chooser.AudioLanguage {
@@ -91,6 +96,7 @@ func TestAWebDLIsNotADualLanguageRelease(t *testing.T) {
 }
 
 func TestALanguageWordInTheTitleIsNotTheAudioLanguage(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"The.Italian.Job.2003.1080p.BluRay.mkv", "The.Spanish.Princess.S01E01.1080p.mkv"} {
 		got := chooser.Choose([]aiostreams.Stream{rel(name, 2000*mb, parsed([]int{1}, []int{1}))}, movieIn(anyProfile, "en"))
 		if len(got.Candidates) != 1 {
@@ -100,6 +106,7 @@ func TestALanguageWordInTheTitleIsNotTheAudioLanguage(t *testing.T) {
 }
 
 func TestAnUnreadableAudioLanguageIsTheTitlesOriginalLanguage(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb)
 	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "en"))
 	if len(got.Candidates) != 1 {
@@ -123,6 +130,7 @@ func TestAnUnreadableAudioLanguageIsTheTitlesOriginalLanguage(t *testing.T) {
 }
 
 func TestAMultiReleaseKeepsTheOriginalLanguage(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.MULTi.1080p.WEB.mkv", 2000*mb)
 	if got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"ja"}, nil), "ja")); len(got.Candidates) != 1 {
 		t.Errorf("multi with the original wanted passes: %+v", got.Dropped)
@@ -134,6 +142,7 @@ func TestAMultiReleaseKeepsTheOriginalLanguage(t *testing.T) {
 }
 
 func TestARegionlessWantMatchesAnyRegion(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.LATINO.1080p.mkv", 2000*mb)
 	if got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"es"}, nil), "en")); len(got.Candidates) != 1 {
 		t.Errorf("es wants Latino: %+v", got.Dropped)
@@ -144,6 +153,7 @@ func TestARegionlessWantMatchesAnyRegion(t *testing.T) {
 }
 
 func TestPreferredSubtitlesBreakTiesWithinATierButNeverBeatAHigherTier(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es-419", "es"})
 	plain := rel("Show.S01E01.1080p.WEB-DL.AMZN.mkv", 900*mb, parsed([]int{1}, []int{1}))
 	subbed := rel("Show.S01E01.1080p.WEB-DL.ATVP.SUBS.SPA.mkv", 900*mb, parsed([]int{1}, []int{1}))
@@ -168,6 +178,7 @@ func TestPreferredSubtitlesBreakTiesWithinATierButNeverBeatAHigherTier(t *testin
 }
 
 func TestAPreferredSubtitleOutranksAPreferTagAndTheFirstListedLanguageWins(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es-419", "fr"})
 	p.Prefer = []string{config.TagDV}
 	dv := rel("Film.2021.1080p.WEB-DL.DV.mkv", 2000*mb)
@@ -180,6 +191,7 @@ func TestAPreferredSubtitleOutranksAPreferTagAndTheFirstListedLanguageWins(t *te
 }
 
 func TestSubtitleLanguagesAreOnlyReadFromWhatAReleaseSays(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es"})
 	for name, wantFirst := range map[string]bool{
 		"Film.2021.1080p.SUBS.SPA.mkv":       true,
@@ -207,6 +219,7 @@ func TestSubtitleLanguagesAreOnlyReadFromWhatAReleaseSays(t *testing.T) {
 }
 
 func TestASubtitleLanguageIsNeverTakenForAudio(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.1080p.SUBS.SPA.mkv", 2000*mb)
 	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"en"}, nil), "en"))
 	if len(got.Candidates) != 1 {
@@ -215,6 +228,7 @@ func TestASubtitleLanguageIsNeverTakenForAudio(t *testing.T) {
 }
 
 func TestSeasonPacksFaceTheAudioRuleAndRankBySubtitles(t *testing.T) {
+	t.Parallel()
 	p := lang([]string{"en"}, []string{"es"})
 	dub := rel("Show.S01.GERMAN.1080p.mkv", 9000*mb, parsed([]int{1}, []int{}), hash("aa"))
 	plain := rel("Show.S01.1080p.AMZN.mkv", 9000*mb, parsed([]int{1}, []int{}), hash("bb"))
@@ -226,6 +240,7 @@ func TestSeasonPacksFaceTheAudioRuleAndRankBySubtitles(t *testing.T) {
 }
 
 func TestAParsedLanguageNextToSubsIsASubtitleNotTheAudio(t *testing.T) {
+	t.Parallel()
 	p := lang([]string{"en"}, []string{"es"})
 	subbed := rel("Show.S01E01.1080p.ATVP.WEB-DL.SUBS.SPA.mkv", 900*mb, parsed([]int{1}, []int{1}), langs("Spanish"))
 	plain := rel("Show.S01E01.1080p.AMZN.WEB-DL.mkv", 900*mb, parsed([]int{1}, []int{1}), langs("English"))
@@ -241,6 +256,7 @@ func TestAParsedLanguageNextToSubsIsASubtitleNotTheAudio(t *testing.T) {
 }
 
 func TestParsedSubtitleLanguagesRankLikeNamedOnes(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es-419", "es"})
 	none := rel("Film.2021.1080p.WEB-DL.AMZN.mkv", 2000*mb, subtitled("English", "French"))
 	spanish := rel("Film.2021.1080p.WEB-DL.NF.mkv", 2000*mb, subtitled("English", "Spanish"))
@@ -258,6 +274,7 @@ func TestParsedSubtitleLanguagesRankLikeNamedOnes(t *testing.T) {
 }
 
 func TestTMDBsCnIsChinese(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb)
 	got := chooser.Choose([]aiostreams.Stream{s}, movieIn(lang([]string{"zh"}, nil), "cn"))
 	if len(got.Candidates) != 1 {
@@ -274,6 +291,7 @@ func subtitleTracks(tr ...aiostreams.MediaTrack) opt {
 }
 
 func TestACommentaryTrackDoesNotMeetTheAudioRequirement(t *testing.T) {
+	t.Parallel()
 	p := lang([]string{"en"}, nil)
 	for name, s := range map[string]aiostreams.Stream{
 		"dub with commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English", "Spanish"), audioTracks(
@@ -292,6 +310,7 @@ func TestACommentaryTrackDoesNotMeetTheAudioRequirement(t *testing.T) {
 }
 
 func TestAudioTracksOverrideWhatTheNameSays(t *testing.T) {
+	t.Parallel()
 	p := lang([]string{"en"}, nil)
 	s := rel("Film.2021.SPANISH.1080p.WEB-DL.mkv", 2000*mb, langs("Spanish"), audioTracks(
 		aiostreams.MediaTrack{Lang: "Spanish"}, aiostreams.MediaTrack{Lang: "English", Original: true},
@@ -306,6 +325,7 @@ func TestAudioTracksOverrideWhatTheNameSays(t *testing.T) {
 }
 
 func TestASpanishSubtitleTrackRanksHigher(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es"})
 	plain := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, subtitleTracks(aiostreams.MediaTrack{Lang: "English"}))
 	spanish := rel("Film.2021.1080p.WEB-DL.x264.mkv", 2000*mb, subtitleTracks(
@@ -318,6 +338,7 @@ func TestASpanishSubtitleTrackRanksHigher(t *testing.T) {
 }
 
 func TestSubtitleTracksOverrideTheFlatListAndForcedOnesDoNotCount(t *testing.T) {
+	t.Parallel()
 	p := lang(nil, []string{"es"})
 	other := rel("Other.2021.1080p.mkv", 2000*mb)
 	for name, s := range map[string]aiostreams.Stream{
@@ -333,6 +354,7 @@ func TestSubtitleTracksOverrideTheFlatListAndForcedOnesDoNotCount(t *testing.T) 
 }
 
 func TestAnUnreadMainTrackLeavesTheReleaseToTheOldReading(t *testing.T) {
+	t.Parallel()
 	p := lang([]string{"en"}, nil)
 	for name, s := range map[string]aiostreams.Stream{
 		"unlabelled main, English commentary": rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, audioTracks(
@@ -362,6 +384,7 @@ func TestAnUnreadMainTrackLeavesTheReleaseToTheOldReading(t *testing.T) {
 }
 
 func TestEveryLanguageAIOStreamsNamesATrackIsRead(t *testing.T) {
+	t.Parallel()
 	for name, code := range map[string]string{
 		"Bengali": "bn", "Punjabi": "pa", "Marathi": "mr", "Gujarati": "gu", "Kannada": "kn", "Malayalam": "ml",
 		"Persian": "fa", "Lithuanian": "lt", "Latvian": "lv", "Estonian": "et", "Slovak": "sk", "Serbian": "sr",
@@ -375,6 +398,7 @@ func TestEveryLanguageAIOStreamsNamesATrackIsRead(t *testing.T) {
 }
 
 func TestAnUnlabelledMainTrackKeepsTheLanguageTheNameGives(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.ENGLISH.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
 		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
 	))
@@ -385,6 +409,7 @@ func TestAnUnlabelledMainTrackKeepsTheLanguageTheNameGives(t *testing.T) {
 }
 
 func TestALanguageOnlyOnTracksThatDoNotCountIsDroppedFromTheFlatList(t *testing.T) {
+	t.Parallel()
 	s := rel("Film.2021.1080p.WEB-DL.mkv", 2000*mb, langs("English"), audioTracks(
 		aiostreams.MediaTrack{Index: 1}, aiostreams.MediaTrack{Index: 2, Lang: "English", Commentary: true},
 	))

@@ -30,6 +30,7 @@ func client(f *tmdbfake.Fake) *metadata.Client {
 }
 
 func TestDetailsFetchesSeasonsSideBySideInOrder(t *testing.T) {
+	t.Parallel()
 	f := tmdbfake.New()
 	defer f.Close()
 	f.Add(longSeries(24))
@@ -59,6 +60,7 @@ func TestDetailsFetchesSeasonsSideBySideInOrder(t *testing.T) {
 }
 
 func TestDetailsFailsWholeWhenOneSeasonFails(t *testing.T) {
+	t.Parallel()
 	f := tmdbfake.New()
 	defer f.Close()
 	f.Add(longSeries(12))
@@ -71,6 +73,7 @@ func TestDetailsFailsWholeWhenOneSeasonFails(t *testing.T) {
 }
 
 func TestDetailsOfASeriesWithNoSeasonsHasNone(t *testing.T) {
+	t.Parallel()
 	f := tmdbfake.New()
 	defer f.Close()
 	f.Add(tmdbfake.Title{Kind: "series", ID: 9, Name: "Announced"})
@@ -81,6 +84,7 @@ func TestDetailsOfASeriesWithNoSeasonsHasNone(t *testing.T) {
 }
 
 func TestPingAsksTMDBForItsConfigurationOnly(t *testing.T) {
+	t.Parallel()
 	f := tmdbfake.New()
 	defer f.Close()
 	c := client(f)

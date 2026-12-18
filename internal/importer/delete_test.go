@@ -48,6 +48,7 @@ func listing(t *testing.T, root string) []string {
 }
 
 func TestDeleteMediaFileRemovesTheVideoAndEverySubtitleSidecarOfItsStem(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root,
 		"Movie (2020)/Movie (2020).mkv",
@@ -87,6 +88,7 @@ func TestDeleteMediaFileRemovesTheVideoAndEverySubtitleSidecarOfItsStem(t *testi
 }
 
 func TestDeleteMediaFileOfAnExtendedCutLeavesTheShorterNamesFilesAlone(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "M/Movie (2020).mkv", "M/Movie (2020).en.srt", "M/Movie (2020) Extended.mkv", "M/Movie (2020) Extended.en.srt")
 	if err := importer.DeleteMediaFile(root, "M/Movie (2020) Extended.mkv"); err != nil {
@@ -98,6 +100,7 @@ func TestDeleteMediaFileOfAnExtendedCutLeavesTheShorterNamesFilesAlone(t *testin
 }
 
 func TestDeleteMediaFileMatchesTheStemCaseSensitively(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "M/Movie.mkv", "M/movie.en.srt", "M/Movie.en.srt")
 	if err := importer.DeleteMediaFile(root, "M/Movie.mkv"); err != nil {
@@ -109,6 +112,7 @@ func TestDeleteMediaFileMatchesTheStemCaseSensitively(t *testing.T) {
 }
 
 func TestDeleteMediaFileOfAFileThatIsAlreadyGoneStillRemovesItsSidecars(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "M/Movie.en.srt", "M/Other.mkv")
 	if err := importer.DeleteMediaFile(root, "M/Movie.mkv"); err != nil {
@@ -120,6 +124,7 @@ func TestDeleteMediaFileOfAFileThatIsAlreadyGoneStillRemovesItsSidecars(t *testi
 }
 
 func TestDeleteMediaFileRefusesWhatCouldEscapeTheRoot(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	root := filepath.Join(base, "library")
 	outside := filepath.Join(base, "outside")
@@ -163,6 +168,7 @@ func TestDeleteMediaFileRefusesWhatCouldEscapeTheRoot(t *testing.T) {
 }
 
 func TestDeleteMediaFileFollowsASymlinkedFolderThatStaysInsideTheRoot(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "Real/Season 01/Show - S01E01.mkv", "Real/Season 01/Show - S01E01.en.srt")
 	if err := os.Symlink(filepath.Join(root, "Real"), filepath.Join(root, "Alias")); err != nil {
@@ -177,6 +183,7 @@ func TestDeleteMediaFileFollowsASymlinkedFolderThatStaysInsideTheRoot(t *testing
 }
 
 func TestDeleteMediaFileWorksThroughASymlinkedRoot(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	put(t, base, "real/M/Movie.mkv")
 	if err := os.Symlink(filepath.Join(base, "real"), filepath.Join(base, "lib")); err != nil {
@@ -191,6 +198,7 @@ func TestDeleteMediaFileWorksThroughASymlinkedRoot(t *testing.T) {
 }
 
 func TestDeleteMediaFileRemovesASymlinkedVideoButNeverItsTarget(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	root := filepath.Join(base, "library")
 	put(t, base, "outside/Real.mkv")
@@ -213,6 +221,7 @@ func TestDeleteMediaFileRemovesASymlinkedVideoButNeverItsTarget(t *testing.T) {
 }
 
 func TestDeleteMediaFileRefusesAVideoLinkWhoseFolderIsTheRootItself(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	root := filepath.Join(base, "library")
 	put(t, base, "outside/Real.mkv")
@@ -226,6 +235,7 @@ func TestDeleteMediaFileRefusesAVideoLinkWhoseFolderIsTheRootItself(t *testing.T
 }
 
 func TestDeleteMediaFileRefusesADirectoryAndAnythingThatIsNotAVideo(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "M/Movie.mkv/inside.txt", "M/notes.txt", "M/poster.jpg", "M/Movie.srt")
 	for _, rel := range []string{"M/Movie.mkv", "M/notes.txt", "M/poster.jpg", "M/Movie.srt", "M"} {
@@ -239,6 +249,7 @@ func TestDeleteMediaFileRefusesADirectoryAndAnythingThatIsNotAVideo(t *testing.T
 }
 
 func TestDeleteMediaFileRefusesARootThatIsNotThere(t *testing.T) {
+	t.Parallel()
 	if err := importer.DeleteMediaFile(filepath.Join(t.TempDir(), "nope"), "M/Movie.mkv"); err == nil {
 		t.Error("a missing root must not be treated as an empty library")
 	}
@@ -248,6 +259,7 @@ func TestDeleteMediaFileRefusesARootThatIsNotThere(t *testing.T) {
 }
 
 func TestDeleteSidecarsLeavesTheVideoInPlace(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "M/Movie.mkv", "M/Movie.en.srt", "M/Movie.es.ass", "M/Other.srt")
 	if err := importer.DeleteSidecars(root, "M/Movie.mkv"); err != nil {
@@ -259,6 +271,7 @@ func TestDeleteSidecarsLeavesTheVideoInPlace(t *testing.T) {
 }
 
 func TestPruneEmptyDirsRemovesEmptyFoldersUpToButNeverIncludingTheRoot(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "Show/Season 01/a.mkv", "Show/Season 02/b.mkv", "Show/poster.jpg", "Other/Season 01/c.mkv")
 	for _, f := range []string{"Show/Season 01/a.mkv", "Other/Season 01/c.mkv"} {
@@ -284,6 +297,7 @@ func TestPruneEmptyDirsRemovesEmptyFoldersUpToButNeverIncludingTheRoot(t *testin
 }
 
 func TestPruneEmptyDirsNeverLeavesTheRootOrFollowsALinkOut(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	root := filepath.Join(base, "library")
 	put(t, base, "outside/empty/placeholder")
@@ -310,6 +324,7 @@ func TestPruneEmptyDirsNeverLeavesTheRootOrFollowsALinkOut(t *testing.T) {
 }
 
 func TestPruneEmptyDirsStopsAtALinkedFolderInsteadOfRemovingItsTarget(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "OtherEmpty"), 0o750); err != nil {
 		t.Fatal(err)
@@ -329,6 +344,7 @@ func TestPruneEmptyDirsStopsAtALinkedFolderInsteadOfRemovingItsTarget(t *testing
 }
 
 func TestPruneEmptyDirsStopsBelowALinkedAncestorInsteadOfRemovingThroughIt(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "RealShow", "Season 01"), 0o750); err != nil {
 		t.Fatal(err)

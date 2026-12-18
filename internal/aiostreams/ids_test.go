@@ -7,6 +7,7 @@ import (
 )
 
 func TestMovieID(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		imdb string
 		tmdb int
@@ -19,6 +20,7 @@ func TestMovieID(t *testing.T) {
 }
 
 func TestEpisodeID(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name   string
 		tvdb   int

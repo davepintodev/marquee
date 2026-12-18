@@ -43,6 +43,7 @@ func gone(t *testing.T, paths ...string) {
 }
 
 func TestDownloadFollowsTheRedirectAndWritesTheWholeFile(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	data := debridfake.MKV(600 << 10)
@@ -76,6 +77,7 @@ func TestDownloadFollowsTheRedirectAndWritesTheWholeFile(t *testing.T) {
 }
 
 func TestDownloadWorksWithoutRangeSupport(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	data := debridfake.MKV(300 << 10)
@@ -105,6 +107,7 @@ func fails(t *testing.T, err error, want download.Reason) *download.Failure {
 }
 
 func TestStalledTransferFailsAndLeavesNothing(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(400 << 10), StallAt: 100 << 10})
@@ -119,6 +122,7 @@ func TestStalledTransferFailsAndLeavesNothing(t *testing.T) {
 }
 
 func TestStallOnOneConnectionOfManyStillFailsOnlyWhenNothingMoves(t *testing.T) {
+	t.Parallel()
 	// The server hangs at one offset; the other connections finish their
 	// ranges, then nothing moves anywhere and the download fails.
 	cdn := debridfake.New()
@@ -131,6 +135,7 @@ func TestStallOnOneConnectionOfManyStillFailsOnlyWhenNothingMoves(t *testing.T) 
 }
 
 func TestTruncatedTransferFailsWithSizeMismatch(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(400 << 10), TruncateAt: 200 << 10})
@@ -141,6 +146,7 @@ func TestTruncatedTransferFailsWithSizeMismatch(t *testing.T) {
 }
 
 func TestTruncatedSingleStreamFailsWithSizeMismatch(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(400 << 10), TruncateAt: 200 << 10, NoRanges: true})
@@ -151,6 +157,7 @@ func TestTruncatedSingleStreamFailsWithSizeMismatch(t *testing.T) {
 }
 
 func TestReleaseSizeFarFromTheServersFails(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
@@ -165,6 +172,7 @@ func TestReleaseSizeFarFromTheServersFails(t *testing.T) {
 }
 
 func TestReleaseSizeOffByOneByteFailsBeforeTransfer(t *testing.T) {
+	t.Parallel()
 	data := debridfake.MKV(100 << 10)
 	for _, tc := range []struct {
 		name    string
@@ -201,6 +209,7 @@ func TestReleaseSizeOffByOneByteFailsBeforeTransfer(t *testing.T) {
 }
 
 func TestUnknownPlaybackLinkFailsAsSourceDown(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(1 << 10)})
@@ -213,6 +222,7 @@ func TestUnknownPlaybackLinkFailsAsSourceDown(t *testing.T) {
 }
 
 func TestUnreachableServerFailsAsSourceDownWithoutTheLink(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(1 << 10)})
 	cdn.Close()
@@ -221,6 +231,7 @@ func TestUnreachableServerFailsAsSourceDownWithoutTheLink(t *testing.T) {
 }
 
 func TestCancelKeepsProgressAndTheNextRunResumes(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	data := debridfake.MKV(1 << 20)
@@ -267,6 +278,7 @@ func TestCancelKeepsProgressAndTheNextRunResumes(t *testing.T) {
 }
 
 func TestRateLimitedServerGetsFewerConnectionsAndTheFileStillArrives(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	data := debridfake.MKV(2 << 20)
@@ -326,6 +338,7 @@ func (b *closeCounter) Close() error {
 }
 
 func TestNeverMoreThanTenConnectionsPerFile(t *testing.T) {
+	t.Parallel()
 	cdn := debridfake.New()
 	defer cdn.Close()
 	data := debridfake.MKV(4 << 20)

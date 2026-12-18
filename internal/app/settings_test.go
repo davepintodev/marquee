@@ -96,6 +96,7 @@ func failedKeys(v map[string]any) []string {
 }
 
 func TestSettingsListsEverySettingWithItsGroupValueSourceAndLock(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, nil)
 	reply := r.call("GET", "/api/settings", "")
 	if reply.status != 200 {
@@ -144,6 +145,7 @@ func TestSettingsListsEverySettingWithItsGroupValueSourceAndLock(t *testing.T) {
 }
 
 func TestASavedTMDBKeyIsUsedByTheNextSearchWithoutARestart(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	r.mustCall("GET", "/api/search?q=dune", "", 200)
 
@@ -166,11 +168,10 @@ func TestASavedTMDBKeyIsUsedByTheNextSearchWithoutARestart(t *testing.T) {
 }
 
 func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *testing.T) {
+	parallelService(t)
 	timer := newRescanTimer()
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, timer.opt)
-	if got := time.Duration(timer.asked.Load()); got != 10*time.Minute {
-		t.Fatalf("the file's interval %v, want 10m", got)
-	}
+	timer.waitAsked(t, 10*time.Minute)
 
 	r.save(`{"rescan_interval":"45s"}`, 200)
 	waitFor(t, "the timer to be remade", 5*time.Second, func() bool { return time.Duration(timer.asked.Load()) == 45*time.Second })
@@ -178,11 +179,14 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 		t.Errorf("rescan_interval: %v", s)
 	}
 
+	// A save that changes nothing sends no signal; the later change is
+	// handled after it, so one more timer by then means the same save made none.
 	built := timer.built.Load()
 	r.save(`{"rescan_interval":"45s"}`, 200)
-	time.Sleep(50 * time.Millisecond)
-	if timer.built.Load() != built {
-		t.Error("saving the same interval must not remake the timer")
+	r.save(`{"rescan_interval":"50s"}`, 200)
+	timer.waitAsked(t, 50*time.Second)
+	if got := timer.built.Load(); got != built+1 {
+		t.Errorf("saving the same interval remade the timer: %d built since, want 1", got-built)
 	}
 
 	r.save(`{"rescan_interval":null}`, 200)
@@ -192,15 +196,16 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 	}
 
 	r.save(`{"rescan_interval":"0"}`, 200)
-	waitFor(t, "the timer to stop", 5*time.Second, func() bool { return r.setting("rescan_interval")["value"] == "0" })
 	built = timer.built.Load()
-	time.Sleep(50 * time.Millisecond)
-	if timer.built.Load() != built {
-		t.Error("an interval of zero makes no timer")
+	r.save(`{"rescan_interval":"20s"}`, 200)
+	timer.waitAsked(t, 20*time.Second)
+	if got := timer.built.Load(); got != built+1 {
+		t.Errorf("an interval of zero made a timer: %d built since, want 1", got-built)
 	}
 }
 
 func TestRevertingASettingGoesBackToItsDefault(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	r.save(`{"torbox_max_active":5,"torbox_stall_timeout":"10m","torbox_delete_on_complete":false,"dry_run":true}`, 200)
 	s := r.settings()
@@ -218,6 +223,7 @@ func TestRevertingASettingGoesBackToItsDefault(t *testing.T) {
 }
 
 func TestSavingTheTorBoxKeyTurnsUncachedReleasesOnAndClearingItTurnsThemOffWithItsHealthCheck(t *testing.T) {
+	parallelService(t)
 	tb := torboxfake.New()
 	t.Cleanup(tb.Close)
 	r := newSetRig(t, nil, nil, func(o *app.Options) { o.TorBoxAPIBase = tb.APIBase(); o.TorBoxPoll = 10 * time.Millisecond })
@@ -258,6 +264,7 @@ func TestSavingTheTorBoxKeyTurnsUncachedReleasesOnAndClearingItTurnsThemOffWithI
 }
 
 func TestADownloadCachingWhenSettingsAreSavedFinishesWithTheOldOnesAndTheNextGrabUsesTheNewOnes(t *testing.T) {
+	parallelService(t)
 	tb := torboxfake.New()
 	t.Cleanup(tb.Close)
 	r := newSetRig(t, map[string]any{"torbox_api_key": torboxfake.Key}, nil, func(o *app.Options) {
@@ -311,6 +318,7 @@ func TestADownloadCachingWhenSettingsAreSavedFinishesWithTheOldOnesAndTheNextGra
 }
 
 func TestASettingAnEnvironmentVariableSetsIsLockedAndRefusedByName(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, func(env map[string]string) { env["MARQUEE_OMDB_KEY"] = "omdb-SECRETenv" }, nil)
 	s := r.setting("omdb_key")
 	if s["source"] != "env" || s["envVar"] != "MARQUEE_OMDB_KEY" || s["editable"] != false || s["set"] != true {
@@ -334,8 +342,10 @@ func TestASettingAnEnvironmentVariableSetsIsLockedAndRefusedByName(t *testing.T)
 }
 
 func TestASaveWithAnInvalidFieldStoresNothingAndNamesEveryInvalidSetting(t *testing.T) {
+	parallelService(t)
 	timer := newRescanTimer()
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, timer.opt)
+	timer.waitAsked(t, 10*time.Minute)
 	built := timer.built.Load()
 
 	v := r.save(`{"rescan_interval":"15m","jellyfin_url":"not a url SECRETURL","torbox_max_active":0,"torbox_stall_timeout":"soon","default_movie_profile":"nope","dry_run":"yes","omdb_key":7}`, 400)
@@ -370,6 +380,7 @@ func TestASaveWithAnInvalidFieldStoresNothingAndNamesEveryInvalidSetting(t *test
 }
 
 func TestAReadOnlySettingIsRefusedByName(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	v := r.save(`{"movies_path":"/x","series_path":"/x","temp_path":"/x","listen":":1","data_dir":"/x","api_token":"x"}`, 400)
 	want := []string{"api_token", "data_dir", "listen", "movies_path", "series_path", "temp_path"}
@@ -382,6 +393,7 @@ func TestAReadOnlySettingIsRefusedByName(t *testing.T) {
 }
 
 func TestClearingAnOptionalSettingTurnsItsFeatureOffAndAnEssentialOneIsRefused(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, map[string]any{"omdb_key": "omdb-file-key"}, nil, nil)
 	if !slices.Contains(healthIDs(r.realSvc), "jellyfin") {
 		t.Fatal("Jellyfin is not on Health")
@@ -414,6 +426,7 @@ func TestClearingAnOptionalSettingTurnsItsFeatureOffAndAnEssentialOneIsRefused(t
 }
 
 func TestSavingAnAddressRunsItsHealthCheckAndAFailingCheckStillLeavesItSaved(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	v := r.save(`{"jellyfin_url":"http://127.0.0.1:1"}`, 200)
 	if c := savedCheck(v, "jellyfin"); c == nil || c["status"] != "error" {
@@ -432,6 +445,7 @@ func TestSavingAnAddressRunsItsHealthCheckAndAFailingCheckStillLeavesItSaved(t *
 }
 
 func TestASavedValueSurvivesARestartUnlessAnEnvironmentVariableOverridesIt(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, nil)
 	r.save(`{"rescan_interval":"7m","torbox_max_active":4,"omdb_key":"omdb-saved-key"}`, 200)
 	r.stop()
@@ -454,6 +468,7 @@ func TestASavedValueSurvivesARestartUnlessAnEnvironmentVariableOverridesIt(t *te
 }
 
 func TestSavedSecretsNeverAppearInResponsesErrorsOrLogs(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	secrets := []string{"omdb-SECRETsaved", "jf-SECRETsaved", "sf-SECRETsaved", "sf-SECRETrefused", "https://SECRETuser@subfit.example.test"}
 	var seen []string
@@ -478,6 +493,7 @@ func TestSavedSecretsNeverAppearInResponsesErrorsOrLogs(t *testing.T) {
 }
 
 func TestASavedDefaultProfileIsUsedByTheNextSearch(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, map[string]any{
 		"profiles": map[string]any{
 			"low":  map[string]any{"qualities": []string{"WEBDL-720p"}},
@@ -504,6 +520,7 @@ func TestASavedDefaultProfileIsUsedByTheNextSearch(t *testing.T) {
 }
 
 func TestLeavingDryRunFromTheSettingsStartsDownloadingWithoutARestart(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, map[string]any{"dry_run": true}, nil, nil)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(epSize)})
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, url: url, season: 1, ep: 1}))
@@ -531,6 +548,7 @@ func TestLeavingDryRunFromTheSettingsStartsDownloadingWithoutARestart(t *testing
 }
 
 func TestASavedSubfitAddressReceivesTheNextImport(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r := newSetRig(t, nil, nil, nil)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(epSize)})
@@ -551,16 +569,17 @@ func TestASavedSubfitAddressReceivesTheNextImport(t *testing.T) {
 }
 
 func TestASavedSubfitTokenOpensTheFileIdentityLookup(t *testing.T) {
+	parallelService(t)
 	r := newSetRig(t, nil, nil, nil)
 	path := "/api/files/identity?library=movies&path=x"
-	if status, _, _ := getWith(t, r.base+path, "lookup-SECRETtoken"); status != 401 {
+	if status, _, _ := getWith(t, r.client, r.base+path, "lookup-SECRETtoken"); status != 401 {
 		t.Fatalf("before the token is saved: %d", status)
 	}
 	r.save(`{"subfit_token":"lookup-SECRETtoken"}`, 200)
-	if status, _, _ := getWith(t, r.base+path, "lookup-SECRETtoken"); status == 401 {
+	if status, _, _ := getWith(t, r.client, r.base+path, "lookup-SECRETtoken"); status == 401 {
 		t.Error("the saved lookup token is refused")
 	}
-	if status, _, _ := getWith(t, r.base+"/api/health", "lookup-SECRETtoken"); status != 401 {
+	if status, _, _ := getWith(t, r.client, r.base+"/api/health", "lookup-SECRETtoken"); status != 401 {
 		t.Errorf("the lookup token opens only the lookup: %d", status)
 	}
 }

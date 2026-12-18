@@ -36,6 +36,7 @@ func authGet(t *testing.T, url string, header map[string]string) (int, string, h
 }
 
 func TestWithAnAPITokenTheAPIAnswers401WithoutIt(t *testing.T) {
+	parallelService(t)
 	doc, err := openapi3.NewLoader().LoadFromData(api.Spec)
 	if err != nil {
 		t.Fatal(err)
@@ -123,6 +124,7 @@ func sessionCookie(t *testing.T, h http.Header) *http.Cookie {
 }
 
 func TestImagesAndTheEventStreamNeedTheTokenOrItsSession(t *testing.T) {
+	parallelService(t)
 	base := start(t, testEnv(t), io.Discard)
 	for _, path := range []string{"/api/images/poster/movie-438631", "/api/people/1/image", "/api/events"} {
 		if code, _ := status(t, http.MethodGet, base+path, nil, nil); code != 401 {
@@ -135,6 +137,7 @@ func TestImagesAndTheEventStreamNeedTheTokenOrItsSession(t *testing.T) {
 }
 
 func TestABearerRequestHandsOutASessionThatOnlyReadsImagesAndEvents(t *testing.T) {
+	parallelService(t)
 	base := start(t, testEnv(t), io.Discard)
 	bearer := map[string]string{"Authorization": "Bearer " + testToken}
 
@@ -189,6 +192,7 @@ func TestABearerRequestHandsOutASessionThatOnlyReadsImagesAndEvents(t *testing.T
 }
 
 func TestWithoutAnAPITokenImagesAndEventsAnswerWithoutACookie(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	delete(env, "MARQUEE_API_TOKEN")
 	base := start(t, env, io.Discard)
@@ -204,6 +208,7 @@ func TestWithoutAnAPITokenImagesAndEventsAnswerWithoutACookie(t *testing.T) {
 }
 
 func TestWithoutAnAPITokenTheAPIAnswersNormally(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	delete(env, "MARQUEE_API_TOKEN")
 	base := start(t, env, io.Discard)
@@ -217,6 +222,7 @@ func TestWithoutAnAPITokenTheAPIAnswersNormally(t *testing.T) {
 }
 
 func TestTheFakeHonoursTheTokenSoTheUnlockCanBeBuiltAgainstIt(t *testing.T) {
+	parallelService(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	addrc := make(chan net.Addr, 1)

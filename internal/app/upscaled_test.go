@@ -8,6 +8,7 @@ import (
 )
 
 func TestUpscaledAndRegradedReleasesFollowTheProfile(t *testing.T) {
+	parallelService(t)
 	r := newProfileRig(t)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(

@@ -52,6 +52,7 @@ func subfitWarnings(s *realSvc) []string {
 }
 
 func TestAMovieImportPostsOneImportWebhookWithItsRelativePath(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r, _ := setupWith(t, withSubfit(f))
 	r.enqueue(movieJob(r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)}), "dune.mkv"))
@@ -64,6 +65,7 @@ func TestAMovieImportPostsOneImportWebhookWithItsRelativePath(t *testing.T) {
 }
 
 func TestAnEpisodeImportPostsOneImportWebhookForTheSeriesLibrary(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r, _ := setupWith(t, withSubfit(f))
 	r.enqueue(episodeJob(r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)}), "ep.mkv"))
@@ -76,6 +78,7 @@ func TestAnEpisodeImportPostsOneImportWebhookForTheSeriesLibrary(t *testing.T) {
 }
 
 func TestReplaceFileSwapPostsOneReplaceWebhookWithTheNewAndTheOldPath(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r, _ := setupWith(t, withSubfit(f))
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], duneOld, duneOldEn)
@@ -90,6 +93,7 @@ func TestReplaceFileSwapPostsOneReplaceWebhookWithTheNewAndTheOldPath(t *testing
 }
 
 func TestAReplacementThatKeepsTheNamePostsAReplaceWithBothPathsTheSame(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r, _ := setupWith(t, withSubfit(f))
 	lay(t, r.env["MARQUEE_MOVIES_PATH"], duneNew)
@@ -104,6 +108,7 @@ func TestAReplacementThatKeepsTheNamePostsAReplaceWithBothPathsTheSame(t *testin
 }
 
 func TestReplacingOneEpisodeOfASharedFileKeepsItAndPostsAnImportNotAReplace(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	r, _ := setupWith(t, withSubfit(f))
 	lay(t, r.env["MARQUEE_SERIES_PATH"], pairName)
@@ -127,6 +132,7 @@ func TestReplacingOneEpisodeOfASharedFileKeepsItAndPostsAnImportNotAReplace(t *t
 }
 
 func TestWrongFilePostsOneDeleteWebhookForTheFile(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, false, withSubfit(f))
 	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 200)
@@ -138,6 +144,7 @@ func TestWrongFilePostsOneDeleteWebhookForTheFile(t *testing.T) {
 }
 
 func TestWrongFileOnATwoEpisodeFilePostsOneDelete(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, false, withSubfit(f))
 	s.mustCall("POST", "/api/titles/series-1622/episodes/s03e02/wrong-file", `{"reSearch":false}`, 200)
@@ -149,6 +156,7 @@ func TestWrongFileOnATwoEpisodeFilePostsOneDelete(t *testing.T) {
 }
 
 func TestRemovingATitleWithDeleteFilesPostsOneDeleteWebhookPerDeletedVideo(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, false, withSubfit(f))
 	s.mustCall("DELETE", "/api/titles/series-1622?deleteFiles=true", "", 204)
@@ -162,6 +170,7 @@ func TestRemovingATitleWithDeleteFilesPostsOneDeleteWebhookPerDeletedVideo(t *te
 }
 
 func TestRemovingATitleWithoutDeleteFilesPostsNothing(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, false, withSubfit(f))
 	s.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
@@ -172,6 +181,7 @@ func TestRemovingATitleWithoutDeleteFilesPostsNothing(t *testing.T) {
 }
 
 func TestWithoutASubfitURLNoRequestIsMade(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, false, nil)
 	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 200)
@@ -190,6 +200,7 @@ func TestWithoutASubfitURLNoRequestIsMade(t *testing.T) {
 }
 
 func TestInDryRunNoWebhookIsSent(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	s, _ := startFilesWith(t, true, withSubfit(f))
 	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 409)
@@ -202,6 +213,7 @@ func TestInDryRunNoWebhookIsSent(t *testing.T) {
 }
 
 func TestAnImportStillCompletesWhenSubfitAnswersAnError(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	f.FailWith(500)
 	r, _ := setupWith(t, withSubfit(f))
@@ -223,6 +235,7 @@ func TestAnImportStillCompletesWhenSubfitAnswersAnError(t *testing.T) {
 }
 
 func TestAWrongFileStillCompletesWhenSubfitIsDown(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	url := f.URL
 	f.Close()
@@ -242,6 +255,7 @@ func TestAWrongFileStillCompletesWhenSubfitIsDown(t *testing.T) {
 }
 
 func TestASlowSubfitIsGivenUpOnAndNeverDelaysTheDelete(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	f.Delay(10 * time.Second)
 	s, _ := startFilesWith(t, false, withSubfit(f), func(o *app.Options) { o.SubfitTimeout = 150 * time.Millisecond })
@@ -264,6 +278,7 @@ func TestASlowSubfitIsGivenUpOnAndNeverDelaysTheDelete(t *testing.T) {
 }
 
 func TestShutdownDoesNotWaitForASubfitThatNeverAnswers(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	f.Delay(time.Minute)
 	s, _ := startFilesWith(t, false, withSubfit(f), func(o *app.Options) {
@@ -284,6 +299,7 @@ func TestShutdownDoesNotWaitForASubfitThatNeverAnswers(t *testing.T) {
 }
 
 func TestTheSubfitURLNeverAppearsInTheLog(t *testing.T) {
+	parallelService(t)
 	f := newSubfit(t)
 	f.FailWith(500)
 	s, _ := startFilesWith(t, false, func(env map[string]string) {

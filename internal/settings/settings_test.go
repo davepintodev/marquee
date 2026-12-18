@@ -90,6 +90,7 @@ func patch(t *testing.T, body string) map[string]any {
 }
 
 func TestASaveTellsTheHooksWhatChangedAndAFailedStoreChangesNothing(t *testing.T) {
+	t.Parallel()
 	store := &memStore{saved: map[string]string{}}
 	m := newManager(t, store)
 	var olds, news []time.Duration
@@ -114,6 +115,7 @@ func TestASaveTellsTheHooksWhatChangedAndAFailedStoreChangesNothing(t *testing.T
 }
 
 func TestAnInvalidSaveListsEveryFailureInSettingOrderAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	store := &memStore{saved: map[string]string{}}
 	m := newManager(t, store)
 	err := m.Save(context.Background(), patch(t, `{"torbox_max_active":0,"rescan_interval":"1m","omdb_key":3,"zzz":true}`))
@@ -134,6 +136,7 @@ func TestAnInvalidSaveListsEveryFailureInSettingOrderAndStoresNothing(t *testing
 }
 
 func TestAProfileSaveTellsTheHooksAndAFailedStoreChangesNothing(t *testing.T) {
+	t.Parallel()
 	store := &memStore{saved: map[string]string{}}
 	m := newManager(t, store)
 	var before, after []string
@@ -178,6 +181,7 @@ func TestAProfileSaveTellsTheHooksAndAFailedStoreChangesNothing(t *testing.T) {
 }
 
 func TestADeleteIsRefusedWhileATitleUsesTheProfileAndAllowedOnceNoneDoes(t *testing.T) {
+	t.Parallel()
 	store := &memStore{saved: map[string]string{}, titles: map[string]int{"kept": 1}}
 	m := newManager(t, store)
 	ctx := context.Background()

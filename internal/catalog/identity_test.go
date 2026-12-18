@@ -11,6 +11,7 @@ import (
 )
 
 func TestTheTitleNamesMigrationKeepsAMixedLibraryAndItsFilesFindable(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	s, err := catalog.Open(dir, nil)

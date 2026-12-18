@@ -13,6 +13,7 @@ import (
 )
 
 func TestPingReadsTheManifestAndSaysWhyItFailed(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		status int
@@ -53,6 +54,7 @@ func TestPingReadsTheManifestAndSaysWhyItFailed(t *testing.T) {
 }
 
 func TestPingStopsWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {

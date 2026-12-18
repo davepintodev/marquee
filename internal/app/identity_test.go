@@ -71,7 +71,7 @@ func (s *realSvc) lookup(path, token string) reply {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -105,6 +105,7 @@ func jsonOf(t *testing.T, v any) string {
 }
 
 func TestTheLookupTokenFindsWhatAnEpisodeFileIs(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), nil)
 	got := jsonOf(t, s.identity("series", houseS4E1))
 	want := `{"alternativeTitles":["House, M.D.","Dr. House"],"episode":1,"episodeTitle":"Episode 1","imdbId":"tt0412142","kind":"episode",` +
@@ -118,6 +119,7 @@ func TestTheLookupTokenFindsWhatAnEpisodeFileIs(t *testing.T) {
 }
 
 func TestAMultiEpisodeFileAnswersWithItsFirstEpisode(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), nil)
 	got := s.identity("series", houseS3E12)
 	if got["season"] != float64(3) || got["episode"] != float64(1) || got["episodeTitle"] != "Episode 1" {
@@ -126,6 +128,7 @@ func TestAMultiEpisodeFileAnswersWithItsFirstEpisode(t *testing.T) {
 }
 
 func TestAMoviesOriginalTitleLeadsItsAlternativeTitlesWithoutRepeatsOrItsOwnTitle(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), nil)
 	got := s.identity("movies", duneFile)
 	if got["kind"] != "movie" || got["season"] != nil || got["episode"] != nil || got["episodeTitle"] != nil ||
@@ -142,6 +145,7 @@ func TestAMoviesOriginalTitleLeadsItsAlternativeTitlesWithoutRepeatsOrItsOwnTitl
 }
 
 func TestATitleIsAskedOfTMDBOnceAndKeptAcrossRestarts(t *testing.T) {
+	parallelService(t)
 	tm := identityTMDB(t)
 	s := startIdentity(t, tm, nil)
 	before := tm.Hits("/3/tv/1622")
@@ -169,6 +173,7 @@ func TestATitleIsAskedOfTMDBOnceAndKeptAcrossRestarts(t *testing.T) {
 }
 
 func TestATMDBFailureAnswers503AndKeepsNothing(t *testing.T) {
+	parallelService(t)
 	tm := identityTMDB(t)
 	s := startIdentity(t, tm, nil)
 	tm.Down("/3/movie/438631", http.StatusInternalServerError)
@@ -189,6 +194,7 @@ func TestATMDBFailureAnswers503AndKeepsNothing(t *testing.T) {
 }
 
 func TestALookupOfAFileNotInTheCatalogOrOutsideTheLibraryIsRefused(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), nil)
 	for _, c := range []struct {
 		name string
@@ -222,6 +228,7 @@ func TestALookupOfAFileNotInTheCatalogOrOutsideTheLibraryIsRefused(t *testing.T)
 }
 
 func TestTheLookupNeedsItsTokenOrTheAPITokenAndTheLookupTokenOpensNothingElse(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), nil)
 	path := identityPath("series", houseS4E1)
 	for name, tok := range map[string]string{"no token": "", "a wrong token": "subfit-SECRETxyy", "a prefix": "subfit-SECRET"} {
@@ -239,7 +246,7 @@ func TestTheLookupNeedsItsTokenOrTheAPITokenAndTheLookupTokenOpensNothingElse(t 
 	}
 	req, _ := http.NewRequest(http.MethodPost, s.base+"/api/library/rescan", nil)
 	req.Header.Set("Authorization", "Bearer "+lookupToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,6 +260,7 @@ func TestTheLookupNeedsItsTokenOrTheAPITokenAndTheLookupTokenOpensNothingElse(t 
 }
 
 func TestWithoutALookupTokenTheLookupAnswers401EvenOnAnOpenAPI(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), func(env map[string]string) {
 		delete(env, "MARQUEE_SUBFIT_TOKEN")
 		delete(env, "MARQUEE_API_TOKEN")
@@ -269,6 +277,7 @@ func TestWithoutALookupTokenTheLookupAnswers401EvenOnAnOpenAPI(t *testing.T) {
 }
 
 func TestWithOnlyALookupTokenTheLookupNeedsIt(t *testing.T) {
+	parallelService(t)
 	s := startIdentity(t, identityTMDB(t), func(env map[string]string) { delete(env, "MARQUEE_API_TOKEN") })
 	path := identityPath("series", houseS4E1)
 	if r := s.lookup(path, ""); r.status != 401 {
@@ -280,6 +289,7 @@ func TestWithOnlyALookupTokenTheLookupNeedsIt(t *testing.T) {
 }
 
 func TestADownloadedMultiEpisodeFileIsFoundByThePathItWasImportedTo(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("pair.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01E02.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, eps: []int{1, 2}}))
@@ -297,6 +307,7 @@ func TestADownloadedMultiEpisodeFileIsFoundByThePathItWasImportedTo(t *testing.T
 }
 
 func TestLookupsOfATitleArrivingTogetherAskTMDBOnce(t *testing.T) {
+	parallelService(t)
 	tm := identityTMDB(t)
 	s := startIdentity(t, tm, nil)
 	before := tm.Hits("/3/tv/1622")
@@ -310,7 +321,7 @@ func TestLookupsOfATitleArrivingTogetherAskTMDBOnce(t *testing.T) {
 			}
 			req, _ := http.NewRequest(http.MethodGet, s.base+identityPath("series", p), nil)
 			req.Header.Set("Authorization", "Bearer "+lookupToken)
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := s.client.Do(req)
 			if err != nil {
 				return
 			}
@@ -330,6 +341,7 @@ func TestLookupsOfATitleArrivingTogetherAskTMDBOnce(t *testing.T) {
 }
 
 func TestAnUnauthenticatedHEADOfTheLookupAnswers401AndAsksTMDBNothing(t *testing.T) {
+	parallelService(t)
 	for name, env := range map[string]func(map[string]string){
 		"an open API with a lookup token": func(e map[string]string) { delete(e, "MARQUEE_API_TOKEN") },
 		"an open API with no lookup token": func(e map[string]string) {
@@ -345,7 +357,7 @@ func TestAnUnauthenticatedHEADOfTheLookupAnswers401AndAsksTMDBNothing(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := s.client.Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -361,6 +373,7 @@ func TestAnUnauthenticatedHEADOfTheLookupAnswers401AndAsksTMDBNothing(t *testing
 }
 
 func TestATMDBClientTimeoutWhileWaitingOutARateLimitAnswers503AndKeepsNothing(t *testing.T) {
+	parallelService(t)
 	tm := identityTMDB(t)
 	// A real sleeper gives up when the client's own deadline fires, and
 	// the request's context is still fine then.

@@ -35,6 +35,7 @@ func withEssentials(extra map[string]string) map[string]string {
 }
 
 func TestAValueComesFromTheEnvironmentThenTheSavedValueThenTheFileThenTheDefault(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		env        map[string]string
@@ -69,6 +70,7 @@ func TestAValueComesFromTheEnvironmentThenTheSavedValueThenTheFileThenTheDefault
 }
 
 func TestASavedEmptyValueTurnsAnOptionalSettingOffOverTheFile(t *testing.T) {
+	t.Parallel()
 	b := baseOf(nil, withEssentials(map[string]string{"omdb_key": "omdb-SECRET"}))
 	cfg, err := b.Resolve(map[string]string{"omdb_key": ""})
 	if err != nil || cfg.OMDbKey != "" {
@@ -82,6 +84,7 @@ func TestASavedEmptyValueTurnsAnOptionalSettingOffOverTheFile(t *testing.T) {
 }
 
 func TestSavedValuesNeverTouchAReadOnlySetting(t *testing.T) {
+	t.Parallel()
 	cfg, err := baseOf(nil, withEssentials(nil)).Resolve(map[string]string{"movies_path": "/elsewhere", "listen": ":1", "api_token": "x"})
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +95,7 @@ func TestSavedValuesNeverTouchAReadOnlySetting(t *testing.T) {
 }
 
 func TestEssentialsMayBeSavedAndAreStillRequired(t *testing.T) {
+	t.Parallel()
 	file := withEssentials(nil)
 	delete(file, "tmdb_key")
 	b := baseOf(nil, file)
@@ -105,6 +109,7 @@ func TestEssentialsMayBeSavedAndAreStillRequired(t *testing.T) {
 }
 
 func TestCheckJudgesAValueWithoutQuotingIt(t *testing.T) {
+	t.Parallel()
 	profiles := map[string]config.Profile{"default": config.DefaultProfile()}
 	cases := []struct {
 		key, raw string

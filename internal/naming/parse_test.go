@@ -20,6 +20,7 @@ func rng(from, to int) []int {
 }
 
 func TestParseEpisodeTokenSingleEpisodes(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name            string
 		season, episode int
@@ -178,6 +179,7 @@ func TestParseEpisodeTokenSingleEpisodes(t *testing.T) {
 }
 
 func TestParseEpisodeTokenMultipleEpisodes(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name     string
 		season   int
@@ -257,6 +259,7 @@ func TestParseEpisodeTokenMultipleEpisodes(t *testing.T) {
 }
 
 func TestParseEpisodeTokenMarqueeOwnFileNames(t *testing.T) {
+	t.Parallel()
 	got, ok := ParseEpisodeToken("Series - S04E01 - Name [Bluray-1080p Remux].mkv")
 	if !ok || got.Season != 4 || !slices.Equal(got.Episodes, []int{1}) {
 		t.Errorf("Sonarr's own scheme: %+v %v", got, ok)
@@ -264,6 +267,7 @@ func TestParseEpisodeTokenMarqueeOwnFileNames(t *testing.T) {
 }
 
 func TestParseEpisodeTokenRefusesNamesWithoutOne(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"", "notes.txt", "Series - Behind the Scenes.mkv", "Movie.2021.1080p.BluRay.x264.mkv",
 		"Series - 1080p.mkv", "poster.jpg", "S01.mkv", "Series - Season 1.mkv",
@@ -275,6 +279,7 @@ func TestParseEpisodeTokenRefusesNamesWithoutOne(t *testing.T) {
 }
 
 func TestParseEpisodeTokenKeepsAnEpisodeRangeBounded(t *testing.T) {
+	t.Parallel()
 	got, ok := ParseEpisodeToken("Series.S01E01-1992.mkv")
 	if !ok || !slices.Equal(got.Episodes, []int{1}) {
 		t.Errorf("a year after an episode is not an episode range: %+v %v", got, ok)

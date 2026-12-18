@@ -160,6 +160,7 @@ func (r *raceRig) profileListed(t *testing.T) bool {
 }
 
 func TestADeleteWaitsForATitleBeingAddedWithTheProfileAndThenRefusesIt(t *testing.T) {
+	t.Parallel()
 	r := newRaceRig(t)
 	added, deleted := r.writeBlocked(t, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"x"}`)
 	if added != http.StatusCreated || deleted != http.StatusConflict {
@@ -171,6 +172,7 @@ func TestADeleteWaitsForATitleBeingAddedWithTheProfileAndThenRefusesIt(t *testin
 }
 
 func TestADeleteWaitsForATitleBeingPatchedToTheProfileAndThenRefusesIt(t *testing.T) {
+	t.Parallel()
 	r := newRaceRig(t)
 	if status, _ := send(t, r.srv, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`); status != http.StatusCreated {
 		t.Fatalf("add: %d", status)

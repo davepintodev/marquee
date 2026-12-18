@@ -59,6 +59,7 @@ func (p *parallelTMDB) Details(_ context.Context, kind string, id int) (metadata
 }
 
 func TestStartupAdoptionRunsTMDBCallsWithBoundedParallelism(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	movies := filepath.Join(dir, "movies")
 	series := filepath.Join(dir, "series")
@@ -139,6 +140,7 @@ func (f *failingTMDB) Details(_ context.Context, kind string, id int) (metadata.
 }
 
 func TestAdoptUnclaimedReturnsRealErrorNotSecondaryCancelAndKeepsEarlierTitles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	movies := filepath.Join(dir, "movies")
 	series := filepath.Join(dir, "series")

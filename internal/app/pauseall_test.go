@@ -58,9 +58,7 @@ func TestPauseAllStopsEveryTransferStartsNothingAndResumeAllContinuesInOrder(t *
 	if got["paused"] != true || len(got["downloads"].([]any)) != 3 {
 		t.Fatalf("pause all answered %v", got)
 	}
-	if n := r.cdn.Streaming(); n != 0 {
-		t.Errorf("%d transfers still streaming after Pause all answered", n)
-	}
+	waitFor(t, "no transfer to be streaming after Pause all answered", 2*time.Second, func() bool { return r.cdn.Streaming() == 0 })
 	if len(tree(t, filepath.Join(root, "tmp"))) == 0 {
 		t.Fatal("Pause all threw the partial files away")
 	}

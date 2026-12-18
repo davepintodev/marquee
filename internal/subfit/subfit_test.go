@@ -54,6 +54,7 @@ func warnings(logs *syncBuf) []string {
 }
 
 func TestEachEventIsPostedOnceToTheHookWithItsBody(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	c, logs := newClient(t, f.URL+"/", subfit.Options{})
@@ -89,6 +90,7 @@ func TestEachEventIsPostedOnceToTheHookWithItsBody(t *testing.T) {
 }
 
 func TestAnErrorAnswerLogsOneWarningWithTheEventAndPathAndIsNotRetried(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.FailWith(500)
@@ -107,6 +109,7 @@ func TestAnErrorAnswerLogsOneWarningWithTheEventAndPathAndIsNotRetried(t *testin
 }
 
 func TestAWarningNeverHoldsTheURLOrItsCredentials(t *testing.T) {
+	t.Parallel()
 	for name, mk := range map[string]func(*subfitfake.Server) string{
 		"unreachable": func(f *subfitfake.Server) string { u := f.URL; f.Close(); return u },
 		"error":       func(f *subfitfake.Server) string { f.FailWith(503); return f.URL },
@@ -134,6 +137,7 @@ func TestAWarningNeverHoldsTheURLOrItsCredentials(t *testing.T) {
 }
 
 func TestASlowAnswerTimesOutWithOneWarningAndNoRetry(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.Delay(5 * time.Second)
@@ -155,6 +159,7 @@ func TestASlowAnswerTimesOutWithOneWarningAndNoRetry(t *testing.T) {
 }
 
 func TestSendingNeverWaitsForSubfit(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.Delay(5 * time.Second)
@@ -170,6 +175,7 @@ func TestSendingNeverWaitsForSubfit(t *testing.T) {
 }
 
 func TestCloseDoesNotHangOnARequestInFlight(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.Delay(time.Minute)
@@ -198,6 +204,7 @@ func TestCloseDoesNotHangOnARequestInFlight(t *testing.T) {
 }
 
 func TestCloseLetsAQuickRequestFinish(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.Delay(100 * time.Millisecond)
@@ -210,6 +217,7 @@ func TestCloseLetsAQuickRequestFinish(t *testing.T) {
 }
 
 func TestARedirectIsAnErrorNotFollowed(t *testing.T) {
+	t.Parallel()
 	f := subfitfake.New()
 	defer f.Close()
 	f.FailWith(307)
@@ -222,6 +230,7 @@ func TestARedirectIsAnErrorNotFollowed(t *testing.T) {
 }
 
 func TestANilClientDoesNothing(t *testing.T) {
+	t.Parallel()
 	var c *subfit.Client
 	c.Import("movies", "a.mkv")
 	c.Replace("movies", "a.mkv", "b.mkv")
@@ -230,6 +239,7 @@ func TestANilClientDoesNothing(t *testing.T) {
 }
 
 func TestNewRejectsAnInvalidURLWithoutQuotingIt(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"", "ftp://host", "not a url PASSsecret", "http://"} {
 		_, err := subfit.New(subfit.Options{URL: config.Secret(bad)})
 		if err == nil {
@@ -243,6 +253,7 @@ func TestNewRejectsAnInvalidURLWithoutQuotingIt(t *testing.T) {
 }
 
 func TestLibraryNamesTheLibraryOfAKind(t *testing.T) {
+	t.Parallel()
 	if subfit.Library("movie") != "movies" || subfit.Library("series") != "series" {
 		t.Errorf("movie %q, series %q", subfit.Library("movie"), subfit.Library("series"))
 	}

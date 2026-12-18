@@ -39,6 +39,7 @@ func writeFile(t *testing.T, data []byte) string {
 }
 
 func TestFingerprintHashesWholeSmallFilesAndThreeChunksOfBigOnes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		size int
@@ -72,6 +73,7 @@ func TestFingerprintHashesWholeSmallFilesAndThreeChunksOfBigOnes(t *testing.T) {
 }
 
 func TestFingerprintIsDeterministicAndSeesEachChunkAndTheSize(t *testing.T) {
+	t.Parallel()
 	data := pattern(10 * mib)
 	base, err := importer.Fingerprint(writeFile(t, data))
 	if err != nil {
@@ -101,6 +103,7 @@ func TestFingerprintIsDeterministicAndSeesEachChunkAndTheSize(t *testing.T) {
 }
 
 func TestFingerprintOfAMissingFileFails(t *testing.T) {
+	t.Parallel()
 	if _, err := importer.Fingerprint(filepath.Join(t.TempDir(), "nope.mkv")); err == nil {
 		t.Error("expected an error")
 	}

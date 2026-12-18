@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davepintodev/marquee/internal/debridfake"
 	"github.com/davepintodev/marquee/internal/tmdbfake"
 )
 
@@ -34,8 +33,9 @@ func (r *schedRig) releaseReasons() map[string]releaseVerdict {
 }
 
 func TestASpanishDubIsDroppedForAudioLanguageAndTheOwnerMayStillGrabIt(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, languageTMDB(t, "en"), nil)
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 3000 << 20, url: url, languages: []string{"Spanish"}},
 		listed{name: "Dune.2021.1080p.WEB-DL.x264.mkv", size: 3000 << 20, url: url, languages: []string{"English"}},
@@ -55,8 +55,9 @@ func TestASpanishDubIsDroppedForAudioLanguageAndTheOwnerMayStillGrabIt(t *testin
 }
 
 func TestTheSchedulerTakesTheEnglishReleaseOverASpanishDub(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, languageTMDB(t, "en"), nil)
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.LATINO.1080p.WEB-DL.mkv", size: 3000 << 20, url: url},
 		listed{name: "Dune.2021.1080p.WEB-DL.x264.mkv", size: 3000 << 20, url: url},
@@ -70,12 +71,13 @@ func TestTheSchedulerTakesTheEnglishReleaseOverASpanishDub(t *testing.T) {
 }
 
 func TestAReleaseThatNamesNoLanguageIsJudgedByTheTitlesOriginalLanguage(t *testing.T) {
+	parallelService(t)
 	for _, tc := range []struct {
 		original string
 		reason   string
 	}{{"en", ""}, {"ja", "audio_language_unknown"}} {
 		r := newSchedRigWith(t, false, languageTMDB(t, tc.original), nil)
-		url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+		url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 		r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 3000 << 20, url: url}))
 		got := r.releaseReasons()["Dune.2021.1080p.WEB-DL.mkv"]
 		if got.reason != tc.reason {
@@ -91,9 +93,10 @@ func TestAReleaseThatNamesNoLanguageIsJudgedByTheTitlesOriginalLanguage(t *testi
 }
 
 func TestTheOriginalLanguageIsAskedOfTMDBOnceAndKept(t *testing.T) {
+	parallelService(t)
 	tm := languageTMDB(t, "ja")
 	r := newSchedRigWith(t, false, tm, nil)
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 3000 << 20, url: url}))
 	r.addMovie()
 	r.step()
@@ -113,10 +116,11 @@ func TestTheOriginalLanguageIsAskedOfTMDBOnceAndKept(t *testing.T) {
 }
 
 func TestAProfileThatWantsSpanishSubtitlesPrefersTheReleaseThatCarriesThem(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, languageTMDB(t, "en"), withConfigFile(t, `{"profiles":{
 		"subs":{"qualities":["WEBDL-1080p"],"subtitle_languages":["es-419","es"]}},
 		"default_movie_profile":"subs","default_series_profile":"subs"}`))
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.1080p.WEB-DL.AMZN.mkv", size: 3000 << 20, url: url},
 		listed{name: "Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv", size: 3000 << 20, url: url},
@@ -130,10 +134,11 @@ func TestAProfileThatWantsSpanishSubtitlesPrefersTheReleaseThatCarriesThem(t *te
 }
 
 func TestAParsedSpanishLanguageNextToSubsIsASubtitleAndTheReleaseIsStillChosen(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, languageTMDB(t, "en"), withConfigFile(t, `{"profiles":{
 		"subs":{"qualities":["WEBDL-1080p"],"subtitle_languages":["es-419","es"]}},
 		"default_movie_profile":"subs","default_series_profile":"subs"}`))
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.1080p.WEB-DL.AMZN.mkv", size: 3000 << 20, url: url, languages: []string{"English"}},
 		listed{name: "Dune.2021.1080p.WEB-DL.ATVP.SUBS.SPA.mkv", size: 3000 << 20, url: url, languages: []string{"Spanish"}},
@@ -150,10 +155,11 @@ func TestAParsedSpanishLanguageNextToSubsIsASubtitleAndTheReleaseIsStillChosen(t
 }
 
 func TestAReleaseWithParsedSpanishSubtitlesIsPreferred(t *testing.T) {
+	parallelService(t)
 	r := newSchedRigWith(t, false, languageTMDB(t, "en"), withConfigFile(t, `{"profiles":{
 		"subs":{"qualities":["WEBDL-1080p"],"subtitle_languages":["es"]}},
 		"default_movie_profile":"subs","default_series_profile":"subs"}`))
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(3000<<20))
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.1080p.WEB-DL.AMZN.mkv", size: 3000 << 20, url: url, languages: []string{"English"}, subtitles: []string{"English"}},
 		listed{name: "Dune.2021.1080p.WEB-DL.NF.mkv", size: 3000 << 20, url: url, languages: []string{"English"}, subtitles: []string{"English", "Spanish"}},

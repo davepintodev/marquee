@@ -6,6 +6,7 @@ import (
 )
 
 func TestAnImportedMovieShowsItsFileAndTheReleaseItCameFrom(t *testing.T) {
+	parallelService(t)
 	r, data := downloadedDune(t)
 	file, ok := r.mustCall("GET", "/api/titles/movie-438631", "", 200)["file"].(map[string]any)
 	if !ok {
@@ -24,6 +25,7 @@ func TestAnImportedMovieShowsItsFileAndTheReleaseItCameFrom(t *testing.T) {
 }
 
 func TestAnAdoptedMovieShowsOnlyWhatTheLibraryKnows(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	file, ok := s.mustCall("GET", "/api/titles/movie-438631", "", 200)["file"].(map[string]any)
 	if !ok {
@@ -39,6 +41,7 @@ func TestAnAdoptedMovieShowsOnlyWhatTheLibraryKnows(t *testing.T) {
 }
 
 func TestAMovieWithoutAFileAndASeriesAnswerNoFile(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", `{"reSearch":false}`, 200)
 	for _, id := range []string{"movie-438631", "series-1622"} {

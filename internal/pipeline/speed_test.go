@@ -6,6 +6,7 @@ import (
 )
 
 func TestMeterRate(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	at := func(s float64) time.Time { return t0.Add(time.Duration(s * float64(time.Second))) }
 	type tick struct {
@@ -41,6 +42,7 @@ func TestMeterRate(t *testing.T) {
 }
 
 func TestMeterKeepsOnlyTheWindow(t *testing.T) {
+	t.Parallel()
 	var m meter
 	t0 := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	for i := range 10000 {
@@ -52,6 +54,7 @@ func TestMeterKeepsOnlyTheWindow(t *testing.T) {
 }
 
 func TestSaverWritesOnTheIntervalAndWhenTheBytesStopMoving(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	s := &saver{every: 10 * time.Second}
 	steps := []struct {

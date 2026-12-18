@@ -99,6 +99,7 @@ func runCheck(t *testing.T, repo, stubDir, logPath string, focus ...string) (out
 }
 
 func TestCheckGoChangeRunsAffectedPackagesAndDependents(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "internal/lib/lib.go", "package lib\n\nfunc Hello() {}\n\nfunc Extra() {}\n")
 	changeFile(t, repo, "internal/lib/extra.go", "package lib\n\nfunc New() {}\n")
@@ -126,6 +127,7 @@ func TestCheckGoChangeRunsAffectedPackagesAndDependents(t *testing.T) {
 }
 
 func TestCheckGoTestOnlyChangeSkipsDependents(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "internal/lib/lib_test.go", "package lib\n\nimport \"testing\"\n\nfunc TestHello(t *testing.T) { Hello() }\n\nfunc TestMore(t *testing.T) {}\n")
 	_, log := runCheck(t, repo, stub, logPath)
@@ -138,6 +140,7 @@ func TestCheckGoTestOnlyChangeSkipsDependents(t *testing.T) {
 }
 
 func TestCheckWebChangeRunsWebTrack(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "web/src/App.tsx", "export function App() {\n  return <div />;\n}\n")
 	out, log := runCheck(t, repo, stub, logPath)
@@ -157,6 +160,7 @@ func TestCheckWebChangeRunsWebTrack(t *testing.T) {
 }
 
 func TestCheckOpenAPIChangeRunsContractAndAPITypes(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "api/openapi.yaml", "openapi: 3.1.0\ninfo:\n  title: check\n")
 	out, log := runCheck(t, repo, stub, logPath)
@@ -176,6 +180,7 @@ func TestCheckOpenAPIChangeRunsContractAndAPITypes(t *testing.T) {
 }
 
 func TestCheckE2ESpecChangeRunsThatSpec(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "web/e2e/a.spec.ts", "import { test } from \"./fixtures\";\n\ntest(\"a\", () => {});\n// edited\n")
 	out, log := runCheck(t, repo, stub, logPath)
@@ -195,6 +200,7 @@ func TestCheckE2ESpecChangeRunsThatSpec(t *testing.T) {
 }
 
 func TestCheckFallsBackToTheGateWhenItCannotTell(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{
 		"go.mod",
 		"web/pnpm-lock.yaml",
@@ -219,6 +225,7 @@ func TestCheckFallsBackToTheGateWhenItCannotTell(t *testing.T) {
 }
 
 func TestCheckFocusRunsOneTestOrSpec(t *testing.T) {
+	t.Parallel()
 	t.Run("go test", func(t *testing.T) {
 		repo, stub, logPath := checkRepo(t)
 		changeFile(t, repo, "internal/lib/lib.go", "package lib\n\nfunc Hello() {}\n\nfunc Extra() {}\n")
@@ -272,6 +279,7 @@ func TestCheckFocusRunsOneTestOrSpec(t *testing.T) {
 }
 
 func TestCheckGoChangeReachesTransitiveTestImportDependents(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	changeFile(t, repo, "internal/lib/lib.go", "package lib\n\nfunc Hello() {}\n\nfunc Extra() {}\n")
 	out, log := runCheck(t, repo, stub, logPath)
@@ -284,6 +292,7 @@ func TestCheckGoChangeReachesTransitiveTestImportDependents(t *testing.T) {
 }
 
 func TestCheckFocusQuotesGoRunPatterns(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, pattern, want string
 	}{
@@ -307,6 +316,7 @@ func shQuote(s string) string {
 }
 
 func TestMakeCheckPassesFocusRaw(t *testing.T) {
+	t.Parallel()
 	makefile, err := filepath.Abs(filepath.Join("..", "..", "Makefile"))
 	if err != nil {
 		t.Fatal(err)
@@ -339,6 +349,7 @@ func TestMakeCheckPassesFocusRaw(t *testing.T) {
 }
 
 func TestCheckWithNoChangesRunsNothing(t *testing.T) {
+	t.Parallel()
 	repo, stub, logPath := checkRepo(t)
 	out, log := runCheck(t, repo, stub, logPath)
 	if strings.TrimSpace(log) != "" {
@@ -350,6 +361,7 @@ func TestCheckWithNoChangesRunsNothing(t *testing.T) {
 }
 
 func TestAGENTSNamesMakeCheckAsALocalSpeedUp(t *testing.T) {
+	t.Parallel()
 	agents := repoFile(t, "AGENTS.md")
 	gate := agents[strings.Index(agents, "## Gate"):]
 	if !strings.Contains(gate, "`make check`") {

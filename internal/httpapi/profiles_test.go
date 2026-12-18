@@ -51,6 +51,7 @@ func send(t *testing.T, srv *httptest.Server, method, path, body string) (int, m
 }
 
 func TestZeroProfilesBehaveAsTheBuiltInDefault(t *testing.T) {
+	t.Parallel()
 	srv := zeroProfilesServer(t)
 
 	status, v := send(t, srv, "GET", "/api/profiles", "")

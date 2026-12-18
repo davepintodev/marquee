@@ -102,6 +102,7 @@ func ids(items []catalog.HistoryItem) []string {
 
 // Many entries share one instant, so only the tie-break keeps a cursor exact.
 func TestHistoryPagesByCursorWhileEntriesArriveAndLeave(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	title := addMovie(t, s, 1)
@@ -160,6 +161,7 @@ func TestHistoryPagesByCursorWhileEntriesArriveAndLeave(t *testing.T) {
 }
 
 func TestHistoryOrdersByInstantThenDownloadsBeforeNotesThenNewestRow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	title := addMovie(t, s, 1)
@@ -190,6 +192,7 @@ func TestHistoryOrdersByInstantThenDownloadsBeforeNotesThenNewestRow(t *testing.
 }
 
 func TestHistoryRefusesACursorTheServerDidNotGive(t *testing.T) {
+	t.Parallel()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	for _, c := range []string{"nonsense", "1.2", "x.1.2", "1.7.2", "-1.1.1", "1.1.1.1"} {
 		if _, err := s.History(context.Background(), "", c, 5); err == nil {
@@ -199,6 +202,7 @@ func TestHistoryRefusesACursorTheServerDidNotGive(t *testing.T) {
 }
 
 func TestHistoryMarksRetryableAgainstTheWholeTableNotThePage(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	if _, _, err := s.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 5, Title: "Show"}); err != nil {
@@ -242,6 +246,7 @@ func TestHistoryMarksRetryableAgainstTheWholeTableNotThePage(t *testing.T) {
 }
 
 func TestHistoryOfOneTitleLeavesTheOthersOut(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	a, b := addMovie(t, s, 1), addMovie(t, s, 2)
@@ -263,6 +268,7 @@ func TestHistoryOfOneTitleLeavesTheOthersOut(t *testing.T) {
 }
 
 func TestOldFinishedDownloadsArePrunedButNotTheLatestOutcomeOfAnyTarget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	s.SetDownloadsKeep(3)
@@ -303,6 +309,7 @@ func TestOldFinishedDownloadsArePrunedButNotTheLatestOutcomeOfAnyTarget(t *testi
 // Rows written before at_ms existed keep their order, though RFC3339Nano text
 // sorts a whole second after a fraction of it.
 func TestTheAtMsMigrationOrdersOldRowsByTheirInstants(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	s, err := catalog.Open(dir, nil)

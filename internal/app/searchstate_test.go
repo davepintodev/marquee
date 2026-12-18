@@ -29,6 +29,7 @@ func wantNext(t *testing.T, when string, v map[string]any, want time.Time) {
 func (r *schedRig) clock() time.Time { return time.Unix(0, r.now.Load()).UTC() }
 
 func TestAMonitoredMovieWaitingForItsSearchSaysWantedNotSearching(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	v := r.mustCall("GET", "/api/titles/movie-438631", "", 200)
@@ -53,6 +54,7 @@ func TestAMonitoredMovieWaitingForItsSearchSaysWantedNotSearching(t *testing.T) 
 }
 
 func TestATitleSaysSearchingOnlyWhileItsSearchRuns(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	var during map[string]any
@@ -67,6 +69,7 @@ func TestATitleSaysSearchingOnlyWhileItsSearchRuns(t *testing.T) {
 }
 
 func TestSearchNowIsWantedUntilItsSearchStartsAndTheStateFollows(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -87,6 +90,7 @@ func TestSearchNowIsWantedUntilItsSearchStartsAndTheStateFollows(t *testing.T) {
 }
 
 func TestEpisodesSayWantedSearchingOrNotFoundAndTheTitleTheSoonestNextSearch(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	v := r.mustCall("GET", "/api/titles/series-1408", "", 200)
@@ -135,6 +139,7 @@ func TestEpisodesSayWantedSearchingOrNotFoundAndTheTitleTheSoonestNextSearch(t *
 }
 
 func TestMissingStillMeansNotMonitored(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	v := r.mustCall("PATCH", "/api/titles/movie-438631", `{"monitored":false}`, 200)
@@ -150,6 +155,7 @@ func TestMissingStillMeansNotMonitored(t *testing.T) {
 }
 
 func TestSearchNowDuringASourceOutageSaysWhenItWillRunAndRunsThen(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.aio.Fail(aiostreamsfake.Step{Status: 500})
 	r.addMovie()
@@ -175,6 +181,7 @@ func TestSearchNowDuringASourceOutageSaysWhenItWillRunAndRunsThen(t *testing.T) 
 }
 
 func TestSearchNowThatTheSourceFailsStopsSayingSearching(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.mustCall("PATCH", "/api/titles/movie-438631", `{"monitored":false}`, 200)
@@ -194,6 +201,7 @@ func TestSearchNowThatTheSourceFailsStopsSayingSearching(t *testing.T) {
 }
 
 func TestAnUnmonitoredSeriesWhoseSearchNowWaitsOnTheSourceSaysWanted(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.mustCall("PATCH", "/api/titles/series-1408", `{"monitored":false}`, 200)
@@ -206,6 +214,7 @@ func TestAnUnmonitoredSeriesWhoseSearchNowWaitsOnTheSourceSaysWanted(t *testing.
 }
 
 func TestSearchNowOnASeriesSaysSearchingOnlyForTheEpisodeInFlight(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.step()
@@ -252,6 +261,7 @@ func TestSearchNowOnASeriesSaysSearchingOnlyForTheEpisodeInFlight(t *testing.T) 
 }
 
 func TestSearchNowThatFindsNothingRecordsItOnEachEpisodeOverAnOlderDryRun(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	url := r.cdn.Add("pilot.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Show.S01E01.1080p.WEB-DL.mkv", size: 300 << 20, url: url, season: 1, ep: 1}))
@@ -290,6 +300,7 @@ func TestSearchNowThatFindsNothingRecordsItOnEachEpisodeOverAnOlderDryRun(t *tes
 }
 
 func TestATitleThatSpentTodaysSearchBudgetNextSearchesAtMidnightNotWhenItsBackoffEnds(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()

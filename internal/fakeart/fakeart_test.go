@@ -38,6 +38,7 @@ func client(tm *tmdbfake.Fake, key string) *metadata.Client {
 }
 
 func TestDownloadsEveryFixturePosterAndBackdrop(t *testing.T) {
+	t.Parallel()
 	tm := tmdbWithEveryFixture(t, nil)
 	dir := filepath.Join(t.TempDir(), "art")
 	var out bytes.Buffer
@@ -66,6 +67,7 @@ func TestDownloadsEveryFixturePosterAndBackdrop(t *testing.T) {
 }
 
 func TestAWrongKeyStopsAtOnceWithoutPrintingIt(t *testing.T) {
+	t.Parallel()
 	tm := tmdbWithEveryFixture(t, nil)
 	dir := t.TempDir()
 	var out bytes.Buffer
@@ -86,6 +88,7 @@ func TestAWrongKeyStopsAtOnceWithoutPrintingIt(t *testing.T) {
 }
 
 func TestATitleTMDBDoesNotKnowOrHasNoArtDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
 	titles := fake.Titles()
 	unknown, noBackdrop := titles[0], titles[1]
 	tm := tmdbWithEveryFixture(t, func(ti fake.Title) (string, string, bool) {
@@ -123,6 +126,7 @@ func TestATitleTMDBDoesNotKnowOrHasNoArtDoesNotStopTheOthers(t *testing.T) {
 }
 
 func TestAnImageFailureLeavesNoPartialFileAndTheOldOneStays(t *testing.T) {
+	t.Parallel()
 	tm := tmdbWithEveryFixture(t, nil)
 	first := fake.Titles()[0]
 	dir := t.TempDir()
@@ -147,6 +151,7 @@ func TestAnImageFailureLeavesNoPartialFileAndTheOldOneStays(t *testing.T) {
 func first1(t fake.Title) []fake.Title { return []fake.Title{t} }
 
 func TestCancelledRunStops(t *testing.T) {
+	t.Parallel()
 	tm := tmdbWithEveryFixture(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -156,6 +161,7 @@ func TestCancelledRunStops(t *testing.T) {
 }
 
 func TestDownloadsTheCastPhotosTMDBHasAndSkipsTheRest(t *testing.T) {
+	t.Parallel()
 	tm := tmdbfake.New()
 	t.Cleanup(tm.Close)
 	cast := fake.CastList()

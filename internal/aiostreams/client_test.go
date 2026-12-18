@@ -11,6 +11,7 @@ import (
 )
 
 func TestSearchDecodesFormatTagsAndSeasonPack(t *testing.T) {
+	t.Parallel()
 	fake := aiostreamsfake.New()
 	defer fake.Close()
 	fake.Answer("series", "tt1:1", []byte(`{"success":true,"data":{"results":[
@@ -42,6 +43,7 @@ func TestSearchDecodesFormatTagsAndSeasonPack(t *testing.T) {
 }
 
 func TestSearchDecodesAudioAndSubtitleTracks(t *testing.T) {
+	t.Parallel()
 	fake := aiostreamsfake.New()
 	defer fake.Close()
 	fake.Answer("movie", "tt1", []byte(`{"success":true,"data":{"results":[

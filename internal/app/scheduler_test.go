@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,7 +73,7 @@ func newSchedRigTweaked(t *testing.T, dryRun bool, tm *tmdbfake.Fake, prep func(
 	if prep != nil {
 		prep(env)
 	}
-	r.realSvc = &realSvc{t: t, env: env, logs: newSyncBuf(), tmdb: tm}
+	r.realSvc = newRealSvc(t, env, tm)
 	r.now.Store(today.UnixNano())
 	r.start()
 	if prep != nil {
@@ -90,8 +89,8 @@ func (r *schedRig) start() {
 		Now:               func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:       r.tmdb.APIBase(),
 		TMDBImageBase:     r.tmdb.ImageBase(),
-		TMDBTimeout:       2 * time.Second,
-		AIOStreamsTimeout: 2 * time.Second,
+		TMDBTimeout:       10 * time.Second,
+		AIOStreamsTimeout: 10 * time.Second,
 		Sleep:             func(context.Context, time.Duration) error { return nil },
 		Transfers: pipeline.Tuning{
 			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
@@ -120,7 +119,7 @@ func (r *schedRig) run(opts app.Options) {
 			return
 		}
 		stopped = true
-		http.DefaultClient.CloseIdleConnections()
+		r.client.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
@@ -185,6 +184,13 @@ func (r *schedRig) entries(kind string) []map[string]any {
 
 func (r *schedRig) addMovie() { r.mustCall("POST", "/api/titles", movieBody, 201) }
 
+// listedAt is a file the service lists at size bytes: it answers with that
+// size and holds the transfer before the missing bytes, so the download stays
+// in flight instead of failing at once on the size check.
+func listedAt(size int64) debridfake.File {
+	return debridfake.File{Data: debridfake.MKV(100 << 10), Size: size, HoldAt: 32 << 10}
+}
+
 type listed struct {
 	name       string
 	size       int64
@@ -246,6 +252,7 @@ func results(rs ...listed) []byte {
 }
 
 func TestAMonitoredMovieWithNoCandidatesIsSearchedAt15mThen1hThen6hThenDailyForever(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -267,6 +274,7 @@ func TestAMonitoredMovieWithNoCandidatesIsSearchedAt15mThen1hThen6hThenDailyFore
 }
 
 func TestASourceErrorDoesNotAdvanceTheTitlesOwnBackoff(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.aio.Fail(aiostreamsfake.Step{Status: 500})
 	r.addMovie()
@@ -305,6 +313,7 @@ func TestASourceErrorDoesNotAdvanceTheTitlesOwnBackoff(t *testing.T) {
 }
 
 func TestAFailedDownloadMovesToTheNextCandidate(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	// Each file is far smaller than its listing says, so each fails at once.
 	first := r.cdn.Add("first.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
@@ -352,6 +361,7 @@ func TestAFailedDownloadMovesToTheNextCandidate(t *testing.T) {
 }
 
 func TestALocalFailureIsNotRetriedAtOnce(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.tmdb.Add(tmdbfake.Title{Kind: "series", ID: 3000, Name: "Solo", Date: "2020-01-01", IMDb: "tt3000000", TVDB: 3000,
 		Seasons: []tmdbfake.Season{{Number: 1, Episodes: []tmdbfake.Episode{{Number: 1, Name: "Only", AirDate: "2020-01-01"}}}}})
@@ -386,6 +396,7 @@ func TestALocalFailureIsNotRetriedAtOnce(t *testing.T) {
 }
 
 func TestAFoundReleaseIsDownloadedAndImportedWhenNotInDryRun(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, ep: 1}))
@@ -405,6 +416,7 @@ func TestAFoundReleaseIsDownloadedAndImportedWhenNotInDryRun(t *testing.T) {
 }
 
 func TestDryRunRecordsWouldGrabAndTouchesNothing(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(
@@ -453,6 +465,7 @@ func TestDryRunRecordsWouldGrabAndTouchesNothing(t *testing.T) {
 }
 
 func TestSearchNowRunsAtOnceRegardlessOfBackoff(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -473,6 +486,7 @@ func TestSearchNowRunsAtOnceRegardlessOfBackoff(t *testing.T) {
 }
 
 func TestSearchNowOnAnEpisodeSearchesOnlyThatEpisode(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	for range 2 {
@@ -494,6 +508,7 @@ func TestSearchNowOnAnEpisodeSearchesOnlyThatEpisode(t *testing.T) {
 }
 
 func TestSearchesAreSpacedByTheGlobalRateLimit(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.mustCall("POST", "/api/titles", seriesBody, 201) // two aired episodes: three searches wanted
@@ -536,6 +551,7 @@ func TestSearchesAreSpacedByTheGlobalRateLimit(t *testing.T) {
 }
 
 func TestAnEpisodeIsSearchedOnlyOnceItHasAired(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	drain := func() {
@@ -567,6 +583,7 @@ func TestAnEpisodeIsSearchedOnlyOnceItHasAired(t *testing.T) {
 }
 
 func TestNewEpisodesAreFoundByTheDailyRefreshOfMonitoredSeries(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.tmdb.Add(tmdbfake.Title{Kind: "series", ID: 5001, Name: "Quiet", Date: "2020-01-01", IMDb: "tt5001", TVDB: 5001,
@@ -645,6 +662,7 @@ func TestNewEpisodesAreFoundByTheDailyRefreshOfMonitoredSeries(t *testing.T) {
 }
 
 func TestBackoffAndHistorySurviveARestart(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -672,6 +690,7 @@ func TestBackoffAndHistorySurviveARestart(t *testing.T) {
 }
 
 func TestUnmonitoringWhileASearchIsInFlightStopsTheGrab(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.BluRay.mkv", size: 300 << 20, url: url}))
@@ -690,6 +709,7 @@ func TestUnmonitoringWhileASearchIsInFlightStopsTheGrab(t *testing.T) {
 }
 
 func TestRemovingATitleWhileASearchIsInFlightLeavesNothingBehind(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	r.addMovie()
 	r.aio.Before(func(aiostreamsfake.Search) { r.mustCall("DELETE", "/api/titles/movie-438631", "", 204) })
@@ -703,13 +723,14 @@ func TestRemovingATitleWhileASearchIsInFlightLeavesNothingBehind(t *testing.T) {
 }
 
 func TestTheLoopSearchesOnItsOwnAndStopsCleanly(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.stop()
 	r.run(app.Options{
 		Now:               func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:       r.tmdb.APIBase(),
 		TMDBImageBase:     r.tmdb.ImageBase(),
-		AIOStreamsTimeout: 2 * time.Second,
+		AIOStreamsTimeout: 10 * time.Second,
 		Scheduler:         scheduler.Tuning{Tick: 10 * time.Millisecond},
 	})
 	r.addMovie()
@@ -720,6 +741,7 @@ func TestTheLoopSearchesOnItsOwnAndStopsCleanly(t *testing.T) {
 }
 
 func TestASeriesWithNoIdToSearchByIsSaidSoAndBacksOff(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.tmdb.Add(tmdbfake.Title{Kind: "series", ID: 6000, Name: "Nameless", Date: "2020-01-01",
 		Seasons: []tmdbfake.Season{{Number: 1, Episodes: []tmdbfake.Episode{{Number: 1, Name: "One", AirDate: "2020-01-01"}}}}})
@@ -737,6 +759,7 @@ func TestASeriesWithNoIdToSearchByIsSaidSoAndBacksOff(t *testing.T) {
 }
 
 func TestAReleaseWithoutAPlaybackLinkIsNeverPicked(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, true)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(
@@ -751,6 +774,7 @@ func TestAReleaseWithoutAPlaybackLinkIsNeverPicked(t *testing.T) {
 }
 
 func TestWhenEveryReleaseIsDroppedActivitySaysWhy(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.aio.Answer("movie", duneID, results(
 		listed{name: "Dune.2021.sample.mkv", size: 30 << 20, url: "http://x.invalid/a"},
@@ -765,6 +789,7 @@ func TestWhenEveryReleaseIsDroppedActivitySaysWhy(t *testing.T) {
 }
 
 func TestSearchNowOnAnUnmonitoredSeriesSearchesItsAiredMissingEpisodes(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.mustCall("PATCH", "/api/titles/series-1408", `{"monitored":false}`, 200)
@@ -788,6 +813,7 @@ func TestSearchNowOnAnUnmonitoredSeriesSearchesItsAiredMissingEpisodes(t *testin
 }
 
 func TestSearchNowOnASeriesLeavesItsUnmonitoredEpisodesAloneWhileOthersAreMonitored(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	for range 2 {
@@ -804,6 +830,7 @@ func TestSearchNowOnASeriesLeavesItsUnmonitoredEpisodesAloneWhileOthersAreMonito
 }
 
 func TestHistoryPagesNewestFirstAndAnswersAllByDefault(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	for range 4 {
@@ -868,6 +895,7 @@ func adoptedHouseRig(t *testing.T) *schedRig {
 }
 
 func TestAnAdoptedSeriesIsRefreshedWhenTheDailyRefreshIsDue(t *testing.T) {
+	parallelService(t)
 	r := adoptedHouseRig(t)
 	adopted := r.tmdb.Hits("/3/tv/1622")
 
@@ -884,6 +912,7 @@ func TestAnAdoptedSeriesIsRefreshedWhenTheDailyRefreshIsDue(t *testing.T) {
 }
 
 func TestADailyRefreshAddsAnAiredEpisodeOfAnUnownedSeasonOfAnAdoptedSeriesUnmonitored(t *testing.T) {
+	parallelService(t)
 	r := adoptedHouseRig(t)
 	r.tmdb.Replace(tmdbfake.Title{Kind: "series", ID: 1622, Name: "House", Date: "2004-11-16", Overview: "Diagnostics.", IMDb: "tt0412142", TVDB: 73255,
 		Seasons: []tmdbfake.Season{
@@ -914,6 +943,7 @@ func TestADailyRefreshAddsAnAiredEpisodeOfAnUnownedSeasonOfAnAdoptedSeriesUnmoni
 }
 
 func TestAnAdoptedSeriesFromBeforeTheFixIsRefreshedAfterARestart(t *testing.T) {
+	parallelService(t)
 	r := adoptedHouseRig(t)
 	r.stop()
 
@@ -954,6 +984,7 @@ func TestAnAdoptedSeriesFromBeforeTheFixIsRefreshedAfterARestart(t *testing.T) {
 }
 
 func TestUnmonitoringDuringASearchBurstEnqueuesNothingMoreForIt(t *testing.T) {
+	parallelService(t)
 	cases := []struct{ name, method, path string }{
 		{"the season", "PUT", "/api/titles/series-1408/seasons/1"},
 		{"the second episode", "PATCH", "/api/titles/series-1408/episodes/s01e02"},

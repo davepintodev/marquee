@@ -12,6 +12,7 @@ import (
 )
 
 func TestAListIsRememberedWithItsTimeAndReplacedByTheNextOne(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
 	s, err := catalog.Open(t.TempDir(), func() time.Time { return at })
@@ -37,6 +38,7 @@ func TestAListIsRememberedWithItsTimeAndReplacedByTheNextOne(t *testing.T) {
 }
 
 func TestListsOlderThanAMonthAreForgottenWhenANewOneIsRemembered(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	s, err := catalog.Open(t.TempDir(), func() time.Time { return at })
@@ -69,6 +71,7 @@ func TestListsOlderThanAMonthAreForgottenWhenANewOneIsRemembered(t *testing.T) {
 }
 
 func TestTheExploreCacheMigrationLeavesEarlierRowsAlone(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	s, err := catalog.Open(dir, nil)
@@ -110,6 +113,7 @@ func TestTheExploreCacheMigrationLeavesEarlierRowsAlone(t *testing.T) {
 }
 
 func TestTheNotInterestedMigrationLeavesEarlierRowsAloneAndTheMarksSurviveAReopen(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	s, err := catalog.Open(dir, nil)

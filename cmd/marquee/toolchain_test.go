@@ -10,6 +10,7 @@ import (
 )
 
 func TestWebDependenciesUsePNPM(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(filepath.Join("..", "..", "web", "pnpm-lock.yaml")); err != nil {
 		t.Fatalf("pnpm lockfile: %v", err)
 	}
@@ -80,6 +81,7 @@ func TestWebDependenciesUsePNPM(t *testing.T) {
 }
 
 func TestWebTypecheckUsesTypeScript7(t *testing.T) {
+	t.Parallel()
 	var pkg struct {
 		DevDependencies map[string]string `json:"devDependencies"`
 		Scripts         map[string]string `json:"scripts"`

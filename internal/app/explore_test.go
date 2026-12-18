@@ -93,6 +93,7 @@ func byID(shelves []shelf, id string) *shelf {
 }
 
 func TestExploreServesTheSixShelvesInOrderWithoutLibraryTitles(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	shelves := shelvesOf(s.mustCall("GET", "/api/explore", "", 200))
 
@@ -124,6 +125,7 @@ func TestExploreServesTheSixShelvesInOrderWithoutLibraryTitles(t *testing.T) {
 }
 
 func TestExploreAsksTMDBForNothingWhileItsAnswersAreFresh(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	first := s.mustCall("GET", "/api/explore", "", 200)
 
@@ -139,6 +141,7 @@ func TestExploreAsksTMDBForNothingWhileItsAnswersAreFresh(t *testing.T) {
 }
 
 func TestExploreKeepsItsAnswersAcrossARestart(t *testing.T) {
+	parallelService(t)
 	tm := exploreTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
@@ -158,6 +161,7 @@ func TestExploreKeepsItsAnswersAcrossARestart(t *testing.T) {
 }
 
 func TestExploreAsksTMDBAgainOnceItsAnswersAreOld(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.mustCall("GET", "/api/explore", "", 200)
 
@@ -178,6 +182,7 @@ func TestExploreAsksTMDBAgainOnceItsAnswersAreOld(t *testing.T) {
 }
 
 func TestExploreOmitsOnlyTheShelfTMDBCannotAnswer(t *testing.T) {
+	parallelService(t)
 	for name, down := range map[string]int{"failing": 500, "rate limited": 429} {
 		t.Run(name, func(t *testing.T) {
 			s := startExplore(t)
@@ -194,6 +199,7 @@ func TestExploreOmitsOnlyTheShelfTMDBCannotAnswer(t *testing.T) {
 }
 
 func TestExploreServesAnOlderCopyWhenTMDBIsDown(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.mustCall("GET", "/api/explore", "", 200)
 
@@ -206,6 +212,7 @@ func TestExploreServesAnOlderCopyWhenTMDBIsDown(t *testing.T) {
 }
 
 func TestExploreOffersNoBecauseShelfToAnEmptyLibrary(t *testing.T) {
+	parallelService(t)
 	tm := exploreTMDB(t)
 	s := startReal(t, tm)
 	shelves := shelvesOf(s.mustCall("GET", "/api/explore", "", 200))
@@ -221,6 +228,7 @@ func TestExploreOffersNoBecauseShelfToAnEmptyLibrary(t *testing.T) {
 }
 
 func TestExploreNamesOnlyTheSeedsTMDBAnsweredFor(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.tmdb.Down("/3/tv/1408/recommendations", 500)
 	shelves := shelvesOf(s.mustCall("GET", "/api/explore", "", 200))
@@ -232,6 +240,7 @@ func TestExploreNamesOnlyTheSeedsTMDBAnsweredFor(t *testing.T) {
 }
 
 func TestExploreReadsAtMostFourSeedsNewestFirst(t *testing.T) {
+	parallelService(t)
 	tm := exploreTMDB(t)
 	s := startReal(t, tm)
 	for _, id := range []int{201, 202, 203, 204, 205} {

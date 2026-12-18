@@ -10,6 +10,7 @@ import (
 )
 
 func TestExitsNonZeroNamingTheMissingSetting(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{
 		"MARQUEE_AIOSTREAMS_MANIFEST_URL": "https://aio.example.test/SECRET123/manifest.json",
 		"MARQUEE_TMDB_KEY":                "tmdb-SECRET456",
@@ -48,6 +49,7 @@ func (b *syncBuffer) String() string {
 }
 
 func TestFakeFlagSkipsTheEssentialSettings(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	var stderr syncBuffer
 	env := map[string]string{"MARQUEE_LISTEN": "127.0.0.1:0"}
@@ -65,6 +67,7 @@ func TestFakeFlagSkipsTheEssentialSettings(t *testing.T) {
 }
 
 func TestUnknownFlagExitsNonZero(t *testing.T) {
+	t.Parallel()
 	var stderr bytes.Buffer
 	if code := run(context.Background(), func(string) string { return "" }, []string{"--nope"}, &stderr); code == 0 {
 		t.Fatal("want a non-zero exit")
