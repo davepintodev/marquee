@@ -104,18 +104,25 @@ func TestStartupAdoptionRunsTMDBCallsWithBoundedParallelism(t *testing.T) {
 }
 
 type failingTMDB struct {
-	err error
+	err        error
+	movie1In   chan struct{}
+	movie2Done chan struct{}
 }
 
 func (f *failingTMDB) Search(ctx context.Context, q string) ([]metadata.Summary, error) {
 	switch q {
 	case "Movie 1":
-		// Stay in flight until sibling failure cancels workCtx.
+		close(f.movie1In)
 		<-ctx.Done()
 		return nil, ctx.Err()
 	case "Movie 3":
-		// Let Movie 1 enter Search and Movie 2 finish before failing.
-		time.Sleep(20 * time.Millisecond)
+		for _, ch := range []<-chan struct{}{f.movie1In, f.movie2Done} {
+			select {
+			case <-ch:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
 		return nil, f.err
 	default:
 		var id int
@@ -125,6 +132,9 @@ func (f *failingTMDB) Search(ctx context.Context, q string) ([]metadata.Summary,
 }
 
 func (f *failingTMDB) Details(_ context.Context, kind string, id int) (metadata.Details, error) {
+	if id == 2 {
+		defer close(f.movie2Done)
+	}
 	return metadata.Details{Kind: kind, TMDBID: id, Title: fmt.Sprintf("Movie %d", id), Year: 2020}, nil
 }
 
@@ -154,8 +164,9 @@ func TestAdoptUnclaimedReturnsRealErrorNotSecondaryCancelAndKeepsEarlierTitles(t
 	t.Cleanup(func() { _ = store.Close() })
 
 	wantErr := errors.New("tmdb 503 service unavailable")
+	tm := &failingTMDB{err: wantErr, movie1In: make(chan struct{}), movie2Done: make(chan struct{})}
 	ad := adopter.New(adopter.Options{
-		Catalog: store, TMDB: &failingTMDB{err: wantErr}, MoviesPath: movies, SeriesPath: series,
+		Catalog: store, TMDB: tm, MoviesPath: movies, SeriesPath: series,
 		Log: slog.New(slog.DiscardHandler),
 	})
 	err = ad.Run(context.Background())

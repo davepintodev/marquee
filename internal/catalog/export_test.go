@@ -10,7 +10,7 @@ func ProductionQueries() map[string]string {
 	notesByTitle, _ := historyNotesQuery("x", nil)
 	return map[string]string{
 		"TorrentUsers":                torrentUsersSQL,
-		"FinishedDownloads by title":  `SELECT ` + downloadColumns + ` FROM downloads d JOIN titles t ON t.id = d.title_id ` + finishedDownloadsByTitleWhere,
+		"FinishedDownloads by title":  finishedDownloadsByTitleSQL,
 		"historyDownloads by title":   historyDownloadsFromStartSQL("x"),
 		"MediaFiles":                  mediaFilesSQL,
 		"historyNotes by title":       notesByTitle,
@@ -19,7 +19,7 @@ func ProductionQueries() map[string]string {
 		"wanted episodes (monitored)": targetsMonitoredEpisodesSQL,
 		"wanted episodes (forced)":    targetsForcedEpisodesSQL,
 		"RefreshDue":                  refreshDueSQL,
-		"Retryable":                   `SELECT ` + retryableSQL + ` FROM downloads d WHERE d.id = ?`,
+		"Retryable":                   retryableQuerySQL,
 	}
 }
 

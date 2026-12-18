@@ -88,11 +88,13 @@ const retryableSQL = `(d.state = 'failed' AND d.reason != 'cancelled' AND d.repl
 	WHERE n.title_id = d.title_id AND n.season = d.season AND n.number = d.number
 	AND n.state IN ('done', 'failed') AND (n.at_ms, n.rowid) > (d.at_ms, d.rowid)))`
 
+const retryableQuerySQL = `SELECT ` + retryableSQL + ` FROM downloads d WHERE d.id = ?`
+
 // Retryable reports whether the download is a failure worth retrying. A
 // download that is gone answers ErrNotFound.
 func (s *Store) Retryable(ctx context.Context, id string) (bool, error) {
 	var ok bool
-	err := s.r.QueryRowContext(ctx, `SELECT `+retryableSQL+` FROM downloads d WHERE d.id = ?`, id).Scan(&ok)
+	err := s.r.QueryRowContext(ctx, retryableQuerySQL, id).Scan(&ok)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ErrNotFound
 	}

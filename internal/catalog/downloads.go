@@ -337,8 +337,10 @@ func (s *Store) GetDownload(ctx context.Context, id string) (Download, error) {
 	return d, err
 }
 
+const queryDownloadsPrefix = `SELECT ` + downloadColumns + ` FROM downloads d JOIN titles t ON t.id = d.title_id `
+
 func (s *Store) queryDownloads(ctx context.Context, where string, args ...any) ([]Download, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads d JOIN titles t ON t.id = d.title_id `+where, args...)
+	rows, err := s.r.QueryContext(ctx, queryDownloadsPrefix+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +361,10 @@ func (s *Store) ActiveDownloads(ctx context.Context) ([]Download, error) {
 	return s.queryDownloads(ctx, `WHERE d.state NOT IN ('done', 'failed') ORDER BY d.created_at, d.rowid`)
 }
 
-const finishedDownloadsByTitleWhere = `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`
+const (
+	finishedDownloadsByTitleWhere = `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`
+	finishedDownloadsByTitleSQL   = queryDownloadsPrefix + finishedDownloadsByTitleWhere
+)
 
 // FinishedDownloads are the done and failed downloads, newest first; a
 // non-empty titleID narrows them to one title.
