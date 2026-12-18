@@ -7,6 +7,7 @@ import (
 )
 
 func TestFireCoalescesAndStopsAfterUnsubscribe(t *testing.T) {
+	t.Parallel()
 	var b signal.Bus
 	b.Fire()
 	ch, stop := b.Subscribe()

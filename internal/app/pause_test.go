@@ -54,7 +54,6 @@ func streamedFrom(cdn *debridfake.Server, since int, file string) bool {
 }
 
 func TestPausingARunningDownloadStopsItKeepsThePartialAndListsItPaused(t *testing.T) {
-	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), HoldAt: 1 << 20})
@@ -89,7 +88,6 @@ func TestPausingARunningDownloadStopsItKeepsThePartialAndListsItPaused(t *testin
 }
 
 func TestAResumedDownloadContinuesFromTheBytesOnDisk(t *testing.T) {
-	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	data := debridfake.MKV(3 << 20)
@@ -123,7 +121,6 @@ func TestAResumedDownloadContinuesFromTheBytesOnDisk(t *testing.T) {
 }
 
 func TestAPausedDownloadGivesItsConnectionToTheNextInTheQueueAndKeepsItsPlace(t *testing.T) {
-	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
@@ -155,7 +152,6 @@ func TestAPausedDownloadGivesItsConnectionToTheNextInTheQueueAndKeepsItsPlace(t 
 }
 
 func TestCancellingARunningDownloadDeletesThePartialBlocklistsItAndSearchesForAnotherRelease(t *testing.T) {
-	parallelService(t)
 	r := newSchedRigTweaked(t, false, newTMDB(t), nil, func(o *app.Options) {
 		o.Transfers.Download.StallTimeout = time.Minute
 	})
@@ -224,7 +220,6 @@ func TestCancellingARunningDownloadDeletesThePartialBlocklistsItAndSearchesForAn
 }
 
 func TestCancellingAQueuedDownloadBlocklistsItWithoutEverFetchingIt(t *testing.T) {
-	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
@@ -257,7 +252,6 @@ func TestCancellingAQueuedDownloadBlocklistsItWithoutEverFetchingIt(t *testing.T
 }
 
 func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *testing.T) {
-	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	file := func(name string, kib int) string {
@@ -325,7 +319,6 @@ func TestPausingResumingAndCancellingByTitleChangeAllItsDownloadsAndNoOther(t *t
 }
 
 func TestAPausedDownloadIsStillPausedAfterARestart(t *testing.T) {
-	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), HoldAt: 1 << 20})
@@ -352,7 +345,6 @@ func TestAPausedDownloadIsStillPausedAfterARestart(t *testing.T) {
 }
 
 func TestPauseResumeAndCancelAnswer404ForAnUnknownDownloadAnd409ForAFinishedOne(t *testing.T) {
-	parallelService(t)
 	r, _ := setup(t)
 	url := r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(300 << 10)})
 	d := r.enqueue(movieJob(url, "a.mkv"))
@@ -374,7 +366,6 @@ func TestPauseResumeAndCancelAnswer404ForAnUnknownDownloadAnd409ForAFinishedOne(
 }
 
 func TestPausingACachingDownloadFreesItsTorBoxSlotAndLeavesTheTorrent(t *testing.T) {
-	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)
@@ -413,7 +404,6 @@ func TestPausingACachingDownloadFreesItsTorBoxSlotAndLeavesTheTorrent(t *testing
 }
 
 func TestCancellingACachingDownloadDeletesItsTorrentUnlessASiblingStillNeedsIt(t *testing.T) {
-	parallelService(t)
 	r := newTBRig(t, nil)
 	r.seasonPack()
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
@@ -442,7 +432,6 @@ func TestCancellingACachingDownloadDeletesItsTorrentUnlessASiblingStillNeedsIt(t
 }
 
 func TestCancellingAManualGrabOfABackedOffEpisodeSearchesItAgainAtOnce(t *testing.T) {
-	parallelService(t)
 	r := newSchedRig(t, false)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.step()
@@ -497,7 +486,6 @@ func pausedWhileCreating(t *testing.T) (*tbRig, string) {
 }
 
 func TestCancellingADownloadPausedWhileItsTorrentWasCreatedDeletesTheTorrent(t *testing.T) {
-	parallelService(t)
 	r, id := pausedWhileCreating(t)
 	if resp := r.call("POST", "/api/downloads/"+id+"/cancel", ""); resp.status != 204 {
 		t.Fatalf("cancel: %d %s", resp.status, resp.body)
@@ -508,7 +496,6 @@ func TestCancellingADownloadPausedWhileItsTorrentWasCreatedDeletesTheTorrent(t *
 }
 
 func TestResumingADownloadPausedWhileItsTorrentWasCreatedKeepsThatTorrent(t *testing.T) {
-	parallelService(t)
 	r, id := pausedWhileCreating(t)
 	polled := r.tb.Hits("/torrents/mylist")
 	r.mustCall("POST", "/api/downloads/"+id+"/resume", "", 200)

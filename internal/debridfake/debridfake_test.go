@@ -54,3 +54,23 @@ func TestAHeldResponseSendsUpToTheHoldAndNeverFinishes(t *testing.T) {
 		t.Errorf("Streaming = %d after the client left, want 0", n)
 	}
 }
+
+func TestAFileReportsItsSizeWhenLargerThanItsDataAndHoldsBeforeTheMissingBytes(t *testing.T) {
+	t.Parallel()
+	s := debridfake.New()
+	t.Cleanup(s.Close)
+	url := s.Add("a.mkv", debridfake.File{Data: debridfake.MKV(64 << 10), Size: 3 << 30, HoldAt: 32 << 10})
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Range", "bytes=0-0")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if got, want := resp.Header.Get("Content-Range"), "bytes 0-0/3221225472"; got != want {
+		t.Errorf("Content-Range = %q, want %q", got, want)
+	}
+}

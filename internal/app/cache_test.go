@@ -22,6 +22,7 @@ func detailsHits(tm *tmdbfake.Fake, path string) int {
 }
 
 func TestGrabbingAMovieRightAfterListingItAsksAIOStreamsAndTMDBOnce(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 300 << 20, url: url}))
@@ -41,6 +42,7 @@ func TestGrabbingAMovieRightAfterListingItAsksAIOStreamsAndTMDBOnce(t *testing.T
 }
 
 func TestGrabbingAnEpisodeOfASeriesNotInTheLibraryReadsItsDetailsOnce(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, ep: 1}))
@@ -60,6 +62,7 @@ func TestGrabbingAnEpisodeOfASeriesNotInTheLibraryReadsItsDetailsOnce(t *testing
 }
 
 func TestReleasesAreSearchedAgainOnceTheyAreAFewMinutesOld(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 300 << 20, url: url}))
@@ -77,6 +80,7 @@ func TestReleasesAreSearchedAgainOnceTheyAreAFewMinutesOld(t *testing.T) {
 }
 
 func TestAFailedReleaseSearchIsNotRemembered(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.aio.Fail(aiostreamsfake.Step{Status: 503})
 	r.mustCall("GET", "/api/titles/movie-438631/releases", "", 502)
@@ -97,6 +101,7 @@ func startCounting(t *testing.T, tm *tmdbfake.Fake) (*realSvc, func() int64) {
 }
 
 func TestWarmSearchesAndTheWallAreServedFromMemory(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.SetTrending(7)
 	s, fullReads := startCounting(t, tm)
@@ -136,6 +141,7 @@ func TestWarmSearchesAndTheWallAreServedFromMemory(t *testing.T) {
 }
 
 func TestExploreDiscoverAboutAndPeopleDoNotLoadTheWholeLibrary(t *testing.T) {
+	parallelService(t)
 	tm := peopleTMDB(t)
 	s, fullReads := startCounting(t, tm)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
@@ -159,6 +165,7 @@ func TestExploreDiscoverAboutAndPeopleDoNotLoadTheWholeLibrary(t *testing.T) {
 }
 
 func TestAboutAsksOMDbAlongsideTMDBWhenTheIMDbIDIsKnown(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), true)
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
 	r.tmdb.Slow("/3/movie/438631", 1500*time.Millisecond)
@@ -173,6 +180,7 @@ func TestAboutAsksOMDbAlongsideTMDBWhenTheIMDbIDIsKnown(t *testing.T) {
 }
 
 func TestWarmHealthReadsDoNotProbeAgain(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	r.mustCall("GET", "/api/health", "", 200)
 	r.mustCall("GET", "/api/health", "", 200)
@@ -193,6 +201,7 @@ func TestWarmHealthReadsDoNotProbeAgain(t *testing.T) {
 }
 
 func TestWarmSubtitleReadsDoNotAskSubfitAgain(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	sf.SetFile("movies", duneFile, subfitfake.File{State: "synced"})
 	s := startSubtitles(t, sf)
@@ -214,6 +223,7 @@ func TestWarmSubtitleReadsDoNotAskSubfitAgain(t *testing.T) {
 // A replacement of the same quality lands at the same path, byte for byte
 // the same or not; subfit has a new file to tell about either way.
 func TestASubtitleReadRightAfterAFileIsReplacedInPlaceAsksSubfitAgain(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	r, _ := setupWith(t, func(env map[string]string) { env["MARQUEE_SUBFIT_URL"] = sf.URL })
 	data := debridfake.MKV(100 << 10)
@@ -239,6 +249,7 @@ func TestASubtitleReadRightAfterAFileIsReplacedInPlaceAsksSubfitAgain(t *testing
 // A Health read still probing when TorBox is set up must not leave its
 // probes, which never asked TorBox, for the reads after the save.
 func TestHealthBegunBeforeASettingsSaveIsNotReusedAfterIt(t *testing.T) {
+	parallelService(t)
 	tb := torboxfake.New()
 	t.Cleanup(tb.Close)
 	r := newSetRig(t, nil, nil, func(o *app.Options) { o.TorBoxAPIBase = tb.APIBase() })

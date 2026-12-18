@@ -29,6 +29,9 @@ func MKV(n int) []byte {
 // File is one file the server holds and how it misbehaves.
 type File struct {
 	Data []byte
+	// Size is the length the server reports when it is larger than Data. The
+	// missing bytes are never sent, so it needs a HoldAt below len(Data).
+	Size int64
 	// StallAt: a response that reaches this offset stops sending and hangs.
 	StallAt int64
 	// TruncateAt: a response that reaches this offset is cut off, while its
@@ -226,7 +229,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	size := int64(len(f.Data))
+	size := max(int64(len(f.Data)), f.Size)
 	rec := Request{Path: r.URL.Path, RangeStart: -1, RangeEnd: -1}
 	start, end := int64(0), size-1
 	ranged := false

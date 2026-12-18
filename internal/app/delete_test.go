@@ -55,6 +55,7 @@ func startFilesWith(t *testing.T, dryRun bool, prep func(env map[string]string),
 }
 
 func TestRemovingATitleWithDeleteFilesDeletesItsFilesAndSidecarsAndRefreshesJellyfin(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, false)
 	lay(t, s.env["MARQUEE_MOVIES_PATH"],
 		"Dune (2021)/Dune (2021) [Bluray-1080p] Extended.mkv", "Dune (2021)/Dune (2021) [Bluray-1080p] Extended.en.srt", "Dune (2021)/poster.jpg")
@@ -81,6 +82,7 @@ func TestRemovingATitleWithDeleteFilesDeletesItsFilesAndSidecarsAndRefreshesJell
 }
 
 func TestRemovingAnOnlyTitleAlsoRemovesItsEmptyFolderButNeverTheLibraryRoot(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.mustCall("DELETE", "/api/titles/movie-438631?deleteFiles=true", "", 204)
 	if present(s.moviePath("Dune (2021)")) {
@@ -92,6 +94,7 @@ func TestRemovingAnOnlyTitleAlsoRemovesItsEmptyFolderButNeverTheLibraryRoot(t *t
 }
 
 func TestRemovingASeriesDeletesASharedFileOnceAndPrunesOnlyEmptyFolders(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.mustCall("DELETE", "/api/titles/series-1622?deleteFiles=true", "", 204)
 	for _, gone := range []string{houseS3E12, houseS4E1, houseS4E2} {
@@ -111,6 +114,7 @@ func TestRemovingASeriesDeletesASharedFileOnceAndPrunesOnlyEmptyFolders(t *testi
 }
 
 func TestRemovingATitleWithoutDeleteFilesNeverTouchesTheDisk(t *testing.T) {
+	parallelService(t)
 	for _, path := range []string{"", "?deleteFiles=false"} {
 		s, jf := startFiles(t, false)
 		before := libraryFingerprint(t, s.env)
@@ -126,6 +130,7 @@ func TestRemovingATitleWithoutDeleteFilesNeverTouchesTheDisk(t *testing.T) {
 }
 
 func TestInDryRunDeleteFilesIsRefusedAndNothingChanges(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, true)
 	before := libraryFingerprint(t, s.env)
 	got := s.mustCall("DELETE", "/api/titles/movie-438631?deleteFiles=true", "", 409)
@@ -140,6 +145,7 @@ func TestInDryRunDeleteFilesIsRefusedAndNothingChanges(t *testing.T) {
 }
 
 func TestDeleteFilesMustBeTrueOrFalse(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	if got := s.bad("DELETE", "/api/titles/movie-438631?deleteFiles=maybe", "").status; got != 400 {
 		t.Errorf("deleteFiles=maybe: %d", got)
@@ -149,6 +155,7 @@ func TestDeleteFilesMustBeTrueOrFalse(t *testing.T) {
 }
 
 func TestAnUnknownTitleOrOneWithNoFilesCanStillBeRemovedWithDeleteFiles(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":949}`, 201)
 	s.mustCall("DELETE", "/api/titles/movie-949?deleteFiles=true", "", 204)
@@ -156,6 +163,7 @@ func TestAnUnknownTitleOrOneWithNoFilesCanStillBeRemovedWithDeleteFiles(t *testi
 }
 
 func TestARecordedPathThatLeavesTheLibraryDeletesNothingAndKeepsTheTitle(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	secret := filepath.Join(filepath.Dir(s.env["MARQUEE_MOVIES_PATH"]), "secret.mkv")
 	if err := os.WriteFile(secret, []byte("not the library's"), 0o600); err != nil {
@@ -179,6 +187,7 @@ func TestARecordedPathThatLeavesTheLibraryDeletesNothingAndKeepsTheTitle(t *test
 }
 
 func TestASeasonFolderLinkedOutsideTheLibraryIsNeverFollowed(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	outside := filepath.Join(filepath.Dir(s.env["MARQUEE_SERIES_PATH"]), "elsewhere")
 	if err := os.MkdirAll(filepath.Dir(outside), 0o750); err != nil {
@@ -203,6 +212,7 @@ func TestASeasonFolderLinkedOutsideTheLibraryIsNeverFollowed(t *testing.T) {
 }
 
 func TestAFileWhoseLocationIsNotRecordedBlocksDeleteFilesUntilARescan(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.forgetFiles("movie-438631")
 	before := libraryFingerprint(t, s.env)
@@ -223,6 +233,7 @@ func TestAFileWhoseLocationIsNotRecordedBlocksDeleteFilesUntilARescan(t *testing
 }
 
 func TestDeleteWithFilesReturnsImmediatelyWhenJellyfinIsSlow(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, false)
 	gate := make(chan struct{})
 	jf.Hold(gate)

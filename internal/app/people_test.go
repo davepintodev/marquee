@@ -61,6 +61,7 @@ func creditIDs(v map[string]any) []string {
 }
 
 func TestAPersonListsTheirBestRatedWorkFirst(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, peopleTMDB(t), false)
 	v := r.mustCall("GET", "/api/people/30614", "", 200)
 
@@ -92,6 +93,7 @@ func TestAPersonListsTheirBestRatedWorkFirst(t *testing.T) {
 }
 
 func TestAPersonsFilmographyMarksTheTitlesInTheLibrary(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, peopleTMDB(t), false)
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
 	v := r.mustCall("GET", "/api/people/30614", "", 200)
@@ -105,6 +107,7 @@ func TestAPersonsFilmographyMarksTheTitlesInTheLibrary(t *testing.T) {
 }
 
 func TestAPersonsPhotoIsServedOnceTheirPageWasRead(t *testing.T) {
+	parallelService(t)
 	tm := peopleTMDB(t)
 	r := startAbout(t, tm, false)
 	r.mustCall("GET", "/api/people/30614", "", 200)
@@ -118,6 +121,7 @@ func TestAPersonsPhotoIsServedOnceTheirPageWasRead(t *testing.T) {
 }
 
 func TestAPersonsPhotoCanBeAskedForInAnotherTMDBSize(t *testing.T) {
+	parallelService(t)
 	tm := peopleTMDB(t)
 	r := startAbout(t, tm, false)
 	r.mustCall("GET", "/api/people/30614", "", 200)
@@ -134,6 +138,7 @@ func TestAPersonsPhotoCanBeAskedForInAnotherTMDBSize(t *testing.T) {
 }
 
 func TestAPersonIsCachedForADayAndServedStaleWhenTMDBFails(t *testing.T) {
+	parallelService(t)
 	tm := peopleTMDB(t)
 	r := startAbout(t, tm, false)
 	first := r.mustCall("GET", "/api/people/30614", "", 200)
@@ -154,6 +159,7 @@ func TestAPersonIsCachedForADayAndServedStaleWhenTMDBFails(t *testing.T) {
 }
 
 func TestAPersonAnswersTMDBsFailuresInTheContractsShape(t *testing.T) {
+	parallelService(t)
 	for _, tc := range []struct {
 		name   string
 		break_ func(*tmdbfake.Fake)

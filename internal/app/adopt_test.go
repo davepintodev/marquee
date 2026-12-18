@@ -160,6 +160,7 @@ func (s *realSvc) titleIDs() []string {
 }
 
 func TestAdoptionRecordsAnOwnersLibraryAndChangesNothingOnDisk(t *testing.T) {
+	parallelService(t)
 	var before string
 	s, err := startAdopt(t, adoptTMDB(t), func(env map[string]string) {
 		library(t,
@@ -198,6 +199,7 @@ func TestAdoptionRecordsAnOwnersLibraryAndChangesNothingOnDisk(t *testing.T) {
 }
 
 func TestAnAdoptedSeriesMonitorsOnlyMissingEpisodesOfSeasonsOnDiskAndFutureOnes(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t, nil, []string{
 		"House/Season 02/House - S02E01 - Episode 1 [Bluray-1080p].mkv",
 		"House/Season 02/House - S02E02 - Episode 2 [Bluray-1080p].mkv",
@@ -230,6 +232,7 @@ func TestAnAdoptedSeriesMonitorsOnlyMissingEpisodesOfSeasonsOnDiskAndFutureOnes(
 }
 
 func TestASeasonFolderThatIsASymlinkHasItsEpisodesAdoptedAsOwned(t *testing.T) {
+	parallelService(t)
 	elsewhere := t.TempDir()
 	s, err := startAdopt(t, adoptTMDB(t), func(env map[string]string) {
 		library(t, nil, []string{"House/Season 02/House - S02E01 - Episode 1 [Bluray-1080p].mkv"})(env)
@@ -259,6 +262,7 @@ func TestASeasonFolderThatIsASymlinkHasItsEpisodesAdoptedAsOwned(t *testing.T) {
 }
 
 func TestFoldersWithNoOrSeveralTMDBMatchesAreListedForHealthWithTheReason(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t,
 		[]string{
 			"Heat/Heat [Bluray-1080p].mkv",
@@ -296,6 +300,7 @@ func TestFoldersWithNoOrSeveralTMDBMatchesAreListedForHealthWithTheReason(t *tes
 }
 
 func TestAFileWithoutAnEpisodeTokenIsListedAndOtherwiseIgnored(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t, nil, []string{
 		"House/Season 04/House - S04E01 - Name [Bluray-1080p].mkv",
 		"House/Season 04/Making of House.mkv",
@@ -321,6 +326,7 @@ func TestAFileWithoutAnEpisodeTokenIsListedAndOtherwiseIgnored(t *testing.T) {
 }
 
 func TestAnEpisodeTMDBDoesNotListIsReportedNotDropped(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t, nil, []string{
 		"House/Season 04/House - S04E01 - Name [Bluray-1080p].mkv",
 		"House/Season 04/House - S04E09 - Not in TMDB [Bluray-1080p].mkv",
@@ -339,6 +345,7 @@ func TestAnEpisodeTMDBDoesNotListIsReportedNotDropped(t *testing.T) {
 }
 
 func TestAMovieFolderWithNoVideoIsAdoptedAsWanted(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t, []string{"Arrival (2016)/Arrival.nfo", "Arrival (2016)/Extras/Behind the scenes.mkv"}, nil))
 	if err != nil {
 		t.Fatal(err)
@@ -350,6 +357,7 @@ func TestAMovieFolderWithNoVideoIsAdoptedAsWanted(t *testing.T) {
 }
 
 func TestTwoFoldersForOneTitleAdoptTheFirstAndListTheSecond(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), library(t, []string{
 		"Dune (2021)/Dune (2021) [Bluray-1080p].mkv",
 		"dune (2021)/dune (2021) [WEBDL-1080p].mkv",
@@ -369,6 +377,7 @@ func TestTwoFoldersForOneTitleAdoptTheFirstAndListTheSecond(t *testing.T) {
 }
 
 func TestAdoptionRunsOnTheFirstStartOnly(t *testing.T) {
+	parallelService(t)
 	tm := adoptTMDB(t)
 	first, err := startAdopt(t, tm, library(t, []string{"Dune (2021)/Dune (2021) [Bluray-1080p].mkv"}, nil))
 	if err != nil {
@@ -396,6 +405,7 @@ func TestAdoptionRunsOnTheFirstStartOnly(t *testing.T) {
 }
 
 func TestAdoptionStillRunsInDryRun(t *testing.T) {
+	parallelService(t)
 	s, err := startAdopt(t, adoptTMDB(t), func(env map[string]string) {
 		env["MARQUEE_DRY_RUN"] = "true"
 		library(t, []string{"Dune (2021)/Dune (2021) [Bluray-1080p].mkv"}, nil)(env)
@@ -409,6 +419,7 @@ func TestAdoptionStillRunsInDryRun(t *testing.T) {
 }
 
 func TestAnAdoptionTMDBCannotFinishRecordsNothingWrongAndRetriesOnTheNextStart(t *testing.T) {
+	parallelService(t)
 	tm := adoptTMDB(t)
 	tm.Down("/3/search", 500)
 	first, err := startAdopt(t, tm, library(t, []string{"Dune (2021)/Dune (2021) [Bluray-1080p].mkv"}, nil))
@@ -438,6 +449,7 @@ func TestAnAdoptionTMDBCannotFinishRecordsNothingWrongAndRetriesOnTheNextStart(t
 }
 
 func TestAdoptionKeepsTheMonitoringOfATitleAddedByHandAndLearnsItsFiles(t *testing.T) {
+	parallelService(t)
 	tm := adoptTMDB(t)
 	tm.Down("/3/search", 500)
 	first, err := startAdopt(t, tm, library(t, nil, []string{"House/Season 04/House - S04E01 - Name [Bluray-1080p].mkv"}))
@@ -466,6 +478,7 @@ func TestAdoptionKeepsTheMonitoringOfATitleAddedByHandAndLearnsItsFiles(t *testi
 }
 
 func TestAFolderTheServiceCannotReadIsListedAndTheRestIsStillAdopted(t *testing.T) {
+	parallelService(t)
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not stop root")
 	}
@@ -501,6 +514,7 @@ func TestAFolderTheServiceCannotReadIsListedAndTheRestIsStillAdopted(t *testing.
 }
 
 func TestMidAdoptionTMDBFailureKeepsResolvedTitlesAndReportsRealError(t *testing.T) {
+	parallelService(t)
 	tm := adoptTMDB(t)
 	// Four movies fill the 4 worker slots first, so at least one finishes
 	// before House starts and hits the 500 on /3/tv/1622.

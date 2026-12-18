@@ -50,6 +50,7 @@ func (r *rig) wasBlocked(name string) bool {
 }
 
 func TestWrongFileDeletesTheMoviesFileBlocklistsItsReleaseAndSearchesAtOnce(t *testing.T) {
+	parallelService(t)
 	r, _ := downloadedDune(t)
 	waitFor(t, "the import's Jellyfin refresh", 5*time.Second, func() bool { return r.jf.Refreshes() == 1 })
 
@@ -84,6 +85,7 @@ func TestWrongFileDeletesTheMoviesFileBlocklistsItsReleaseAndSearchesAtOnce(t *t
 }
 
 func TestWrongFileWithoutAReSearchLeavesTheChoiceToTheOwner(t *testing.T) {
+	parallelService(t)
 	r, _ := downloadedDune(t)
 	r.mustCall("POST", "/api/titles/movie-438631/wrong-file", `{"reSearch":false}`, 200)
 	var forced int
@@ -99,6 +101,7 @@ func TestWrongFileWithoutAReSearchLeavesTheChoiceToTheOwner(t *testing.T) {
 }
 
 func TestWrongFileDeletesOnlyTheVideoAndItsOwnSidecars(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	lay(t, s.env["MARQUEE_MOVIES_PATH"],
 		"Dune (2021)/Dune (2021) [Bluray-1080p] Extended.mkv", "Dune (2021)/Dune (2021) [Bluray-1080p] Extended.en.srt",
@@ -121,6 +124,7 @@ func TestWrongFileDeletesOnlyTheVideoAndItsOwnSidecars(t *testing.T) {
 }
 
 func TestWrongFileOnAnAdoptedFileBlocklistsNothingAndResetsEveryEpisodeItCovers(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, false)
 	title := s.mustCall("POST", "/api/titles/series-1622/episodes/s03e02/wrong-file", `{"reSearch":false}`, 200)
 	if present(s.showPath(houseS3E12)) {
@@ -163,6 +167,7 @@ func TestWrongFileOnAnAdoptedFileBlocklistsNothingAndResetsEveryEpisodeItCovers(
 }
 
 func TestWrongFileOfAFileAlreadyGoneFromDiskStillResetsTheCatalog(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.remove(duneFile)
 	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 200)
@@ -175,6 +180,7 @@ func TestWrongFileOfAFileAlreadyGoneFromDiskStillResetsTheCatalog(t *testing.T) 
 }
 
 func TestWrongFileIsRefusedWithoutChangingAnythingWhenItCannotBeDone(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	before := libraryFingerprint(t, s.env)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":329865}`, 201)
@@ -206,6 +212,7 @@ func TestWrongFileIsRefusedWithoutChangingAnythingWhenItCannotBeDone(t *testing.
 }
 
 func TestWrongFileInDryRunIsRefusedAndTheFileStays(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, true)
 	before := libraryFingerprint(t, s.env)
 	got := s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 409)
@@ -221,6 +228,7 @@ func TestWrongFileInDryRunIsRefusedAndTheFileStays(t *testing.T) {
 }
 
 func TestWrongFileNeverTouchesAPathOutsideTheLibrary(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	secret := s.env["MARQUEE_MOVIES_PATH"] + "/../secret.mkv"
 	if err := os.WriteFile(secret, []byte("not the library's"), 0o600); err != nil {
@@ -242,6 +250,7 @@ func TestWrongFileNeverTouchesAPathOutsideTheLibrary(t *testing.T) {
 }
 
 func TestWrongFileOfAFileWhoseLocationIsNotRecordedAsksForARescan(t *testing.T) {
+	parallelService(t)
 	s, _ := startFiles(t, false)
 	s.forgetFiles("movie-438631")
 	got := s.mustCall("POST", "/api/titles/movie-438631/wrong-file", "", 409)
@@ -254,6 +263,7 @@ func TestWrongFileOfAFileWhoseLocationIsNotRecordedAsksForARescan(t *testing.T) 
 }
 
 func TestWrongFileReturnsImmediatelyWhenJellyfinIsSlow(t *testing.T) {
+	parallelService(t)
 	s, jf := startFiles(t, false)
 	gate := make(chan struct{})
 	jf.Hold(gate)

@@ -81,6 +81,7 @@ func (r *healthRig) noSecretsOnHealth(when string) {
 }
 
 func TestHealthIsOkWhenEveryDependencyIsFine(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	h := r.health()
 	if h["status"] != "ok" {
@@ -95,6 +96,7 @@ func TestHealthIsOkWhenEveryDependencyIsFine(t *testing.T) {
 }
 
 func TestHealthNamesAnAIOStreamsOutageBadCredentialsAndRateLimiting(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 
 	r.aio.Fail(aiostreamsfake.Step{Status: 503})
@@ -121,6 +123,7 @@ func TestHealthNamesAnAIOStreamsOutageBadCredentialsAndRateLimiting(t *testing.T
 // A cold AIOStreams can take longer than Health's timeout to search, so
 // Health must reach it without searching.
 func TestHealthReachesAIOStreamsWithoutSearching(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	slow := make(chan struct{})
 	t.Cleanup(func() { close(slow) })
@@ -135,6 +138,7 @@ func TestHealthReachesAIOStreamsWithoutSearching(t *testing.T) {
 }
 
 func TestHealthNamesAnAIOStreamsManifestWithTheWrongPassword(t *testing.T) {
+	parallelService(t)
 	aio := aiostreamsfake.New()
 	defer aio.Close()
 	manifest := strings.Replace(aio.ManifestURL(), aiostreamsfake.Password, "not-the-password", 1)
@@ -152,6 +156,7 @@ func TestHealthNamesAnAIOStreamsManifestWithTheWrongPassword(t *testing.T) {
 }
 
 func TestHealthNamesATMDBKeyThatIsRefusedAndATMDBOutage(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 
 	r.tmdb.Down("", 401)
@@ -167,6 +172,7 @@ func TestHealthNamesATMDBKeyThatIsRefusedAndATMDBOutage(t *testing.T) {
 }
 
 func TestHealthNamesALibraryFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	movies, series := r.env["MARQUEE_MOVIES_PATH"], r.env["MARQUEE_SERIES_PATH"]
 
@@ -202,6 +208,7 @@ func TestHealthNamesALibraryFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
 }
 
 func TestHealthNamesATempFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	temp := r.env["MARQUEE_TEMP_PATH"]
 	r.wantCheck("temp_path", "ok", "same drive")
@@ -225,6 +232,7 @@ func TestHealthNamesATempFolderThatIsGoneOrCannotBeWritten(t *testing.T) {
 }
 
 func TestHealthNamesJellyfinBeingUnreachable(t *testing.T) {
+	parallelService(t)
 	r := startHealth(t)
 	r.wantCheck("jellyfin", "ok", "reachable")
 	r.jf.Close()
@@ -236,6 +244,7 @@ func TestHealthNamesJellyfinBeingUnreachable(t *testing.T) {
 }
 
 func TestHealthHasNoJellyfinCheckWhenJellyfinIsNotConfigured(t *testing.T) {
+	parallelService(t)
 	aio := aiostreamsfake.New()
 	defer aio.Close()
 	s := startRealAIO(t, newTMDB(t), aio.ManifestURL())
@@ -247,6 +256,7 @@ func TestHealthHasNoJellyfinCheckWhenJellyfinIsNotConfigured(t *testing.T) {
 }
 
 func TestHealthSaysWhenDryRunIsOn(t *testing.T) {
+	parallelService(t)
 	aio := aiostreamsfake.New()
 	defer aio.Close()
 	s := startRealWith(t, newTMDB(t), aio.ManifestURL(), func(env map[string]string) { env["MARQUEE_DRY_RUN"] = "true" })
@@ -277,6 +287,7 @@ func libraryTotals(t *testing.T, s *realSvc) (movies, episodes tally) {
 }
 
 func TestHealthCountsOnlyMonitoredAndOnDiskLibraryItems(t *testing.T) {
+	parallelService(t)
 	tm := tmdbfake.New()
 	t.Cleanup(tm.Close)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Overview: "Paul Atreides."})
@@ -317,6 +328,7 @@ func TestHealthCountsOnlyMonitoredAndOnDiskLibraryItems(t *testing.T) {
 
 // tallyTotal is a tally that also reads the contract's total: items monitored or on disk.
 func TestHealthTotalCountsAnUnmonitoredMovieThatKeepsItsFile(t *testing.T) {
+	parallelService(t)
 	tm := tmdbfake.New()
 	t.Cleanup(tm.Close)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Overview: "Paul Atreides."})
@@ -334,6 +346,7 @@ func TestHealthTotalCountsAnUnmonitoredMovieThatKeepsItsFile(t *testing.T) {
 }
 
 func TestHealthCountsTheLibraryMoviesAndEpisodesAcrossSeries(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "series", ID: 2000, Name: "Second Show", Date: "2020-01-01", Overview: "More.", IMDb: "tt2000000",
 		Seasons: []tmdbfake.Season{

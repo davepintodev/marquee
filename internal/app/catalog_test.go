@@ -86,7 +86,7 @@ func startRealWith(t *testing.T, tm *tmdbfake.Fake, manifest string, prep func(e
 		Now:           func() time.Time { return time.Unix(0, s.now.Load()).UTC() },
 		TMDBAPIBase:   tm.APIBase(),
 		TMDBImageBase: tm.ImageBase(),
-		TMDBTimeout:   2 * time.Second,
+		TMDBTimeout:   10 * time.Second,
 		Scheduler:     scheduler.Tuning{Tick: -1},
 		Sleep: func(_ context.Context, d time.Duration) error {
 			s.sleepMu.Lock()
@@ -244,6 +244,7 @@ func newTMDB(t *testing.T) *tmdbfake.Fake {
 }
 
 func TestSearchReturnsMoviesAndSeriesTogetherWithYearAndKind(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	v := s.mustCall("GET", "/api/search?q=dune", "", 200)
 	got := map[string]map[string]any{}
@@ -269,6 +270,7 @@ func TestSearchReturnsMoviesAndSeriesTogetherWithYearAndKind(t *testing.T) {
 }
 
 func TestSearchMarksTitlesAlreadyInTheLibraryWithTheirBadge(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
 	v := s.mustCall("GET", "/api/search?q=dune", "", 200)
@@ -285,6 +287,7 @@ func TestSearchMarksTitlesAlreadyInTheLibraryWithTheirBadge(t *testing.T) {
 }
 
 func TestSearchNeedsAQuery(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	for _, p := range []string{"/api/search", "/api/search?q="} {
 		if r := s.bad("GET", p, ""); r.status != 400 || r.json(t)["error"] == "" {
@@ -306,6 +309,7 @@ func episodes(t *testing.T, title map[string]any) map[string]map[string]any {
 }
 
 func TestAddedSeriesMonitorsAiredEpisodesAndUnairedWaitForTheirDate(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	s.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408}`, 201)
 	title := s.mustCall("GET", "/api/titles/series-1408", "", 200)
@@ -334,6 +338,7 @@ func TestAddedSeriesMonitorsAiredEpisodesAndUnairedWaitForTheirDate(t *testing.T
 }
 
 func TestTheLibraryListNamesTheSearchingEpisodesOfASeries(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	s.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408}`, 201)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":99}`, 201)
@@ -365,6 +370,7 @@ func TestTheLibraryListNamesTheSearchingEpisodesOfASeries(t *testing.T) {
 }
 
 func TestAddingAMovieMonitorsItAndAcceptsAProfile(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	v := s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"default"}`, 201)
 	if v["monitored"] != true || v["profile"] != "default" || v["inLibrary"] != true || v["title"] != "Dune" {
@@ -384,6 +390,7 @@ func TestAddingAMovieMonitorsItAndAcceptsAProfile(t *testing.T) {
 }
 
 func TestAddingAgainChangesNothingAndAsksTMDBNothing(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startRealWith(t, tm, "", withConfigFile(t, twoProfilesConfig))
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
@@ -405,6 +412,7 @@ func TestAddingAgainChangesNothingAndAsksTMDBNothing(t *testing.T) {
 }
 
 func TestConcurrentAddsOfOneTitleCreateOne(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	var wg sync.WaitGroup
@@ -440,6 +448,7 @@ func TestConcurrentAddsOfOneTitleCreateOne(t *testing.T) {
 }
 
 func TestAHalfFailedAddWritesNothingAndCanBeRetried(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	tm.Down("/3/tv/1408/season/1", 500)
@@ -455,6 +464,7 @@ func TestAHalfFailedAddWritesNothingAndCanBeRetried(t *testing.T) {
 }
 
 func TestAddingAnUnknownTitleIsNotFound(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	if r := s.call("POST", "/api/titles", `{"kind":"movie","tmdbId":123456}`); r.status != 404 {
 		t.Errorf("%d %s", r.status, r.body)
@@ -483,6 +493,7 @@ func fileSnapshot(t *testing.T, root string) map[string]string {
 }
 
 func TestRemovingATitleTouchesNoFileUnderTheMediaRoot(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	for dir, name := range map[string]string{"MARQUEE_MOVIES_PATH": "Dune (2021)/Dune (2021) [Bluray-1080p].mkv", "MARQUEE_SERIES_PATH": "Dune Prophecy/Season 01/Dune Prophecy - S01E01 - Aired One.mkv"} {
@@ -527,6 +538,7 @@ func TestRemovingATitleTouchesNoFileUnderTheMediaRoot(t *testing.T) {
 }
 
 func TestAnImageServedTwiceIsFetchedFromTMDBOnce(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	get := func(kind string) reply {
@@ -555,6 +567,7 @@ func TestAnImageServedTwiceIsFetchedFromTMDBOnce(t *testing.T) {
 }
 
 func TestConcurrentFirstRequestsForAnImageFetchItOnce(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.SetImageDelay(100 * time.Millisecond)
 	s := startReal(t, tm)
@@ -575,6 +588,7 @@ func TestConcurrentFirstRequestsForAnImageFetchItOnce(t *testing.T) {
 }
 
 func TestImagesAreCachedInTheDataDirectoryAndNeverInTheMediaRoot(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("GET", "/api/search?q=dune", "", 200)
@@ -609,6 +623,7 @@ func mustRead(t *testing.T, p string) []byte {
 }
 
 func TestRemovingATitleDropsItsCachedImagesOnly(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
@@ -631,6 +646,7 @@ func TestRemovingATitleDropsItsCachedImagesOnly(t *testing.T) {
 }
 
 func TestRemovingATitleDropsEverySizeOfItsCachedImages(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631}`, 201)
@@ -658,6 +674,7 @@ func TestRemovingATitleDropsEverySizeOfItsCachedImages(t *testing.T) {
 }
 
 func TestAnImageThatTMDBHasNoneOfIsAPlaceholderAndAnUnknownTitleIsNotFound(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	r := s.call("GET", "/api/images/poster/movie-99", "")
@@ -673,6 +690,7 @@ func TestAnImageThatTMDBHasNoneOfIsAPlaceholderAndAnUnknownTitleIsNotFound(t *te
 }
 
 func TestAnImageFailureIsNotCachedAndAnswersBadGateway(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	tm.Down("/t/p/", 503)
@@ -686,6 +704,7 @@ func TestAnImageFailureIsNotCachedAndAnswersBadGateway(t *testing.T) {
 }
 
 func TestPngAndWebpImagesKeepTheirOwnTypeAndMatchTheContract(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 55, Name: "Formats", Date: "2020-01-01", Poster: "/f.png", Backdrop: "/f.webp"})
 	s := startReal(t, tm)
@@ -698,6 +717,7 @@ func TestPngAndWebpImagesKeepTheirOwnTypeAndMatchTheContract(t *testing.T) {
 }
 
 func TestALocalCacheFailureIsAnInternalErrorNotABadGateway(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	blocker := filepath.Join(s.env["MARQUEE_DATA_DIR"], "images")
@@ -720,6 +740,7 @@ func TestALocalCacheFailureIsAnInternalErrorNotABadGateway(t *testing.T) {
 }
 
 func TestAnImageBodyThatStallsIsCutOffAndTheImageCanBeFetchedAgain(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Script("/t/p/", tmdbfake.Step{StallBody: true})
 	s := startReal(t, tm, func(o *app.Options) { o.TMDBImageTimeout = 300 * time.Millisecond })
@@ -738,6 +759,7 @@ func TestAnImageBodyThatStallsIsCutOffAndTheImageCanBeFetchedAgain(t *testing.T)
 }
 
 func TestReMonitoringAnEpisodeOfAnUnmonitoredSeriesMonitorsTheSeriesAgain(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	s.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408}`, 201)
 	s.mustCall("PATCH", "/api/titles/series-1408", `{"monitored":false}`, 200)
@@ -755,6 +777,7 @@ func TestReMonitoringAnEpisodeOfAnUnmonitoredSeriesMonitorsTheSeriesAgain(t *tes
 }
 
 func TestMonitoringAndTheProfileCanBeChanged(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	s.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408,"profile":"default"}`, 201)
 
@@ -798,6 +821,7 @@ func TestMonitoringAndTheProfileCanBeChanged(t *testing.T) {
 }
 
 func TestTheWallShowsTheLibraryFirstThenTrending(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.SetTrending(438631, 7)
 	s := startReal(t, tm)
@@ -814,6 +838,7 @@ func TestTheWallShowsTheLibraryFirstThenTrending(t *testing.T) {
 }
 
 func TestTheWallFallsBackToTheLibraryWhenTMDBIsDown(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.SetTrending(7)
 	s := startReal(t, tm)
@@ -828,6 +853,7 @@ func TestTheWallFallsBackToTheLibraryWhenTMDBIsDown(t *testing.T) {
 }
 
 func TestTMDBFailuresBecomeClearErrorsInTheContractsShape(t *testing.T) {
+	parallelService(t)
 	cases := []struct {
 		name   string
 		script func(*tmdbfake.Fake)
@@ -862,6 +888,7 @@ func TestTMDBFailuresBecomeClearErrorsInTheContractsShape(t *testing.T) {
 }
 
 func TestARateLimitedRequestIsRetriedOnceAfterTheBoundedWait(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Script("/3/search", tmdbfake.Step{Status: 429, RetryAfter: "3"})
 	s := startReal(t, tm)
@@ -879,6 +906,7 @@ func TestARateLimitedRequestIsRetriedOnceAfterTheBoundedWait(t *testing.T) {
 }
 
 func TestAnUnreachableTMDBLeaksNeitherItsAddressNorTheKey(t *testing.T) {
+	parallelService(t)
 	// A closed port can be handed to another parallel test's server and answer
 	// 404; holding the port and dropping every connection keeps it unreachable.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -909,6 +937,7 @@ func TestAnUnreachableTMDBLeaksNeitherItsAddressNorTheKey(t *testing.T) {
 }
 
 func TestTheCatalogSurvivesARestart(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	first := startReal(t, tm)
 	first.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408}`, 201)
@@ -931,6 +960,7 @@ func TestTheCatalogSurvivesARestart(t *testing.T) {
 }
 
 func TestAnUnknownAPIRouteAnswers404InTheContractsErrorShape(t *testing.T) {
+	parallelService(t)
 	s := startReal(t, newTMDB(t))
 	if r := s.bad("GET", "/api/unknown", ""); r.status != 404 || r.json(t)["error"] == "" {
 		t.Errorf("unknown route: %d %s", r.status, r.body)
@@ -938,6 +968,7 @@ func TestAnUnknownAPIRouteAnswers404InTheContractsErrorShape(t *testing.T) {
 }
 
 func TestTheTMDBKeyNeverAppearsInLogs(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	s.mustCall("GET", "/api/search?q=dune", "", 200)

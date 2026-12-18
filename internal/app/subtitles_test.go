@@ -32,6 +32,7 @@ func subtitleFiles(s *realSvc, id string) []any {
 }
 
 func TestAMoviesFileShowsWhatSubfitDidWithIt(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	sf.SetFile("movies", duneFile, subfitfake.File{State: "flagged", Reason: "no synced Spanish", ProcessedAt: "2026-11-30T05:00:00Z"})
 	s := startSubtitles(t, sf)
@@ -53,6 +54,7 @@ func TestAMoviesFileShowsWhatSubfitDidWithIt(t *testing.T) {
 }
 
 func TestASeriesIsAskedAboutInOneRequestAndASharedFileFansOutToItsEpisodes(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	sf.SetFile("series", houseS3E12, subfitfake.File{State: "synced"})
 	sf.SetFile("series", houseS4E1, subfitfake.File{State: "pending", Reason: "retrying"})
@@ -79,6 +81,7 @@ func TestASeriesIsAskedAboutInOneRequestAndASharedFileFansOutToItsEpisodes(t *te
 }
 
 func TestAFileSubfitDoesNotKnowIsLeftOut(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	s := startSubtitles(t, sf)
 	if files := subtitleFiles(s, "movie-438631"); len(files) != 0 {
@@ -87,6 +90,7 @@ func TestAFileSubfitDoesNotKnowIsLeftOut(t *testing.T) {
 }
 
 func TestWithoutASubfitURLThereAreNoSubtitlesAndNobodyIsAsked(t *testing.T) {
+	parallelService(t)
 	s := startSubtitles(t, nil)
 	if files := subtitleFiles(s, "movie-438631"); len(files) != 0 {
 		t.Errorf("files = %v, want none", files)
@@ -94,6 +98,7 @@ func TestWithoutASubfitURLThereAreNoSubtitlesAndNobodyIsAsked(t *testing.T) {
 }
 
 func TestATitleNotInTheLibraryHasNoSubtitlesPage(t *testing.T) {
+	parallelService(t)
 	s := startSubtitles(t, newSubfit(t))
 	if r := s.call("GET", "/api/titles/movie-1/subtitles", ""); r.status != 404 {
 		t.Errorf("status %d, want 404", r.status)
@@ -101,6 +106,7 @@ func TestATitleNotInTheLibraryHasNoSubtitlesPage(t *testing.T) {
 }
 
 func TestATitleWithNoFilesAsksSubfitNothing(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	s := startSubtitles(t, sf)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":329865}`, 201)
@@ -113,6 +119,7 @@ func TestATitleWithNoFilesAsksSubfitNothing(t *testing.T) {
 }
 
 func TestWhenSubfitIsDownTheTitleStillLoadsAndTheSubtitlesAreEmpty(t *testing.T) {
+	parallelService(t)
 	for name, down := range map[string]func(*subfitfake.Server){
 		"closed":      func(sf *subfitfake.Server) { sf.Close() },
 		"answers 500": func(sf *subfitfake.Server) { sf.FailStatus(500) },
@@ -159,6 +166,7 @@ func startHealthWithSubfit(t *testing.T, sf *subfitfake.Server) *healthRig {
 }
 
 func TestHealthHasASubfitStopThatIsOkWhenSubfitAnswersOk(t *testing.T) {
+	parallelService(t)
 	r := startHealthWithSubfit(t, newSubfit(t))
 	r.wantCheck("subfit", "ok", "healthy")
 	if got := r.health()["status"]; got != "ok" {
@@ -167,6 +175,7 @@ func TestHealthHasASubfitStopThatIsOkWhenSubfitAnswersOk(t *testing.T) {
 }
 
 func TestHealthHasNoSubfitStopWithoutASubfitURL(t *testing.T) {
+	parallelService(t)
 	r := startHealthWithSubfit(t, nil)
 	for _, c := range r.health()["checks"].([]any) {
 		if c.(map[string]any)["id"] == "subfit" {
@@ -176,6 +185,7 @@ func TestHealthHasNoSubfitStopWithoutASubfitURL(t *testing.T) {
 }
 
 func TestHealthRepeatsTheProblemsSubfitReports(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	r := startHealthWithSubfit(t, sf)
 	sf.Unhealthy("state directory is not writable: read-only file system", "media directory is not writable", "a third", "a fourth")
@@ -189,6 +199,7 @@ func TestHealthRepeatsTheProblemsSubfitReports(t *testing.T) {
 }
 
 func TestHealthNamesSubfitBeingUnreachableOrFailing(t *testing.T) {
+	parallelService(t)
 	sf := newSubfit(t)
 	r := startHealthWithSubfit(t, sf)
 	sf.FailHealth(500)

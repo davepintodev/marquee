@@ -120,6 +120,7 @@ func startAdoptWith(t *testing.T, tm *tmdbfake.Fake, prep func(map[string]string
 }
 
 func TestAdoptionRecordsEachFilesPathSizeAndFingerprint(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	want, err := importer.Fingerprint(s.abs(duneFile))
 	if err != nil {
@@ -139,6 +140,7 @@ func TestAdoptionRecordsEachFilesPathSizeAndFingerprint(t *testing.T) {
 }
 
 func TestAFullRescanMarksAFileDeletedOutsideMarqueeMissingAndUnmonitored(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.remove(duneFile)
 	s.remove(houseS4E2)
@@ -174,6 +176,7 @@ func TestAFullRescanMarksAFileDeletedOutsideMarqueeMissingAndUnmonitored(t *test
 }
 
 func TestDeletingOneFileOfATwoEpisodeFileUnmonitorsBothEpisodes(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.remove(houseS3E12)
 	s.rescan("/api/library/rescan")
@@ -185,6 +188,7 @@ func TestDeletingOneFileOfATwoEpisodeFileUnmonitorsBothEpisodes(t *testing.T) {
 }
 
 func TestATitleRescanReadsOnlyThatTitleAndNeverAsksTMDB(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.remove(duneFile)
 	s.remove(houseS4E2)
@@ -210,6 +214,7 @@ func TestATitleRescanReadsOnlyThatTitleAndNeverAsksTMDB(t *testing.T) {
 }
 
 func TestATitleRescanOfAnUnknownTitleIsNotFound(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	for _, id := range []string{"movie-1", "series-1"} {
 		s.mustCall("POST", "/api/titles/"+id+"/rescan", "", 404)
@@ -217,6 +222,7 @@ func TestATitleRescanOfAnUnknownTitleIsNotFound(t *testing.T) {
 }
 
 func TestARescanRecordsAFileFoundOnDiskForAMissingTitle(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":329865}`, 201)
 	if m := s.row("movie-329865", 0, 0); m.have {
@@ -239,6 +245,7 @@ func TestARescanRecordsAFileFoundOnDiskForAMissingTitle(t *testing.T) {
 }
 
 func TestATitleRescanRecordsAFileFoundInItsFolder(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	lay(t, s.env["MARQUEE_SERIES_PATH"], "House/Season 04/House - S04E03 - Episode 3 [Bluray-1080p].mkv")
 	s.rescan("/api/titles/series-1622/rescan")
@@ -248,6 +255,7 @@ func TestATitleRescanRecordsAFileFoundInItsFolder(t *testing.T) {
 }
 
 func TestARescanFillsTheFileColumnsOfARowAV1DatabaseLeftEmpty(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	before := s.row("movie-438631", 0, 0)
 	s.forgetFiles("movie-438631")
@@ -266,6 +274,7 @@ func TestARescanFillsTheFileColumnsOfARowAV1DatabaseLeftEmpty(t *testing.T) {
 }
 
 func TestAFingerprintIsRecomputedOnlyWhenEmptyOrTheSizeChanged(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	if _, err := s.db().Exec(`UPDATE titles SET file_fingerprint = 'kept' WHERE id = 'movie-438631'`); err != nil {
 		t.Fatal(err)
@@ -285,6 +294,7 @@ func TestAFingerprintIsRecomputedOnlyWhenEmptyOrTheSizeChanged(t *testing.T) {
 }
 
 func TestAFullRescanAdoptsANewFolderAndAsksTMDBOnlyAboutIt(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	hits := s.tmdb.Hits("/3")
 	if got := s.rescan("/api/library/rescan"); got["adopted"] != float64(0) {
@@ -314,6 +324,7 @@ func TestAFullRescanAdoptsANewFolderAndAsksTMDBOnlyAboutIt(t *testing.T) {
 }
 
 func TestAFullRescanReplacesTheLibraryProblemsWithTheCurrentOnes(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	if _, ok := s.problem("Series/House/Season 04/Making of House.mkv"); !ok {
 		t.Fatalf("the stray file is a problem at the start: %v", s.problems())
@@ -340,6 +351,7 @@ func TestAFullRescanReplacesTheLibraryProblemsWithTheCurrentOnes(t *testing.T) {
 }
 
 func TestATitleRescanRefreshesOnlyTheProblemsUnderItsFolder(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	lay(t, s.env["MARQUEE_MOVIES_PATH"], "Nowhere Film (2001)/Nowhere Film (2001) [Bluray-1080p].mkv")
 	s.rescan("/api/library/rescan")
@@ -359,6 +371,7 @@ func TestATitleRescanRefreshesOnlyTheProblemsUnderItsFolder(t *testing.T) {
 }
 
 func TestARescanFailingOnTMDBChangesNothingAndTheNextOneCatchesUp(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.remove(duneFile)
 	lay(t, s.env["MARQUEE_MOVIES_PATH"], arrivalFile)
@@ -378,6 +391,7 @@ func TestARescanFailingOnTMDBChangesNothingAndTheNextOneCatchesUp(t *testing.T) 
 }
 
 func TestAnEmptyLibraryFolderIsNotTakenForEveryFileDeleted(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	if err := os.RemoveAll(filepath.Join(s.env["MARQUEE_MOVIES_PATH"], "Dune (2021)")); err != nil {
 		t.Fatal(err)
@@ -391,6 +405,7 @@ func TestAnEmptyLibraryFolderIsNotTakenForEveryFileDeleted(t *testing.T) {
 }
 
 func TestAMissingFolderOfATrackedTitleIsFilesDeleted(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	lay(t, s.env["MARQUEE_SERIES_PATH"], "Other Show/Season 01/Other Show - S01E01 - Pilot [Bluray-1080p].mkv")
 	if err := os.RemoveAll(filepath.Join(s.env["MARQUEE_SERIES_PATH"], "House")); err != nil {
@@ -402,6 +417,7 @@ func TestAMissingFolderOfATrackedTitleIsFilesDeleted(t *testing.T) {
 }
 
 func TestAFolderTheServiceCannotReadIsNotTakenForDeletedFiles(t *testing.T) {
+	parallelService(t)
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not stop root")
 	}
@@ -418,6 +434,7 @@ func TestAFolderTheServiceCannotReadIsNotTakenForDeletedFiles(t *testing.T) {
 }
 
 func TestARescanInDryRunReadsTheLibraryAndChangesNothingOnDisk(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.stop()
 	s2, err := startAdoptWith(t, s.tmdb, func(env map[string]string) {
@@ -441,6 +458,7 @@ func TestARescanInDryRunReadsTheLibraryAndChangesNothingOnDisk(t *testing.T) {
 }
 
 func TestConcurrentRescansAreSerialisedAndAllSucceed(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.remove(houseS4E2)
 	var wg sync.WaitGroup
@@ -480,6 +498,7 @@ func (r *rescanTimer) opt(o *app.Options) {
 }
 
 func TestTheRescanTimerRunsAScanOnEachTickAtTheConfiguredInterval(t *testing.T) {
+	parallelService(t)
 	timer := newRescanTimer()
 	s := startRescan(t, timer.opt)
 	if got := time.Duration(timer.asked.Load()); got != 30*time.Minute {
@@ -502,6 +521,7 @@ func TestTheRescanTimerRunsAScanOnEachTickAtTheConfiguredInterval(t *testing.T) 
 }
 
 func TestTheRescanIntervalComesFromTheEnvironmentAndZeroTurnsTheTimerOff(t *testing.T) {
+	parallelService(t)
 	timer := newRescanTimer()
 	if _, err := startAdoptWith(t, adoptTMDB(t), func(env map[string]string) {
 		library(t, []string{duneFile}, nil)(env)
@@ -526,6 +546,7 @@ func TestTheRescanIntervalComesFromTheEnvironmentAndZeroTurnsTheTimerOff(t *test
 }
 
 func TestAnInvalidRescanIntervalStopsStartupNamingTheSetting(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	env["MARQUEE_RESCAN_INTERVAL"] = "often"
 	env["MARQUEE_TMDB_KEY"] = "k"
@@ -536,6 +557,7 @@ func TestAnInvalidRescanIntervalStopsStartupNamingTheSetting(t *testing.T) {
 }
 
 func TestATitleRescanFindsTheFolderOfARowAV1DatabaseLeftWithoutAPath(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.forgetFiles("series-1622")
 	s.rescan("/api/titles/series-1622/rescan")
@@ -545,6 +567,7 @@ func TestATitleRescanFindsTheFolderOfARowAV1DatabaseLeftWithoutAPath(t *testing.
 }
 
 func TestATitleRescanLeavesATitleWhoseFolderItCannotTellAlone(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	s.forgetFiles("movie-438631")
 	if err := os.Rename(filepath.Join(s.env["MARQUEE_MOVIES_PATH"], "Dune (2021)"), filepath.Join(s.env["MARQUEE_MOVIES_PATH"], "Dune")); err != nil {
@@ -563,6 +586,7 @@ func TestATitleRescanLeavesATitleWhoseFolderItCannotTellAlone(t *testing.T) {
 }
 
 func TestATitleRescanOfAnEmptyLibraryFolderIsNotTakenForDeletedFiles(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	if err := os.RemoveAll(filepath.Join(s.env["MARQUEE_MOVIES_PATH"], "Dune (2021)")); err != nil {
 		t.Fatal(err)
@@ -579,6 +603,7 @@ func TestATitleRescanOfAnEmptyLibraryFolderIsNotTakenForDeletedFiles(t *testing.
 }
 
 func TestATitleRescanOfALibraryFolderTheServiceCannotReadIsUnavailable(t *testing.T) {
+	parallelService(t)
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not stop root")
 	}
@@ -597,6 +622,7 @@ func TestATitleRescanOfALibraryFolderTheServiceCannotReadIsUnavailable(t *testin
 }
 
 func TestATitleRescanWhoseFolderCannotBeCheckedIsUnavailableNotDeleted(t *testing.T) {
+	parallelService(t)
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not stop root")
 	}
@@ -615,6 +641,7 @@ func TestATitleRescanWhoseFolderCannotBeCheckedIsUnavailableNotDeleted(t *testin
 }
 
 func TestATitleRescanOfADeletedFolderUnderAHealthyLibraryUnmonitorsIt(t *testing.T) {
+	parallelService(t)
 	s := startRescan(t)
 	lay(t, s.env["MARQUEE_MOVIES_PATH"], arrivalFile)
 	if err := os.RemoveAll(filepath.Join(s.env["MARQUEE_MOVIES_PATH"], "Dune (2021)")); err != nil {
@@ -630,6 +657,7 @@ func TestATitleRescanOfADeletedFolderUnderAHealthyLibraryUnmonitorsIt(t *testing
 }
 
 func TestAFullRescanWithNoChangesCallsScanTitlesOnceAndOpensZeroApplyScanTx(t *testing.T) {
+	parallelService(t)
 	var store *catalog.Store
 	s := startRescan(t, func(o *app.Options) {
 		o.OnCatalog = func(st *catalog.Store) { store = st }
@@ -650,6 +678,7 @@ func TestAFullRescanWithNoChangesCallsScanTitlesOnceAndOpensZeroApplyScanTx(t *t
 }
 
 func TestATitleRescanReadsOnlyThatTitlesDirectoryAndNeverScansTheRoot(t *testing.T) {
+	parallelService(t)
 	if os.Geteuid() == 0 {
 		t.Skip("permissions do not stop root")
 	}
