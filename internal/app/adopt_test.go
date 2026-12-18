@@ -499,3 +499,42 @@ func TestAFolderTheServiceCannotReadIsListedAndTheRestIsStillAdopted(t *testing.
 		t.Errorf("the readable season is adopted: %v", e["s04e01"])
 	}
 }
+
+func TestMidAdoptionTMDBFailureKeepsResolvedTitlesAndReportsRealError(t *testing.T) {
+	tm := adoptTMDB(t)
+	// Four movies fill the 4 worker slots first, so at least one finishes
+	// before House starts and hits the 500 on /3/tv/1622.
+	tm.Down("/3/tv/1622", 500)
+	first, err := startAdopt(t, tm, library(t, []string{
+		"Arrival (2016)/Arrival (2016) [Bluray-1080p].mkv",
+		"Dune (2021)/Dune (2021) [Bluray-1080p].mkv",
+		"Heat (1986)/Heat (1986) [Bluray-1080p].mkv",
+		"Heat (1995)/Heat (1995) [Bluray-1080p].mkv",
+	}, []string{
+		"House/Season 04/House - S04E01 - Name [Bluray-1080p].mkv",
+	}))
+	if err == nil {
+		t.Fatal("mid-adoption TMDB failure must return an error")
+	}
+	if strings.Contains(err.Error(), "context canceled") {
+		t.Errorf("adoption error should report the real failure, not context canceled: %v", err)
+	}
+	if got := first.titleIDs(); len(got) == 0 {
+		t.Errorf("titles resolved before the failing folder should be kept: %v", got)
+	}
+	first.stop()
+	tm.Heal()
+
+	second, err := startAdopt(t, tm, func(env map[string]string) {
+		for k, v := range first.env {
+			env[k] = v
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "movie-329865,movie-438631,movie-8700,movie-949,series-1622"
+	if got := strings.Join(second.titleIDs(), ","); got != want {
+		t.Errorf("after healing, titles = %s, want %s", got, want)
+	}
+}

@@ -30,6 +30,8 @@ func (s *Store) CachedAbout(ctx context.Context, titleID string) (body []byte, a
 	return body, time.UnixMilli(ms).UTC(), true, nil
 }
 
+const aboutPruneSQL = `DELETE FROM about_cache WHERE fetched_ms < ?`
+
 // RememberAbout stores a title's details document, stamped with the store's
 // clock, together with the cast photos it links, and forgets documents too
 // old to be worth serving.
@@ -44,7 +46,7 @@ func (s *Store) RememberAbout(ctx context.Context, titleID string, body []byte, 
 		ON CONFLICT(title_id) DO UPDATE SET fetched_ms = excluded.fetched_ms, body = excluded.body`, titleID, now.UnixMilli(), string(body)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM about_cache WHERE fetched_ms < ?`, now.Add(-aboutKeep).UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, aboutPruneSQL, now.Add(-aboutKeep).UnixMilli()); err != nil {
 		return err
 	}
 	if len(people) > 0 {

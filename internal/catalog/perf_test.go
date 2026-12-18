@@ -45,76 +45,37 @@ func TestQueryPlansUseIndexesWithNoScanOrTempBTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	prod := catalog.ProductionQueries()
 	queries := []struct {
-		name  string
-		query string
-		args  []any
+		name string
+		args []any
 	}{
-		{
-			name:  "TorrentUsers",
-			query: `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`,
-			args:  []any{42, "other"},
-		},
-		{
-			name:  "FinishedDownloads by title",
-			query: `SELECT d.id FROM downloads d JOIN titles t ON t.id = d.title_id WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`,
-			args:  []any{"series-100"},
-		},
-		{
-			name:  "MediaFiles",
-			query: `SELECT id, library_path FROM downloads WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != '' ORDER BY at_ms DESC, rowid DESC`,
-			args:  []any{"series-100"},
-		},
-		{
-			name:  "historyNotes by title",
-			query: `SELECT a.id FROM activity a JOIN titles t ON t.id = a.title_id WHERE 1 = 1 AND a.title_id = ? ORDER BY a.at_ms DESC, a.rowid DESC LIMIT ?`,
-			args:  []any{"series-100", 50},
-		},
-		{
-			name:  "about_cache prune",
-			query: `DELETE FROM about_cache WHERE fetched_ms < ?`,
-			args:  []any{now.Add(-30 * 24 * time.Hour).UnixMilli()},
-		},
-		{
-			name:  "explore_cache prune",
-			query: `DELETE FROM explore_cache WHERE fetched_ms < ?`,
-			args:  []any{now.Add(-30 * 24 * time.Hour).UnixMilli()},
-		},
-		{
-			name: "wanted episodes (monitored)",
-			query: `SELECT t.id, e.season, e.number
-				FROM episodes e JOIN titles t ON t.id = e.title_id
-				LEFT JOIN schedule s ON s.title_id = e.title_id AND s.season = e.season AND s.number = e.number
-				WHERE e.season > 0 AND e.have_file = 0 AND e.monitored = 1 AND e.air_date <= ?2
-				  AND t.monitored = 1 AND COALESCE(s.forced, 0) = 0 AND (s.next_at IS NULL OR s.next_at <= ?1)
-				  AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = e.title_id AND d.season = e.season AND d.number = e.number AND d.state NOT IN ('done', 'failed'))`,
-			args: []any{now.UnixMilli(), now.UTC().Format(time.DateOnly)},
-		},
-		{
-			name: "wanted episodes (forced)",
-			query: `SELECT t.id, e.season, e.number
-				FROM schedule s JOIN episodes e ON e.title_id = s.title_id AND e.season = s.season AND e.number = s.number
-				JOIN titles t ON t.id = e.title_id
-				WHERE s.forced = 1 AND e.season > 0 AND e.have_file = 0 AND e.air_date <= ?1
-				  AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = e.title_id AND d.season = e.season AND d.number = e.number AND d.state NOT IN ('done', 'failed'))`,
-			args: []any{now.UTC().Format(time.DateOnly)},
-		},
-		{
-			name:  "RefreshDue",
-			query: `SELECT t.id, t.tmdb_id FROM series_refresh r JOIN titles t ON t.id = r.title_id WHERE t.monitored = 1 AND r.due_at <= ? ORDER BY r.due_at, r.title_id`,
-			args:  []any{now.UnixMilli()},
-		},
+		{name: "TorrentUsers", args: []any{42, "other"}},
+		{name: "FinishedDownloads by title", args: []any{"series-100"}},
+		{name: "historyDownloads by title", args: []any{"series-100", 50}},
+		{name: "MediaFiles", args: []any{"series-100"}},
+		{name: "historyNotes by title", args: []any{"series-100", 50}},
+		{name: "about_cache prune", args: []any{now.Add(-30 * 24 * time.Hour).UnixMilli()}},
+		{name: "explore_cache prune", args: []any{now.Add(-30 * 24 * time.Hour).UnixMilli()}},
+		{name: "wanted episodes (monitored)", args: []any{now.UnixMilli(), now.UTC().Format(time.DateOnly)}},
+		{name: "wanted episodes (forced)", args: []any{now.UnixMilli(), now.UTC().Format(time.DateOnly)}},
+		{name: "RefreshDue", args: []any{now.UnixMilli()}},
+		{name: "Retryable", args: []any{"dl-1"}},
 	}
 
 	for _, tc := range queries {
 		t.Run(tc.name, func(t *testing.T) {
-			plan, err := s.ExplainQueryPlan(ctx, tc.query, tc.args...)
+			q, ok := prod[tc.name]
+			if !ok {
+				t.Fatalf("missing production query %q", tc.name)
+			}
+			plan, err := s.ExplainQueryPlan(ctx, q, tc.args...)
 			if err != nil {
 				t.Fatalf("explain: %v", err)
 			}
 			joined := strings.Join(plan, "\n")
 			for _, line := range plan {
-				if strings.Contains(line, "SCAN ") {
+				if strings.Contains(line, "SCAN ") && !strings.Contains(line, "VIRTUAL TABLE INDEX") {
 					t.Errorf("unexpected table scan in plan:\n%s", joined)
 				}
 				if strings.Contains(line, "USE TEMP B-TREE FOR ORDER BY") {

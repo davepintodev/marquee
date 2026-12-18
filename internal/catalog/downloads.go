@@ -359,11 +359,13 @@ func (s *Store) ActiveDownloads(ctx context.Context) ([]Download, error) {
 	return s.queryDownloads(ctx, `WHERE d.state NOT IN ('done', 'failed') ORDER BY d.created_at, d.rowid`)
 }
 
+const finishedDownloadsByTitleWhere = `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`
+
 // FinishedDownloads are the done and failed downloads, newest first; a
 // non-empty titleID narrows them to one title.
 func (s *Store) FinishedDownloads(ctx context.Context, titleID string) ([]Download, error) {
 	if titleID != "" {
-		return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`, titleID)
+		return s.queryDownloads(ctx, finishedDownloadsByTitleWhere, titleID)
 	}
 	return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') ORDER BY d.at_ms DESC, d.rowid DESC`)
 }
@@ -581,14 +583,15 @@ func (s *Store) UncachedActive(ctx context.Context) (int, error) {
 	return n, err
 }
 
+const torrentUsersSQL = `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`
+
 // TorrentUsers are the unfinished downloads other than exceptID that refer
 // to the TorBox torrent, which must not be deleted while any of them runs.
 func (s *Store) TorrentUsers(ctx context.Context, torrentID int, exceptID string) ([]string, error) {
 	if torrentID == 0 {
 		return nil, nil
 	}
-	rows, err := s.r.QueryContext(ctx, `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`,
-		torrentID, exceptID)
+	rows, err := s.r.QueryContext(ctx, torrentUsersSQL, torrentID, exceptID)
 	if err != nil {
 		return nil, err
 	}

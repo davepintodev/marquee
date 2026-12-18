@@ -265,6 +265,11 @@ type MediaFile struct {
 	FromRelease bool
 }
 
+// The state IN term lets SQLite use the partial index on finished downloads.
+const mediaFilesSQL = `SELECT id, library_path, release_name, resolution, quality, updated_at, picked FROM downloads
+	WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != ''
+	ORDER BY at_ms DESC, rowid DESC`
+
 // MediaFiles answers the title's files by episode, a movie's under the zero
 // EpisodeRef. A download is matched by where it put the file, whichever
 // episode it was queued for, since one file may hold several.
@@ -286,10 +291,7 @@ func (s *Store) MediaFiles(ctx context.Context, titleID string) (map[EpisodeRef]
 	if len(out) == 0 {
 		return out, nil
 	}
-	// The state IN term lets SQLite use the partial index on finished downloads.
-	rows, err := s.r.QueryContext(ctx, `SELECT id, library_path, release_name, resolution, quality, updated_at, picked FROM downloads
-		WHERE title_id = ? AND state IN ('done', 'failed') AND state = 'done' AND library_path != ''
-		ORDER BY at_ms DESC, rowid DESC`, titleID)
+	rows, err := s.r.QueryContext(ctx, mediaFilesSQL, titleID)
 	if err != nil {
 		return nil, err
 	}

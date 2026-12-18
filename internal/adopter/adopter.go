@@ -178,10 +178,8 @@ func (a *Adopter) ScanTitle(ctx context.Context, id string) (catalog.Title, erro
 	if err != nil {
 		return catalog.Title{}, err
 	}
-	if len(found) > 0 || len(gone) > 0 {
-		if _, err := a.Catalog.ApplyScan(ctx, id, found, gone); err != nil {
-			return catalog.Title{}, err
-		}
+	if _, err := a.Catalog.ApplyScan(ctx, id, found, gone); err != nil {
+		return catalog.Title{}, err
 	}
 	if len(scopes) > 0 {
 		if err := a.Catalog.ReplaceLibraryProblems(ctx, s.problems, scopes...); err != nil {
@@ -192,8 +190,8 @@ func (a *Adopter) ScanTitle(ctx context.Context, id string) (catalog.Title, erro
 }
 
 // checkRootAvailable verifies that lib.root is readable and not an empty
-// unmounted drive when the catalog records files in it, reading at most one
-// directory entry instead of listing the whole library root.
+// unmounted drive when the catalog records files in it; the unmounted-drive
+// check only needs to know whether the directory is empty.
 func (a *Adopter) checkRootAvailable(ctx context.Context, lib library) error {
 	f, err := os.Open(lib.root)
 	if err != nil {
@@ -315,9 +313,6 @@ func (a *Adopter) scanAll(ctx context.Context, first bool) (ScanResult, error) {
 		changes = append(changes, c)
 	}
 	for _, c := range changes {
-		if len(c.found) == 0 && len(c.gone) == 0 {
-			continue
-		}
 		removed, err := a.Catalog.ApplyScan(ctx, c.title.ID, c.found, c.gone)
 		if err != nil {
 			return res, err
@@ -443,7 +438,12 @@ func (s *scan) adoptUnclaimed(ctx context.Context, unclaimed []folderRef, known 
 	}
 	close(jobs)
 
-	var wg sync.WaitGroup
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+		failIdx  = len(unclaimed)
+	)
 	for range workers {
 		wg.Add(1)
 		go func() {
@@ -455,6 +455,14 @@ func (s *scan) adoptUnclaimed(ctx context.Context, unclaimed []folderRef, known 
 				r := s.resolveFolder(workCtx, unclaimed[i], known)
 				results[i] = r
 				if r.err != nil {
+					if !errors.Is(r.err, context.Canceled) || ctx.Err() != nil {
+						errMu.Lock()
+						if firstErr == nil || i < failIdx {
+							firstErr = r.err
+							failIdx = i
+						}
+						errMu.Unlock()
+					}
 					cancel()
 					return
 				}
@@ -466,14 +474,13 @@ func (s *scan) adoptUnclaimed(ctx context.Context, unclaimed []folderRef, known 
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	for _, r := range results {
-		if r.err != nil {
-			return 0, r.err
-		}
-	}
 
 	adopted := 0
-	for _, r := range results {
+	for i := range failIdx {
+		r := results[i]
+		if r.ref.name == "" || r.err != nil {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return adopted, err
 		}
@@ -525,6 +532,9 @@ func (s *scan) adoptUnclaimed(ctx context.Context, unclaimed []folderRef, known 
 		s.matches[r.id] = append(s.matches[r.id], r.ref)
 		s.states[r.id] = st
 		adopted++
+	}
+	if firstErr != nil {
+		return adopted, firstErr
 	}
 	return adopted, nil
 }

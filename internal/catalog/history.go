@@ -203,18 +203,24 @@ func (s *Store) historyDownloads(ctx context.Context, titleID string, from *hist
 	return out, rows.Err()
 }
 
+func historyDownloadsFromStartSQL(titleID string) string {
+	q := `SELECT ` + downloadColumns + `, d.at_ms, d.rowid
+		FROM downloads d JOIN titles t ON t.id = d.title_id WHERE d.state IN ('done', 'failed')`
+	if titleID != "" {
+		q += ` AND d.title_id = ?`
+	}
+	return q + ` ORDER BY d.at_ms DESC, d.rowid DESC LIMIT ?`
+}
+
 // historyDownloadsFromStart avoids correlated retryableSQL subqueries when
 // reading from the newest entry: the first row seen per target in newest-first
 // order is its latest finished download.
 func (s *Store) historyDownloadsFromStart(ctx context.Context, titleID string, limit int) ([]HistoryItem, error) {
-	q := `SELECT ` + downloadColumns + `, d.at_ms, d.rowid
-		FROM downloads d JOIN titles t ON t.id = d.title_id WHERE d.state IN ('done', 'failed')`
 	var args []any
 	if titleID != "" {
-		q += ` AND d.title_id = ?`
 		args = append(args, titleID)
 	}
-	rows, err := s.r.QueryContext(ctx, q+` ORDER BY d.at_ms DESC, d.rowid DESC LIMIT ?`, append(args, limit)...)
+	rows, err := s.r.QueryContext(ctx, historyDownloadsFromStartSQL(titleID), append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +264,7 @@ func (s *Store) historyDownloadsFromStart(ctx context.Context, titleID string, l
 	return out, nil
 }
 
-func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyKey, limit int) ([]HistoryItem, error) {
+func historyNotesQuery(titleID string, from *historyKey) (string, []any) {
 	q := `SELECT a.id, a.at, a.title_id, t.title, a.season, a.number, a.kind, a.reason, a.message, a.release_id, a.at_ms, a.rowid
 		FROM activity a JOIN titles t ON t.id = a.title_id WHERE 1 = 1`
 	var args []any
@@ -267,7 +273,12 @@ func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyK
 		args = append(args, titleID)
 	}
 	cond, condArgs := olderThan("a", srcNote, from)
-	rows, err := s.r.QueryContext(ctx, q+cond+` ORDER BY a.at_ms DESC, a.rowid DESC LIMIT ?`, append(append(args, condArgs...), limit)...)
+	return q + cond + ` ORDER BY a.at_ms DESC, a.rowid DESC LIMIT ?`, append(args, condArgs...)
+}
+
+func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyKey, limit int) ([]HistoryItem, error) {
+	q, args := historyNotesQuery(titleID, from)
+	rows, err := s.r.QueryContext(ctx, q, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
