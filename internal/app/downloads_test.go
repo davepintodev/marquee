@@ -35,11 +35,10 @@ import (
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
 type rig struct {
 	*realSvc
-	t   *testing.T
-	cdn *debridfake.Server
-	jf  *jellyfinfake.Server
-	mgr *pipeline.Manager
-	// store is the catalog of the running service.
+	t     *testing.T
+	cdn   *debridfake.Server
+	jf    *jellyfinfake.Server
+	mgr   *pipeline.Manager
 	store atomic.Pointer[catalog.Store]
 	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
@@ -643,11 +642,11 @@ func TestADownloadForATitleThatIsNotInTheLibraryIsRefused(t *testing.T) {
 
 func TestRemovingATitleMidDownloadStopsItAndLeavesNoTempFiles(t *testing.T) {
 	r, root := setup(t)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 10 * time.Millisecond})
-	r.enqueue(movieJob(url, "big.mkv"))
-	waitFor(t, "the download to start", 5*time.Second, func() bool { return r.cdn.Streaming() > 0 })
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(64 << 20), Pace: 5 * time.Millisecond})
+	d := r.enqueue(movieJob(url, "big.mkv"))
+	r.waitPercent(d.ID, 5)
 	r.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
-	waitFor(t, "the temp files to go", 10*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
+	waitFor(t, "the temp files to go", 2*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
 	if got := tree(t, filepath.Join(root, "movies")); len(got) != 0 {
 		t.Errorf("a removed title's download reached the library: %v", got)
 	}

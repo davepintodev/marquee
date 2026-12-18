@@ -13,6 +13,9 @@ import (
 
 const (
 	keepAliveEvery = 15 * time.Second
+	// changeSettle is how long the hub waits after a change for the writes
+	// that follow it before it looks.
+	changeSettle = 20 * time.Millisecond
 	// A client that falls this far behind is dropped; its browser reconnects and refetches.
 	subscriberBuffer = 64
 )
@@ -106,7 +109,7 @@ type view struct {
 	downloads map[string]catalog.Download
 	pausedAll bool
 	speeds    map[string]int64
-	// stalled is which downloads read as stalled when the view was taken.
+	// stalled is the stall state read from the database, which a tick cannot see change.
 	stalled map[string]bool
 	ok      bool
 }
@@ -181,6 +184,16 @@ func (h *hub) watch(ctx context.Context, prev view, changes, ticks <-chan struct
 		case <-ctx.Done():
 			return
 		case <-changes:
+			// A burst of writes (a scan, an adoption) is one look, not one each.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(changeSettle):
+			}
+			select {
+			case <-changes:
+			default:
+			}
 			next = h.look(ctx)
 		case <-ticks:
 			if next = h.moved(prev); !next.ok {

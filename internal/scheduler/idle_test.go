@@ -2,13 +2,18 @@ package scheduler_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/davepintodev/marquee/internal/aiostreams"
 	"github.com/davepintodev/marquee/internal/catalog"
+	"github.com/davepintodev/marquee/internal/metadata"
 	"github.com/davepintodev/marquee/internal/scheduler"
+	_ "modernc.org/sqlite"
 )
 
 type countingSource struct{ searches chan time.Time }
@@ -107,5 +112,54 @@ func TestTheSchedulerSleepsUntilTheNextSearchIsDue(t *testing.T) {
 	}
 	if n := l.passes.Load(); n > 4 {
 		t.Errorf("%d passes to reach one due search", n)
+	}
+}
+
+type failingTMDB struct{ asked atomic.Int32 }
+
+func (f *failingTMDB) Details(context.Context, string, int) (metadata.Details, error) {
+	f.asked.Add(1)
+	return metadata.Details{}, errors.New("TMDB is down")
+}
+
+func (f *failingTMDB) Names(context.Context, string, int, string) (metadata.Names, error) {
+	return metadata.Names{}, errors.New("TMDB is down")
+}
+
+func TestARefreshThatCannotBeRecordedIsNotRetriedInAHotLoop(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	cat, err := catalog.Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cat.Close() })
+	if _, _, err := cat.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "House", TVDBID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	// With the database refusing to move the refresh's due time, nothing a pass does clears it.
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, catalog.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = raw.Close() })
+	for _, q := range []string{
+		`UPDATE series_refresh SET due_at = 0`,
+		`CREATE TRIGGER stuck BEFORE UPDATE ON series_refresh BEGIN SELECT RAISE(ABORT, 'read only'); END`,
+	} {
+		if _, err := raw.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tmdb := &failingTMDB{}
+	s := scheduler.New(scheduler.Options{Catalog: cat, TMDB: tmdb, Tuning: scheduler.Tuning{Tick: time.Hour}})
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { s.Run(runCtx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	time.Sleep(2500 * time.Millisecond)
+	if n := tmdb.asked.Load(); n > 4 {
+		t.Errorf("TMDB was asked %d times in 2.5 s for one stuck refresh", n)
 	}
 }

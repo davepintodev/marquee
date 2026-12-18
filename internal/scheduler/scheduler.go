@@ -33,8 +33,8 @@ const (
 	SearchGap = 5 * time.Second
 	// FallbackTick is the longest the loop sleeps when Tuning.Tick is unset.
 	FallbackTick = 5 * time.Minute
-	// minSleep keeps a due moment that cannot be acted on from spinning the loop.
-	minSleep = 100 * time.Millisecond
+	// minSleep keeps a due moment a pass could not clear, such as a refresh that cannot be recorded, from spinning the loop.
+	minSleep = time.Second
 	// RefreshRetry is how long a failed TMDB refresh waits to be tried again.
 	RefreshRetry = time.Hour
 )
@@ -115,14 +115,13 @@ type Live struct {
 // Scheduler searches for what is missing. Every time it reads is the
 // catalog's clock, which tests control.
 type Scheduler struct {
-	cat  *catalog.Store
-	src  Source
-	tmdb TMDB
-	tr   Transfers
-	live atomic.Pointer[Live]
-	log  *slog.Logger
-	tick time.Duration
-	// onPass is Tuning.OnPass.
+	cat    *catalog.Store
+	src    Source
+	tmdb   TMDB
+	tr     Transfers
+	live   atomic.Pointer[Live]
+	log    *slog.Logger
+	tick   time.Duration
 	onPass func()
 	wake   chan struct{}
 	// cur is the Live of the pass under way; it is only used under mu.

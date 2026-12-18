@@ -837,6 +837,9 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live) bool
 				if err := m.cat.SetDownloadProgress(fctx, d.ID, done, total); errors.Is(err, catalog.ErrNotFound) {
 					gone()
 				}
+			} else if cur, err := m.cat.GetDownload(fctx, d.ID); errors.Is(err, catalog.ErrNotFound) || (err == nil && (cur.State == catalog.StateDone || cur.State == catalog.StateFailed)) {
+				// Removing a title does not stop its transfer, and the save is rare, so look every report.
+				gone()
 			}
 			m.ticks.Fire()
 		},

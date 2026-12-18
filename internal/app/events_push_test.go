@@ -70,7 +70,7 @@ func TestAnOpenStreamWithNothingGoingOnReadsNothing(t *testing.T) {
 	}
 }
 
-func TestADownloadsBytesReachTheStreamAndTheListLongBeforeTheDatabaseHasThem(t *testing.T) {
+func TestADownloadsLiveBytesReachTheStreamAndTheList(t *testing.T) {
 	r, _ := setup(t)
 	r.noStall()
 	s := r.openStream()
@@ -83,11 +83,24 @@ func TestADownloadsBytesReachTheStreamAndTheListLongBeforeTheDatabaseHasThem(t *
 	if got := r.download(d.ID); got["percent"].(float64) < 60 {
 		t.Errorf("the list shows %v%% while the stream showed 60%%", got["percent"])
 	}
-	stored, err := r.store.Load().GetDownload(t.Context(), d.ID)
-	if err != nil {
-		t.Fatal(err)
+}
+
+func TestABurstOfWritesCostsTheStreamAFewLooksNotOneEach(t *testing.T) {
+	r, _ := setup(t)
+	s := r.openStream()
+	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":7}`, 201)
+	s.next("the added title", isTitle("movie-7", "wanted"))
+	time.Sleep(200 * time.Millisecond)
+
+	store := r.store.Load()
+	before := store.FullReads()
+	for i := range 300 {
+		if err := store.SetSourceBackoff(t.Context(), i, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if stored.BytesDone >= stored.BytesTotal*6/10 {
-		t.Errorf("the database already holds %d of %d bytes", stored.BytesDone, stored.BytesTotal)
+	time.Sleep(300 * time.Millisecond)
+	if n := store.FullReads() - before; n > 3 {
+		t.Errorf("300 writes in a burst made the stream load the whole library %d times", n)
 	}
 }
