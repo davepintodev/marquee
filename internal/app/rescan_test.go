@@ -628,3 +628,51 @@ func TestATitleRescanOfADeletedFolderUnderAHealthyLibraryUnmonitorsIt(t *testing
 		t.Errorf("a deleted folder is a deleted file: %+v", m)
 	}
 }
+
+func TestAFullRescanWithNoChangesCallsScanTitlesOnceAndOpensZeroApplyScanTx(t *testing.T) {
+	var store *catalog.Store
+	s := startRescan(t, func(o *app.Options) {
+		o.OnCatalog = func(st *catalog.Store) { store = st }
+	})
+	readsBefore := store.ScanTitleReads()
+	writesBefore := store.ApplyScanWrites()
+
+	got := s.rescan("/api/library/rescan")
+	if got["adopted"] != float64(0) || got["foundOnDisk"] != float64(0) || got["missingOnDisk"] != float64(0) {
+		t.Fatalf("unexpected changes: %v", got)
+	}
+	if reads := store.ScanTitleReads() - readsBefore; reads != 1 {
+		t.Errorf("ScanTitles called %d times, want 1", reads)
+	}
+	if writes := store.ApplyScanWrites() - writesBefore; writes != 0 {
+		t.Errorf("ApplyScan opened %d write tx, want 0", writes)
+	}
+}
+
+func TestATitleRescanReadsOnlyThatTitlesDirectoryAndNeverScansTheRoot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions do not stop root")
+	}
+	var store *catalog.Store
+	s := startRescan(t, func(o *app.Options) {
+		o.OnCatalog = func(st *catalog.Store) { store = st }
+	})
+	root := s.env["MARQUEE_MOVIES_PATH"]
+	if err := os.Chmod(root, 0o100); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o750) })
+
+	readsBefore := store.ScanTitleReads()
+	writesBefore := store.ApplyScanWrites()
+	title := s.rescan("/api/titles/movie-438631/rescan")
+	if title["id"] != "movie-438631" {
+		t.Errorf("unexpected reply: %v", title)
+	}
+	if reads := store.ScanTitleReads() - readsBefore; reads != 0 {
+		t.Errorf("ScanTitle called ScanTitles %d times, want 0", reads)
+	}
+	if writes := store.ApplyScanWrites() - writesBefore; writes != 0 {
+		t.Errorf("unchanged ScanTitle opened %d write tx, want 0", writes)
+	}
+}

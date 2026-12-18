@@ -337,8 +337,10 @@ func (s *Store) GetDownload(ctx context.Context, id string) (Download, error) {
 	return d, err
 }
 
+const queryDownloadsPrefix = `SELECT ` + downloadColumns + ` FROM downloads d JOIN titles t ON t.id = d.title_id `
+
 func (s *Store) queryDownloads(ctx context.Context, where string, args ...any) ([]Download, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads d JOIN titles t ON t.id = d.title_id `+where, args...)
+	rows, err := s.r.QueryContext(ctx, queryDownloadsPrefix+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -359,11 +361,16 @@ func (s *Store) ActiveDownloads(ctx context.Context) ([]Download, error) {
 	return s.queryDownloads(ctx, `WHERE d.state NOT IN ('done', 'failed') ORDER BY d.created_at, d.rowid`)
 }
 
+const (
+	finishedDownloadsByTitleWhere = `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`
+	finishedDownloadsByTitleSQL   = queryDownloadsPrefix + finishedDownloadsByTitleWhere
+)
+
 // FinishedDownloads are the done and failed downloads, newest first; a
 // non-empty titleID narrows them to one title.
 func (s *Store) FinishedDownloads(ctx context.Context, titleID string) ([]Download, error) {
 	if titleID != "" {
-		return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`, titleID)
+		return s.queryDownloads(ctx, finishedDownloadsByTitleWhere, titleID)
 	}
 	return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') ORDER BY d.at_ms DESC, d.rowid DESC`)
 }
@@ -451,7 +458,7 @@ func (s *Store) ResumeDownload(ctx context.Context, id string) (Download, error)
 
 // PausedAll reports whether Pause all is on.
 func (s *Store) PausedAll(ctx context.Context) (bool, error) {
-	return pausedAll(ctx, s.w)
+	return pausedAll(ctx, s.r)
 }
 
 func pausedAll(ctx context.Context, q queryer) (bool, error) {
@@ -581,11 +588,15 @@ func (s *Store) UncachedActive(ctx context.Context) (int, error) {
 	return n, err
 }
 
+const torrentUsersSQL = `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`
+
 // TorrentUsers are the unfinished downloads other than exceptID that refer
 // to the TorBox torrent, which must not be deleted while any of them runs.
 func (s *Store) TorrentUsers(ctx context.Context, torrentID int, exceptID string) ([]string, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND id != ? AND state NOT IN ('done', 'failed')`,
-		torrentID, exceptID)
+	if torrentID == 0 {
+		return nil, nil
+	}
+	rows, err := s.r.QueryContext(ctx, torrentUsersSQL, torrentID, exceptID)
 	if err != nil {
 		return nil, err
 	}

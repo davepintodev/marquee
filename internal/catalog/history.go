@@ -82,17 +82,19 @@ type HistoryPage struct {
 // so a search would find nothing to do. Nor is a cancel, which searches
 // again by itself.
 const retryableSQL = `(d.state = 'failed' AND d.reason != 'cancelled' AND d.replace_existing = 0 AND NOT EXISTS (SELECT 1 FROM downloads n
-	WHERE n.title_id = d.title_id AND n.season = d.season AND n.number = d.number AND n.id != d.id
+	WHERE n.title_id = d.title_id AND n.season = d.season AND n.number = d.number
 	AND n.state NOT IN ('done', 'failed'))
 	AND NOT EXISTS (SELECT 1 FROM downloads n
-	WHERE n.title_id = d.title_id AND n.season = d.season AND n.number = d.number AND n.id != d.id
+	WHERE n.title_id = d.title_id AND n.season = d.season AND n.number = d.number
 	AND n.state IN ('done', 'failed') AND (n.at_ms, n.rowid) > (d.at_ms, d.rowid)))`
+
+const retryableQuerySQL = `SELECT ` + retryableSQL + ` FROM downloads d WHERE d.id = ?`
 
 // Retryable reports whether the download is a failure worth retrying. A
 // download that is gone answers ErrNotFound.
 func (s *Store) Retryable(ctx context.Context, id string) (bool, error) {
 	var ok bool
-	err := s.r.QueryRowContext(ctx, `SELECT `+retryableSQL+` FROM downloads d WHERE d.id = ?`, id).Scan(&ok)
+	err := s.r.QueryRowContext(ctx, retryableQuerySQL, id).Scan(&ok)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ErrNotFound
 	}
@@ -148,7 +150,33 @@ func olderThan(alias string, src int, from *historyKey) (string, []any) {
 	}
 }
 
+func (s *Store) activeTargets(ctx context.Context, titleID string) (map[target]bool, error) {
+	q := `SELECT title_id, season, number FROM downloads WHERE state NOT IN ('done', 'failed')`
+	var args []any
+	if titleID != "" {
+		q += ` AND title_id = ?`
+		args = append(args, titleID)
+	}
+	rows, err := s.r.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[target]bool{}
+	for rows.Next() {
+		var k target
+		if err := rows.Scan(&k.titleID, &k.season, &k.number); err != nil {
+			return nil, err
+		}
+		out[k] = true
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) historyDownloads(ctx context.Context, titleID string, from *historyKey, limit int) ([]HistoryItem, error) {
+	if from == nil {
+		return s.historyDownloadsFromStart(ctx, titleID, limit)
+	}
 	q := `SELECT ` + downloadColumns + `, d.at_ms, d.rowid, ` + retryableSQL + `
 		FROM downloads d JOIN titles t ON t.id = d.title_id WHERE d.state IN ('done', 'failed')`
 	var args []any
@@ -177,7 +205,68 @@ func (s *Store) historyDownloads(ctx context.Context, titleID string, from *hist
 	return out, rows.Err()
 }
 
-func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyKey, limit int) ([]HistoryItem, error) {
+func historyDownloadsFromStartSQL(titleID string) string {
+	q := `SELECT ` + downloadColumns + `, d.at_ms, d.rowid
+		FROM downloads d JOIN titles t ON t.id = d.title_id WHERE d.state IN ('done', 'failed')`
+	if titleID != "" {
+		q += ` AND d.title_id = ?`
+	}
+	return q + ` ORDER BY d.at_ms DESC, d.rowid DESC LIMIT ?`
+}
+
+// historyDownloadsFromStart avoids correlated retryableSQL subqueries when
+// reading from the newest entry: the first row seen per target in newest-first
+// order is its latest finished download.
+func (s *Store) historyDownloadsFromStart(ctx context.Context, titleID string, limit int) ([]HistoryItem, error) {
+	var args []any
+	if titleID != "" {
+		args = append(args, titleID)
+	}
+	rows, err := s.r.QueryContext(ctx, historyDownloadsFromStartSQL(titleID), append(args, limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []HistoryItem
+	seen := map[target]bool{}
+	var candidates []int
+	for rows.Next() {
+		var it HistoryItem
+		k := historyKey{src: srcDownload}
+		d, err := scanDownload(rows, &k.atMs, &k.rowid)
+		if err != nil {
+			return nil, err
+		}
+		tk := target{d.TitleID, d.Season, d.Number}
+		if !seen[tk] {
+			seen[tk] = true
+			if d.State == StateFailed && d.Reason != ReasonCancelled && !d.ReplaceExisting {
+				candidates = append(candidates, len(out))
+			}
+		}
+		it.Download, it.key = &d, k
+		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(candidates) == 0 {
+		return out, nil
+	}
+	active, err := s.activeTargets(ctx, titleID)
+	if err != nil {
+		return nil, err
+	}
+	for _, idx := range candidates {
+		d := out[idx].Download
+		if !active[target{d.TitleID, d.Season, d.Number}] {
+			out[idx].Retryable = true
+		}
+	}
+	return out, nil
+}
+
+func historyNotesQuery(titleID string, from *historyKey) (string, []any) {
 	q := `SELECT a.id, a.at, a.title_id, t.title, a.season, a.number, a.kind, a.reason, a.message, a.release_id, a.at_ms, a.rowid
 		FROM activity a JOIN titles t ON t.id = a.title_id WHERE 1 = 1`
 	var args []any
@@ -186,7 +275,12 @@ func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyK
 		args = append(args, titleID)
 	}
 	cond, condArgs := olderThan("a", srcNote, from)
-	rows, err := s.r.QueryContext(ctx, q+cond+` ORDER BY a.at_ms DESC, a.rowid DESC LIMIT ?`, append(append(args, condArgs...), limit)...)
+	return q + cond + ` ORDER BY a.at_ms DESC, a.rowid DESC LIMIT ?`, append(args, condArgs...)
+}
+
+func (s *Store) historyNotes(ctx context.Context, titleID string, from *historyKey, limit int) ([]HistoryItem, error) {
+	q, args := historyNotesQuery(titleID, from)
+	rows, err := s.r.QueryContext(ctx, q, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}

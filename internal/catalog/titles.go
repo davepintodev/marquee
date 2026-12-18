@@ -424,10 +424,17 @@ func (s *Store) Add(ctx context.Context, n NewTitle) (Title, bool, error) {
 	created := false
 	if rows, _ := res.RowsAffected(); rows == 1 {
 		created = true
-		for _, e := range n.Episodes {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT DO NOTHING`, id, e.Season, e.Number, e.Name, e.AirDate, b2i(picked(e))); err != nil {
+		if len(n.Episodes) > 0 {
+			stmt, err := tx.PrepareContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT DO NOTHING`)
+			if err != nil {
 				return Title{}, false, err
+			}
+			defer func() { _ = stmt.Close() }()
+			for _, e := range n.Episodes {
+				if _, err := stmt.ExecContext(ctx, id, e.Season, e.Number, e.Name, e.AirDate, b2i(picked(e))); err != nil {
+					return Title{}, false, err
+				}
 			}
 		}
 		for _, im := range n.Images {

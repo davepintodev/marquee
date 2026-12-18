@@ -252,3 +252,24 @@ func TestWrongFileOfAFileWhoseLocationIsNotRecordedAsksForARescan(t *testing.T) 
 		t.Error("nothing is deleted from a guess")
 	}
 }
+
+func TestWrongFileReturnsImmediatelyWhenJellyfinIsSlow(t *testing.T) {
+	s, jf := startFiles(t, false)
+	gate := make(chan struct{})
+	jf.Hold(gate)
+	defer func() {
+		select {
+		case <-gate:
+		default:
+			close(gate)
+		}
+	}()
+
+	start := time.Now()
+	s.mustCall("POST", "/api/titles/movie-438631/wrong-file", `{"reSearch":false}`, 200)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("wrong-file blocked for %v waiting on Jellyfin", elapsed)
+	}
+	close(gate)
+	waitFor(t, "the background Jellyfin refresh", 5*time.Second, func() bool { return jf.Refreshes() == 1 })
+}

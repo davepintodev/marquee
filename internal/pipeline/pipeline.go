@@ -160,6 +160,7 @@ type Manager struct {
 	log     *slog.Logger
 	tune    Tuning
 	wake    chan struct{}
+	refresh chan struct{}
 	mu      sync.Mutex
 	running map[string]bool
 	// caching holds the running downloads that are waiting for TorBox rather
@@ -281,7 +282,7 @@ func New(o Options) *Manager {
 	m := &Manager{
 		cat: o.Catalog, httpDL: download.NewHTTP(t.Download), movies: o.MoviesPath, series: o.SeriesPath,
 		tempDir: filepath.Join(o.TempPath, "marquee"), log: log, tune: t,
-		wake: make(chan struct{}, 1), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
+		wake: make(chan struct{}, 1), refresh: make(chan struct{}, 1), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
 		claims: map[string]claim{}, leaving: map[string]bool{}, deleted: map[int]bool{}, idSource: newID,
 	}
 	m.SetLive(o.Live)
@@ -359,6 +360,18 @@ func (m *Manager) kick() {
 // flight has stopped, leaving partial files for the next run to resume.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-m.refresh:
+				m.refreshJellyfin(ctx, m.live.Load())
+			}
+		}
+	}()
 	tick := time.NewTicker(m.tune.Poll)
 	defer tick.Stop()
 	pruned := false
@@ -1142,9 +1155,14 @@ func (m *Manager) relPath(t catalog.Title, dst string) string {
 	return filepath.ToSlash(rel)
 }
 
-// RefreshLibrary asks Jellyfin to scan, as an import does, for a change
-// made to the library by something else, such as deleting files.
-func (m *Manager) RefreshLibrary(ctx context.Context) { m.refreshJellyfin(ctx, m.live.Load()) }
+// RefreshLibrary asks Jellyfin to scan asynchronously, as an import does,
+// for a change made to the library by something else, such as deleting files.
+func (m *Manager) RefreshLibrary(_ context.Context) {
+	select {
+	case m.refresh <- struct{}{}:
+	default:
+	}
+}
 
 // refreshJellyfin asks Jellyfin to scan. The import has already succeeded;
 // a failure here is recorded for the Health page and nothing more.

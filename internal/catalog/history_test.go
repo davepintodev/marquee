@@ -29,7 +29,7 @@ func openClock(t *testing.T, at time.Time) (*catalog.Store, *clock) {
 // dropTitleNames turns a current database back into one before the
 // original language and alternative titles were kept, and so before the
 // saved settings and the Explore cache.
-const dropTitleNames = `ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
+const dropTitleNames = `DROP INDEX IF EXISTS downloads_by_torbox_torrent; DROP INDEX IF EXISTS downloads_finished_by_title; DROP INDEX IF EXISTS activity_by_title_at; DROP INDEX IF EXISTS about_cache_by_fetched; DROP INDEX IF EXISTS explore_cache_by_fetched; DROP INDEX IF EXISTS episodes_wanted; DROP INDEX IF EXISTS schedule_forced; DROP INDEX IF EXISTS series_refresh_by_due; ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
 
 // dropProfile turns a current database back into one before the profile
 // migration, which replaced the preferred_quality column.
@@ -44,7 +44,7 @@ const dropFileColumns = dropProfile + `DROP INDEX episodes_by_fingerprint;
 // dropAtMs turns a current database back into one before the migration
 // that added the at_ms columns (and so before every later one), for a test
 // to reopen it.
-const dropAtMs = `DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
+const dropAtMs = `DROP INDEX IF EXISTS downloads_finished_by_title; DROP INDEX IF EXISTS activity_by_title_at; DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
 	ALTER TABLE downloads DROP COLUMN at_ms; ALTER TABLE activity DROP COLUMN at_ms;
 	ALTER TABLE titles DROP COLUMN monitor_new; ` + dropFileColumns
 

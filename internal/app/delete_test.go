@@ -221,3 +221,24 @@ func TestAFileWhoseLocationIsNotRecordedBlocksDeleteFilesUntilARescan(t *testing
 		t.Error("after the rescan the file is known and goes")
 	}
 }
+
+func TestDeleteWithFilesReturnsImmediatelyWhenJellyfinIsSlow(t *testing.T) {
+	s, jf := startFiles(t, false)
+	gate := make(chan struct{})
+	jf.Hold(gate)
+	defer func() {
+		select {
+		case <-gate:
+		default:
+			close(gate)
+		}
+	}()
+
+	start := time.Now()
+	s.mustCall("DELETE", "/api/titles/movie-438631?deleteFiles=true", "", 204)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("DELETE blocked for %v waiting on Jellyfin", elapsed)
+	}
+	close(gate)
+	waitFor(t, "the background Jellyfin refresh", 5*time.Second, func() bool { return jf.Refreshes() == 1 })
+}

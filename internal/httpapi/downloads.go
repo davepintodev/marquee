@@ -169,16 +169,14 @@ func (a *api) retry(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("historyId")
 	d, err := a.Catalog.GetDownload(ctx, id)
 	if errors.Is(err, catalog.ErrNotFound) {
-		events, aerr := a.Catalog.Activities(ctx, "")
+		exists, aerr := a.Catalog.HasActivity(ctx, id)
 		if aerr != nil {
 			a.internal(w, r, aerr)
 			return
 		}
-		for _, e := range events {
-			if e.ID == id {
-				fail(w, http.StatusConflict, "only a failed item can be retried")
-				return
-			}
+		if exists {
+			fail(w, http.StatusConflict, "only a failed item can be retried")
+			return
 		}
 		fail(w, http.StatusNotFound, "no such history entry")
 		return
