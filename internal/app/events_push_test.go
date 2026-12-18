@@ -70,11 +70,15 @@ func TestAnOpenStreamWithNothingGoingOnReadsNothing(t *testing.T) {
 	}
 }
 
-func TestADownloadsLiveBytesReachTheStreamAndTheList(t *testing.T) {
+func TestADownloadsLiveBytesReachTheStreamAndTheListWhileTheDatabaseTrailsThem(t *testing.T) {
 	r, _ := setup(t)
-	r.noStall()
+	r.stop()
+	// Reports come slower than the bytes arrive and the save interval is out
+	// of reach, so the only write a moving transfer makes is its first.
+	r.stallTimeout, r.progressEvery, r.saveEvery = time.Minute, 200*time.Millisecond, time.Hour
+	r.startService()
 	s := r.openStream()
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 100 * time.Millisecond})
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(64 << 20), Pace: 5 * time.Millisecond})
 	d := r.enqueue(movieJob(url, "big.mkv"))
 
 	s.next("progress past half way", func(e sseEvent) bool {
@@ -82,6 +86,13 @@ func TestADownloadsLiveBytesReachTheStreamAndTheList(t *testing.T) {
 	})
 	if got := r.download(d.ID); got["percent"].(float64) < 60 {
 		t.Errorf("the list shows %v%% while the stream showed 60%%", got["percent"])
+	}
+	stored, err := r.store.Load().GetDownload(t.Context(), d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.BytesDone >= stored.BytesTotal*6/10 {
+		t.Errorf("the database holds %d of %d bytes while the stream showed 60%%: progress is saved on every report", stored.BytesDone, stored.BytesTotal)
 	}
 }
 

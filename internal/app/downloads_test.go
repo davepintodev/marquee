@@ -43,6 +43,9 @@ type rig struct {
 	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
 	stallTimeout time.Duration
+	// saveEvery and progressEvery, when set, replace how rarely the pipeline
+	// saves bytes and how often the downloader reports them.
+	saveEvery, progressEvery time.Duration
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
 	// its read of the Pause all flag and the start of any download.
 	holdDispatch atomic.Pointer[func()]
@@ -74,12 +77,15 @@ func (r *rig) startService() {
 	if r.stallTimeout > 0 {
 		dl.StallTimeout = r.stallTimeout
 	}
+	if r.progressEvery > 0 {
+		dl.ProgressEvery = r.progressEvery
+	}
 	opts := app.Options{
 		Now:           func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:   r.tmdb.APIBase(),
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
-			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
+			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond, SaveEvery: r.saveEvery,
 			JellyfinTimeout: time.Second, Download: dl,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
