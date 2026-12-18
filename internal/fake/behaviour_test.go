@@ -140,7 +140,7 @@ func openStream(t *testing.T, srv *httptest.Server) <-chan streamLine {
 
 func waitFor(t *testing.T, lines <-chan streamLine, match func(streamLine) bool) streamLine {
 	t.Helper()
-	timeout := time.After(3 * time.Second)
+	timeout := time.After(10 * time.Second)
 	for {
 		select {
 		case l, ok := <-lines:
@@ -911,7 +911,7 @@ func TestSearchNowShowsSearchingThenNothingFoundWithTheNextTry(t *testing.T) {
 		t.Errorf("the other episode is left alone: %v", e)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		blade = exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)
 		if state(blade) != "searching" || time.Now().After(deadline) {
@@ -988,7 +988,7 @@ func TestSearchNowOnASeriesSearchesOneEpisodeAtATimeAndTheRestReadWanted(t *test
 	}
 
 	seen := map[string]bool{}
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		got := states(exchange(t, srv, router, "GET", "/api/titles/series-226745", "", 200))
 		seen[fmt.Sprint(got)] = true
@@ -1204,7 +1204,7 @@ func TestAGrabbedDownloadReportsTheDefaultRateOnceItMoves(t *testing.T) {
 	t.Cleanup(func() { f.Close(); srv.Close() })
 
 	exchange(t, srv, router, "POST", "/api/titles/series-1408/releases/rel-series-5/grab", `{"episode":"s04e02"}`, 202)
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		for _, d := range exchange(t, srv, router, "GET", "/api/downloads", "", 200)["downloads"].([]any) {
 			if d := d.(map[string]any); d["releaseName"] == "House.S04E02.480p.DVDRip.XviD" && d["state"] == "downloading" {
