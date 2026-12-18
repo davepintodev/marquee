@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"net/http"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/debridfake"
+	"github.com/davepintodev/marquee/internal/download"
 	"github.com/davepintodev/marquee/internal/pipeline"
 )
 
@@ -382,10 +384,81 @@ func TestCancellingADownloadWhilePauseAllIsOnDeletesItsTorrentUnlessASiblingNeed
 	if resp := r.call("POST", "/api/downloads/"+two+"/cancel", ""); resp.status != 204 {
 		t.Fatalf("cancel: %d %s", resp.status, resp.body)
 	}
-	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
-		t.Errorf("deleted %v, want the pack once its last download was cancelled", got)
-	}
+	waitFor(t, "the last cancellation to delete the pack", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{id}) })
 	if n := len(r.entries("cancelled")); n != 2 {
 		t.Errorf("%d cancelled entries in the history, want 2", n)
+	}
+}
+
+type stopTestTransport func(*http.Request) (*http.Response, error)
+
+func (transport stopTestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return transport(req)
+}
+
+func TestBulkStopSignalsEveryTransferBeforeWaitingForAny(t *testing.T) {
+	for _, tc := range []struct {
+		name, path string
+		status     int
+	}{
+		{"pause all", "/api/downloads/pause", http.StatusOK},
+		{"pause title", "/api/titles/series-1408/downloads/pause", http.StatusOK},
+		{"cancel title", "/api/titles/series-1408/downloads/cancel", http.StatusNoContent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, _ := setup(t)
+			r.stop()
+			started, stopping := make(chan struct{}, 2), make(chan struct{}, 2)
+			finish := make(chan struct{})
+			var release sync.Once
+			closeFinish := func() { release.Do(func() { close(finish) }) }
+			defer closeFinish()
+			r.stallTimeout = time.Minute
+			r.tuneDownload = func(o *download.Options) {
+				o.Connections = 1
+				o.Transport = stopTestTransport(func(req *http.Request) (*http.Response, error) {
+					if req.Header.Get("Range") == "bytes=0-0" {
+						return http.DefaultTransport.RoundTrip(req)
+					}
+					started <- struct{}{}
+					<-req.Context().Done()
+					stopping <- struct{}{}
+					<-finish
+					return nil, req.Context().Err()
+				})
+			}
+			r.startService()
+			for number, name := range []string{"first.mkv", "second.mkv"} {
+				j := episodeJob(r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(1 << 20)}), name)
+				j.Number = number + 1
+				r.enqueue(j)
+			}
+			for range 2 {
+				select {
+				case <-started:
+				case <-time.After(5 * time.Second):
+					t.Fatal("both transfers did not start")
+				}
+			}
+			result := make(chan bool, 1)
+			go func() {
+				defer closeFinish()
+				timer := time.NewTimer(3 * time.Second)
+				defer timer.Stop()
+				for range 2 {
+					select {
+					case <-stopping:
+					case <-timer.C:
+						result <- false
+						return
+					}
+				}
+				result <- true
+			}()
+			r.mustCall("POST", tc.path, "", tc.status)
+			if !<-result {
+				t.Fatal("the second transfer did not receive cancellation while the first was stopping")
+			}
+		})
 	}
 }

@@ -174,6 +174,14 @@ func TestCachingStartsWhenTheTorrentIsFirstRecordedNotWhenTheDownloadWasQueued(t
 	if want := start.Add(3 * time.Hour); !d.CachingStartedAt.Equal(want) {
 		t.Fatalf("caching started at %v, want %v (when the torrent was recorded; later progress must not move it)", d.CachingStartedAt, want)
 	}
+	at(6 * time.Hour)
+	if err := s.SetDownloadCaching(ctx, "slow", 60, 77, 3); err != nil {
+		t.Fatal(err)
+	}
+	unchanged, err := s.GetDownload(ctx, "slow")
+	if err != nil || !unchanged.UpdatedAt.Equal(d.UpdatedAt) {
+		t.Fatalf("unchanged caching progress moved its timestamp to %v: %v", unchanged.UpdatedAt, err)
+	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}

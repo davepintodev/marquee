@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -29,6 +32,8 @@ import (
 	"github.com/davepintodev/marquee/internal/pipeline"
 	"github.com/davepintodev/marquee/internal/scheduler"
 	"github.com/davepintodev/marquee/internal/tmdbfake"
+	"github.com/davepintodev/marquee/internal/torbox"
+	"github.com/davepintodev/marquee/internal/torboxfake"
 )
 
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
@@ -41,7 +46,10 @@ type rig struct {
 	store atomic.Pointer[catalog.Store]
 	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
-	stallTimeout time.Duration
+	stallTimeout    time.Duration
+	tuneDownload    func(*download.Options)
+	jellyfinTimeout time.Duration
+	fingerprint     func(string) (string, error)
 	// saveEvery and progressEvery, when set, replace how rarely the pipeline
 	// saves bytes and how often the downloader reports them.
 	saveEvery, progressEvery time.Duration
@@ -79,13 +87,20 @@ func (r *rig) startService() {
 	if r.progressEvery > 0 {
 		dl.ProgressEvery = r.progressEvery
 	}
+	if r.tuneDownload != nil {
+		r.tuneDownload(&dl)
+	}
+	jfTimeout := r.jellyfinTimeout
+	if jfTimeout == 0 {
+		jfTimeout = time.Second
+	}
 	opts := app.Options{
 		Now:           func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:   r.tmdb.APIBase(),
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
 			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond, SaveEvery: r.saveEvery,
-			JellyfinTimeout: time.Second, Download: dl,
+			JellyfinTimeout: jfTimeout, Download: dl, Fingerprint: r.fingerprint,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
 					(*h)()
@@ -539,6 +554,8 @@ func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T)
 	if !bytes.Equal(got, data) {
 		t.Error("the resumed file differs from the served one")
 	}
+	waitFor(t, "the resumed import to refresh Jellyfin", 5*time.Second, func() bool { return r.jf.Refreshes() >= 1 })
+	time.Sleep(100 * time.Millisecond)
 	if n := r.jf.Refreshes(); n != 1 {
 		t.Errorf("Jellyfin got %d refreshes, want 1", n)
 	}
@@ -607,10 +624,17 @@ func TestWithoutAJellyfinURLNothingIsRefreshedAndNothingIsReported(t *testing.T)
 func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
 	parallelService(t)
 	r, _ := setup(t)
+	r.stop()
+	r.stallTimeout = time.Minute
+	// A connection whose range another one split stops reading early, and the
+	// fake keeps counting that dropped stream until it notices; one connection
+	// per file keeps the fake's count exact.
+	r.tuneDownload = func(o *download.Options) { o.Connections = 1 }
+	r.startService()
 	// Distinct sizes give distinct bytes: two episodes with the same bytes
 	// would be refused as duplicates.
 	file := func(name string, kib int) string {
-		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), Pace: 15 * time.Millisecond})
+		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), HoldAt: 100 << 10})
 	}
 	second := episodeJob(file("b.mkv", 400), "b.mkv")
 	third := episodeJob(file("c.mkv", 401), "c.mkv")
@@ -618,6 +642,10 @@ func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
 	r.enqueue(movieJob(file("a.mkv", 402), "a.mkv"))
 	r.enqueue(second)
 	r.enqueue(third)
+	waitFor(t, "two downloads held mid-transfer", 10*time.Second, func() bool { return r.cdn.MaxFiles() >= 2 })
+	for _, name := range []string{"a.mkv", "b.mkv", "c.mkv"} {
+		r.cdn.Release(name)
+	}
 	r.waitHistoryKind("imported", 3)
 	if n := r.cdn.MaxFiles(); n != 2 {
 		t.Errorf("the fake saw %d files streaming at once, want exactly 2", n)
@@ -978,10 +1006,23 @@ func (r *rig) storedFile(titleID string, season, number int) storedFile {
 func TestAnImportRecordsTheFilesPathSizeAndFingerprint(t *testing.T) {
 	parallelService(t)
 	r, root := setup(t)
+	r.stop()
+	var calls atomic.Int32
+	r.fingerprint = func(path string) (string, error) {
+		calls.Add(1)
+		return importer.Fingerprint(path)
+	}
+	r.startService()
+
 	data := debridfake.MKV(300 << 10)
 	r.enqueue(movieJob(r.cdn.Add("m.mkv", debridfake.File{Data: data}), "m.mkv"))
+	r.waitHistoryKind("imported", 1)
+	beforeEpisode := calls.Load()
 	r.enqueue(episodeJob(r.cdn.Add("e.mkv", debridfake.File{Data: debridfake.MKV(200 << 10)}), "e.mkv"))
 	r.waitHistoryKind("imported", 2)
+	if n := calls.Load() - beforeEpisode; n != 1 {
+		t.Errorf("episode verification and import fingerprinted the file %d times, want 1", n)
+	}
 
 	for _, tc := range []struct {
 		id             string
@@ -1103,4 +1144,124 @@ func TestAMovieIsNeverCheckedForDuplicateEpisodes(t *testing.T) {
 	r.waitHistoryKind("imported", 1)
 	r.enqueue(movieJob(r.cdn.Add("m.mkv", debridfake.File{Data: data}), "m.mkv"))
 	r.waitHistoryKind("imported", 2)
+}
+
+func TestBlockedPostImportRefreshLeavesBothDownloadSlotsAvailable(t *testing.T) {
+	refresh := make(chan struct{}, 1)
+	release := make(chan struct{})
+	jf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path != "/Library/Refresh" {
+			http.NotFound(w, req)
+			return
+		}
+		select {
+		case refresh <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+		case <-req.Context().Done():
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer jf.Close()
+	defer close(release)
+	r, _ := setupWith(t, func(env map[string]string) { env["MARQUEE_JELLYFIN_URL"] = jf.URL })
+	r.stop()
+	r.jellyfinTimeout = 10 * time.Second
+	r.startService()
+	for i := range 3 {
+		name := fmt.Sprintf("episode-%d.mkv", i+1)
+		j := episodeJob(r.cdn.Add(name, debridfake.File{Data: debridfake.MKV((i + 2) << 20)}), name)
+		j.Number = i + 1
+		r.enqueue(j)
+	}
+	select {
+	case <-refresh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Jellyfin never got a refresh request")
+	}
+	waitFor(t, "all three imports while the Jellyfin request is blocked", 5*time.Second, func() bool {
+		history := r.history()
+		if len(history) != 3 {
+			return false
+		}
+		for _, event := range history {
+			if event.(map[string]any)["kind"] != "imported" {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+func TestCancelBacklogKeepsEveryTorBoxDeletion(t *testing.T) {
+	r := newTBRig(t, nil)
+	r.mustCall("POST", "/api/downloads/pause", "", http.StatusOK)
+	const count = 70
+	const control = "/torrents/controltorrent"
+	episodes := make([]catalog.NewEpisode, count)
+	for i := range episodes {
+		episodes[i] = catalog.NewEpisode{Season: 1, Number: i + 1, AirDate: "2026-01-02"}
+	}
+	ctx := t.Context()
+	store, err := catalog.Open(r.env["MARQUEE_DATA_DIR"], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	series, _, err := store.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1408, Title: "Dune: Prophecy", Episodes: episodes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, err := torbox.New(torbox.Options{APIKey: torboxfake.Key, Base: r.tb.APIBase()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, count)
+	torrents := make([]int, count)
+	for i := range ids {
+		hash := fmt.Sprintf("%040x", i+1)
+		torrent, err := tb.CreateTorrent(ctx, hash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i], torrents[i] = fmt.Sprintf("episode-%d", i+1), torrent.ID
+		if _, err := store.AddDownload(ctx, catalog.NewDownload{
+			ID: ids[i], TitleID: series.ID, Season: 1, Number: i + 1, PackTorrentID: torrent.ID,
+			Uncached: true, Release: catalog.ReleaseID{InfoHash: hash, FileName: "episode.mkv"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	release := make(chan struct{})
+	defer func() {
+		if release != nil {
+			close(release)
+		}
+	}()
+	r.tb.Script(control, torboxfake.Step{Until: release})
+	for i, id := range ids {
+		r.mustCall("POST", "/api/downloads/"+id+"/cancel", "", http.StatusNoContent)
+		if i == 0 {
+			waitFor(t, "the first TorBox request to block", 2*time.Second, func() bool {
+				return r.tb.Hits(control) == 1
+			})
+		}
+	}
+	if got := r.tb.Deleted(); len(got) != 0 {
+		t.Fatalf("deletions escaped the blocked worker: %v", got)
+	}
+	close(release)
+	release = nil
+	waitFor(t, "all 70 cancelled torrents to be deleted", 5*time.Second, func() bool {
+		return len(r.tb.Deleted()) >= count
+	})
+	deleted := r.tb.Deleted()
+	slices.Sort(deleted)
+	slices.Sort(torrents)
+	if !slices.Equal(deleted, torrents) {
+		t.Errorf("deleted %v, want %v", deleted, torrents)
+	}
 }

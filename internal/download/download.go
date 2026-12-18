@@ -86,10 +86,17 @@ type Request struct {
 	// leaves the choice to the downloader. An error it returns ends the
 	// download; a *Failure also deletes the torrent unless Keep says otherwise.
 	OnPresent func(torrentID int, files []torbox.File) (fileName string, fileID int, err error)
-	// Progress is called every second or so with the bytes written so far
+	// Cleanup, when set, deletes a torrent the download gave up on off the
+	// download's path, so a Cancel never waits on TorBox.
+	Cleanup func(torrentID int, deleter TorBoxClient)
+	// Discard reports whether cancellation should throw away resume state.
+	Discard func() bool
+	// Progress is called at startup and every second or so with the bytes written so far
 	// and the total the server reported.
 	Progress func(done, total int64)
 }
+
+func (r Request) discarding() bool { return r.Discard != nil && r.Discard() }
 
 // Result is a finished download.
 type Result struct {
@@ -97,7 +104,7 @@ type Result struct {
 }
 
 // Downloader fetches a release file. Cancelling ctx stops the download and
-// leaves what was fetched for a later call to resume. Any other failure is
+// leaves what was fetched for a later call to resume unless Discard says otherwise. Any other failure is
 // a *Failure and leaves nothing behind.
 type Downloader interface {
 	Download(ctx context.Context, req Request) (Result, error)

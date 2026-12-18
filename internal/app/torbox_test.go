@@ -266,6 +266,7 @@ func TestAStalledTorrentIsDeletedBlocklistedAndTheNextCandidateTried(t *testing.
 	if e := r.entries("failed")[0]; e["reason"] != "stalled" {
 		t.Errorf("failure = %v", e)
 	}
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
 		t.Fatalf("deleted %v", got)
 	}
@@ -307,6 +308,7 @@ func TestATorrentStillCachingAfterTheMaxLifetimeIsDeletedAndFailsAsCachingTimeou
 	if e := r.entries("failed")[0]; e["reason"] != "caching_timeout" {
 		t.Errorf("failure = %v", e)
 	}
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
 		t.Fatalf("deleted %v", got)
 	}
@@ -499,6 +501,7 @@ func TestARestartKeepsMeasuringTheMaxLifetimeFromWhenCachingBegan(t *testing.T) 
 	if e := r.entries("failed")[0]; e["reason"] != "caching_timeout" {
 		t.Errorf("failure = %v", e)
 	}
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
 		t.Fatalf("deleted %v", got)
 	}
@@ -526,6 +529,7 @@ func TestEpisodesSharingOnePackTorrentThatStallDeleteItExactlyOnce(t *testing.T)
 			t.Errorf("failure = %v: the torrent was deleted from under the second episode", e)
 		}
 	}
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if got := r.tb.Deleted(); !slices.Equal(got, []int{id}) {
 		t.Fatalf("deleted %v, want the shared torrent once", got)
 	}

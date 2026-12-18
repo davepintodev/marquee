@@ -22,12 +22,14 @@ import (
 // HTTP 429.
 const MaxConnections = 10
 
+const maxRangeStallAttempts = 3
+
 // Options tunes the HTTP downloader; the zero value is production.
 type Options struct {
 	// Connections is the parallel ranges per file, at most MaxConnections.
 	Connections int
-	// StallTimeout is how long a transfer may go without a byte arriving on
-	// any connection before it fails. Default one minute.
+	// StallTimeout bounds the idle time of a single request before it is cancelled.
+	// Three stalled attempts end a ranged transfer. Default one minute.
 	StallTimeout time.Duration
 	// RateLimitWait is the first wait after HTTP 429/503 without a
 	// Retry-After; it doubles per repeat up to MaxRateLimitWait.
@@ -68,7 +70,7 @@ func (o Options) withDefaults() Options {
 	def(&o.RateLimitWait, 15*time.Second)
 	def(&o.MaxRateLimitWait, 5*time.Minute)
 	def(&o.GrowEvery, time.Minute)
-	def(&o.ConnStagger, 250*time.Millisecond)
+	def(&o.ConnStagger, 35*time.Millisecond)
 	def(&o.SaveEvery, 10*time.Second)
 	def(&o.ProgressEvery, time.Second)
 	def(&o.RetryUnit, time.Second)
@@ -89,8 +91,10 @@ func (o Options) withDefaults() Options {
 // playback redirect to the CDN, then fetches the file with parallel range
 // requests.
 type HTTP struct {
-	opt    Options
-	client *http.Client
+	opt     Options
+	client  *http.Client
+	cacheMu sync.Mutex
+	paused  map[string]resolution
 }
 
 func NewHTTP(opt Options) *HTTP {
@@ -110,51 +114,20 @@ func NewHTTP(opt Options) *HTTP {
 		tr.DisableCompression = true
 		rt = tr
 	}
-	return &HTTP{opt: opt, client: &http.Client{Transport: rt}}
+	return &HTTP{opt: opt, client: &http.Client{Transport: rt}, paused: make(map[string]resolution)}
 }
 
-var errTruncated = errors.New("the server ended the transfer early")
+var (
+	errTruncated = errors.New("the server ended the transfer early")
+	errStalled   = errors.New("no data arrived")
+)
 
 type statusError struct{ status int }
 
 func (e *statusError) Error() string { return fmt.Sprintf("the server answered HTTP %d", e.status) }
 
-// tracker is the shared state of one transfer.
 type tracker struct {
-	done     atomic.Int64
-	last     atomic.Int64 // unix nanoseconds of the last byte, or of the last moment nothing was in flight
-	inflight atomic.Int32
-	stalled  atomic.Bool
-}
-
-func (t *tracker) add(n int64) {
-	t.done.Add(n)
-	t.last.Store(time.Now().UnixNano())
-}
-
-// watch cancels the transfer when requests are in flight but no byte has
-// arrived on any of them for timeout. Time spent waiting between requests
-// (a rate-limit pause, a retry) does not count: those waits are bounded by
-// the retry limit instead.
-func (t *tracker) watch(ctx context.Context, cancel context.CancelFunc, timeout time.Duration) {
-	tick := time.NewTicker(max(timeout/5, time.Millisecond))
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-tick.C:
-			if t.inflight.Load() == 0 {
-				t.last.Store(now.UnixNano())
-				continue
-			}
-			if now.UnixNano()-t.last.Load() > int64(timeout) {
-				t.stalled.Store(true)
-				cancel()
-				return
-			}
-		}
-	}
+	done atomic.Int64
 }
 
 func (h *HTTP) Download(ctx context.Context, req Request) (Result, error) {
@@ -170,10 +143,17 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 	playback := req.URL.Reveal()
 	planPath := req.Dest + ".plan"
 
-	cdnURL, total, ranged, err := h.resolve(ctx, playback)
-	if err != nil {
-		return Result{}, h.classify(ctx, err)
+	link := h.takeResolution(req.Dest, playback)
+	ranged := link.url != ""
+	if !ranged {
+		u, n, supportsRanges, err := h.resolve(ctx, playback)
+		if err != nil {
+			return Result{}, h.classify(ctx, err)
+		}
+		link = resolution{url: u, total: n, at: time.Now()}
+		ranged = supportsRanges
 	}
+	total := link.total
 	if total <= 0 {
 		return Result{}, &Failure{ReasonSourceDown, "the server did not say how big the file is"}
 	}
@@ -190,7 +170,11 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 		p = loadPlan(planPath, total, h.opt.MinSteal)
 		if fi, err := os.Stat(req.Dest); p == nil || err != nil || fi.Size() != total {
 			p = newPlan(planPath, total, h.opt.Connections, h.opt.MinSteal)
-			_ = os.Remove(req.Dest)
+			for _, path := range []string{planPath, req.Dest} {
+				if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return Result{}, &Failure{ReasonLocalError, "cannot reset the partial download: " + err.Error()}
+				}
+			}
 		}
 		tr.done.Store(total - p.remaining())
 	} else {
@@ -203,27 +187,27 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 	} else if tr.done.Load() > 0 {
 		mode += fmt.Sprintf(", resuming at %.1f%%", float64(tr.done.Load())*100/float64(total))
 	}
-	h.opt.Log.Info("downloading", "gib", fmt.Sprintf("%.2f", float64(total)/(1<<30)), "host", hostOf(cdnURL), "mode", mode)
+	h.opt.Log.Info("downloading", "gib", fmt.Sprintf("%.2f", float64(total)/(1<<30)), "host", hostOf(link.url), "mode", mode)
 
-	tr.last.Store(time.Now().UnixNano())
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go tr.watch(runCtx, cancel, h.opt.StallTimeout)
 	reported := h.report(runCtx, req.Progress, tr, total)
 
+	var err error
 	if ranged {
-		err = h.parallel(runCtx, req.Dest, p, &cdn{url: cdnURL, refreshed: time.Now()}, playback, tr)
+		src := &cdn{link: link}
+		err = h.parallel(runCtx, req, p, src, playback, tr)
+		if ctx.Err() != nil && !req.discarding() {
+			h.rememberResolution(req.Dest, playback, src.link)
+		}
 	} else {
-		err = h.single(runCtx, req.Dest, cdnURL, total, tr)
+		err = h.single(runCtx, req, link.url, total, tr)
 	}
 	cancel()
 	<-reported
 	if err != nil {
 		if ctx.Err() != nil {
-			return Result{}, ctx.Err() // shutdown: the partial file and its progress stay for the next run
-		}
-		if tr.stalled.Load() {
-			return Result{}, &Failure{ReasonStalled, fmt.Sprintf("no data arrived for %s", h.opt.StallTimeout)}
+			return Result{}, ctx.Err()
 		}
 		return Result{}, h.classify(ctx, err)
 	}
@@ -242,6 +226,8 @@ func (h *HTTP) classify(ctx context.Context, err error) error {
 	}
 	var se *statusError
 	switch {
+	case errors.Is(err, errStalled):
+		return &Failure{ReasonStalled, fmt.Sprintf("no data arrived for %s", h.opt.StallTimeout)}
 	case errors.As(err, &se):
 		return &Failure{ReasonSourceDown, se.Error()}
 	case errors.Is(err, errTruncated), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
@@ -257,6 +243,7 @@ func (h *HTTP) report(ctx context.Context, progress func(done, total int64), tr 
 		if progress == nil {
 			return
 		}
+		progress(tr.done.Load(), total)
 		t := time.NewTicker(h.opt.ProgressEvery)
 		defer t.Stop()
 		for {
@@ -271,11 +258,47 @@ func (h *HTTP) report(ctx context.Context, progress func(done, total int64), tr 
 	return stopped
 }
 
+const resolutionTTL = 5 * time.Minute
+
+type resolution struct {
+	url, playback string
+	total         int64
+	at            time.Time
+}
+
+func (h *HTTP) takeResolution(dest, playback string) resolution {
+	h.cacheMu.Lock()
+	defer h.cacheMu.Unlock()
+	link := h.paused[dest]
+	delete(h.paused, dest)
+	if link.playback != playback || time.Since(link.at) > resolutionTTL {
+		return resolution{}
+	}
+	return link
+}
+
+func (h *HTTP) rememberResolution(dest, playback string, link resolution) {
+	h.cacheMu.Lock()
+	defer h.cacheMu.Unlock()
+	if len(h.paused) >= 64 {
+		var oldest string
+		var at time.Time
+		for key, entry := range h.paused {
+			if at.IsZero() || entry.at.Before(at) {
+				oldest, at = key, entry.at
+			}
+		}
+		delete(h.paused, oldest)
+	}
+	link.playback = playback
+	h.paused[dest] = link
+}
+
 // cdn holds the resolved (post-redirect) download URL, refreshable if it expires.
 type cdn struct {
 	mu        sync.Mutex
-	url       string
-	refreshed time.Time
+	link      resolution
+	attempted time.Time
 }
 
 // resolve follows the playback redirects with a 1-byte range request and
@@ -294,10 +317,10 @@ func (h *HTTP) resolve(ctx context.Context, playback string) (final string, tota
 		return "", 0, false, safeErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 	final = resp.Request.URL.String()
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1))
 		cr := resp.Header.Get("Content-Range")
 		if i := strings.LastIndexByte(cr, '/'); i >= 0 {
 			total, _ = strconv.ParseInt(cr[i+1:], 10, 64)
@@ -315,8 +338,8 @@ func (h *HTTP) resolve(ctx context.Context, playback string) (final string, tota
 // range requests get HTTP 429 from the CDN. Connections close on 429s and
 // come back slowly; a connection that runs out of work takes over half of
 // the largest remaining segment.
-func (h *HTTP) parallel(ctx context.Context, dst string, p *plan, src *cdn, playback string, tr *tracker) error {
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY, 0o644) //nolint:gosec // the file becomes library media, which must be readable by the media server
+func (h *HTTP) parallel(ctx context.Context, req Request, p *plan, src *cdn, playback string, tr *tracker) error {
+	f, err := os.OpenFile(req.Dest, os.O_CREATE|os.O_WRONLY, 0o644) //nolint:gosec // the file becomes library media, which must be readable by the media server
 	if err != nil {
 		return err
 	}
@@ -330,6 +353,7 @@ func (h *HTTP) parallel(ctx context.Context, dst string, p *plan, src *cdn, play
 			return err
 		}
 	}
+	runCtx := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -349,13 +373,8 @@ func (h *HTTP) parallel(ctx context.Context, dst string, p *plan, src *cdn, play
 	}
 	tick := time.NewTicker(h.opt.SaveEvery)
 	defer tick.Stop()
-	save := func() {
-		// The plan must never claim bytes the disk may not have.
-		if err := f.Sync(); err != nil {
-			h.opt.Log.Warn("cannot flush the partial download", "err", err)
-			return
-		}
-		if err := p.save(); err != nil {
+	save := func(boot string) {
+		if err := p.save(boot); err != nil {
 			h.opt.Log.Warn("cannot save download progress", "err", err)
 		}
 	}
@@ -369,13 +388,21 @@ func (h *HTTP) parallel(ctx context.Context, dst string, p *plan, src *cdn, play
 				cancel()
 			}
 		case <-tick.C:
-			save()
+			if boot := bootID(); boot != "" && ctx.Err() == nil && !req.discarding() {
+				save(boot)
+			}
 			if firstErr == nil && lim.grow() {
 				start(0)
 			}
 		}
 	}
-	save()
+	if runCtx.Err() != nil && !req.discarding() {
+		if err := f.Sync(); err != nil {
+			h.opt.Log.Warn("cannot flush the partial download", "err", err)
+		} else {
+			save("")
+		}
+	}
 	if firstErr != nil {
 		return firstErr
 	}
@@ -385,12 +412,15 @@ func (h *HTTP) parallel(ctx context.Context, dst string, p *plan, src *cdn, play
 	if n := p.remaining(); n > 0 {
 		return fmt.Errorf("%w: %d bytes still missing", errTruncated, n)
 	}
-	return nil
+	if req.discarding() {
+		return context.Canceled
+	}
+	return f.Sync()
 }
 
 // conn is one connection's loop: take a segment, download it, repeat until
-// no work is left. It resumes after errors and gives up only after
-// MaxRetries consecutive attempts without progress. It returns nil when
+// no work is left. A segment can fail after three stalled requests or
+// MaxRetries consecutive retries without progress. It returns nil when
 // finished or closed by the limiter.
 func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src *cdn, playback string, tr *tracker) error {
 	buf := make([]byte, 256<<10)
@@ -404,7 +434,7 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 			lim.leave()
 		}
 	}()
-	stalls, limited := 0, 0
+	failures, limited, stalled := 0, 0, 0
 	for {
 		if s == nil {
 			if s = p.take(); s == nil {
@@ -412,21 +442,38 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 			}
 		}
 		src.mu.Lock()
-		u := src.url
+		link := src.link
 		src.mu.Unlock()
-		n, status, retryAfter, err := h.getRange(ctx, f, u, p, s, buf, tr)
+		n, status, retryAfter, err := h.getRange(ctx, f, link.url, p, s, buf, tr)
 		if err == nil {
 			p.release(s)
-			s, stalls, limited = nil, 0, 0
+			s, failures, limited, stalled = nil, 0, 0, 0
 			continue
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if n > 0 {
-			stalls = 0
+			failures = 0
 		}
-		stalls++
+		if errors.Is(err, errStalled) {
+			limited = 0
+			// A full write buffer is real progress; a trickle must not keep a
+			// stuck range alive forever.
+			if n >= int64(len(buf)) {
+				stalled = 0
+			}
+			stalled++
+			if stalled >= maxRangeStallAttempts {
+				return err
+			}
+			wait := h.backoff(stalled, 0, 0)
+			h.opt.Log.Info("retrying a range that stopped sending", "attempt", stalled, "of", maxRangeStallAttempts, "in", wait.Round(time.Millisecond))
+			sleep(ctx, wait)
+			h.refresh(ctx, src, playback, link)
+			continue
+		}
+		failures++
 		rateLimited := status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
 		if rateLimited {
 			var target int
@@ -438,17 +485,20 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 		} else {
 			limited = 0
 		}
-		if stalls > h.opt.MaxRetries {
+		if failures > h.opt.MaxRetries {
 			pos, _ := p.bounds(s)
 			return fmt.Errorf("at byte %d: %w", pos, err)
 		}
-		wait := h.backoff(stalls, limited, retryAfter)
-		h.opt.Log.Info("retrying a range", "err", err, "attempt", stalls, "of", h.opt.MaxRetries, "in", wait.Round(time.Millisecond))
+		if expiredLink(status) && h.refresh(ctx, src, playback, link) {
+			continue
+		}
+		wait := h.backoff(failures, limited, retryAfter)
+		h.opt.Log.Info("retrying a range", "err", err, "attempt", failures, "of", h.opt.MaxRetries, "in", wait.Round(time.Millisecond))
 		sleep(ctx, wait)
 		// Re-resolve only when the link may have expired: on 429/503 another
 		// request to the same link only adds to the load the CDN is refusing.
-		if !rateLimited && stalls >= 3 {
-			h.refresh(ctx, src, playback)
+		if !rateLimited && failures >= 3 {
+			h.refresh(ctx, src, playback, link)
 		}
 	}
 }
@@ -457,12 +507,12 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 // 429/503 it doubles from RateLimitWait (at least Retry-After, at most
 // MaxRateLimitWait); after other errors it doubles from RetryUnit up to sixty
 // units. Jitter of up to 50% keeps connections from retrying in lockstep.
-func (h *HTTP) backoff(stalls, limited int, retryAfter time.Duration) time.Duration {
+func (h *HTTP) backoff(failures, limited int, retryAfter time.Duration) time.Duration {
 	var d time.Duration
 	if limited > 0 {
 		d = min(max(h.opt.RateLimitWait<<min(limited-1, 8), retryAfter), h.opt.MaxRateLimitWait)
 	} else {
-		d = time.Duration(min(1<<stalls, 60)) * h.opt.RetryUnit
+		d = time.Duration(min(1<<failures, 60)) * h.opt.RetryUnit
 	}
 	return d + rand.N(d/2+1)
 }
@@ -475,19 +525,19 @@ func (h *HTTP) getRange(ctx context.Context, f *os.File, u string, p *plan, s *s
 	if pos >= end {
 		return 0, 0, 0, nil
 	}
-	cctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	body := idleReader{}
+	go body.watch(cctx, cancel, h.opt.StallTimeout)
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, u, nil)
 	if err != nil {
 		return 0, 0, 0, safeErr(err)
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", pos, end-1))
 	req.Header.Set("User-Agent", "marquee/1")
-	tr.inflight.Add(1)
-	defer tr.inflight.Add(-1)
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return 0, 0, 0, safeErr(err)
+		return 0, 0, 0, requestError(cctx, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusPartialContent {
@@ -497,96 +547,148 @@ func (h *HTTP) getRange(ctx context.Context, f *os.File, u string, p *plan, s *s
 		}
 		return 0, resp.StatusCode, retryAfter, &statusError{resp.StatusCode}
 	}
-	// Per-request watchdog: abort a request that gets no bytes for
-	// StallTimeout, so its connection can retry while others progress.
-	timer := time.AfterFunc(h.opt.StallTimeout, cancel)
-	defer timer.Stop()
 	var written int64
+	batch := min(len(buf), 32<<10)
+	body.r = resp.Body
 	for pos < end {
-		n, rerr := resp.Body.Read(buf[:min(int64(len(buf)), end-pos)])
+		n, rerr := io.ReadFull(&body, buf[:min(int64(batch), end-pos)])
+		batch = len(buf)
 		if n > 0 {
-			timer.Reset(h.opt.StallTimeout)
 			k := p.claim(s, int64(n))
 			if _, err := f.WriteAt(buf[:k], pos); err != nil {
 				p.claim(s, 0)
 				return written, 0, 0, err
 			}
 			written += k
-			tr.add(k)
+			tr.done.Add(k)
 			pos, end = p.advance(s)
 		}
 		if rerr != nil && pos < end {
 			if errors.Is(rerr, io.EOF) || errors.Is(rerr, io.ErrUnexpectedEOF) {
 				rerr = fmt.Errorf("%w: %d bytes missing", errTruncated, end-pos)
 			}
-			return written, 0, 0, safeErr(rerr)
+			return written, 0, 0, requestError(cctx, rerr)
 		}
 	}
 	return written, 0, 0, nil
 }
 
-// refresh re-resolves the playback URL (CDN links can expire), at most every 30s.
-func (h *HTTP) refresh(ctx context.Context, src *cdn, playback string) {
+func expiredLink(status int) bool {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone:
+		return true
+	}
+	return false
+}
+
+func (h *HTTP) refresh(ctx context.Context, src *cdn, playback string, link resolution) bool {
 	src.mu.Lock()
 	defer src.mu.Unlock()
-	if time.Since(src.refreshed) < 30*time.Second {
-		return
+	if src.link != link {
+		return true
 	}
-	src.refreshed = time.Now()
-	if u, _, ranged, err := h.resolve(ctx, playback); err == nil && ranged {
-		src.url = u
-		h.opt.Log.Info("re-resolved the CDN link", "host", hostOf(u))
-	} else if err != nil {
+	if ctx.Err() != nil || time.Since(src.attempted) < 30*time.Second {
+		return false
+	}
+	src.attempted = time.Now()
+	u, total, ranged, err := h.resolve(ctx, playback)
+	if err != nil {
 		h.opt.Log.Warn("could not re-resolve the CDN link", "err", err)
+		return false
 	}
+	if !ranged || total != link.total {
+		return false
+	}
+	src.link.url, src.link.at = u, time.Now()
+	h.opt.Log.Info("re-resolved the CDN link", "host", hostOf(u))
+	return true
 }
 
 // single downloads a file whose server does not support ranges. It cannot resume.
-func (h *HTTP) single(ctx context.Context, dst, u string, total int64, tr *tracker) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func (h *HTTP) single(ctx context.Context, req Request, u string, total int64, tr *tracker) error {
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	body := idleReader{progress: &tr.done}
+	go body.watch(cctx, cancel, h.opt.StallTimeout)
+	get, err := http.NewRequestWithContext(cctx, http.MethodGet, u, nil)
 	if err != nil {
 		return safeErr(err)
 	}
-	req.Header.Set("User-Agent", "marquee/1")
-	tr.inflight.Add(1)
-	defer tr.inflight.Add(-1)
-	resp, err := h.client.Do(req)
+	get.Header.Set("User-Agent", "marquee/1")
+	resp, err := h.client.Do(get)
 	if err != nil {
-		return safeErr(err)
+		return requestError(cctx, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return &statusError{resp.StatusCode}
 	}
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644) //nolint:gosec // see parallel
+	f, err := os.OpenFile(req.Dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644) //nolint:gosec // see parallel
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	_, err = io.CopyBuffer(f, &countingReader{r: resp.Body, tr: tr}, make([]byte, 1<<20))
+	body.r = resp.Body
+	n, err := io.CopyBuffer(f, &body, make([]byte, 1<<20))
 	if err != nil {
+		err = requestError(cctx, err)
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return fmt.Errorf("%w: got %d of %d bytes", errTruncated, tr.done.Load(), total)
 		}
-		return safeErr(err)
+		return err
 	}
-	if tr.done.Load() != total {
+	if n != total {
 		return fmt.Errorf("%w: got %d of %d bytes", errTruncated, tr.done.Load(), total)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	return f.Sync()
 }
 
-type countingReader struct {
-	r  io.Reader
-	tr *tracker
+type idleReader struct {
+	r        io.Reader
+	activity atomic.Bool
+	progress *atomic.Int64
 }
 
-func (c *countingReader) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
+func (r *idleReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
 	if n > 0 {
-		c.tr.add(int64(n))
+		r.activity.Store(true)
+		if r.progress != nil {
+			r.progress.Add(int64(n))
+		}
 	}
 	return n, err
+}
+
+// Observe reads even while ReadFull is waiting for the rest of a batch.
+// Sampling avoids resetting timers or reading the clock on the data path.
+func (r *idleReader) watch(ctx context.Context, cancel context.CancelCauseFunc, timeout time.Duration) {
+	last := time.Now()
+	tick := time.NewTicker(max(timeout/5, time.Millisecond))
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick.C:
+			if r.activity.Swap(false) {
+				last = now
+			} else if now.Sub(last) >= timeout {
+				cancel(errStalled)
+				return
+			}
+		}
+	}
+}
+
+func requestError(ctx context.Context, err error) error {
+	if errors.Is(context.Cause(ctx), errStalled) {
+		return errStalled
+	}
+	return safeErr(err)
 }
 
 func sleep(ctx context.Context, d time.Duration) {

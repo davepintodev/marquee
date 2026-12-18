@@ -85,6 +85,8 @@ type Options struct {
 	OnCatalog func(*catalog.Store)
 }
 
+const shutdownGrace = 5 * time.Second
+
 // Run loads and checks the configuration, then serves until ctx ends.
 // ready, if set, is called with the bound address once the listener is up.
 func Run(ctx context.Context, getenv func(string) string, logOut io.Writer, ui fs.FS, ready func(net.Addr)) error {
@@ -94,6 +96,21 @@ func Run(ctx context.Context, getenv func(string) string, logOut io.Writer, ui f
 // RunWith is Run with the seams of opts.
 func RunWith(ctx context.Context, opts Options, getenv func(string) string, logOut io.Writer, ui fs.FS, ready func(net.Addr)) error {
 	log := slog.New(slog.NewTextHandler(logOut, nil))
+
+	shutdownCtx, cancelShutdown := context.WithCancel(context.WithoutCancel(ctx))
+	var shutdownTimer *time.Timer
+	// Cleanup shares the HTTP deadline so it cannot add another Docker stop grace period.
+	beginShutdown := func() {
+		if shutdownTimer == nil {
+			shutdownTimer = time.AfterFunc(shutdownGrace, cancelShutdown)
+		}
+	}
+	defer func() {
+		if shutdownTimer != nil {
+			shutdownTimer.Stop()
+		}
+		cancelShutdown()
+	}()
 
 	var (
 		listen string
@@ -182,10 +199,11 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		transfersDone := make(chan struct{})
 		go func() {
 			defer close(transfersDone)
-			transfers.Run(transfersCtx)
+			transfers.Run(transfersCtx, shutdownCtx)
 		}()
 		// The database closes after this: a download in flight must stop and save its progress first.
 		defer func() {
+			beginShutdown()
 			stopTransfers()
 			<-transfersDone
 		}()
@@ -284,8 +302,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		return err
 	case <-ctx.Done():
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	beginShutdown()
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
