@@ -493,8 +493,8 @@ func newRescanTimer() *rescanTimer { return &rescanTimer{ticks: make(chan time.T
 
 func (r *rescanTimer) opt(o *app.Options) {
 	o.RescanTick = func(d time.Duration) (<-chan time.Time, func()) {
-		r.asked.Store(int64(d))
 		r.built.Add(1)
+		r.asked.Store(int64(d))
 		return r.ticks, func() {}
 	}
 	o.OnRescanApplied = func(d time.Duration) {
