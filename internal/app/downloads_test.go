@@ -607,10 +607,17 @@ func TestWithoutAJellyfinURLNothingIsRefreshedAndNothingIsReported(t *testing.T)
 
 func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
 	r, _ := setup(t)
+	r.stop()
+	r.stallTimeout = time.Minute
+	// A connection whose range another one split stops reading early, and the
+	// fake keeps counting that dropped stream until it notices; one connection
+	// per file keeps the fake's count exact.
+	r.tuneDownload = func(o *download.Options) { o.Connections = 1 }
+	r.startService()
 	// Distinct sizes give distinct bytes: two episodes with the same bytes
 	// would be refused as duplicates.
 	file := func(name string, kib int) string {
-		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), Pace: 15 * time.Millisecond})
+		return r.cdn.Add(name, debridfake.File{Data: debridfake.MKV(kib << 10), HoldAt: 100 << 10})
 	}
 	second := episodeJob(file("b.mkv", 400), "b.mkv")
 	third := episodeJob(file("c.mkv", 401), "c.mkv")
@@ -618,6 +625,10 @@ func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
 	r.enqueue(movieJob(file("a.mkv", 402), "a.mkv"))
 	r.enqueue(second)
 	r.enqueue(third)
+	waitFor(t, "two downloads held mid-transfer", 10*time.Second, func() bool { return r.cdn.MaxFiles() >= 2 })
+	for _, name := range []string{"a.mkv", "b.mkv", "c.mkv"} {
+		r.cdn.Release(name)
+	}
 	r.waitHistoryKind("imported", 3)
 	if n := r.cdn.MaxFiles(); n != 2 {
 		t.Errorf("the fake saw %d files streaming at once, want exactly 2", n)
