@@ -26,8 +26,8 @@ const MaxConnections = 10
 type Options struct {
 	// Connections is the parallel ranges per file, at most MaxConnections.
 	Connections int
-	// StallTimeout is how long a transfer may go without a byte arriving on
-	// any connection before it fails. Default one minute.
+	// StallTimeout bounds the idle time of a single request before it is cancelled.
+	// Default one minute.
 	StallTimeout time.Duration
 	// RateLimitWait is the first wait after HTTP 429/503 without a
 	// Retry-After; it doubles per repeat up to MaxRateLimitWait.
@@ -115,45 +115,17 @@ func NewHTTP(opt Options) *HTTP {
 	return &HTTP{opt: opt, client: &http.Client{Transport: rt}, paused: make(map[string]resolution)}
 }
 
-var errTruncated = errors.New("the server ended the transfer early")
+var (
+	errTruncated = errors.New("the server ended the transfer early")
+	errStalled   = errors.New("no data arrived")
+)
 
 type statusError struct{ status int }
 
 func (e *statusError) Error() string { return fmt.Sprintf("the server answered HTTP %d", e.status) }
 
-// tracker is the shared state of one transfer.
 type tracker struct {
-	done     atomic.Int64
-	received atomic.Uint64
-	inflight atomic.Int32
-	stalled  atomic.Bool
-}
-
-// watch cancels the transfer when requests are in flight but no byte has
-// arrived on any of them for timeout. Time spent waiting between requests
-// (a rate-limit pause, a retry) does not count: those waits are bounded by
-// the retry limit instead.
-func (t *tracker) watch(ctx context.Context, cancel context.CancelFunc, timeout time.Duration) {
-	tick := time.NewTicker(max(timeout/5, time.Millisecond))
-	defer tick.Stop()
-	last := time.Now()
-	var received uint64
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-tick.C:
-			if n := t.received.Load(); n != received || t.inflight.Load() == 0 {
-				received, last = n, now
-				continue
-			}
-			if now.Sub(last) > timeout {
-				t.stalled.Store(true)
-				cancel()
-				return
-			}
-		}
-	}
+	done atomic.Int64
 }
 
 func (h *HTTP) Download(ctx context.Context, req Request) (Result, error) {
@@ -217,7 +189,6 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go tr.watch(runCtx, cancel, h.opt.StallTimeout)
 	reported := h.report(runCtx, req.Progress, tr, total)
 
 	var err error
@@ -236,9 +207,6 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err() // shutdown: the partial file and its progress stay for the next run
 		}
-		if tr.stalled.Load() {
-			return Result{}, &Failure{ReasonStalled, fmt.Sprintf("no data arrived for %s", h.opt.StallTimeout)}
-		}
 		return Result{}, h.classify(ctx, err)
 	}
 	if req.Progress != nil {
@@ -256,6 +224,8 @@ func (h *HTTP) classify(ctx context.Context, err error) error {
 	}
 	var se *statusError
 	switch {
+	case errors.Is(err, errStalled):
+		return &Failure{ReasonStalled, fmt.Sprintf("no data arrived for %s", h.opt.StallTimeout)}
 	case errors.As(err, &se):
 		return &Failure{ReasonSourceDown, se.Error()}
 	case errors.Is(err, errTruncated), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
@@ -424,7 +394,7 @@ func (h *HTTP) parallel(ctx context.Context, req Request, p *plan, src *cdn, pla
 			}
 		}
 	}
-	if runCtx.Err() != nil && !tr.stalled.Load() && !req.discarding() {
+	if runCtx.Err() != nil && !req.discarding() {
 		if err := f.Sync(); err != nil {
 			h.opt.Log.Warn("cannot flush the partial download", "err", err)
 		} else {
@@ -536,19 +506,19 @@ func (h *HTTP) getRange(ctx context.Context, f *os.File, u string, p *plan, s *s
 	if pos >= end {
 		return 0, 0, 0, nil
 	}
-	cctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	body := idleReader{}
+	go body.watch(cctx, cancel, h.opt.StallTimeout)
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, u, nil)
 	if err != nil {
 		return 0, 0, 0, safeErr(err)
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", pos, end-1))
 	req.Header.Set("User-Agent", "marquee/1")
-	tr.inflight.Add(1)
-	defer tr.inflight.Add(-1)
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return 0, 0, 0, safeErr(err)
+		return 0, 0, 0, requestError(cctx, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusPartialContent {
@@ -560,7 +530,7 @@ func (h *HTTP) getRange(ctx context.Context, f *os.File, u string, p *plan, s *s
 	}
 	var written int64
 	batch := min(len(buf), 32<<10)
-	body := countingReader{r: resp.Body, tr: tr}
+	body.r = resp.Body
 	for pos < end {
 		n, rerr := io.ReadFull(&body, buf[:min(int64(batch), end-pos)])
 		batch = len(buf)
@@ -578,7 +548,7 @@ func (h *HTTP) getRange(ctx context.Context, f *os.File, u string, p *plan, s *s
 			if errors.Is(rerr, io.EOF) || errors.Is(rerr, io.ErrUnexpectedEOF) {
 				rerr = fmt.Errorf("%w: %d bytes missing", errTruncated, end-pos)
 			}
-			return written, 0, 0, safeErr(rerr)
+			return written, 0, 0, requestError(cctx, rerr)
 		}
 	}
 	return written, 0, 0, nil
@@ -617,16 +587,18 @@ func (h *HTTP) refresh(ctx context.Context, src *cdn, playback string, link reso
 
 // single downloads a file whose server does not support ranges. It cannot resume.
 func (h *HTTP) single(ctx context.Context, req Request, u string, total int64, tr *tracker) error {
-	get, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	body := idleReader{progress: &tr.done}
+	go body.watch(cctx, cancel, h.opt.StallTimeout)
+	get, err := http.NewRequestWithContext(cctx, http.MethodGet, u, nil)
 	if err != nil {
 		return safeErr(err)
 	}
 	get.Header.Set("User-Agent", "marquee/1")
-	tr.inflight.Add(1)
-	defer tr.inflight.Add(-1)
 	resp, err := h.client.Do(get)
 	if err != nil {
-		return safeErr(err)
+		return requestError(cctx, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
@@ -637,12 +609,14 @@ func (h *HTTP) single(ctx context.Context, req Request, u string, total int64, t
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	n, err := io.CopyBuffer(f, &countingReader{r: resp.Body, tr: tr, countWrites: true}, make([]byte, 1<<20))
+	body.r = resp.Body
+	n, err := io.CopyBuffer(f, &body, make([]byte, 1<<20))
 	if err != nil {
+		err = requestError(cctx, err)
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return fmt.Errorf("%w: got %d of %d bytes", errTruncated, tr.done.Load(), total)
 		}
-		return safeErr(err)
+		return err
 	}
 	if n != total {
 		return fmt.Errorf("%w: got %d of %d bytes", errTruncated, tr.done.Load(), total)
@@ -653,21 +627,49 @@ func (h *HTTP) single(ctx context.Context, req Request, u string, total int64, t
 	return f.Sync()
 }
 
-type countingReader struct {
-	r           io.Reader
-	tr          *tracker
-	countWrites bool
+type idleReader struct {
+	r        io.Reader
+	activity atomic.Bool
+	progress *atomic.Int64
 }
 
-func (c *countingReader) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
+func (r *idleReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
 	if n > 0 {
-		c.tr.received.Add(uint64(n))
-		if c.countWrites {
-			c.tr.done.Add(int64(n))
+		r.activity.Store(true)
+		if r.progress != nil {
+			r.progress.Add(int64(n))
 		}
 	}
 	return n, err
+}
+
+// Observe reads even while ReadFull is waiting for the rest of a batch.
+// Sampling avoids resetting timers or reading the clock on the data path.
+func (r *idleReader) watch(ctx context.Context, cancel context.CancelCauseFunc, timeout time.Duration) {
+	last := time.Now()
+	tick := time.NewTicker(max(timeout/5, time.Millisecond))
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick.C:
+			if r.activity.Swap(false) {
+				last = now
+			} else if now.Sub(last) >= timeout {
+				cancel(errStalled)
+				return
+			}
+		}
+	}
+}
+
+func requestError(ctx context.Context, err error) error {
+	if errors.Is(context.Cause(ctx), errStalled) {
+		return errStalled
+	}
+	return safeErr(err)
 }
 
 func sleep(ctx context.Context, d time.Duration) {

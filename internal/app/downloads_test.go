@@ -45,6 +45,7 @@ type rig struct {
 	stallTimeout    time.Duration
 	tuneDownload    func(*download.Options)
 	jellyfinTimeout time.Duration
+	fingerprint     func(string) (string, error)
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
 	// its read of the Pause all flag and the start of any download.
 	holdDispatch atomic.Pointer[func()]
@@ -89,7 +90,7 @@ func (r *rig) startService() {
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
 			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
-			JellyfinTimeout: jfTimeout, Download: dl,
+			JellyfinTimeout: jfTimeout, Download: dl, Fingerprint: r.fingerprint,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
 					(*h)()
@@ -956,10 +957,23 @@ func (r *rig) storedFile(titleID string, season, number int) storedFile {
 
 func TestAnImportRecordsTheFilesPathSizeAndFingerprint(t *testing.T) {
 	r, root := setup(t)
+	r.stop()
+	var calls atomic.Int32
+	r.fingerprint = func(path string) (string, error) {
+		calls.Add(1)
+		return importer.Fingerprint(path)
+	}
+	r.startService()
+
 	data := debridfake.MKV(300 << 10)
 	r.enqueue(movieJob(r.cdn.Add("m.mkv", debridfake.File{Data: data}), "m.mkv"))
+	r.waitHistoryKind("imported", 1)
+	beforeEpisode := calls.Load()
 	r.enqueue(episodeJob(r.cdn.Add("e.mkv", debridfake.File{Data: debridfake.MKV(200 << 10)}), "e.mkv"))
 	r.waitHistoryKind("imported", 2)
+	if n := calls.Load() - beforeEpisode; n != 1 {
+		t.Errorf("episode verification and import fingerprinted the file %d times, want 1", n)
+	}
 
 	for _, tc := range []struct {
 		id             string

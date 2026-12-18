@@ -51,6 +51,8 @@ type Tuning struct {
 	Poll time.Duration
 	// JellyfinTimeout bounds a refresh call; default 10 s.
 	JellyfinTimeout time.Duration
+	// Fingerprint reads the fingerprint used for episode verification and import.
+	Fingerprint func(path string) (string, error)
 	// Download tunes the HTTP downloader.
 	Download download.Options
 	// HoldDispatch, when set, is called by a dispatch pass that found
@@ -160,7 +162,7 @@ type Manager struct {
 	log     *slog.Logger
 	tune    Tuning
 	wake    chan struct{}
-	cleanup chan func(context.Context)
+	cleanup cleanupQueue
 	mu      sync.Mutex
 	running map[string]bool
 	// caching holds the running downloads that are waiting for TorBox rather
@@ -272,6 +274,9 @@ func New(o Options) *Manager {
 	if t.JellyfinTimeout <= 0 {
 		t.JellyfinTimeout = 10 * time.Second
 	}
+	if t.Fingerprint == nil {
+		t.Fingerprint = importer.Fingerprint
+	}
 	log := o.Log
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -282,7 +287,7 @@ func New(o Options) *Manager {
 	m := &Manager{
 		cat: o.Catalog, httpDL: download.NewHTTP(t.Download), movies: o.MoviesPath, series: o.SeriesPath,
 		tempDir: filepath.Join(o.TempPath, "marquee"), log: log, tune: t,
-		wake: make(chan struct{}, 1), cleanup: make(chan func(context.Context), 64), running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
+		wake: make(chan struct{}, 1), cleanup: cleanupQueue{wake: make(chan struct{}, 1), torrents: make(map[int]torrentCleanup)}, running: map[string]bool{}, caching: map[string]bool{}, runs: map[string]*run{}, meters: map[string]*meter{},
 		claims: map[string]claim{}, leaving: map[string]bool{}, deleted: map[int]bool{}, idSource: newID,
 	}
 	m.SetLive(o.Live)
@@ -360,15 +365,13 @@ func (m *Manager) kick() {
 // flight has stopped, leaving partial files for the next run to resume.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Go(func() {
-		for ctx.Err() == nil {
-			select {
-			case <-ctx.Done():
-			case job := <-m.cleanup:
-				job(ctx)
-			}
-		}
-	})
+	cleanupCtx, cancelCleanup := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelCleanup()
+	producersDone, cleanupDone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		m.workCleanup(cleanupCtx, producersDone)
+	}()
 	tick := time.NewTicker(m.tune.Poll)
 	defer tick.Stop()
 	pruned := false
@@ -383,7 +386,13 @@ func (m *Manager) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			deadline := time.AfterFunc(cleanupShutdownTimeout, cancelCleanup)
 			wg.Wait()
+			close(producersDone)
+			<-cleanupDone
+			if !deadline.Stop() {
+				m.log.Warn("download cleanup exceeded the shutdown deadline")
+			}
 			return
 		case <-m.wake:
 		case <-tick.C:
@@ -600,23 +609,17 @@ func (m *Manager) Cancel(ctx context.Context, id string) error {
 }
 
 func (m *Manager) cancel(ctx context.Context, id string) (catalog.Download, *run, error) {
-	m.mu.Lock()
 	d, err := m.cat.CancelDownload(ctx, id, cancelMessage)
 	if err != nil {
-		m.mu.Unlock()
 		return d, nil, err
 	}
+	m.mu.Lock()
 	r := m.haltLocked(id, true)
 	m.mu.Unlock()
 	if r == nil {
 		m.removeTemp(id)
 	}
-	torrentID := d.TorBoxTorrentID
-	if lv := m.live.Load(); lv.TorBoxCleanup != nil && torrentID != 0 {
-		m.enqueueCleanup(func(ctx context.Context) {
-			m.deleteTorrent(ctx, id, torrentID, lv.TorBoxCleanup)
-		})
-	}
+	m.enqueueCleanup(torrentCleanup{id, d.TorBoxTorrentID, m.live.Load().TorBoxCleanup}, nil)
 	return d, r, nil
 }
 
@@ -824,8 +827,7 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live, disc
 		StartedAt: d.CachingStartedAt, Keep: m.keepTorrent(d.ID), OnPresent: m.onPresent(fctx, d),
 		Discard: discard,
 		OnRemoved: func(torrentID int, deleter download.TorBoxClient) {
-			id := d.ID
-			m.enqueueCleanup(func(ctx context.Context) { m.deleteTorrent(ctx, id, torrentID, deleter) })
+			m.enqueueCleanup(torrentCleanup{d.ID, torrentID, deleter}, nil)
 		},
 		OnCaching: func(percent, torrentID, fileID int) error {
 			err := m.cat.SetDownloadCaching(fctx, d.ID, percent, torrentID, fileID)
@@ -852,10 +854,11 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live, disc
 				}
 			}
 			if err := m.cat.SetDownloadProgress(fctx, d.ID, done, total); errors.Is(err, catalog.ErrNotFound) {
-				// Cancel commits the terminal row before signalling discard.
-				m.mu.Lock()
-				gone()
-				m.mu.Unlock()
+				// A terminal row can be observed before Cancel signals discard.
+				// Only a vanished row needs the progress callback to stop the transfer.
+				if _, err := m.cat.GetDownload(fctx, d.ID); errors.Is(err, catalog.ErrNotFound) {
+					gone()
+				}
 			}
 		},
 	})
@@ -935,7 +938,7 @@ func (m *Manager) verify(ctx context.Context, d catalog.Download) (string, bool)
 	default:
 		var fingerprint string
 		if t.Kind != "movie" {
-			fingerprint, err = importer.Fingerprint(part)
+			fingerprint, err = m.tune.Fingerprint(part)
 			if err != nil {
 				if ctx.Err() == nil {
 					m.fail(ctx, d, ReasonLocalError, "the downloaded file could not be read", false)
@@ -1049,23 +1052,7 @@ func (m *Manager) place(ctx context.Context, d catalog.Download, lv *live, finge
 	} else {
 		lv.Subfit.Import(subfit.Library(t.Kind), rel)
 	}
-	id, torrentID := d.ID, d.TorBoxTorrentID
-	if (lv.TorBoxCleanup != nil && torrentID != 0) || lv.jf != nil {
-		m.enqueueCleanup(func(ctx context.Context) {
-			if lv.TorBoxCleanup != nil && torrentID != 0 {
-				m.deleteTorrent(ctx, id, torrentID, lv.TorBoxCleanup)
-			}
-			m.refreshJellyfin(ctx, lv)
-		})
-	}
-}
-
-func (m *Manager) enqueueCleanup(job func(context.Context)) {
-	select {
-	case m.cleanup <- job:
-	default:
-		m.log.Warn("download cleanup queue is full")
-	}
+	m.enqueueCleanup(torrentCleanup{d.ID, d.TorBoxTorrentID, lv.TorBoxCleanup}, lv)
 }
 
 // Pack siblings can finish or be cancelled separately. Check their current
@@ -1177,7 +1164,7 @@ func (m *Manager) recordFile(t catalog.Title, d catalog.Download, dst, fingerpri
 		f.Size = fi.Size()
 	}
 	if f.Fingerprint == "" {
-		if fp, err := importer.Fingerprint(dst); err == nil {
+		if fp, err := m.tune.Fingerprint(dst); err == nil {
 			f.Fingerprint = fp
 		} else {
 			m.log.Warn("cannot fingerprint a file already in the library", "download", d.ID, "err", err)

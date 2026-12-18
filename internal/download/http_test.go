@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,9 +120,8 @@ func TestStalledTransferFailsAndLeavesNothing(t *testing.T) {
 	gone(t, dest, dest+".plan")
 }
 
-func TestStallOnOneConnectionOfManyStillFailsOnlyWhenNothingMoves(t *testing.T) {
-	// The server hangs at one offset; the other connections finish their
-	// ranges, then nothing moves anywhere and the download fails.
+func TestPermanentlyStalledRangeFailsAfterRetries(t *testing.T) {
+	// The server hangs at the same offset on every attempt.
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(800 << 10), StallAt: 300 << 10})
@@ -128,6 +129,65 @@ func TestStallOnOneConnectionOfManyStillFailsOnlyWhenNothingMoves(t *testing.T) 
 	_, err := download.NewHTTP(fast(download.Options{StallTimeout: 300 * time.Millisecond, Connections: 4})).Download(context.Background(), req(url, dest))
 	_ = fails(t, err, download.ReasonStalled)
 	gone(t, dest, dest+".plan")
+}
+
+func TestOneStalledRangeRetriesFromTheLastWrittenByte(t *testing.T) {
+	data := debridfake.MKV(2 << 20)
+	var retried atomic.Bool
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("Range") {
+		case "bytes=0-1048575":
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-1048575/%d", len(data)))
+			w.Header().Set("Content-Length", "1048576")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(data[:32<<10])
+			_ = http.NewResponseController(w).Flush()
+			<-r.Context().Done()
+			return
+		default:
+			if strings.HasPrefix(r.Header.Get("Range"), "bytes=32768-") {
+				retried.Store(true)
+			}
+			http.ServeContent(w, r, "ranged.mkv", time.Time{}, bytes.NewReader(data))
+		}
+	}))
+	defer cdn.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dest := filepath.Join(t.TempDir(), "ranged.part")
+	opts := fast(download.Options{Connections: 2, StallTimeout: 150 * time.Millisecond})
+	if _, err := download.NewHTTP(opts).Download(ctx, req(cdn.URL, dest)); err != nil {
+		t.Fatalf("the download failed before its stalled range could recover: %v", err)
+	}
+	if !retried.Load() {
+		t.Error("the stalled range did not resume at the last written byte")
+	}
+	if got, err := os.ReadFile(dest); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("the retried download differs from the source: %v", err)
+	}
+}
+
+func TestSlowReadsKeepARangeAliveWhileTheWriteBufferFills(t *testing.T) {
+	cdn := debridfake.New()
+	defer cdn.Close()
+	data := debridfake.MKV(400 << 10)
+	url := cdn.Add("paced.mkv", debridfake.File{Data: data, Pace: 60 * time.Millisecond})
+	dest := filepath.Join(t.TempDir(), "paced.part")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	opts := fast(download.Options{Connections: 1, StallTimeout: 250 * time.Millisecond, MaxRetries: 1})
+	if _, err := download.NewHTTP(opts).Download(ctx, req(url, dest)); err != nil {
+		t.Fatalf("slow reads were mistaken for a stall: %v", err)
+	}
+	if got, err := os.ReadFile(dest); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("the download differs from the source: %v", err)
+	}
+	for _, request := range cdn.Requests() {
+		if !request.Probe && request.RangeStart > 0 {
+			t.Fatal("the connection retried a steadily moving range")
+		}
+	}
 }
 
 func TestTruncatedTransferFailsWithSizeMismatch(t *testing.T) {
