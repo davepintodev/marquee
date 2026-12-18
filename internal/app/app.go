@@ -70,6 +70,9 @@ type Options struct {
 	// RescanTick makes the timer of the library rescan from its configured
 	// interval, and returns what stops it; nil is a time.Ticker.
 	RescanTick func(interval time.Duration) (ticks <-chan time.Time, stop func())
+	// OnRescanApplied is called with each interval the rescan loop applies;
+	// tests wait for a saved interval to be applied.
+	OnRescanApplied func(interval time.Duration)
 	// HealthTimeout bounds each probe of a Health read; zero is eight seconds.
 	HealthTimeout time.Duration
 	// Scheduler tunes the scheduler; the zero value is production.
@@ -80,9 +83,6 @@ type Options struct {
 	// OnCatalog is called with the catalog once it is open; tests read
 	// how often a screen made it load the whole library.
 	OnCatalog func(*catalog.Store)
-	// EventsEvery is how often the live event stream looks for changes;
-	// zero is one second.
-	EventsEvery time.Duration
 }
 
 const shutdownGrace = 5 * time.Second
@@ -232,7 +232,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 			if opts.OnAdopted != nil {
 				opts.OnAdopted(err)
 			}
-			rescanEvery(adoptCtx, scanner, func() time.Duration { return mgr.Config().RescanInterval }, svc.rescan, opts.RescanTick, log)
+			rescanEvery(adoptCtx, scanner, func() time.Duration { return mgr.Config().RescanInterval }, svc.rescan, opts.RescanTick, opts.OnRescanApplied, log)
 		}()
 		// The database closes after this: a run in flight must stop first.
 		defer func() {
@@ -270,8 +270,8 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 		httpAPI := httpapi.New(httpapi.Deps{
 			Catalog: store, Transfers: transfers, TMDB: tmdb, Source: source, Scanner: scanner, Now: opts.Now, Log: log, Wake: sched.Wake,
 			Paths: cfg.Paths(), Live: live.api, Settings: mgr, HealthTimeout: opts.HealthTimeout,
-			Images:      images,
-			EventsEvery: opts.EventsEvery, Stop: streamsStop,
+			Images: images,
+			Stop:   streamsStop,
 		})
 		svc.api = httpAPI
 		api = httpAPI
@@ -312,7 +312,7 @@ func RunWith(ctx context.Context, opts Options, getenv func(string) string, logO
 // rescanEvery scans the library on every tick until ctx ends. A scan that
 // fails is logged and tried again at the next tick. The interval is read
 // again whenever changed fires; zero stops the timer until it is set.
-func rescanEvery(ctx context.Context, scanner *adopter.Adopter, interval func() time.Duration, changed <-chan struct{}, tick func(time.Duration) (<-chan time.Time, func()), log *slog.Logger) {
+func rescanEvery(ctx context.Context, scanner *adopter.Adopter, interval func() time.Duration, changed <-chan struct{}, tick func(time.Duration) (<-chan time.Time, func()), applied func(time.Duration), log *slog.Logger) {
 	for {
 		every := interval()
 		var ticks <-chan time.Time
@@ -324,6 +324,9 @@ func rescanEvery(ctx context.Context, scanner *adopter.Adopter, interval func() 
 		default:
 			t := time.NewTicker(every)
 			ticks, stop = t.C, t.Stop
+		}
+		if applied != nil {
+			applied(every)
 		}
 		for reset := false; !reset; {
 			select {

@@ -100,11 +100,13 @@ func seedOld(t *testing.T, dir string, files, size int) {
 }
 
 func TestOpenNeverWaitsForTheCacheWalk(t *testing.T) {
+	t.Parallel()
 	c := heldCache(t, t.TempDir(), 32<<10)
 	openAll(t, c.Images, 20)
 }
 
 func TestImagesWrittenDuringAWalkCountTowardTheBound(t *testing.T) {
+	t.Parallel()
 	const maxBytes = 64 << 10
 	dir := t.TempDir()
 	seedOld(t, dir, 15, testImageBytes)
@@ -124,6 +126,7 @@ func TestImagesWrittenDuringAWalkCountTowardTheBound(t *testing.T) {
 }
 
 func TestAnImageEvictedAsSoonAsItIsWrittenIsStillServed(t *testing.T) {
+	t.Parallel()
 	idle, evicted := make(chan struct{}, 16), make(chan struct{}, 16)
 	img := newImages(t.TempDir(), 1<<10, fourKiB, func(e string) {
 		switch e {
@@ -150,6 +153,7 @@ func TestAnImageEvictedAsSoonAsItIsWrittenIsStillServed(t *testing.T) {
 }
 
 func TestOpenUnderTheBoundSendsNoKick(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var events []string
 	img := newImages(t.TempDir(), DefaultCacheBytes, fourKiB, func(e string) {

@@ -11,6 +11,7 @@ import (
 // Directories made in one test always share a filesystem, so the comparison
 // is driven through an injected device lookup.
 func TestTempProblemsFlagsALibraryOnAnotherFilesystem(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	p := Paths{Movies: filepath.Join(root, "movies"), Series: filepath.Join(root, "series"), Temp: filepath.Join(root, "tmp")}
 	for _, d := range []string{p.Movies, p.Series, p.Temp} {

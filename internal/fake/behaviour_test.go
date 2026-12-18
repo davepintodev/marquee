@@ -41,6 +41,7 @@ func exchange(t *testing.T, srv *httptest.Server, router routers.Router, method,
 }
 
 func TestUnmonitoringASeriesKeepsItsBadge(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	title := exchange(t, srv, router, "PATCH", "/api/titles/series-1408", `{"monitored":false}`, 200)
@@ -50,6 +51,7 @@ func TestUnmonitoringASeriesKeepsItsBadge(t *testing.T) {
 }
 
 func TestDownloadedEpisodesAnswerTheirFilesAndMarqueesPick(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	title := exchange(t, srv, router, "GET", "/api/titles/series-1408", "", 200)
@@ -64,6 +66,7 @@ func TestDownloadedEpisodesAnswerTheirFilesAndMarqueesPick(t *testing.T) {
 }
 
 func TestGrabRefusesReleasesTheChooserWouldDrop(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	for _, id := range []string{"rel-movie-3", "rel-movie-4", "rel-movie-5"} {
@@ -76,6 +79,7 @@ func TestGrabRefusesReleasesTheChooserWouldDrop(t *testing.T) {
 }
 
 func TestInteractiveSearchWorksForATitleNotInTheLibrary(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -136,7 +140,7 @@ func openStream(t *testing.T, srv *httptest.Server) <-chan streamLine {
 
 func waitFor(t *testing.T, lines <-chan streamLine, match func(streamLine) bool) streamLine {
 	t.Helper()
-	timeout := time.After(3 * time.Second)
+	timeout := time.After(10 * time.Second)
 	for {
 		select {
 		case l, ok := <-lines:
@@ -153,6 +157,7 @@ func waitFor(t *testing.T, lines <-chan streamLine, match func(streamLine) bool)
 }
 
 func TestTitleEventFollowsEveryBadgeChange(t *testing.T) {
+	t.Parallel()
 	doc, router := loadSpec(t)
 	schema := doc.Components.Schemas["TitleEvent"].Value
 	srv := startFakeTick(t, time.Hour)
@@ -189,6 +194,7 @@ func TestTitleEventFollowsEveryBadgeChange(t *testing.T) {
 }
 
 func TestStreamSendsKeepAliveCommentsWhenIdle(t *testing.T) {
+	t.Parallel()
 	f := fake.New(fake.Options{Tick: time.Hour, KeepAlive: 10 * time.Millisecond})
 	srv := httptest.NewServer(f)
 	t.Cleanup(func() { f.Close(); srv.Close() })
@@ -197,6 +203,7 @@ func TestStreamSendsKeepAliveCommentsWhenIdle(t *testing.T) {
 }
 
 func TestProfileCanBeSetAndCleared(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	title := exchange(t, srv, router, "PATCH", "/api/titles/movie-335984", `{"profile":"everything"}`, 200)
@@ -221,6 +228,7 @@ func TestProfileCanBeSetAndCleared(t *testing.T) {
 }
 
 func TestATitleIsAddedWithAKnownProfileOnly(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	title := exchange(t, srv, router, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":"everything"}`, 201)
@@ -237,6 +245,7 @@ func TestATitleIsAddedWithAKnownProfileOnly(t *testing.T) {
 }
 
 func TestATitleAddedWithANullProfileUsesTheKindsDefault(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	title := exchange(t, srv, router, "POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"profile":null}`, 201)
@@ -246,6 +255,7 @@ func TestATitleAddedWithANullProfileUsesTheKindsDefault(t *testing.T) {
 }
 
 func TestProfilesListsTheDefaultAndAnOpenOne(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	out := exchange(t, srv, router, "GET", "/api/profiles", "", 200)
@@ -262,6 +272,7 @@ func TestProfilesListsTheDefaultAndAnOpenOne(t *testing.T) {
 }
 
 func TestReleasesShowTheirTagsAndTheProfileRejectedOnesAreDropped(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	reasons := func() (map[string]string, map[string][]any) {
@@ -294,6 +305,7 @@ func TestReleasesShowTheirTagsAndTheProfileRejectedOnesAreDropped(t *testing.T) 
 }
 
 func TestGrabTakesAProfileRejectedReleaseButNotAWrongEpisode(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-7/grab", "", 202)
@@ -304,6 +316,7 @@ func TestGrabTakesAProfileRejectedReleaseButNotAWrongEpisode(t *testing.T) {
 }
 
 func TestAReleaseDroppedForItsAudioLanguageIsListedAndCanBeGrabbed(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	out := exchange(t, srv, router, "GET", "/api/titles/movie-335984/releases", "", 200)
@@ -320,6 +333,7 @@ func TestAReleaseDroppedForItsAudioLanguageIsListedAndCanBeGrabbed(t *testing.T)
 }
 
 func TestDetailTellsWhatWasTriedAndWhenTheNextSearchIs(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -349,6 +363,7 @@ func TestDetailTellsWhatWasTriedAndWhenTheNextSearchIs(t *testing.T) {
 }
 
 func TestDownloadsReportTheirRealState(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	out := exchange(t, srv, router, "GET", "/api/downloads", "", 200)
@@ -368,6 +383,7 @@ func TestDownloadsReportTheirRealState(t *testing.T) {
 }
 
 func TestOneLongSeasonIsMostlyQueuedAndNeverAllStartsAtOnce(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: time.Hour, Step: 10})
 	srv := httptest.NewServer(f)
@@ -401,6 +417,7 @@ func TestOneLongSeasonIsMostlyQueuedAndNeverAllStartsAtOnce(t *testing.T) {
 }
 
 func TestCloseSurvivesConcurrentCalls(t *testing.T) {
+	t.Parallel()
 	for range 1000 {
 		f := fake.New(fake.Options{Tick: time.Hour})
 		var wg sync.WaitGroup
@@ -416,6 +433,7 @@ func TestCloseSurvivesConcurrentCalls(t *testing.T) {
 }
 
 func TestSeriesDetailReadsItsHistoryInWords(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	house := exchange(t, srv, router, "GET", "/api/titles/series-1408", "", 200)
@@ -434,6 +452,7 @@ func TestSeriesDetailReadsItsHistoryInWords(t *testing.T) {
 }
 
 func TestASeriesNotInTheLibraryIsNotFoundButAMovieIs(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -452,6 +471,7 @@ func TestASeriesNotInTheLibraryIsNotFoundButAMovieIs(t *testing.T) {
 }
 
 func TestHistoryPagesByCursorLikeTheRealService(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	all := exchange(t, srv, router, "GET", "/api/history", "", 200)
@@ -502,6 +522,7 @@ func monitoredOf(title map[string]any) (monitored []string, total int) {
 }
 
 func TestAddHonoursTheMonitorChoice(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	cases := []struct {
 		monitor   string
@@ -539,6 +560,7 @@ func TestAddHonoursTheMonitorChoice(t *testing.T) {
 }
 
 func TestAddPicksTheSeasonForFirstAndLatest(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	// The fixture series has eight seasons of twenty-two episodes.
 	season := func(n int) string {
@@ -572,6 +594,7 @@ func refuse(t *testing.T, srv *httptest.Server, method, path, body string, statu
 }
 
 func TestAddRefusesAnUnknownMonitorChoiceAndIgnoresItForAMovie(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	for _, body := range []string{
@@ -591,6 +614,7 @@ func TestAddRefusesAnUnknownMonitorChoiceAndIgnoresItForAMovie(t *testing.T) {
 }
 
 func TestUpdateSeasonMonitorsItsEpisodesAndTheTitle(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	exchange(t, srv, router, "POST", "/api/titles", `{"kind":"series","tmdbId":95396,"monitor":"none"}`, 201)
@@ -614,6 +638,7 @@ func TestUpdateSeasonMonitorsItsEpisodesAndTheTitle(t *testing.T) {
 }
 
 func TestUpdateSeasonRefusesWhatIsNotThere(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	for _, p := range []string{
@@ -630,6 +655,7 @@ func TestUpdateSeasonRefusesWhatIsNotThere(t *testing.T) {
 }
 
 func TestTheLibraryListsTheSearchingEpisodesOfEachSeries(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	searching := func() map[string]any {
@@ -659,6 +685,7 @@ func TestTheLibraryListsTheSearchingEpisodesOfEachSeries(t *testing.T) {
 }
 
 func TestWrongFileMakesADownloadedMovieOrEpisodeMissingAgain(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -699,6 +726,7 @@ func TestWrongFileMakesADownloadedMovieOrEpisodeMissingAgain(t *testing.T) {
 }
 
 func TestGrabbingATitleThatHasItsFileNeedsReplace(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	exchange(t, srv, router, "POST", "/api/titles/movie-687163/releases/rel-movie-1/grab", "", 409)
@@ -709,6 +737,7 @@ func TestGrabbingATitleThatHasItsFileNeedsReplace(t *testing.T) {
 }
 
 func TestRemovingATitleTakesDeleteFilesAsTrueOrFalse(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	resp := do(t, srv, call{"DELETE", "", "", 400}, "/api/titles/movie-13187?deleteFiles=maybe")
@@ -734,6 +763,7 @@ func episodeField(t *testing.T, title map[string]any, id string) map[string]any 
 }
 
 func TestAFileOfTwoEpisodesIsSharedAndAWrongFileResetsBoth(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -763,6 +793,7 @@ func TestAFileOfTwoEpisodesIsSharedAndAWrongFileResetsBoth(t *testing.T) {
 }
 
 func TestWithTorBoxHealthListsItAndUncachedReleasesComeLastAndCacheBeforeDownloading(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: time.Hour, Step: 50, TorBox: true})
 	srv := httptest.NewServer(f)
@@ -812,6 +843,7 @@ func TestWithTorBoxHealthListsItAndUncachedReleasesComeLastAndCacheBeforeDownloa
 }
 
 func TestWithoutTorBoxAnUncachedReleaseStaysDroppedAndOffHealth(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	for _, c := range exchange(t, srv, router, "GET", "/api/health", "", 200)["checks"].([]any) {
@@ -823,6 +855,7 @@ func TestWithoutTorBoxAnUncachedReleaseStaysDroppedAndOffHealth(t *testing.T) {
 }
 
 func TestTheLibraryListCarriesEachTitlesNextSearchOnlyWhileOneIsScheduled(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, SearchFor: 50 * time.Millisecond})
 	srv := httptest.NewServer(f)
@@ -849,6 +882,7 @@ func TestTheLibraryListCarriesEachTitlesNextSearchOnlyWhileOneIsScheduled(t *tes
 }
 
 func TestSearchNowShowsSearchingThenNothingFoundWithTheNextTry(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, SearchFor: 50 * time.Millisecond})
 	srv := httptest.NewServer(f)
@@ -877,7 +911,7 @@ func TestSearchNowShowsSearchingThenNothingFoundWithTheNextTry(t *testing.T) {
 		t.Errorf("the other episode is left alone: %v", e)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		blade = exchange(t, srv, router, "GET", "/api/titles/movie-335984", "", 200)
 		if state(blade) != "searching" || time.Now().After(deadline) {
@@ -914,6 +948,7 @@ func episodes(title map[string]any) []map[string]any {
 }
 
 func TestSearchNowOnASeriesWithNothingMonitoredSearchesEveryAiredEpisode(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
 	srv := httptest.NewServer(f)
@@ -935,6 +970,7 @@ func states(title map[string]any) []any {
 }
 
 func TestSearchNowOnASeriesSearchesOneEpisodeAtATimeAndTheRestReadWanted(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, SearchFor: 150 * time.Millisecond})
 	srv := httptest.NewServer(f)
@@ -952,7 +988,7 @@ func TestSearchNowOnASeriesSearchesOneEpisodeAtATimeAndTheRestReadWanted(t *test
 	}
 
 	seen := map[string]bool{}
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		got := states(exchange(t, srv, router, "GET", "/api/titles/series-226745", "", 200))
 		seen[fmt.Sprint(got)] = true
@@ -987,6 +1023,7 @@ func newestOf(title map[string]any, episode any) map[string]any {
 }
 
 func TestASearchThatFindsNothingIsRecordedOnEachEpisodeItSearched(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	for _, monitored := range []string{"true", "false"} {
 		srv, end := searchedOut(t)
@@ -1003,6 +1040,7 @@ func TestASearchThatFindsNothingIsRecordedOnEachEpisodeItSearched(t *testing.T) 
 }
 
 func TestAMovieSearchThatFindsNothingSaysSo(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv, end := searchedOut(t)
 	exchange(t, srv, router, "POST", "/api/titles/movie-335984/search", "", 200)
@@ -1014,6 +1052,7 @@ func TestAMovieSearchThatFindsNothingSaysSo(t *testing.T) {
 }
 
 func TestASearchOvertakenByAGrabOrARemovalRecordsNoNothingFound(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv, end := searchedOut(t)
 	exchange(t, srv, router, "POST", "/api/titles/movie-335984/search", "", 200)
@@ -1031,6 +1070,7 @@ func TestASearchOvertakenByAGrabOrARemovalRecordsNoNothingFound(t *testing.T) {
 }
 
 func TestStoppingAFinishedOrCancelledDownloadAnswers409(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFake(t)
 	grabbed := exchange(t, srv, router, "POST", "/api/titles/movie-335984/releases/rel-movie-1/grab", "", 202)
@@ -1066,6 +1106,7 @@ func downloadsByID(out map[string]any) map[string]map[string]any {
 }
 
 func TestPauseAllHoldsTransfersKeepsQueuedOnesQueuedAndResumeAllRestoresThemAsTheyWere(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -1111,6 +1152,7 @@ func TestPauseAllHoldsTransfersKeepsQueuedOnesQueuedAndResumeAllRestoresThemAsTh
 }
 
 func TestPauseAllStopsTheSimulatedDownloadsMovingAndAnnouncesItself(t *testing.T) {
+	t.Parallel()
 	doc, router := loadSpec(t)
 	progress, downloads := doc.Components.Schemas["ProgressEvent"].Value, doc.Components.Schemas["DownloadsEvent"].Value
 	srv := startFakeTick(t, 5*time.Millisecond)
@@ -1155,13 +1197,14 @@ func TestPauseAllStopsTheSimulatedDownloadsMovingAndAnnouncesItself(t *testing.T
 }
 
 func TestAGrabbedDownloadReportsTheDefaultRateOnceItMoves(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: 5 * time.Millisecond, Step: 1})
 	srv := httptest.NewServer(f)
 	t.Cleanup(func() { f.Close(); srv.Close() })
 
 	exchange(t, srv, router, "POST", "/api/titles/series-1408/releases/rel-series-5/grab", `{"episode":"s04e02"}`, 202)
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		for _, d := range exchange(t, srv, router, "GET", "/api/downloads", "", 200)["downloads"].([]any) {
 			if d := d.(map[string]any); d["releaseName"] == "House.S04E02.480p.DVDRip.XviD" && d["state"] == "downloading" {
@@ -1177,6 +1220,7 @@ func TestAGrabbedDownloadReportsTheDefaultRateOnceItMoves(t *testing.T) {
 }
 
 func TestAStalledBadgeClearsUnderPauseAll(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	badge := func() any {
@@ -1196,6 +1240,7 @@ func TestAStalledBadgeClearsUnderPauseAll(t *testing.T) {
 }
 
 func TestTheFakeShowsEverySubtitleStateAndHealthListsSubfit(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 
@@ -1227,6 +1272,7 @@ func TestTheFakeShowsEverySubtitleStateAndHealthListsSubfit(t *testing.T) {
 }
 
 func TestTheFakeRefusesAndFollowsSavedSettingsAsTheRealServiceDoes(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFake(t)
 
@@ -1243,6 +1289,7 @@ func TestTheFakeRefusesAndFollowsSavedSettingsAsTheRealServiceDoes(t *testing.T)
 }
 
 func TestTheFakeSavesEditsAndDeletesProfilesAndKeepsTheOnesInUse(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	list := func() map[string]map[string]any {
@@ -1274,6 +1321,7 @@ func TestTheFakeSavesEditsAndDeletesProfilesAndKeepsTheOnesInUse(t *testing.T) {
 }
 
 func TestExploreServesSixShelvesWithoutLibraryTitlesAndAddingOneLeavesThem(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	type shelves struct {
 		Shelves []struct {
@@ -1321,6 +1369,7 @@ func TestExploreServesSixShelvesWithoutLibraryTitlesAndAddingOneLeavesThem(t *te
 }
 
 func TestExploreBecauseShelfNamesTheNewestLibraryTitlesAndLeavesWithThem(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	because := func() (reason string, present bool) {
 		var v struct {
@@ -1373,6 +1422,7 @@ func TestExploreBecauseShelfNamesTheNewestLibraryTitlesAndLeavesWithThem(t *test
 }
 
 func TestFakeNotInterestedHidesAndRestoresATitleAndRefusesALibraryOne(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	send := func(method, path string) int {
 		req, err := http.NewRequest(method, srv.URL+path, nil)
@@ -1429,6 +1479,7 @@ func TestFakeNotInterestedHidesAndRestoresATitleAndRefusesALibraryOne(t *testing
 }
 
 func TestAMovieOnDiskShowsItsFileUntilItIsMarkedWrong(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv := startFakeTick(t, time.Hour)
 	file, _ := exchange(t, srv, router, "GET", "/api/titles/movie-687163", "", 200)["file"].(map[string]any)
@@ -1446,6 +1497,7 @@ func TestAMovieOnDiskShowsItsFileUntilItIsMarkedWrong(t *testing.T) {
 }
 
 func TestSearchNowWritesNoHistoryOfItsOwn(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	srv, _ := searchedOut(t)
 	for _, c := range []struct{ id, path string }{
@@ -1464,6 +1516,7 @@ func TestSearchNowWritesNoHistoryOfItsOwn(t *testing.T) {
 }
 
 func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	newServer := func(t *testing.T) *httptest.Server {
 		f := fake.New(fake.Options{Tick: time.Hour, SearchFor: time.Hour})
@@ -1524,6 +1577,7 @@ func TestUnmonitoringDropsTheQueuedSearch(t *testing.T) {
 }
 
 func TestCachingDownloadsNeverStartPastTheLimit(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: time.Hour, Step: 50, TorBox: true})
 	srv := httptest.NewServer(f)

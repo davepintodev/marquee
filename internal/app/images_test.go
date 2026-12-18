@@ -16,6 +16,7 @@ import (
 )
 
 func TestAPosterOrBackdropCanBeAskedForInASmallerTMDBSize(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	for _, c := range []struct{ path, tmdb string }{
@@ -60,6 +61,7 @@ func TestAPosterOrBackdropCanBeAskedForInASmallerTMDBSize(t *testing.T) {
 }
 
 func TestAnImagesETagIsStableAndAnswersARevalidationWithNotModified(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	s := startReal(t, tm)
 	poster := s.call("GET", "/api/images/poster/movie-438631?w=w342", "")
@@ -77,7 +79,7 @@ func TestAnImagesETagIsStableAndAnswersARevalidationWithNotModified(t *testing.T
 	if tok := s.env["MARQUEE_API_TOKEN"]; tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +94,7 @@ func TestAnImagesETagIsStableAndAnswersARevalidationWithNotModified(t *testing.T
 }
 
 func TestColdPosterAndBackdropRequestsForAnUnseenTitleAskTMDBForItOnce(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Script("/3/movie/7", tmdbfake.Step{Delay: 300 * time.Millisecond})
 	s := startReal(t, tm)
@@ -112,6 +115,7 @@ func TestColdPosterAndBackdropRequestsForAnUnseenTitleAskTMDBForItOnce(t *testin
 }
 
 func TestAFullImageCacheIsTrimmedInTheBackgroundWithoutLosingNewImages(t *testing.T) {
+	parallelService(t)
 	const (
 		old      = 2000
 		oldSize  = 1 << 10

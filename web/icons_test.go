@@ -31,6 +31,7 @@ func pngSize(t *testing.T, name string) (int, int) {
 }
 
 func TestPageLinksTheIconSet(t *testing.T) {
+	t.Parallel()
 	html := string(read(t, "index.html"))
 	for _, want := range []string{
 		`rel="icon" href="/favicon.svg" type="image/svg+xml"`,
@@ -46,6 +47,7 @@ func TestPageLinksTheIconSet(t *testing.T) {
 }
 
 func TestIconPNGsHaveTheirSizes(t *testing.T) {
+	t.Parallel()
 	for name, side := range map[string]int{
 		"public/apple-touch-icon.png": 180,
 		"public/icon-192.png":         192,
@@ -58,6 +60,7 @@ func TestIconPNGsHaveTheirSizes(t *testing.T) {
 }
 
 func TestFaviconICOHoldsA32pxImage(t *testing.T) {
+	t.Parallel()
 	b := read(t, "public/favicon.ico")
 	if len(b) < 6 || binary.LittleEndian.Uint16(b[0:2]) != 0 || binary.LittleEndian.Uint16(b[2:4]) != 1 {
 		t.Fatal("favicon.ico is not an ICO file")
@@ -76,6 +79,7 @@ func TestFaviconICOHoldsA32pxImage(t *testing.T) {
 }
 
 func TestManifestDescribesTheApp(t *testing.T) {
+	t.Parallel()
 	var m struct {
 		Name            string `json:"name"`
 		BackgroundColor string `json:"background_color"`
@@ -109,6 +113,7 @@ func TestManifestDescribesTheApp(t *testing.T) {
 }
 
 func TestLogoSVGsAreOutlined(t *testing.T) {
+	t.Parallel()
 	amber := regexp.MustCompile(`(?i)#ffb547`)
 	for _, name := range []string{"public/wordmark.svg", "public/icon.svg", "public/favicon.svg"} {
 		s := string(read(t, name))
@@ -145,6 +150,7 @@ func icoImage(t *testing.T, side int) image.Image {
 }
 
 func TestSmallestIconDotIsSeparatedFromTheRing(t *testing.T) {
+	t.Parallel()
 	for _, side := range []int{16} {
 		img := icoImage(t, side)
 		light := func(x, y int) bool {
@@ -180,6 +186,7 @@ func TestSmallestIconDotIsSeparatedFromTheRing(t *testing.T) {
 }
 
 func TestHomeLinkPassesThePageColourToTheWordmark(t *testing.T) {
+	t.Parallel()
 	m := regexp.MustCompile(`(?s)\n\.mark \{(.*?)\}`).FindSubmatch(read(t, "src/styles.css"))
 	if m == nil {
 		t.Fatal("styles.css has no .mark rule")

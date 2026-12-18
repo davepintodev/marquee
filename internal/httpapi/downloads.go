@@ -56,6 +56,7 @@ func (a *api) downloadsOf(ds []catalog.Download, pausedAll bool) []map[string]an
 }
 
 func (a *api) downloadOf(d catalog.Download, now time.Time, pausedAll bool) map[string]any {
+	d = a.withLiveBytes(d)
 	state := d.APIState(pausedAll)
 	item := map[string]any{
 		"id": d.ID, "titleId": d.TitleID, "titleName": d.TitleName, "releaseName": d.ReleaseName,
@@ -73,6 +74,17 @@ func (a *api) downloadOf(d catalog.Download, now time.Time, pausedAll bool) map[
 		item["covers"] = covers
 	}
 	return item
+}
+
+// withLiveBytes gives d the bytes its transfer has written now, which the
+// database trails by up to the save interval.
+func (a *api) withLiveBytes(d catalog.Download) catalog.Download {
+	if a.Transfers != nil {
+		if done, total, ok := a.Transfers.Progress(d.ID); ok {
+			d.BytesDone, d.BytesTotal = done, total
+		}
+	}
+	return d
 }
 
 // rateOf is a download's transfer rate, which only a file that is
@@ -169,16 +181,14 @@ func (a *api) retry(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("historyId")
 	d, err := a.Catalog.GetDownload(ctx, id)
 	if errors.Is(err, catalog.ErrNotFound) {
-		events, aerr := a.Catalog.Activities(ctx, "")
+		exists, aerr := a.Catalog.HasActivity(ctx, id)
 		if aerr != nil {
 			a.internal(w, r, aerr)
 			return
 		}
-		for _, e := range events {
-			if e.ID == id {
-				fail(w, http.StatusConflict, "only a failed item can be retried")
-				return
-			}
+		if exists {
+			fail(w, http.StatusConflict, "only a failed item can be retried")
+			return
 		}
 		fail(w, http.StatusNotFound, "no such history entry")
 		return

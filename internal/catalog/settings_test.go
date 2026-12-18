@@ -8,6 +8,7 @@ import (
 )
 
 func TestSavedSettingsAreKeptDeletedAndStoredAllOrNothing(t *testing.T) {
+	t.Parallel()
 	s := openAt(t, time.Now())
 	ctx := context.Background()
 	if got, err := s.Settings(ctx); err != nil || len(got) != 0 {

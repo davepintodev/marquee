@@ -11,6 +11,7 @@ import (
 )
 
 func TestATitleKeepsTheProfileItWasAddedWithAndAPatchChangesOrClearsIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	added, _, err := s.Add(ctx, catalog.NewTitle{Kind: "movie", TMDBID: 1, Title: "Film", Profile: "tv-safe"})
@@ -40,6 +41,7 @@ func TestATitleKeepsTheProfileItWasAddedWithAndAPatchChangesOrClearsIt(t *testin
 }
 
 func TestTargetsCarryTheirTitlesProfile(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	for _, n := range []catalog.NewTitle{
@@ -67,6 +69,7 @@ func TestTargetsCarryTheirTitlesProfile(t *testing.T) {
 }
 
 func TestTheProfileMigrationKeepsEveryExistingTitleAndEpisodeAndDropsThePreferredQuality(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()

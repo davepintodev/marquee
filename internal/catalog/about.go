@@ -30,6 +30,8 @@ func (s *Store) CachedAbout(ctx context.Context, titleID string) (body []byte, a
 	return body, time.UnixMilli(ms).UTC(), true, nil
 }
 
+const aboutPruneSQL = `DELETE FROM about_cache WHERE fetched_ms < ?`
+
 // RememberAbout stores a title's details document, stamped with the store's
 // clock, together with the cast photos it links, and forgets documents too
 // old to be worth serving.
@@ -44,13 +46,20 @@ func (s *Store) RememberAbout(ctx context.Context, titleID string, body []byte, 
 		ON CONFLICT(title_id) DO UPDATE SET fetched_ms = excluded.fetched_ms, body = excluded.body`, titleID, now.UnixMilli(), string(body)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM about_cache WHERE fetched_ms < ?`, now.Add(-aboutKeep).UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, aboutPruneSQL, now.Add(-aboutKeep).UnixMilli()); err != nil {
 		return err
 	}
-	for _, p := range people {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
-			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`, p.ID, p.Path); err != nil {
+	if len(people) > 0 {
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
+			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`)
+		if err != nil {
 			return err
+		}
+		defer func() { _ = stmt.Close() }()
+		for _, p := range people {
+			if _, err := stmt.ExecContext(ctx, p.ID, p.Path); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()
@@ -68,11 +77,24 @@ func (s *Store) PersonPhotoPath(ctx context.Context, personID int) (path string,
 
 // RememberPeople stores the photos of people shown outside a title's cast.
 func (s *Store) RememberPeople(ctx context.Context, people []PersonPhoto) error {
+	if len(people) == 0 {
+		return nil
+	}
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
+		ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stmt.Close() }()
 	for _, p := range people {
-		if _, err := s.w.ExecContext(ctx, `INSERT INTO people (person_id, profile_path) VALUES (?, ?)
-			ON CONFLICT(person_id) DO UPDATE SET profile_path = excluded.profile_path`, p.ID, p.Path); err != nil {
+		if _, err := stmt.ExecContext(ctx, p.ID, p.Path); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }

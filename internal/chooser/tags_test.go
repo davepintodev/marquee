@@ -9,6 +9,7 @@ import (
 )
 
 func TestExtractTagsFromFileNames(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		file string
@@ -80,6 +81,7 @@ func TestExtractTagsFromFileNames(t *testing.T) {
 }
 
 func TestExtractTagsReadsTheFolderNameAndParsedFile(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		s    aiostreams.Stream
@@ -116,6 +118,7 @@ func TestExtractTagsReadsTheFolderNameAndParsedFile(t *testing.T) {
 }
 
 func TestExtractTagsDolbyVisionProfile7Heuristic(t *testing.T) {
+	t.Parallel()
 	pf := func(res, quality string) *aiostreams.ParsedFile {
 		return &aiostreams.ParsedFile{Resolution: res, Quality: quality, VisualTags: []string{"DV"}}
 	}
@@ -162,6 +165,7 @@ func TestExtractTagsDolbyVisionProfile7Heuristic(t *testing.T) {
 }
 
 func TestExtractTagsAreDeterministicAndKnown(t *testing.T) {
+	t.Parallel()
 	s := aiostreams.Stream{Filename: "Movie.2160p.BluRay.REMUX.DV.HDR10+.TrueHD.Atmos.DTS-HD.MA.x265.mkv"}
 	first := chooser.ExtractTags(s)
 	for range 20 {

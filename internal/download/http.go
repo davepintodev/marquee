@@ -468,7 +468,7 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 				return err
 			}
 			wait := h.backoff(stalled, 0, 0)
-			h.opt.Log.Info("retrying a stalled range", "attempt", stalled, "of", maxRangeStallAttempts, "in", wait.Round(time.Millisecond))
+			h.opt.Log.Info("retrying a range that stopped sending", "attempt", stalled, "of", maxRangeStallAttempts, "in", wait.Round(time.Millisecond))
 			sleep(ctx, wait)
 			h.refresh(ctx, src, playback, link)
 			continue

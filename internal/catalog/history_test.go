@@ -29,7 +29,7 @@ func openClock(t *testing.T, at time.Time) (*catalog.Store, *clock) {
 // dropTitleNames turns a current database back into one before the
 // original language and alternative titles were kept, and so before the
 // saved settings and the Explore cache.
-const dropTitleNames = `ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
+const dropTitleNames = `DROP INDEX IF EXISTS downloads_by_torbox_torrent; DROP INDEX IF EXISTS downloads_finished_by_title; DROP INDEX IF EXISTS activity_by_title_at; DROP INDEX IF EXISTS about_cache_by_fetched; DROP INDEX IF EXISTS explore_cache_by_fetched; DROP INDEX IF EXISTS episodes_wanted; DROP INDEX IF EXISTS schedule_forced; DROP INDEX IF EXISTS series_refresh_by_due; ALTER TABLE downloads DROP COLUMN picked; DROP TABLE not_interested; DROP TABLE explore_cache; DROP TABLE profiles; DROP TABLE settings; DROP INDEX titles_by_file; DROP INDEX episodes_by_file; ALTER TABLE titles DROP COLUMN original_language; ALTER TABLE titles DROP COLUMN alternative_titles; `
 
 // dropProfile turns a current database back into one before the profile
 // migration, which replaced the preferred_quality column.
@@ -44,7 +44,7 @@ const dropFileColumns = dropProfile + `DROP INDEX episodes_by_fingerprint;
 // dropAtMs turns a current database back into one before the migration
 // that added the at_ms columns (and so before every later one), for a test
 // to reopen it.
-const dropAtMs = `DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
+const dropAtMs = `DROP INDEX IF EXISTS downloads_finished_by_title; DROP INDEX IF EXISTS activity_by_title_at; DROP INDEX downloads_finished; DROP INDEX downloads_finished_by_target; DROP INDEX activity_by_at;
 	ALTER TABLE downloads DROP COLUMN at_ms; ALTER TABLE activity DROP COLUMN at_ms;
 	ALTER TABLE titles DROP COLUMN monitor_new; ` + dropFileColumns
 
@@ -102,6 +102,7 @@ func ids(items []catalog.HistoryItem) []string {
 
 // Many entries share one instant, so only the tie-break keeps a cursor exact.
 func TestHistoryPagesByCursorWhileEntriesArriveAndLeave(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	title := addMovie(t, s, 1)
@@ -160,6 +161,7 @@ func TestHistoryPagesByCursorWhileEntriesArriveAndLeave(t *testing.T) {
 }
 
 func TestHistoryOrdersByInstantThenDownloadsBeforeNotesThenNewestRow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	title := addMovie(t, s, 1)
@@ -190,6 +192,7 @@ func TestHistoryOrdersByInstantThenDownloadsBeforeNotesThenNewestRow(t *testing.
 }
 
 func TestHistoryRefusesACursorTheServerDidNotGive(t *testing.T) {
+	t.Parallel()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	for _, c := range []string{"nonsense", "1.2", "x.1.2", "1.7.2", "-1.1.1", "1.1.1.1"} {
 		if _, err := s.History(context.Background(), "", c, 5); err == nil {
@@ -199,6 +202,7 @@ func TestHistoryRefusesACursorTheServerDidNotGive(t *testing.T) {
 }
 
 func TestHistoryMarksRetryableAgainstTheWholeTableNotThePage(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	if _, _, err := s.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 5, Title: "Show"}); err != nil {
@@ -242,6 +246,7 @@ func TestHistoryMarksRetryableAgainstTheWholeTableNotThePage(t *testing.T) {
 }
 
 func TestHistoryOfOneTitleLeavesTheOthersOut(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, _ := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	a, b := addMovie(t, s, 1), addMovie(t, s, 2)
@@ -263,6 +268,7 @@ func TestHistoryOfOneTitleLeavesTheOthersOut(t *testing.T) {
 }
 
 func TestOldFinishedDownloadsArePrunedButNotTheLatestOutcomeOfAnyTarget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := openClock(t, time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC))
 	s.SetDownloadsKeep(3)
@@ -303,6 +309,7 @@ func TestOldFinishedDownloadsArePrunedButNotTheLatestOutcomeOfAnyTarget(t *testi
 // Rows written before at_ms existed keep their order, though RFC3339Nano text
 // sorts a whole second after a fraction of it.
 func TestTheAtMsMigrationOrdersOldRowsByTheirInstants(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	s, err := catalog.Open(dir, nil)

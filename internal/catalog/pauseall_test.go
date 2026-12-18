@@ -12,6 +12,7 @@ import (
 )
 
 func TestPauseAllSurvivesReopeningTheCatalogAndAnOlderLibraryStartsWithItOff(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := func() time.Time { return time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC) }
 	dir := t.TempDir()
@@ -49,7 +50,7 @@ func TestPauseAllSurvivesReopeningTheCatalogAndAnOlderLibraryStartsWithItOff(t *
 	if _, err := db.Exec(dropTitleNames + `DROP TABLE pause_all`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, have-7)); err != nil {
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, have-8)); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {

@@ -25,7 +25,44 @@ type ScanTitle struct {
 // ScanTitles lists every title with its tracked files, in id order. Season 0
 // is left out: specials are not part of the library.
 func (s *Store) ScanTitles(ctx context.Context) ([]ScanTitle, error) {
+	s.scanTitleReads.Add(1)
 	return s.scanTitles(ctx, "")
+}
+
+// ScanTitleReads counts calls to ScanTitles.
+func (s *Store) ScanTitleReads() int64 { return s.scanTitleReads.Load() }
+
+// ApplyScanWrites counts write transactions opened by ApplyScan.
+func (s *Store) ApplyScanWrites() int64 { return s.applyScanWrites.Load() }
+
+// HasFiles reports whether any title of kind (movie or series) records a file on disk.
+func (s *Store) HasFiles(ctx context.Context, kind string) (bool, error) {
+	var exists bool
+	var err error
+	if kind == "movie" {
+		err = s.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM titles WHERE kind = 'movie' AND have_file = 1)`).Scan(&exists)
+	} else {
+		err = s.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM episodes WHERE season > 0 AND have_file = 1)`).Scan(&exists)
+	}
+	return exists, err
+}
+
+// SeriesTitles returns the title strings of every series in the library, without reading episodes.
+func (s *Store) SeriesTitles(ctx context.Context) ([]string, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT title FROM titles WHERE kind = 'series'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return nil, err
+		}
+		out = append(out, title)
+	}
+	return out, rows.Err()
 }
 
 // ScanTitleByID is one title as ScanTitles lists it, or ErrNotFound.
@@ -117,6 +154,10 @@ type FileGone struct {
 // that changed after the scan read it (a download finished meanwhile) is
 // left as it is. It returns how many files were really marked gone.
 func (s *Store) ApplyScan(ctx context.Context, titleID string, found []FileFound, gone []FileGone) (int, error) {
+	if len(found) == 0 && len(gone) == 0 {
+		return 0, nil
+	}
+	s.applyScanWrites.Add(1)
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -167,7 +208,7 @@ func (s *Store) ApplyScan(ctx context.Context, titleID string, found []FileFound
 // dropSchedule forgets the backoff and any Search now request of a target
 // whose file state a scan has settled, as a finished download does; a
 // forced request would otherwise outlive the unmonitoring.
-func dropSchedule(ctx context.Context, tx *sql.Tx, titleID string, season, number int) error {
+func dropSchedule(ctx context.Context, tx dbtx, titleID string, season, number int) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM schedule WHERE title_id = ? AND season = ? AND number = ?`, titleID, season, number)
 	return err
 }

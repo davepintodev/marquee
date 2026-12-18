@@ -220,7 +220,7 @@ func TestGrabbingWithAnEmptyBodyOfUnknownLengthIsAccepted(t *testing.T) {
 	if tok := r.env["MARQUEE_API_TOKEN"]; tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

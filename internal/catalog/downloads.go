@@ -291,7 +291,7 @@ func decodeCovered(stored string) []int {
 // coveredBusy reports whether an unfinished download of the season other
 // than exceptID already targets or covers any of the episodes, so that two
 // files never claim the same one.
-func coveredBusy(ctx context.Context, tx *sql.Tx, titleID string, season int, numbers []int, exceptID string) (bool, error) {
+func coveredBusy(ctx context.Context, tx dbtx, titleID string, season int, numbers []int, exceptID string) (bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT number, covered_episodes FROM downloads
 		WHERE title_id = ? AND season = ? AND id != ? AND state NOT IN ('done', 'failed')`, titleID, season, exceptID)
 	if err != nil {
@@ -337,8 +337,10 @@ func (s *Store) GetDownload(ctx context.Context, id string) (Download, error) {
 	return d, err
 }
 
+const queryDownloadsPrefix = `SELECT ` + downloadColumns + ` FROM downloads d JOIN titles t ON t.id = d.title_id `
+
 func (s *Store) queryDownloads(ctx context.Context, where string, args ...any) ([]Download, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads d JOIN titles t ON t.id = d.title_id `+where, args...)
+	rows, err := s.r.QueryContext(ctx, queryDownloadsPrefix+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -359,11 +361,16 @@ func (s *Store) ActiveDownloads(ctx context.Context) ([]Download, error) {
 	return s.queryDownloads(ctx, `WHERE d.state NOT IN ('done', 'failed') ORDER BY d.created_at, d.rowid`)
 }
 
+const (
+	finishedDownloadsByTitleWhere = `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`
+	finishedDownloadsByTitleSQL   = queryDownloadsPrefix + finishedDownloadsByTitleWhere
+)
+
 // FinishedDownloads are the done and failed downloads, newest first; a
 // non-empty titleID narrows them to one title.
 func (s *Store) FinishedDownloads(ctx context.Context, titleID string) ([]Download, error) {
 	if titleID != "" {
-		return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') AND d.title_id = ? ORDER BY d.at_ms DESC, d.rowid DESC`, titleID)
+		return s.queryDownloads(ctx, finishedDownloadsByTitleWhere, titleID)
 	}
 	return s.queryDownloads(ctx, `WHERE d.state IN ('done', 'failed') ORDER BY d.at_ms DESC, d.rowid DESC`)
 }
@@ -376,7 +383,7 @@ const DownloadsKeep = 5000
 // scheduler reads how a target last ended and a retry needs the failure.
 // Running downloads are never touched, and the blocklist and the files
 // the library has live elsewhere.
-func (s *Store) pruneDownloads(ctx context.Context, tx *sql.Tx) error {
+func (s *Store) pruneDownloads(ctx context.Context, tx dbtx) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM downloads
 		WHERE state IN ('done', 'failed')
 		AND (at_ms, rowid) < (SELECT at_ms, rowid FROM downloads WHERE state IN ('done', 'failed')
@@ -451,7 +458,7 @@ func (s *Store) ResumeDownload(ctx context.Context, id string) (Download, error)
 
 // PausedAll reports whether Pause all is on.
 func (s *Store) PausedAll(ctx context.Context) (bool, error) {
-	return pausedAll(ctx, s.w)
+	return pausedAll(ctx, s.r)
 }
 
 func pausedAll(ctx context.Context, q queryer) (bool, error) {
@@ -591,11 +598,15 @@ func (s *Store) UncachedActive(ctx context.Context) (int, error) {
 	return n, err
 }
 
+const torrentUsersSQL = `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND torbox_torrent_id != 0 AND id != ? AND state NOT IN ('done', 'failed')`
+
 // TorrentUsers are the unfinished downloads other than exceptID that refer
 // to the TorBox torrent, which must not be deleted while any of them runs.
 func (s *Store) TorrentUsers(ctx context.Context, torrentID int, exceptID string) ([]string, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT id FROM downloads WHERE torbox_torrent_id = ? AND id != ? AND state NOT IN ('done', 'failed')`,
-		torrentID, exceptID)
+	if torrentID == 0 {
+		return nil, nil
+	}
+	rows, err := s.r.QueryContext(ctx, torrentUsersSQL, torrentID, exceptID)
 	if err != nil {
 		return nil, err
 	}
@@ -618,11 +629,13 @@ func (s *Store) TorrentInUse(ctx context.Context, torrentID int, exceptID string
 	return len(ids) > 0, err
 }
 
-// SetDownloadProgress records the bytes written and the size the server reported.
+// SetDownloadProgress records the bytes written and the size the server
+// reported. It does not announce itself: the transfer manager reports live
+// bytes to listeners, and this only keeps them across a restart.
 func (s *Store) SetDownloadProgress(ctx context.Context, id string, done, total int64) error {
 	// updated_at moves only with the bytes, so a download whose bytes stop
 	// moving shows as stalled.
-	res, err := s.w.ExecContext(ctx, `UPDATE downloads SET updated_at = CASE WHEN bytes_done != ? THEN ? ELSE updated_at END,
+	res, err := s.w.DB.ExecContext(ctx, `UPDATE downloads SET updated_at = CASE WHEN bytes_done != ? THEN ? ELSE updated_at END,
 		bytes_done = ?, bytes_total = ? WHERE id = ? AND state NOT IN ('done', 'failed')`, done, s.stamp(), done, total, id)
 	return affected(res, err)
 }
@@ -735,7 +748,7 @@ func (s *Store) FailDownload(ctx context.Context, id, reason, message string, bl
 	return tx.Commit()
 }
 
-func (s *Store) endTx(ctx context.Context, tx *sql.Tx, id string, r ReleaseID, reason, message string, blocklist bool) error {
+func (s *Store) endTx(ctx context.Context, tx dbtx, id string, r ReleaseID, reason, message string, blocklist bool) error {
 	now := s.now()
 	if _, err := tx.ExecContext(ctx, `UPDATE downloads SET state = 'failed', url = '', reason = ?, message = ?, updated_at = ?, at_ms = ? WHERE id = ?`,
 		reason, message, now.UTC().Format(time.RFC3339Nano), now.UnixMilli(), id); err != nil {

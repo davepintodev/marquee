@@ -50,6 +50,43 @@ func nullMillis(t time.Time) any {
 	return t.UnixMilli()
 }
 
+const (
+	targetsMoviesSQL = `  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, 0 AS season, 0 AS number,
+         COALESCE(s.attempts, 0), s.next_at, COALESCE(s.forced, 0) AS forced, COALESCE(s.follow_up, 0) AS follow_up
+  FROM titles t LEFT JOIN schedule s ON s.title_id = t.id AND s.season = 0 AND s.number = 0
+  WHERE t.kind = 'movie' AND t.have_file = 0
+    AND (COALESCE(s.forced, 0) = 1 OR (t.monitored = 1 AND (s.next_at IS NULL OR s.next_at <= ?1)))
+    AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = t.id AND d.season = 0 AND d.number = 0 AND d.state NOT IN ('done', 'failed'))`
+
+	targetsMonitoredEpisodesSQL = `  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, e.season, e.number,
+         COALESCE(s.attempts, 0), s.next_at, COALESCE(s.forced, 0), COALESCE(s.follow_up, 0)
+  FROM episodes e JOIN titles t ON t.id = e.title_id
+       LEFT JOIN schedule s ON s.title_id = e.title_id AND s.season = e.season AND s.number = e.number
+  WHERE e.season > 0 AND e.have_file = 0 AND e.monitored = 1 AND e.air_date <= ?2
+    AND t.monitored = 1 AND COALESCE(s.forced, 0) = 0 AND (s.next_at IS NULL OR s.next_at <= ?1)
+    AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = e.title_id AND d.season = e.season AND d.number = e.number AND d.state NOT IN ('done', 'failed'))
+    AND NOT EXISTS (SELECT 1 FROM downloads d, json_each(CASE WHEN d.covered_episodes = '' THEN '[]' ELSE d.covered_episodes END) c
+      WHERE d.title_id = e.title_id AND d.season = e.season AND d.state NOT IN ('done', 'failed') AND c.value = e.number)`
+
+	targetsForcedEpisodesSQL = `  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, e.season, e.number,
+         s.attempts, s.next_at, s.forced, s.follow_up
+  FROM schedule s JOIN episodes e ON e.title_id = s.title_id AND e.season = s.season AND e.number = s.number
+       JOIN titles t ON t.id = e.title_id
+  WHERE s.forced = 1 AND e.season > 0 AND e.have_file = 0 AND e.air_date <= ?2
+    AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = e.title_id AND d.season = e.season AND d.number = e.number AND d.state NOT IN ('done', 'failed'))
+    AND NOT EXISTS (SELECT 1 FROM downloads d, json_each(CASE WHEN d.covered_episodes = '' THEN '[]' ELSE d.covered_episodes END) c
+      WHERE d.title_id = e.title_id AND d.season = e.season AND d.state NOT IN ('done', 'failed') AND c.value = e.number)`
+
+	targetsSQL = "SELECT * FROM (\n" +
+		targetsMoviesSQL + "\n  UNION ALL\n" +
+		targetsMonitoredEpisodesSQL + "\n  UNION ALL\n" +
+		targetsForcedEpisodesSQL +
+		"\n) ORDER BY forced DESC, follow_up DESC, COALESCE(next_at, 0), id, season, number"
+
+	refreshDueSQL = `SELECT t.id, t.tmdb_id FROM series_refresh r JOIN titles t ON t.id = r.title_id
+		WHERE t.monitored = 1 AND r.due_at <= ? ORDER BY r.due_at, r.title_id`
+)
+
 // Targets returns what is due at now, most urgent first: Search now
 // requests, then targets whose download failed, then the longest waiting.
 // A target is wanted when it has no file and no download in flight, and
@@ -57,26 +94,7 @@ func nullMillis(t time.Time) any {
 // has aired. An episode that an unfinished download's file covers is not
 // wanted either. Specials (season 0) are not searched.
 func (s *Store) Targets(ctx context.Context, now time.Time) ([]Target, error) {
-	rows, err := s.r.QueryContext(ctx, `
-SELECT * FROM (
-  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, 0 AS season, 0 AS number,
-         COALESCE(s.attempts, 0), s.next_at, COALESCE(s.forced, 0) AS forced, COALESCE(s.follow_up, 0) AS follow_up
-  FROM titles t LEFT JOIN schedule s ON s.title_id = t.id AND s.season = 0 AND s.number = 0
-  WHERE t.kind = 'movie' AND t.have_file = 0
-    AND (COALESCE(s.forced, 0) = 1 OR (t.monitored = 1 AND (s.next_at IS NULL OR s.next_at <= ?1)))
-    AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = t.id AND d.season = 0 AND d.number = 0 AND d.state NOT IN ('done', 'failed'))
-  UNION ALL
-  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, e.season, e.number,
-         COALESCE(s.attempts, 0), s.next_at, COALESCE(s.forced, 0), COALESCE(s.follow_up, 0)
-  FROM episodes e JOIN titles t ON t.id = e.title_id
-       LEFT JOIN schedule s ON s.title_id = e.title_id AND s.season = e.season AND s.number = e.number
-  WHERE e.season > 0 AND e.have_file = 0 AND e.air_date <= ?2
-    AND (COALESCE(s.forced, 0) = 1 OR (t.monitored = 1 AND e.monitored = 1 AND (s.next_at IS NULL OR s.next_at <= ?1)))
-    AND NOT EXISTS (SELECT 1 FROM downloads d WHERE d.title_id = e.title_id AND d.season = e.season AND d.number = e.number AND d.state NOT IN ('done', 'failed'))
-    AND NOT EXISTS (SELECT 1 FROM downloads d, json_each(CASE WHEN d.covered_episodes = '' THEN '[]' ELSE d.covered_episodes END) c
-      WHERE d.title_id = e.title_id AND d.season = e.season AND d.state NOT IN ('done', 'failed') AND c.value = e.number)
-) ORDER BY forced DESC, follow_up DESC, COALESCE(next_at, 0), id, season, number`,
-		now.UnixMilli(), now.UTC().Format(time.DateOnly))
+	rows, err := s.r.QueryContext(ctx, targetsSQL, now.UnixMilli(), now.UTC().Format(time.DateOnly))
 	if err != nil {
 		return nil, err
 	}
@@ -210,8 +228,7 @@ type RefreshTarget struct {
 
 // RefreshDue lists the monitored series due for a refresh at now, the most overdue first.
 func (s *Store) RefreshDue(ctx context.Context, now time.Time) ([]RefreshTarget, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT t.id, t.tmdb_id FROM series_refresh r JOIN titles t ON t.id = r.title_id
-		WHERE t.monitored = 1 AND r.due_at <= ? ORDER BY r.due_at, t.id`, now.UnixMilli())
+	rows, err := s.r.QueryContext(ctx, refreshDueSQL, now.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -284,15 +301,21 @@ func (s *Store) ApplyRefresh(ctx context.Context, titleID string, r Refresh) err
 		tvdb_id = CASE WHEN tvdb_id = 0 THEN ? ELSE tvdb_id END WHERE id = ?`, r.IMDbID, r.TVDBID, titleID); err != nil {
 		return err
 	}
-	for _, e := range r.Episodes {
-		mon := monitored & monitorNew
-		if adopted == 1 && !ownedSeasons[e.Season] && e.AirDate <= today {
-			mon = 0
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (title_id, season, number) DO UPDATE SET name = excluded.name, air_date = excluded.air_date`,
-			titleID, e.Season, e.Number, e.Name, e.AirDate, mon); err != nil {
+	if len(r.Episodes) > 0 {
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO episodes (title_id, season, number, name, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT (title_id, season, number) DO UPDATE SET name = excluded.name, air_date = excluded.air_date`)
+		if err != nil {
 			return err
+		}
+		defer func() { _ = stmt.Close() }()
+		for _, e := range r.Episodes {
+			mon := monitored & monitorNew
+			if adopted == 1 && !ownedSeasons[e.Season] && e.AirDate <= today {
+				mon = 0
+			}
+			if _, err := stmt.ExecContext(ctx, titleID, e.Season, e.Number, e.Name, e.AirDate, mon); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE series_refresh SET due_at = ? WHERE title_id = ?`, r.DueAt.UnixMilli(), titleID); err != nil {
@@ -351,7 +374,7 @@ func (s *Store) AddActivity(ctx context.Context, a Activity) error {
 	return tx.Commit()
 }
 
-func (s *Store) addActivity(ctx context.Context, tx *sql.Tx, a Activity) error {
+func (s *Store) addActivity(ctx context.Context, tx dbtx, a Activity) error {
 	now := s.now()
 	res, err := tx.ExecContext(ctx, `INSERT INTO activity (id, title_id, season, number, kind, reason, message, release_id, at, at_ms)
 		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ? FROM titles WHERE id = ?`,
@@ -394,6 +417,13 @@ func (s *Store) Activities(ctx context.Context, titleID string) ([]Activity, err
 	return out, rows.Err()
 }
 
+// HasActivity reports whether an activity note with id exists.
+func (s *Store) HasActivity(ctx context.Context, id string) (bool, error) {
+	var exists bool
+	err := s.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE id = ?)`, id).Scan(&exists)
+	return exists, err
+}
+
 // LastWouldGrab is the release the target was last said to be grabbed, and
 // false when it never was.
 func (s *Store) LastWouldGrab(ctx context.Context, titleID string, season, number int) (string, bool, error) {
@@ -404,4 +434,41 @@ func (s *Store) LastWouldGrab(ctx context.Context, titleID string, season, numbe
 		return "", false, nil
 	}
 	return id, err == nil, err
+}
+
+// NextDue is the soonest moment after now at which the scheduler may have
+// something to do that it does not have at now: a series refresh coming
+// due, the source's backoff ending, a wanted target's next search, or an
+// unaired episode of a monitored series airing. It is the zero time when
+// nothing is waiting on the clock. A refresh already due is returned as is.
+func (s *Store) NextDue(ctx context.Context, now time.Time) (time.Time, error) {
+	var ms sql.NullInt64
+	var air sql.NullString
+	err := s.r.QueryRowContext(ctx, `
+SELECT
+  (SELECT MIN(m) FROM (
+     SELECT MIN(r.due_at) AS m FROM series_refresh r JOIN titles t ON t.id = r.title_id WHERE t.monitored = 1
+     UNION ALL SELECT until FROM source_backoff WHERE until > ?1
+     UNION ALL SELECT MIN(s.next_at) FROM schedule s JOIN titles t ON t.id = s.title_id
+       WHERE s.next_at > ?1 AND t.monitored = 1 AND (
+         (s.season = 0 AND t.kind = 'movie' AND t.have_file = 0) OR
+         (s.season > 0 AND EXISTS (SELECT 1 FROM episodes e WHERE e.title_id = s.title_id AND e.season = s.season AND e.number = s.number
+            AND e.have_file = 0 AND e.monitored = 1 AND e.air_date <= ?2)))
+  )),
+  (SELECT MIN(e.air_date) FROM episodes e JOIN titles t ON t.id = e.title_id
+     WHERE e.season > 0 AND e.have_file = 0 AND e.monitored = 1 AND t.monitored = 1 AND e.air_date > ?2)`,
+		now.UnixMilli(), now.UTC().Format(time.DateOnly)).Scan(&ms, &air)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var next time.Time
+	if ms.Valid {
+		next = time.UnixMilli(ms.Int64).UTC()
+	}
+	if air.Valid {
+		if d, err := time.Parse(time.DateOnly, air.String); err == nil && (next.IsZero() || d.Before(next)) {
+			next = d
+		}
+	}
+	return next, nil
 }

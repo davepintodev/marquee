@@ -29,6 +29,20 @@ const manifestVal = "http://127.0.0.1:1/stremio/SECRET123/PASS789/manifest.json"
 // unreachableTMDB is where start() points TMDB: nothing listens there.
 const unreachableTMDB = "http://127.0.0.1:1/3"
 
+// A parallel test stays referenced, with its fixtures, until the package ends,
+// and a service under -race is large: parallelService bounds how many run at
+// once. Files that build multi-megabyte fixtures (pack, torbox, pause,
+// libraryfile, multiepisode, grab) and the tests that count work done in a
+// time window (events_push) stay serial.
+var serviceSlots = make(chan struct{}, 4)
+
+func parallelService(t *testing.T) {
+	t.Helper()
+	t.Parallel()
+	serviceSlots <- struct{}{}
+	t.Cleanup(func() { <-serviceSlots })
+}
+
 func testEnv(t *testing.T) map[string]string {
 	t.Helper()
 	root := t.TempDir()
@@ -110,10 +124,10 @@ const testToken = "token-SECRETabc"
 
 func get(t *testing.T, url string) (int, string, string) {
 	t.Helper()
-	return getWith(t, url, testToken)
+	return getWith(t, http.DefaultClient, url, testToken)
 }
 
-func getWith(t *testing.T, url, token string) (int, string, string) {
+func getWith(t *testing.T, client *http.Client, url, token string) (int, string, string) {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
@@ -122,7 +136,7 @@ func getWith(t *testing.T, url, token string) (int, string, string) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +146,7 @@ func getWith(t *testing.T, url, token string) (int, string, string) {
 }
 
 func TestServesEmbeddedUIAndAPIOnTheConfiguredAddress(t *testing.T) {
+	parallelService(t)
 	logs := newSyncBuf()
 	base := start(t, testEnv(t), logs)
 
@@ -160,6 +175,7 @@ func TestServesEmbeddedUIAndAPIOnTheConfiguredAddress(t *testing.T) {
 }
 
 func TestMissingUIBuildGives404NotAPanic(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -174,6 +190,7 @@ func TestMissingUIBuildGives404NotAPanic(t *testing.T) {
 }
 
 func TestStartupFailuresDoNotLeakSecrets(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	delete(env, "MARQUEE_TEMP_PATH")
 	err := app.Run(context.Background(), func(k string) string { return env[k] }, io.Discard, fstest.MapFS{}, nil)
@@ -195,6 +212,7 @@ func TestStartupFailuresDoNotLeakSecrets(t *testing.T) {
 }
 
 func TestFakeModeServesTheContractWithoutEssentialSettings(t *testing.T) {
+	parallelService(t)
 	logs := newSyncBuf()
 	base := start(t, map[string]string{"MARQUEE_FAKE": "1", "MARQUEE_LISTEN": "127.0.0.1:0"}, logs)
 
@@ -211,6 +229,7 @@ func TestFakeModeServesTheContractWithoutEssentialSettings(t *testing.T) {
 }
 
 func TestFakeModeServesArtFromMarqueeFakeArtDir(t *testing.T) {
+	parallelService(t)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "poster-movie-438631.jpg"), []byte("jpeg-bytes"), 0o600); err != nil {
 		t.Fatal(err)
@@ -224,6 +243,7 @@ func TestFakeModeServesArtFromMarqueeFakeArtDir(t *testing.T) {
 }
 
 func TestInvalidFakeSettingIsRejected(t *testing.T) {
+	parallelService(t)
 	err := app.Run(context.Background(), func(k string) string {
 		if k == "MARQUEE_FAKE" {
 			return "maybe"
@@ -236,6 +256,7 @@ func TestInvalidFakeSettingIsRejected(t *testing.T) {
 }
 
 func TestShutdownEndsOpenEventStreamsPromptly(t *testing.T) {
+	parallelService(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	addrc := make(chan net.Addr, 1)
@@ -265,6 +286,7 @@ func TestShutdownEndsOpenEventStreamsPromptly(t *testing.T) {
 }
 
 func TestRealHealthMatchesTheContract(t *testing.T) {
+	parallelService(t)
 	doc, err := openapi3.NewLoader().LoadFromData(api.Spec)
 	if err != nil {
 		t.Fatal(err)

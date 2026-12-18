@@ -26,6 +26,7 @@ func newAIO(t *testing.T) *aiostreamsfake.Fake {
 func shortAIO(o *app.Options) { o.AIOStreamsTimeout = 300 * time.Millisecond }
 
 func TestASourceErrorIsAnErrorAndNeverNothingFound(t *testing.T) {
+	parallelService(t)
 	cases := []struct {
 		name     string
 		step     *aiostreamsfake.Step
@@ -105,6 +106,7 @@ func startWithDune(t *testing.T) (*realSvc, *aiostreamsfake.Fake) {
 }
 
 func TestABadReleaseIsDroppedWithItsReasonInWords(t *testing.T) {
+	parallelService(t)
 	s, aio := startWithDune(t)
 	l := s.releases("/api/titles/movie-438631/releases")
 
@@ -135,6 +137,7 @@ func TestABadReleaseIsDroppedWithItsReasonInWords(t *testing.T) {
 }
 
 func TestAnEpisodeIsSearchedByTVDBIdAndOnlyItsOwnEpisodeIsACandidate(t *testing.T) {
+	parallelService(t)
 	s, aio := startWithDune(t)
 	s.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":1408}`, 201)
 	l := s.releases("/api/titles/series-1408/releases?episode=s01e02")
@@ -154,6 +157,7 @@ func TestAnEpisodeIsSearchedByTVDBIdAndOnlyItsOwnEpisodeIsACandidate(t *testing.
 }
 
 func TestABlocklistedReleaseIsDroppedUntilItsEntryExpires(t *testing.T) {
+	parallelService(t)
 	s, _ := startWithDune(t)
 	path := "/api/titles/movie-438631/releases"
 	var id string
@@ -193,6 +197,7 @@ func TestABlocklistedReleaseIsDroppedUntilItsEntryExpires(t *testing.T) {
 }
 
 func TestNoResultsIsAnEmptyListAndNotAnError(t *testing.T) {
+	parallelService(t)
 	aio := newAIO(t)
 	s := startRealAIO(t, newTMDB(t), aio.ManifestURL(), shortAIO)
 	l := s.releases("/api/titles/movie-438631/releases")
@@ -202,6 +207,7 @@ func TestNoResultsIsAnEmptyListAndNotAnError(t *testing.T) {
 }
 
 func TestSourceIdsFallBackFromTVDBToIMDbAndFromIMDbToTMDB(t *testing.T) {
+	parallelService(t)
 	tm := newTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "series", ID: 2000, Name: "Imdb Only", Date: "2020-01-01", IMDb: "tt2000000", Seasons: []tmdbfake.Season{
 		{Number: 1, Episodes: []tmdbfake.Episode{{Number: 1, Name: "One", AirDate: "2020-01-01"}}}}})
@@ -224,6 +230,7 @@ func TestSourceIdsFallBackFromTVDBToIMDbAndFromIMDbToTMDB(t *testing.T) {
 }
 
 func TestBadReleaseRequestsAreRefusedBeforeAnySearch(t *testing.T) {
+	parallelService(t)
 	s, aio := startWithDune(t)
 	for path, want := range map[string]int{
 		"/api/titles/series-1408/releases":                400,
@@ -242,6 +249,7 @@ func TestBadReleaseRequestsAreRefusedBeforeAnySearch(t *testing.T) {
 }
 
 func TestTheSourceFailsInTheContractsShapeAndLeaksNothing(t *testing.T) {
+	parallelService(t)
 	dead := httptest.NewServer(http.NotFoundHandler())
 	host := strings.TrimPrefix(dead.URL, "http://")
 	manifest := dead.URL + "/stremio/" + aiostreamsfake.User + "/" + aiostreamsfake.Password + "/manifest.json"
@@ -259,6 +267,7 @@ func TestTheSourceFailsInTheContractsShapeAndLeaksNothing(t *testing.T) {
 }
 
 func TestNoPlaybackLinkLeavesTheServiceInAResponseOrALog(t *testing.T) {
+	parallelService(t)
 	s, _ := startWithDune(t)
 	for _, path := range []string{"/api/titles/movie-438631/releases"} {
 		r := s.call("GET", path, "")
@@ -271,6 +280,7 @@ func TestNoPlaybackLinkLeavesTheServiceInAResponseOrALog(t *testing.T) {
 }
 
 func TestAManifestOfTheWrongShapeStopsStartupWithoutEchoingIt(t *testing.T) {
+	parallelService(t)
 	env := testEnv(t)
 	env["MARQUEE_AIOSTREAMS_MANIFEST_URL"] = "https://aio.example.test/SECRET123/manifest.json"
 	err := app.Run(context.Background(), func(k string) string { return env[k] }, io.Discard, fstest.MapFS{}, nil)
@@ -280,6 +290,7 @@ func TestAManifestOfTheWrongShapeStopsStartupWithoutEchoingIt(t *testing.T) {
 }
 
 func TestAnUnreadableOrFailedAnswerIsASourceErrorToo(t *testing.T) {
+	parallelService(t)
 	for name, body := range map[string]string{
 		"garbage":         `<html>bad gateway</html>`,
 		"success false":   `{"success":false,"error":{"message":"addon failed"}}`,

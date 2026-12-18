@@ -21,6 +21,7 @@ func (r *recorder) QueryContext(ctx context.Context, q string, args ...any) (*sq
 // Loading one title must read only that title's episodes: the work of a
 // request may not grow with the other series in the library.
 func TestLoadingOneTitleDoesNotScanTheEpisodesOfOthers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, err := Open(t.TempDir(), nil)
 	if err != nil {

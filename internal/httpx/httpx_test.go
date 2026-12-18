@@ -12,6 +12,7 @@ import (
 )
 
 func TestAnErrorBodyClosedWithCloseLeavesItsConnectionForTheNextRequest(t *testing.T) {
+	t.Parallel()
 	var conns atomic.Int32
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, strings.Repeat("unwanted ", 500), http.StatusServiceUnavailable)

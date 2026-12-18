@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecordImportCreditsTheAdoptedFileToARelease(t *testing.T) {
+	t.Parallel()
 	data, movies := t.TempDir(), t.TempDir()
 	pulp := imported{titleID: "movie-680", release: "Pulp.Fiction.1994.1080p.BluRay", resolution: "1080p", quality: "BluRay", pick: true}
 	ctx := context.Background()
@@ -44,6 +45,7 @@ func TestRecordImportCreditsTheAdoptedFileToARelease(t *testing.T) {
 }
 
 func TestRecordImportCreditsAnAdoptedEpisodeToARelease(t *testing.T) {
+	t.Parallel()
 	data, series := t.TempDir(), t.TempDir()
 	ctx := context.Background()
 	store, err := catalog.Open(data, nil)

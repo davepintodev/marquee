@@ -65,6 +65,7 @@ func essentialSettings(t *testing.T) []string {
 }
 
 func TestInstallDocsNameEveryEssentialSetting(t *testing.T) {
+	t.Parallel()
 	compose, readme := composeEnvironment(t), repoFile(t, "README.md")
 	for _, name := range essentialSettings(t) {
 		if _, ok := compose[name]; !ok {
@@ -77,6 +78,7 @@ func TestInstallDocsNameEveryEssentialSetting(t *testing.T) {
 }
 
 func TestComposeKeepsLibraryAndTempOnOneMountAndStartsInDryRun(t *testing.T) {
+	t.Parallel()
 	env := composeEnvironment(t)
 	if env["MARQUEE_DRY_RUN"] != "true" {
 		t.Errorf("the example must start in dry-run, got %q", env["MARQUEE_DRY_RUN"])
@@ -92,6 +94,7 @@ func TestComposeKeepsLibraryAndTempOnOneMountAndStartsInDryRun(t *testing.T) {
 }
 
 func TestComposeExampleStartsAndHealthAnswers(t *testing.T) {
+	t.Parallel()
 	aio := aiostreamsfake.New()
 	defer aio.Close()
 	tm := tmdbfake.New()
@@ -171,6 +174,7 @@ func TestComposeExampleStartsAndHealthAnswers(t *testing.T) {
 // The repository is public: a stranger must be able to install it, and it
 // must not name the owner's machines or network.
 func TestRepositoryHasNoPrivateNames(t *testing.T) {
+	t.Parallel()
 	out, err := exec.Command("git", "-C", filepath.Join("..", ".."), "ls-files", "-z").Output()
 	if err != nil {
 		t.Skipf("not a git checkout: %v", err)

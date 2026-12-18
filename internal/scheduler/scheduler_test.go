@@ -28,6 +28,7 @@ func (vanishedDownload) Enqueue(context.Context, pipeline.Job) (catalog.Download
 }
 
 func TestADownloadThatEndsBeforeItCanBeNamedStillFollowsUpTheEpisode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	cat, err := catalog.Open(t.TempDir(), func() time.Time { return now })
@@ -63,6 +64,7 @@ func (goneUnderTheSearch) Enqueue(context.Context, pipeline.Job) (catalog.Downlo
 }
 
 func TestSearchNowEndsWhenTheTitleChangedUnderItsSearch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	cat, err := catalog.Open(t.TempDir(), func() time.Time { return now })

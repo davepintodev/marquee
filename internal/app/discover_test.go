@@ -22,6 +22,7 @@ func resultIDs(v map[string]any) string {
 }
 
 func TestDiscoverAsksTMDBWithTheFiltersAndLeavesOutLibraryAndHiddenTitles(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.tmdb.SetDiscoverPages("movie", "with_genres=35&primary_release_date.gte=2020-01-01&primary_release_date.lte="+today.Format(time.DateOnly)+
 		"&with_runtime.gte=1&with_runtime.lte=120&vote_average.gte=7.5&vote_count.gte=100&with_original_language=en"+
@@ -38,6 +39,7 @@ func TestDiscoverAsksTMDBWithTheFiltersAndLeavesOutLibraryAndHiddenTitles(t *tes
 }
 
 func TestDiscoverServesTheAskedPage(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.tmdb.SetDiscoverPages("series", "with_genres=10765&page=2", 2, 304, 305)
 	v := s.mustCall("GET", "/api/discover?kind=series&genre=science_fiction&page=2", "", 200)
@@ -50,6 +52,7 @@ func TestDiscoverServesTheAskedPage(t *testing.T) {
 }
 
 func TestDiscoverSplitsMoviesIntoOutToStreamAndUpcomingWithNoGap(t *testing.T) {
+	parallelService(t)
 	tmdb := exploreTMDB(t)
 	day := func(d int) string { return today.AddDate(0, 0, d).Format(time.DateOnly) }
 	movie := func(id int, date string, theatrical, digital []string) {
@@ -80,6 +83,7 @@ func TestDiscoverSplitsMoviesIntoOutToStreamAndUpcomingWithNoGap(t *testing.T) {
 }
 
 func TestDiscoverSplitsSeriesByTheirFirstEpisode(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	now, next := today.Format(time.DateOnly), today.AddDate(0, 0, 1).Format(time.DateOnly)
 	s.tmdb.SetDiscover("series", "first_air_date.gte="+next, 304)
@@ -97,6 +101,7 @@ func TestDiscoverSplitsSeriesByTheirFirstEpisode(t *testing.T) {
 }
 
 func TestDiscoverKeepsADecadeInsideTheReleaseWindow(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	now := today.Format(time.DateOnly)
 	s.tmdb.SetDiscover("series", "first_air_date.gte=2020-01-01&first_air_date.lte="+now, 305)
@@ -115,6 +120,7 @@ func TestDiscoverKeepsADecadeInsideTheReleaseWindow(t *testing.T) {
 }
 
 func TestDiscoverRefusesFiltersItCannotAsk(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	for _, q := range []string{"kind=series&genre=horror", "genre=noir", "decade=1995", "maxRuntime=0", "minScore=11", "language=eng", "release=soon", "page=501", "kind=person"} {
 		if r := s.bad("GET", "/api/discover?"+q, ""); r.status != 400 {
@@ -128,6 +134,7 @@ func TestDiscoverRefusesFiltersItCannotAsk(t *testing.T) {
 }
 
 func TestDiscoverAsksTMDBForNothingWhileAPageIsFresh(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.tmdb.SetDiscover("movie", "with_genres=35", 201)
 	s.mustCall("GET", "/api/discover?genre=comedy", "", 200)
@@ -149,6 +156,7 @@ func TestDiscoverAsksTMDBForNothingWhileAPageIsFresh(t *testing.T) {
 }
 
 func TestDiscoverWithoutTMDBOrACopyIsAnError(t *testing.T) {
+	parallelService(t)
 	s := startExplore(t)
 	s.tmdb.Down("/3/discover", 500)
 	s.mustCall("GET", "/api/discover?genre=western", "", 502)

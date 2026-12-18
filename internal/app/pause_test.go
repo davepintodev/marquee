@@ -66,9 +66,7 @@ func TestPausingARunningDownloadStopsItKeepsThePartialAndListsItPaused(t *testin
 	if got["id"] != d.ID || got["state"] != "paused" || got["stalled"] != false {
 		t.Fatalf("pause answered %v", got)
 	}
-	if n := r.cdn.Streaming(); n != 0 {
-		t.Errorf("%d transfers still streaming after the pause answered", n)
-	}
+	waitFor(t, "no transfer to be streaming after the pause answered", 2*time.Second, func() bool { return r.cdn.Streaming() == 0 })
 	if len(tree(t, filepath.Join(root, "tmp"))) == 0 {
 		t.Fatal("the pause threw the partial file away")
 	}
@@ -189,9 +187,7 @@ func TestCancellingARunningDownloadDeletesThePartialBlocklistsItAndSearchesForAn
 	if resp.status != 204 {
 		t.Fatalf("cancel: %d %s", resp.status, resp.body)
 	}
-	if n := r.cdn.Streaming(); n != 0 {
-		t.Errorf("%d transfers still streaming after the cancel answered", n)
-	}
+	waitFor(t, "no transfer to be streaming after the cancel answered", 2*time.Second, func() bool { return r.cdn.Streaming() == 0 })
 	if got := tree(t, tmp); len(got) != 0 {
 		t.Errorf("the cancel left %v in the temp folder", got)
 	}

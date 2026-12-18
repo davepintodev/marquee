@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -144,23 +145,27 @@ func (a *Adopter) ScanTitle(ctx context.Context, id string) (catalog.Title, erro
 	if err != nil {
 		return catalog.Title{}, err
 	}
-	all, err := a.Catalog.ScanTitles(ctx)
-	if err != nil {
-		return catalog.Title{}, err
+	var seriesTitles []string
+	if t.Kind == "series" {
+		if seriesTitles, err = a.Catalog.SeriesTitles(ctx); err != nil {
+			return catalog.Title{}, err
+		}
 	}
 	s := newScan(a)
 	label, root := labelOf(t.Kind), a.root(t.Kind)
-	if _, err := readLibrary(library{label, t.Kind, root}, all); err != nil {
-		return catalog.Title{}, err
-	}
 	var scopes []string
-	for _, folder := range titleFolders(t, all) {
+	for _, folder := range titleFolders(t, seriesTitles) {
 		info, err := os.Stat(filepath.Join(root, folder))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return catalog.Title{}, &UnavailableError{fmt.Sprintf("cannot read the %s folder %q (%s)", strings.ToLower(label), folder, why(err))}
 		}
 		if err == nil && info.IsDir() {
 			s.matches[t.ID] = append(s.matches[t.ID], folderRef{label: label, kind: t.Kind, root: root, name: folder})
+		}
+	}
+	if len(s.matches[t.ID]) == 0 {
+		if err := a.checkRootAvailable(ctx, library{label, t.Kind, root}); err != nil {
+			return catalog.Title{}, err
 		}
 	}
 	for _, f := range s.matches[t.ID] {
@@ -182,6 +187,32 @@ func (a *Adopter) ScanTitle(ctx context.Context, id string) (catalog.Title, erro
 		}
 	}
 	return a.Catalog.Get(ctx, id)
+}
+
+// checkRootAvailable verifies that lib.root is readable and not an empty
+// unmounted drive when the catalog records files in it; the unmounted-drive
+// check only needs to know whether the directory is empty.
+func (a *Adopter) checkRootAvailable(ctx context.Context, lib library) error {
+	f, err := os.Open(lib.root)
+	if err != nil {
+		return &UnavailableError{fmt.Sprintf("cannot read the %s folder (%s)", strings.ToLower(lib.label), why(err))}
+	}
+	defer func() { _ = f.Close() }()
+	_, err = f.Readdirnames(1)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, io.EOF) {
+		return &UnavailableError{fmt.Sprintf("cannot read the %s folder (%s)", strings.ToLower(lib.label), why(err))}
+	}
+	has, herr := a.Catalog.HasFiles(ctx, lib.kind)
+	if herr != nil {
+		return herr
+	}
+	if has {
+		return &UnavailableError{fmt.Sprintf("the %s folder is empty although the library has files in it; not scanning in case a drive is not mounted", strings.ToLower(lib.label))}
+	}
+	return nil
 }
 
 type folderRef struct {
@@ -248,21 +279,18 @@ func (a *Adopter) scanAll(ctx context.Context, first bool) (ScanResult, error) {
 			}
 		}
 	}
-	for _, ref := range unclaimed {
-		if err := ctx.Err(); err != nil {
-			return res, err
-		}
-		adopted, err := s.newFolder(ctx, ref, known)
+	if len(unclaimed) > 0 {
+		adopted, err := s.adoptUnclaimed(ctx, unclaimed, known)
 		if err != nil {
 			return res, err
 		}
-		if adopted {
-			res.Adopted++
-		}
+		res.Adopted = adopted
 	}
 
-	if titles, err = a.Catalog.ScanTitles(ctx); err != nil {
-		return res, err
+	if res.Adopted > 0 {
+		if titles, err = a.Catalog.ScanTitles(ctx); err != nil {
+			return res, err
+		}
 	}
 	type change struct {
 		title      catalog.ScanTitle
@@ -362,13 +390,13 @@ func yearFolders(t catalog.ScanTitle) []string {
 // titleFolders are the folders to read for one title with no help from
 // TMDB: where its files are, how marquee names its folder, and, for a series
 // no other series shares the name of, the plain name an adopted folder has.
-func titleFolders(t catalog.ScanTitle, all []catalog.ScanTitle) []string {
+func titleFolders(t catalog.ScanTitle, seriesTitles []string) []string {
 	out := append(tracked(t), yearFolders(t)...)
 	if t.Kind == "series" {
 		plain := naming.SeriesFolder(t.Title)
 		sameName := 0
-		for _, o := range all {
-			if o.Kind == "series" && strings.EqualFold(naming.SeriesFolder(o.Title), plain) {
+		for _, title := range seriesTitles {
+			if strings.EqualFold(naming.SeriesFolder(title), plain) {
 				sameName++
 			}
 		}
@@ -384,15 +412,141 @@ func (s *scan) problem(path, reason, format string, args ...any) {
 	s.problems = append(s.problems, catalog.LibraryProblem{Path: path, Reason: reason, Message: fmt.Sprintf(format, args...)})
 }
 
-// newFolder matches a folder the catalog has no claim on to TMDB. A title
-// the catalog already holds only gains the folder; a new one is adopted. It
-// reports whether a title was adopted.
-func (s *scan) newFolder(ctx context.Context, ref folderRef, known map[string]bool) (bool, error) {
+const adoptConcurrency = 4
+
+type resolvedFolder struct {
+	ref       folderRef
+	id        string
+	details   metadata.Details
+	hasDetail bool
+	problem   *catalog.LibraryProblem
+	err       error
+}
+
+// adoptUnclaimed resolves unclaimed folders against TMDB with bounded
+// parallelism, then applies the results in folder order so duplicate-folder
+// reporting and catalog state stay deterministic.
+func (s *scan) adoptUnclaimed(ctx context.Context, unclaimed []folderRef, known map[string]bool) (int, error) {
+	results := make([]resolvedFolder, len(unclaimed))
+	workCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	workers := min(adoptConcurrency, len(unclaimed))
+	jobs := make(chan int, len(unclaimed))
+	for i := range unclaimed {
+		jobs <- i
+	}
+	close(jobs)
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+		failIdx  = len(unclaimed)
+	)
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				if workCtx.Err() != nil {
+					return
+				}
+				r := s.resolveFolder(workCtx, unclaimed[i], known)
+				results[i] = r
+				if r.err != nil {
+					if !errors.Is(r.err, context.Canceled) || ctx.Err() != nil {
+						errMu.Lock()
+						if firstErr == nil || i < failIdx {
+							firstErr = r.err
+							failIdx = i
+						}
+						errMu.Unlock()
+					}
+					cancel()
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	adopted := 0
+	for i := range failIdx {
+		r := results[i]
+		if r.ref.name == "" || r.err != nil {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return adopted, err
+		}
+		where := r.ref.label + "/" + r.ref.name
+		if r.problem != nil {
+			s.problems = append(s.problems, *r.problem)
+			continue
+		}
+		if held := s.matches[r.id]; len(held) > 0 {
+			s.problem(where, catalog.ProblemAmbiguous, "Matches the same TMDB title as %q, which is already adopted; keep one of the two folders.", held[0].name)
+			continue
+		}
+		if known[r.id] {
+			s.matches[r.id] = append(s.matches[r.id], r.ref)
+			continue
+		}
+		if !r.hasDetail {
+			continue
+		}
+		n := catalog.NewTitleFromTMDB(r.details)
+		listed := make(map[catalog.EpisodeRef]bool, len(n.Episodes))
+		for _, e := range n.Episodes {
+			listed[catalog.EpisodeRef{Season: e.Season, Number: e.Number}] = true
+		}
+		st, err := s.read(r.ref, r.details.Title, listed)
+		if err != nil {
+			// One folder the service cannot read must not keep the rest of the library from being adopted.
+			s.problem(where, catalog.ProblemUnmatched, "The folder cannot be read (%v); not adopted.", why(err))
+			continue
+		}
+		var f catalog.Found
+		if r.ref.kind == "movie" {
+			f.Movie = len(st.movie) > 0
+		} else {
+			for ep := range st.eps {
+				f.Episodes = append(f.Episodes, ep)
+			}
+			sort.Slice(f.Episodes, func(i, j int) bool {
+				if f.Episodes[i].Season != f.Episodes[j].Season {
+					return f.Episodes[i].Season < f.Episodes[j].Season
+				}
+				return f.Episodes[i].Number < f.Episodes[j].Number
+			})
+		}
+		if _, _, err := s.Catalog.Adopt(ctx, n, f); err != nil {
+			return adopted, err
+		}
+		known[r.id] = true
+		s.matches[r.id] = append(s.matches[r.id], r.ref)
+		s.states[r.id] = st
+		adopted++
+	}
+	if firstErr != nil {
+		return adopted, firstErr
+	}
+	return adopted, nil
+}
+
+func (s *scan) resolveFolder(ctx context.Context, ref folderRef, known map[string]bool) resolvedFolder {
+	out := resolvedFolder{ref: ref}
 	where := ref.label + "/" + ref.name
 	name, year := parseFolder(ref.name)
 	found, err := s.TMDB.Search(ctx, name)
 	if err != nil {
-		return false, &UpstreamError{fmt.Errorf("searching TMDB for %q: %w", ref.name, err)}
+		out.err = &UpstreamError{fmt.Errorf("searching TMDB for %q: %w", ref.name, err)}
+		return out
 	}
 	var matches []metadata.Summary
 	for _, m := range found {
@@ -402,71 +556,38 @@ func (s *scan) newFolder(ctx context.Context, ref folderRef, known map[string]bo
 	}
 	switch {
 	case len(matches) == 0:
+		msg := fmt.Sprintf("No TMDB %s is named %q.", ref.kind, name)
 		if year > 0 {
-			s.problem(where, catalog.ProblemUnmatched, "No TMDB %s is named %q from %d.", ref.kind, name, year)
-		} else {
-			s.problem(where, catalog.ProblemUnmatched, "No TMDB %s is named %q.", ref.kind, name)
+			msg = fmt.Sprintf("No TMDB %s is named %q from %d.", ref.kind, name, year)
 		}
-		return false, nil
+		out.problem = &catalog.LibraryProblem{Path: where, Reason: catalog.ProblemUnmatched, Message: msg}
+		return out
 	case len(matches) > 1:
 		var names []string
 		for _, m := range matches {
 			names = append(names, describe(m.Title, m.Year))
 		}
-		s.problem(where, catalog.ProblemAmbiguous, "Matched more than one TMDB title (%s); add the title to pick one.", strings.Join(names, ", "))
-		return false, nil
+		out.problem = &catalog.LibraryProblem{Path: where, Reason: catalog.ProblemAmbiguous,
+			Message: fmt.Sprintf("Matched more than one TMDB title (%s); add the title to pick one.", strings.Join(names, ", "))}
+		return out
 	}
 
-	id := catalog.TitleID(ref.kind, matches[0].TMDBID)
-	if held := s.matches[id]; len(held) > 0 {
-		s.problem(where, catalog.ProblemAmbiguous, "Matches the same TMDB title as %q, which is already adopted; keep one of the two folders.", held[0].name)
-		return false, nil
-	}
-	if known[id] {
-		s.matches[id] = append(s.matches[id], ref)
-		return false, nil
+	out.id = catalog.TitleID(ref.kind, matches[0].TMDBID)
+	if known[out.id] {
+		return out
 	}
 	d, err := s.TMDB.Details(ctx, ref.kind, matches[0].TMDBID)
 	if errors.Is(err, metadata.ErrNotFound) {
-		s.problem(where, catalog.ProblemUnmatched, "TMDB has no details for %q.", name)
-		return false, nil
+		out.problem = &catalog.LibraryProblem{Path: where, Reason: catalog.ProblemUnmatched, Message: fmt.Sprintf("TMDB has no details for %q.", name)}
+		return out
 	}
 	if err != nil {
-		return false, &UpstreamError{fmt.Errorf("fetching %q from TMDB: %w", ref.name, err)}
+		out.err = &UpstreamError{fmt.Errorf("fetching %q from TMDB: %w", ref.name, err)}
+		return out
 	}
-
-	n := catalog.NewTitleFromTMDB(d)
-	listed := make(map[catalog.EpisodeRef]bool, len(n.Episodes))
-	for _, e := range n.Episodes {
-		listed[catalog.EpisodeRef{Season: e.Season, Number: e.Number}] = true
-	}
-	st, err := s.read(ref, d.Title, listed)
-	if err != nil {
-		// One folder the service cannot read must not keep the rest of the library from being adopted.
-		s.problem(where, catalog.ProblemUnmatched, "The folder cannot be read (%v); not adopted.", why(err))
-		return false, nil
-	}
-	var f catalog.Found
-	if ref.kind == "movie" {
-		f.Movie = len(st.movie) > 0
-	} else {
-		for r := range st.eps {
-			f.Episodes = append(f.Episodes, r)
-		}
-		sort.Slice(f.Episodes, func(i, j int) bool {
-			if f.Episodes[i].Season != f.Episodes[j].Season {
-				return f.Episodes[i].Season < f.Episodes[j].Season
-			}
-			return f.Episodes[i].Number < f.Episodes[j].Number
-		})
-	}
-	if _, _, err := s.Catalog.Adopt(ctx, n, f); err != nil {
-		return false, err
-	}
-	known[id] = true
-	s.matches[id] = append(s.matches[id], ref)
-	s.states[id] = st
-	return true, nil
+	out.details = d
+	out.hasDetail = true
+	return out
 }
 
 // disk is what a title's folders hold. A path is relative to the library folder.

@@ -25,6 +25,7 @@ func forcedTargets(t *testing.T, s *catalog.Store, now time.Time) []string {
 }
 
 func TestSearchNowForcesNothingWhenASeriesHasMonitoredEpisodesAndTheMissingAiredOnesAreOff(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 
@@ -69,6 +70,7 @@ func TestSearchNowForcesNothingWhenASeriesHasMonitoredEpisodesAndTheMissingAired
 }
 
 func TestUnmonitoringClearsASearchNowRequestAndItStaysClearedWhenMonitoredAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	off, on := false, true

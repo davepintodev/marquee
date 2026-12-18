@@ -24,6 +24,7 @@ func queueUncached(t *testing.T, s *catalog.Store, id string, number int) {
 }
 
 func TestACachingDownloadShowsItsPercentOnTheEpisodeAndTheTitleBadge(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -54,6 +55,7 @@ func TestACachingDownloadShowsItsPercentOnTheEpisodeAndTheTitleBadge(t *testing.
 }
 
 func TestAMovieCachingBadgeAndTheStateMovingOnToDownloading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	id := addMovie(t, s, 9)
@@ -79,6 +81,7 @@ func TestAMovieCachingBadgeAndTheStateMovingOnToDownloading(t *testing.T) {
 }
 
 func TestSettingCachingOnAFinishedOrMissingDownloadIsNotFound(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -95,6 +98,7 @@ func TestSettingCachingOnAFinishedOrMissingDownloadIsNotFound(t *testing.T) {
 }
 
 func TestUncachedActiveCountsQueuedAndCachingUncachedDownloadsOnly(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -117,6 +121,7 @@ func TestUncachedActiveCountsQueuedAndCachingUncachedDownloadsOnly(t *testing.T)
 }
 
 func TestATorrentIsInUseWhileAnotherUnfinishedDownloadReferencesIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	addHouse(t, s)
@@ -139,6 +144,7 @@ func TestATorrentIsInUseWhileAnotherUnfinishedDownloadReferencesIt(t *testing.T)
 }
 
 func TestCachingStartsWhenTheTorrentIsFirstRecordedNotWhenTheDownloadWasQueued(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	start := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	var clock atomic.Int64
@@ -190,6 +196,7 @@ func TestCachingStartsWhenTheTorrentIsFirstRecordedNotWhenTheDownloadWasQueued(t
 }
 
 func TestTheCachingStartMigrationDatesAnInFlightTorrentFromItsDownloadAndLeavesQueuedOnesUndated(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()

@@ -126,6 +126,7 @@ func finish(t *testing.T, done <-chan outcome) outcome {
 }
 
 func TestACachedReleaseWithALinkGoesStraightToHTTPWithoutTouchingTorBox(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		http.ServeContent(w, req, "f.mkv", time.Time{}, strings.NewReader("cached bytes"))
@@ -141,6 +142,7 @@ func TestACachedReleaseWithALinkGoesStraightToHTTPWithoutTouchingTorBox(t *testi
 }
 
 func TestAnUncachedReleaseIsCreatedReportedPercentByPercentThenDownloaded(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	body := []byte("the whole movie")
 	r.fake.SetFiles(tbHash, torboxfake.File{ID: 4, Name: "Pack/Movie.2021.1080p.mkv", Size: int64(len(body)), Body: body})
@@ -175,6 +177,7 @@ func TestAnUncachedReleaseIsCreatedReportedPercentByPercentThenDownloaded(t *tes
 }
 
 func TestARestartKeepsWatchingTheSameTorrentInsteadOfCreatingAnother(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	body := []byte("episode bytes")
 	r.fake.SetFiles(tbHash, torboxfake.File{ID: 0, Name: "Show.S01E02.mkv", Size: int64(len(body)), Body: body})
@@ -203,6 +206,7 @@ func TestARestartKeepsWatchingTheSameTorrentInsteadOfCreatingAnother(t *testing.
 }
 
 func TestATorrentThatMakesNoProgressForTheStallTimeoutIsDeletedAndFails(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	c := &caching{}
 	done := r.start(context.Background(), download.Request{InfoHash: tbHash, OnCaching: c.on})
@@ -230,6 +234,7 @@ func TestATorrentThatMakesNoProgressForTheStallTimeoutIsDeletedAndFails(t *testi
 }
 
 func TestProgressKeepsAStallAtBayButNotTheLifetime(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	c := &caching{}
 	started := r.clock.Now()
@@ -255,6 +260,7 @@ func TestProgressKeepsAStallAtBayButNotTheLifetime(t *testing.T) {
 }
 
 func TestTheLifetimeCountsFromWhenCachingStartedSoARestartDoesNotResetIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	r.fake.Cached("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	created := make(chan struct{})
@@ -274,6 +280,7 @@ func TestTheLifetimeCountsFromWhenCachingStartedSoARestartDoesNotResetIt(t *test
 }
 
 func TestARemovedTitleDeletesTheTorrentAndStopsCleanly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	c := &caching{err: download.ErrRemoved}
 	out := finish(t, r.start(context.Background(), download.Request{InfoHash: tbHash, OnCaching: c.on}))
@@ -286,6 +293,7 @@ func TestARemovedTitleDeletesTheTorrentAndStopsCleanly(t *testing.T) {
 }
 
 func TestARemovedDownloadLeavesATorrentASiblingStillNeeds(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	var asked []int
 	keep := func(_ context.Context, id int) bool { asked = append(asked, id); return true }
@@ -304,6 +312,7 @@ func TestARemovedDownloadLeavesATorrentASiblingStillNeeds(t *testing.T) {
 }
 
 func TestADownloadRemovedOnceTheTorrentIsCachedStillDeletesIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	r.fake.Cached(tbHash)
 	calls := 0
@@ -322,6 +331,7 @@ func TestADownloadRemovedOnceTheTorrentIsCachedStillDeletesIt(t *testing.T) {
 }
 
 func TestAStallOrTheLifetimeFailsADownloadButKeepsATorrentASiblingStillNeeds(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		reason download.Reason
@@ -357,6 +367,7 @@ func TestAStallOrTheLifetimeFailsADownloadButKeepsATorrentASiblingStillNeeds(t *
 }
 
 func TestAPackFileIsPickedByEpisodeAndAMismatchedSizeFails(t *testing.T) {
+	t.Parallel()
 	pack := []torboxfake.File{
 		{ID: 1, Name: "Show.S01/Show.S01E01.mkv", Size: 10, Body: []byte("episode one")[:10]},
 		{ID: 2, Name: "Show.S01/Show.S01E02.mkv", Size: 11, Body: []byte("episode two")},
@@ -391,6 +402,7 @@ func TestAPackFileIsPickedByEpisodeAndAMismatchedSizeFails(t *testing.T) {
 }
 
 func TestTorBoxRefusingTheKeyIsNotTheReleasesFault(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	r.fake.Reject()
 	out := finish(t, r.start(context.Background(), download.Request{InfoHash: tbHash}))
@@ -406,6 +418,7 @@ func TestTorBoxRefusingTheKeyIsNotTheReleasesFault(t *testing.T) {
 }
 
 func TestATorrentTorBoxForgotAfterARestartFailsWithoutBlame(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	out := finish(t, r.start(context.Background(), download.Request{InfoHash: tbHash, TorBoxTorrentID: 999}))
 	if f, ok := download.AsFailure(out.err); !ok || f.Reason != download.ReasonLocalError {
@@ -414,6 +427,7 @@ func TestATorrentTorBoxForgotAfterARestartFailsWithoutBlame(t *testing.T) {
 }
 
 func TestATransientTorBoxOutageWhileCachingDoesNotFailTheDownload(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	body := []byte("data")
 	r.fake.SetFiles(tbHash, torboxfake.File{ID: 0, Name: "m.mkv", Size: 4, Body: body})
@@ -446,6 +460,7 @@ func (h *heldClient) GetTorrent(ctx context.Context, id int) (torbox.Torrent, er
 }
 
 func TestProgressCountsFromWhenTorBoxWasAskedNotWhenTheAnswerWasRead(t *testing.T) {
+	t.Parallel()
 	var held *heldClient
 	r := newRig(t, func(o *download.TorBoxOptions) {
 		held = &heldClient{TorBoxClient: o.Client, held: make(chan struct{}), release: make(chan struct{})}

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/davepintodev/marquee/internal/catalog"
-	"github.com/davepintodev/marquee/internal/debridfake"
 )
 
 func (r *schedRig) catalogDB() *sql.DB {
@@ -51,7 +50,7 @@ func (r *schedRig) lastDryRun() (value int, ok bool) {
 func dryRunWithAGrabbableDune(t *testing.T) *schedRig {
 	t.Helper()
 	r := newSchedRig(t, true)
-	url := r.cdn.Add("dune.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)})
+	url := r.cdn.Add("dune.mkv", listedAt(300<<20))
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.BluRay.mkv", size: 300 << 20, url: url}))
 	r.addMovie()
 	r.step()
@@ -59,6 +58,7 @@ func dryRunWithAGrabbableDune(t *testing.T) *schedRig {
 }
 
 func TestLeavingDryRunResetsTheSearchTimersOnce(t *testing.T) {
+	parallelService(t)
 	r := dryRunWithAGrabbableDune(t)
 	if n := len(r.entries("would_grab")); n != 1 {
 		t.Fatalf("dry-run recorded %d would_grab entries, want 1", n)
@@ -95,6 +95,7 @@ func TestLeavingDryRunResetsTheSearchTimersOnce(t *testing.T) {
 }
 
 func TestARestartThatStaysLiveKeepsTheTimers(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -120,6 +121,7 @@ func TestARestartThatStaysLiveKeepsTheTimers(t *testing.T) {
 }
 
 func TestACatalogWithNoRecordedModeIsNeverReset(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()
@@ -140,6 +142,7 @@ func TestACatalogWithNoRecordedModeIsNeverReset(t *testing.T) {
 }
 
 func TestEnteringDryRunKeepsTheTimersAndRecordsTheMode(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.addMovie()
 	r.step()

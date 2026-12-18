@@ -10,6 +10,7 @@ import (
 )
 
 func TestProfileTitlesCountsTitlesByKindAndTheProfileTheyNameAndIgnoresTheRest(t *testing.T) {
+	t.Parallel()
 	s := openAt(t, time.Now())
 	ctx := context.Background()
 	for _, n := range []catalog.NewTitle{

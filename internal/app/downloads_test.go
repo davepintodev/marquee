@@ -39,16 +39,20 @@ import (
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
 type rig struct {
 	*realSvc
-	t    *testing.T
-	cdn  *debridfake.Server
-	jf   *jellyfinfake.Server
-	mgr  *pipeline.Manager
-	stop func()
+	t     *testing.T
+	cdn   *debridfake.Server
+	jf    *jellyfinfake.Server
+	mgr   *pipeline.Manager
+	store atomic.Pointer[catalog.Store]
+	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
 	stallTimeout    time.Duration
 	tuneDownload    func(*download.Options)
 	jellyfinTimeout time.Duration
 	fingerprint     func(string) (string, error)
+	// saveEvery and progressEvery, when set, replace how rarely the pipeline
+	// saves bytes and how often the downloader reports them.
+	saveEvery, progressEvery time.Duration
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
 	// its read of the Pause all flag and the start of any download.
 	holdDispatch atomic.Pointer[func()]
@@ -66,7 +70,7 @@ func fastDownloads() download.Options {
 func newRig(t *testing.T, env map[string]string, cdn *debridfake.Server, jf *jellyfinfake.Server, tm *tmdbfake.Fake) *rig {
 	t.Helper()
 	r := &rig{t: t, cdn: cdn, jf: jf}
-	r.realSvc = &realSvc{t: t, env: env, logs: newSyncBuf(), tmdb: tm}
+	r.realSvc = newRealSvc(t, env, tm)
 	r.now.Store(today.UnixNano())
 	r.startService()
 	return r
@@ -80,6 +84,9 @@ func (r *rig) startService() {
 	if r.stallTimeout > 0 {
 		dl.StallTimeout = r.stallTimeout
 	}
+	if r.progressEvery > 0 {
+		dl.ProgressEvery = r.progressEvery
+	}
 	if r.tuneDownload != nil {
 		r.tuneDownload(&dl)
 	}
@@ -92,7 +99,7 @@ func (r *rig) startService() {
 		TMDBAPIBase:   r.tmdb.APIBase(),
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
-			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
+			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond, SaveEvery: r.saveEvery,
 			JellyfinTimeout: jfTimeout, Download: dl, Fingerprint: r.fingerprint,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
@@ -100,9 +107,9 @@ func (r *rig) startService() {
 				}
 			},
 		},
-		OnPipeline:  func(m *pipeline.Manager) { r.mgr = m },
-		Scheduler:   scheduler.Tuning{Tick: -1},
-		EventsEvery: 20 * time.Millisecond,
+		OnPipeline: func(m *pipeline.Manager) { r.mgr = m },
+		OnCatalog:  func(c *catalog.Store) { r.store.Store(c) },
+		Scheduler:  scheduler.Tuning{Tick: -1},
 	}
 	adopted := make(chan error, 1)
 	opts.OnAdopted = func(err error) { adopted <- err }
@@ -118,7 +125,7 @@ func (r *rig) startService() {
 			return
 		}
 		stopped = true
-		http.DefaultClient.CloseIdleConnections()
+		r.client.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
@@ -289,6 +296,7 @@ func (r *rig) checkNoSecretsAnywhere() {
 }
 
 func TestADownloadedMovieLandsUnderRadarrsNameAndJellyfinIsToldOnce(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	data := debridfake.MKV(300 << 10)
 	r.enqueue(movieJob(r.cdn.Add("Dune.2021.1080p.WEB-DL.mkv", debridfake.File{Data: data}), "Dune.2021.1080p.WEB-DL.mkv"))
@@ -323,6 +331,7 @@ func TestADownloadedMovieLandsUnderRadarrsNameAndJellyfinIsToldOnce(t *testing.T
 }
 
 func TestADownloadedEpisodeLandsInItsSeasonFolderUnderSonarrsName(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.enqueue(episodeJob(r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(200 << 10)}), "ep.mkv"))
 	r.waitHistoryKind("imported", 1)
@@ -346,6 +355,7 @@ func TestADownloadedEpisodeLandsInItsSeasonFolderUnderSonarrsName(t *testing.T) 
 }
 
 func TestRemuxQualityNamesDifferBetweenMoviesAndSeries(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	m := movieJob(r.cdn.Add("m.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)}), "m.mkv")
 	m.Resolution, m.Quality = "2160p", "BluRay REMUX"
@@ -375,6 +385,7 @@ func isBlocked(t *testing.T, store *catalog.Store, id catalog.ReleaseID) bool {
 }
 
 func TestBadFilesFailWithAReasonAreBlocklistedAndNeverReachTheLibrary(t *testing.T) {
+	parallelService(t)
 	notVideo := append([]byte("MZ\x90\x00"), make([]byte, 100<<10)...)
 	for _, tc := range []struct {
 		name   string
@@ -439,6 +450,7 @@ func TestBadFilesFailWithAReasonAreBlocklistedAndNeverReachTheLibrary(t *testing
 }
 
 func TestAReleaseBlockedAfterAFailedDownloadIsDroppedByTheChooser(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	const hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	const size = 300 << 20
@@ -482,6 +494,7 @@ func TestAReleaseBlockedAfterAFailedDownloadIsDroppedByTheChooser(t *testing.T) 
 }
 
 func TestSamplesUnderTheSizeFloorAreRefusedEvenWhenTheyAreVideo(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.enqueue(movieJob(r.cdn.Add("sample.mkv", debridfake.File{Data: debridfake.MKV(500)}), "sample.mkv"))
 	entry := r.waitHistory(1)[0].(map[string]any)
@@ -494,6 +507,7 @@ func TestSamplesUnderTheSizeFloorAreRefusedEvenWhenTheyAreVideo(t *testing.T) {
 }
 
 func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	data := debridfake.MKV(3 << 20)
@@ -549,6 +563,7 @@ func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T)
 }
 
 func TestJellyfinBeingDownLeavesTheImportSuccessfulAndShowsOnHealth(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.jf.FailWith(503)
 	r.enqueue(movieJob(r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(100 << 10)}), "a.mkv"))
@@ -591,6 +606,7 @@ func TestJellyfinBeingDownLeavesTheImportSuccessfulAndShowsOnHealth(t *testing.T
 }
 
 func TestWithoutAJellyfinURLNothingIsRefreshedAndNothingIsReported(t *testing.T) {
+	parallelService(t)
 	cdn := debridfake.New()
 	defer cdn.Close()
 	env := testEnv(t)
@@ -606,6 +622,7 @@ func TestWithoutAJellyfinURLNothingIsRefreshedAndNothingIsReported(t *testing.T)
 }
 
 func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.stop()
 	r.stallTimeout = time.Minute
@@ -636,6 +653,7 @@ func TestAtMostTwoDownloadsRunAtOnce(t *testing.T) {
 }
 
 func TestQueueingATitleThatIsAlreadyDownloadingChangesNothing(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	url := r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(300 << 10), Pace: 20 * time.Millisecond})
 	first := r.enqueue(movieJob(url, "a.mkv"))
@@ -653,6 +671,7 @@ func TestQueueingATitleThatIsAlreadyDownloadingChangesNothing(t *testing.T) {
 }
 
 func TestADownloadForATitleThatIsNotInTheLibraryIsRefused(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	j := movieJob("http://x.invalid/a", "a.mkv")
 	j.TitleID = "movie-1"
@@ -667,18 +686,20 @@ func TestADownloadForATitleThatIsNotInTheLibraryIsRefused(t *testing.T) {
 }
 
 func TestRemovingATitleMidDownloadStopsItAndLeavesNoTempFiles(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 10 * time.Millisecond})
-	r.enqueue(movieJob(url, "big.mkv"))
-	waitFor(t, "the download to start", 5*time.Second, func() bool { return r.cdn.Streaming() > 0 })
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(64 << 20), Pace: 5 * time.Millisecond})
+	d := r.enqueue(movieJob(url, "big.mkv"))
+	r.waitPercent(d.ID, 5)
 	r.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
-	waitFor(t, "the temp files to go", 10*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
+	waitFor(t, "the temp files to go", 2*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
 	if got := tree(t, filepath.Join(root, "movies")); len(got) != 0 {
 		t.Errorf("a removed title's download reached the library: %v", got)
 	}
 }
 
 func TestAFileAlreadyInTheLibraryIsNeverReplaced(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	dir := filepath.Join(root, "movies", "Dune (2021)")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -710,6 +731,7 @@ func TestAFileAlreadyInTheLibraryIsNeverReplaced(t *testing.T) {
 }
 
 func TestDryRunNeverDownloadsWritesOrCallsJellyfin(t *testing.T) {
+	parallelService(t)
 	cdn := debridfake.New()
 	defer cdn.Close()
 	jf := jellyfinfake.New()
@@ -736,6 +758,7 @@ func TestDryRunNeverDownloadsWritesOrCallsJellyfin(t *testing.T) {
 }
 
 func TestTheDownloadQueueShowsProgressAndStateUntilTheImportCompletes(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.enqueue(movieJob(r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(1 << 20), Pace: 100 * time.Millisecond}), "a.mkv"))
 	var seen map[string]any
@@ -758,6 +781,7 @@ func TestTheDownloadQueueShowsProgressAndStateUntilTheImportCompletes(t *testing
 }
 
 func TestHistoryCanBeNarrowedToATitleAndNamesTheEpisode(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.enqueue(movieJob(r.cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(50 << 10)}), "a.mkv"))
 	r.enqueue(episodeJob(r.cdn.Add("b.mkv", debridfake.File{Data: debridfake.MKV(50 << 10)}), "b.mkv"))
@@ -797,6 +821,7 @@ func (r *rig) seedInterrupted(id, state string, total int64) {
 }
 
 func TestADownloadThatCrashedWhileVerifyingIsVerifiedAndImportedNotFetchedAgain(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	data := debridfake.MKV(80 << 10)
 	r.seedInterrupted("crash1", "verifying", int64(len(data)))
@@ -817,6 +842,7 @@ func TestADownloadThatCrashedWhileVerifyingIsVerifiedAndImportedNotFetchedAgain(
 }
 
 func TestAnImportThatCrashedAfterTheMoveIsCompletedWithoutMovingAnything(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	data := debridfake.MKV(80 << 10)
 	r.seedInterrupted("crash2", "importing", int64(len(data)))
@@ -838,6 +864,7 @@ func TestAnImportThatCrashedAfterTheMoveIsCompletedWithoutMovingAnything(t *test
 }
 
 func TestADownloadWhoseTempFileVanishedFailsWithoutBlocklistingTheRelease(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.seedInterrupted("crash3", "verifying", 1<<20)
 	r.startService()
@@ -856,6 +883,7 @@ func TestADownloadWhoseTempFileVanishedFailsWithoutBlocklistingTheRelease(t *tes
 }
 
 func TestOnlyMarqueesOwnTempFolderIsPrunedAtStartup(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.stop()
 	own := filepath.Join(root, "tmp", "marquee")
@@ -881,6 +909,7 @@ func TestOnlyMarqueesOwnTempFolderIsPrunedAtStartup(t *testing.T) {
 }
 
 func TestATempFolderThatCannotBeUsedFailsTheDownloadAsALocalErrorAndKeepsTheServiceUp(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	if err := os.WriteFile(filepath.Join(root, "tmp", "marquee"), []byte("in the way"), 0o600); err != nil {
 		t.Fatal(err)
@@ -897,6 +926,7 @@ func TestATempFolderThatCannotBeUsedFailsTheDownloadAsALocalErrorAndKeepsTheServ
 }
 
 func TestHistoryPagesWithACursorWhileNewEntriesArrive(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	notVideo := append([]byte("MZ\x90\x00"), make([]byte, 100<<10)...)
 	fail := func(i int) {
@@ -974,6 +1004,7 @@ func (r *rig) storedFile(titleID string, season, number int) storedFile {
 }
 
 func TestAnImportRecordsTheFilesPathSizeAndFingerprint(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.stop()
 	var calls atomic.Int32
@@ -1018,6 +1049,7 @@ func TestAnImportRecordsTheFilesPathSizeAndFingerprint(t *testing.T) {
 }
 
 func TestAnEpisodeFileIdenticalToAnotherEpisodeIsRefusedAndBlocklisted(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	data := debridfake.MKV(200 << 10)
 	r.enqueue(episodeJob(r.cdn.Add("e1.mkv", debridfake.File{Data: data}), "e1.mkv"))
@@ -1070,6 +1102,7 @@ func TestAnEpisodeFileIdenticalToAnotherEpisodeIsRefusedAndBlocklisted(t *testin
 }
 
 func TestTwoEpisodesDownloadingIdenticalBytesAtOnceImportOnlyOne(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	data := debridfake.MKV(200 << 10)
 	e1 := episodeJob(r.cdn.Add("e1.mkv", debridfake.File{Data: data}), "e1.mkv")
@@ -1104,6 +1137,7 @@ func TestTwoEpisodesDownloadingIdenticalBytesAtOnceImportOnlyOne(t *testing.T) {
 }
 
 func TestAMovieIsNeverCheckedForDuplicateEpisodes(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	data := debridfake.MKV(200 << 10)
 	r.enqueue(episodeJob(r.cdn.Add("e1.mkv", debridfake.File{Data: data}), "e1.mkv"))

@@ -15,6 +15,7 @@ import (
 // External ids are stored for the Source module and no API route shows
 // them yet, so this is the one place they are checked.
 func TestExternalIDsAndMigrationsSurviveReopening(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ctx := context.Background()
 	s, err := catalog.Open(dir, nil)
@@ -87,6 +88,7 @@ func houseEpisodes() []catalog.NewEpisode {
 }
 
 func TestARefreshOfAnAdoptedSeriesMonitorsOnlyFutureEpisodesAndThoseOfSeasonsOnDisk(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	house := catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "House", Episodes: houseEpisodes()}
@@ -111,6 +113,7 @@ func TestARefreshOfAnAdoptedSeriesMonitorsOnlyFutureEpisodesAndThoseOfSeasonsOnD
 }
 
 func TestARefreshOfAnAdoptedSeriesWithNoFilesMonitorsOnlyFutureEpisodes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	if _, _, err := s.Adopt(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "House", Episodes: houseEpisodes()}, catalog.Found{}); err != nil {
@@ -127,6 +130,7 @@ func TestARefreshOfAnAdoptedSeriesWithNoFilesMonitorsOnlyFutureEpisodes(t *testi
 }
 
 func TestARefreshOfASeriesTheOwnerAddedMonitorsEveryNewEpisode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	house := catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "House", Episodes: houseEpisodes()}
@@ -148,6 +152,7 @@ func TestARefreshOfASeriesTheOwnerAddedMonitorsEveryNewEpisode(t *testing.T) {
 }
 
 func TestActivityKeepsTheNewestEntriesAndTheLastDecisionOfEachTarget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, err := catalog.Open(t.TempDir(), nil)
 	if err != nil {
@@ -194,6 +199,7 @@ func TestActivityKeepsTheNewestEntriesAndTheLastDecisionOfEachTarget(t *testing.
 }
 
 func TestTheRefreshBackfillGivesOnlyAdoptedSeriesARowAndKeepsTheOthers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
@@ -251,6 +257,7 @@ func TestTheRefreshBackfillGivesOnlyAdoptedSeriesARowAndKeepsTheOthers(t *testin
 }
 
 func TestAddChoosesEpisodesToMonitorAtTheEdges(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	special := catalog.NewEpisode{Season: 0, Number: 1, Name: "Special", AirDate: "2020-01-01"}
 	s3 := catalog.NewEpisode{Season: 3, Number: 1, Name: "Three", AirDate: "2026-11-18"}
@@ -291,6 +298,7 @@ func TestAddChoosesEpisodesToMonitorAtTheEdges(t *testing.T) {
 }
 
 func TestAddRefusesAnUnknownMonitorChoiceAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	s := openAt(t, time.Now())
 	if _, _, err := s.Add(context.Background(), catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "Show", Monitor: "some"}); !errors.Is(err, catalog.ErrInvalid) {
 		t.Fatalf("got %v", err)
@@ -301,6 +309,7 @@ func TestAddRefusesAnUnknownMonitorChoiceAndStoresNothing(t *testing.T) {
 }
 
 func TestSetSeasonMonitoredRollsBackOnAnUnknownSeason(t *testing.T) {
+	t.Parallel()
 	s := openAt(t, time.Now())
 	ctx := context.Background()
 	if _, _, err := s.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "Show", Monitor: catalog.MonitorNone,
@@ -319,6 +328,7 @@ func TestSetSeasonMonitoredRollsBackOnAnUnknownSeason(t *testing.T) {
 }
 
 func TestARefreshMonitorsNewEpisodesByTheRuleTheSeriesWasAddedWith(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	cases := []struct {
 		monitor string
@@ -351,6 +361,7 @@ func TestARefreshMonitorsNewEpisodesByTheRuleTheSeriesWasAddedWith(t *testing.T)
 }
 
 func TestARefreshOfASeriesAddedWithNoneStaysUnmonitoredUntilTheOwnerMonitorsTheSeries(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	if _, _, err := s.Add(ctx, catalog.NewTitle{Kind: "series", TMDBID: 1, Title: "House", Monitor: catalog.MonitorNone, Episodes: houseEpisodes()}); err != nil {
@@ -383,6 +394,7 @@ func TestARefreshOfASeriesAddedWithNoneStaysUnmonitoredUntilTheOwnerMonitorsTheS
 }
 
 func TestTheMonitorNewMigrationKeepsExistingSeriesMonitoringNewEpisodes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()

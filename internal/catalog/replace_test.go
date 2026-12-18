@@ -51,6 +51,7 @@ func rawDB(t *testing.T, dir string) *sql.DB {
 }
 
 func TestTheDownloadsRebuildKeepsEveryRowOfEveryStateAndItsOrder(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	clk := &clock{time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)}
@@ -199,6 +200,7 @@ func TestTheDownloadsRebuildKeepsEveryRowOfEveryStateAndItsOrder(t *testing.T) {
 }
 
 func TestADownloadRemembersThatItReplacesAFile(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	movie := addMovie(t, s, 1)
@@ -249,6 +251,7 @@ func doneDownload(t *testing.T, s *catalog.Store, id, title string, season, numb
 }
 
 func TestTrackedFilesListsEveryFileOfATitleIncludingSpecialsAndSharedOnes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	seedFiles(t, s)
@@ -273,6 +276,7 @@ func TestTrackedFilesListsEveryFileOfATitleIncludingSpecialsAndSharedOnes(t *tes
 }
 
 func TestWrongFileResetsEveryTargetOfTheSharedFileAndBlocklistsTheRelease(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	seedFiles(t, s)
@@ -329,6 +333,7 @@ func TestWrongFileResetsEveryTargetOfTheSharedFileAndBlocklistsTheRelease(t *tes
 }
 
 func TestWrongFileWithoutReSearchLeavesTheScheduleAlone(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	movie := addMovie(t, s, 1)
@@ -350,6 +355,7 @@ func TestWrongFileWithoutReSearchLeavesTheScheduleAlone(t *testing.T) {
 }
 
 func TestWrongFileOfAnAdoptedFileBlocklistsNothing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	movie := addMovie(t, s, 1)
@@ -366,6 +372,7 @@ func TestWrongFileOfAnAdoptedFileBlocklistsNothing(t *testing.T) {
 }
 
 func TestWrongFileBlocklistsTheDownloadThatMadeThisFileNotAnOlderOne(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	clk := &clock{time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)}
 	s, err := catalog.Open(t.TempDir(), clk.now)
@@ -387,6 +394,7 @@ func TestWrongFileBlocklistsTheDownloadThatMadeThisFileNotAnOlderOne(t *testing.
 }
 
 func TestWrongFileRefusesAFileThatChangedMeanwhileAndChangesNothing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := openAt(t, time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	movie := addMovie(t, s, 1)

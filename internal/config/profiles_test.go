@@ -32,6 +32,7 @@ func loadWith(t *testing.T, extra string, env map[string]string) (config.Config,
 }
 
 func TestOmittedProfilesLoadTheBuiltInTVSafeDefault(t *testing.T) {
+	t.Parallel()
 	for name, extra := range map[string]string{
 		"omitted": "",
 		"empty":   `"profiles":{}`,
@@ -65,6 +66,7 @@ func TestOmittedProfilesLoadTheBuiltInTVSafeDefault(t *testing.T) {
 }
 
 func TestTheBuiltInDefaultIsNotSharedBetweenLoads(t *testing.T) {
+	t.Parallel()
 	a, err := loadWith(t, "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +82,7 @@ func TestTheBuiltInDefaultIsNotSharedBetweenLoads(t *testing.T) {
 }
 
 func TestCustomProfilesLoadWithTheirDefaults(t *testing.T) {
+	t.Parallel()
 	cfg, err := loadWith(t, `"profiles":{
 		"default":{"qualities":["WEBDL-1080p"],"reject":["truehd"],"prefer":["dv"]},
 		"anime":{"qualities":["Bluray-1080p","WEBDL-1080p"],"reject":[],"prefer":["flac","av1"],"size_limits":{"min_mb":100,"max_mb":4000}},
@@ -104,6 +107,7 @@ func TestCustomProfilesLoadWithTheirDefaults(t *testing.T) {
 }
 
 func TestDefaultsComeFromTheFileAndEnvironmentOverridesThem(t *testing.T) {
+	t.Parallel()
 	profiles := `"profiles":{
 		"a":{"qualities":["WEBDL-1080p"],"reject":[],"prefer":[]},
 		"b":{"qualities":["WEBDL-720p"],"reject":[],"prefer":[]}},
@@ -125,6 +129,7 @@ func TestDefaultsComeFromTheFileAndEnvironmentOverridesThem(t *testing.T) {
 }
 
 func TestInvalidProfilesStopStartupNamingTheSetting(t *testing.T) {
+	t.Parallel()
 	good := `"qualities":["WEBDL-1080p"],"reject":[],"prefer":[]`
 	for _, tc := range []struct {
 		name  string
@@ -185,6 +190,7 @@ func TestInvalidProfilesStopStartupNamingTheSetting(t *testing.T) {
 }
 
 func TestEveryDocumentedQualityAndTagIsAccepted(t *testing.T) {
+	t.Parallel()
 	quals := `"` + strings.Join(config.QualityTiers(), `","`) + `"`
 	tags := `"` + strings.Join(config.FormatTags(), `","`) + `"`
 	_, err := loadWith(t, `"profiles":{"default":{"qualities":[`+quals+`],"reject":[`+tags+`],"prefer":[`+tags+`]}}`, nil)
@@ -200,6 +206,7 @@ func TestEveryDocumentedQualityAndTagIsAccepted(t *testing.T) {
 }
 
 func TestProfilesAreNotSettableFromTheEnvironment(t *testing.T) {
+	t.Parallel()
 	env := fullEnv()
 	env["MARQUEE_PROFILES"] = `{"x":{}}`
 	cfg, err := config.Load(envOf(env))
@@ -212,6 +219,7 @@ func TestProfilesAreNotSettableFromTheEnvironment(t *testing.T) {
 }
 
 func TestProfileLanguagesLoadInTheirCanonicalForm(t *testing.T) {
+	t.Parallel()
 	cfg, err := loadWith(t, `"profiles":{
 		"default":{"qualities":["WEBDL-1080p"],"audio_languages":["EN","es-mx"],"subtitle_languages":["es-419","es","ES"]},
 		"plain":{"qualities":["WEBDL-1080p"]}
@@ -236,6 +244,7 @@ func TestProfileLanguagesLoadInTheirCanonicalForm(t *testing.T) {
 }
 
 func TestAnUnknownLanguageStopsStartupNamingTheSetting(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, body string
 		want       []string
@@ -262,6 +271,7 @@ func TestAnUnknownLanguageStopsStartupNamingTheSetting(t *testing.T) {
 }
 
 func TestLanguageMatching(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		want, have string
 		ok         bool
@@ -281,6 +291,7 @@ func TestLanguageMatching(t *testing.T) {
 }
 
 func TestAProfileRejectsUpscaledButNotRegradedUnlessItSaysOtherwise(t *testing.T) {
+	t.Parallel()
 	cfg, err := loadWith(t, `"profiles":{
 		"quiet":{"qualities":["WEBDL-1080p"]},
 		"open":{"qualities":["WEBDL-1080p"],"reject_upscaled":false,"reject_regraded":false},

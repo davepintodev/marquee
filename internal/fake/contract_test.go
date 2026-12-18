@@ -118,6 +118,7 @@ func validate(t *testing.T, router routers.Router, c call, path string, resp *ht
 const stillTick = time.Hour
 
 func TestEveryOperationIsCoveredAndMatchesItsSchema(t *testing.T) {
+	t.Parallel()
 	doc, router := loadSpec(t)
 	srv := startFakeTick(t, stillTick)
 
@@ -158,6 +159,7 @@ func TestEveryOperationIsCoveredAndMatchesItsSchema(t *testing.T) {
 
 // A token-protected fake, as `marquee --fake` serves it with MARQUEE_API_TOKEN set.
 func TestEveryOperationAnswers401WithoutTheTokenAndNormallyWithIt(t *testing.T) {
+	t.Parallel()
 	_, router := loadSpec(t)
 	f := fake.New(fake.Options{Tick: stillTick, Step: 10})
 	srv := httptest.NewServer(httpapi.RequireToken(config.Secret("fake-token"), "", f))
@@ -236,6 +238,7 @@ func TestEveryOperationAnswers401WithoutTheTokenAndNormallyWithIt(t *testing.T) 
 }
 
 func TestMissingResourcesAnswerWithTheContractsError(t *testing.T) {
+	t.Parallel()
 	doc, router := loadSpec(t)
 	srv := startFake(t)
 	swap := strings.NewReplacer(
@@ -271,6 +274,7 @@ func TestMissingResourcesAnswerWithTheContractsError(t *testing.T) {
 }
 
 func TestEventsStreamEmitsProgressForARunningDownload(t *testing.T) {
+	t.Parallel()
 	doc, _ := loadSpec(t)
 	srv := startFake(t)
 	schema := doc.Components.Schemas["ProgressEvent"].Value
@@ -330,6 +334,7 @@ func getJSON(t *testing.T, srv *httptest.Server, path string, v any) {
 }
 
 func TestFixturesShowEveryBadgeState(t *testing.T) {
+	t.Parallel()
 	srv := startFakeTick(t, time.Hour)
 	var w struct {
 		Items []struct {
@@ -362,6 +367,7 @@ func TestFixturesShowEveryBadgeState(t *testing.T) {
 }
 
 func TestAddingATitleIsIdempotentAndItAppearsInTheLibrary(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	post := func() int {
 		resp, err := srv.Client().Post(srv.URL+"/api/titles", "application/json", bytes.NewBufferString(`{"kind":"movie","tmdbId":438631}`))
@@ -391,6 +397,7 @@ func TestAddingATitleIsIdempotentAndItAppearsInTheLibrary(t *testing.T) {
 }
 
 func TestAGrabbedReleaseDownloadsAndTheTitleBecomesDownloaded(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	resp, err := srv.Client().Post(srv.URL+"/api/titles/movie-335984/releases/rel-movie-1/grab", "application/json", nil)
 	if err != nil {
@@ -413,6 +420,7 @@ func TestAGrabbedReleaseDownloadsAndTheTitleBecomesDownloaded(t *testing.T) {
 }
 
 func TestRetryingTwiceIsRefused(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	retry := func() int {
 		resp, err := srv.Client().Post(srv.URL+"/api/history/h-failed-fake/retry", "application/json", nil)
@@ -431,6 +439,7 @@ func TestRetryingTwiceIsRefused(t *testing.T) {
 }
 
 func TestGetTitleSaysEpisodesExistOnlyOnceTheSeriesIsAdded(t *testing.T) {
+	t.Parallel()
 	doc, _ := loadSpec(t)
 	op := doc.Paths.Find("/api/titles/{id}").Get
 	if op.Responses.Status(404) == nil {

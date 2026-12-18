@@ -69,6 +69,7 @@ func (r *schedRig) searchedEpisodes() []string {
 }
 
 func TestAddingASeriesMonitorsExactlyWhatTheChoiceNames(t *testing.T) {
+	parallelService(t)
 	cases := []struct {
 		monitor   string
 		title     bool
@@ -104,6 +105,7 @@ func TestAddingASeriesMonitorsExactlyWhatTheChoiceNames(t *testing.T) {
 }
 
 func TestASeriesAddedWithNoneIsNotSearchedNorRefreshedUntilSomethingIsMonitored(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	v := r.mustCall("POST", "/api/titles", multiSeasonBody("none"), 201)
@@ -129,6 +131,7 @@ func TestASeriesAddedWithNoneIsNotSearchedNorRefreshedUntilSomethingIsMonitored(
 }
 
 func TestMonitorIsIgnoredForAMovie(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	v := r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":438631,"monitor":"none"}`, 201)
 	if v["monitored"] != true {
@@ -139,6 +142,7 @@ func TestMonitorIsIgnoredForAMovie(t *testing.T) {
 }
 
 func TestAnUnknownMonitorValueIsRefusedAndAddsNothing(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	for _, body := range []string{
@@ -161,6 +165,7 @@ func TestAnUnknownMonitorValueIsRefusedAndAddsNothing(t *testing.T) {
 }
 
 func TestAddingASeriesAlreadyInTheLibraryIgnoresTheChoice(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	r.mustCall("POST", "/api/titles", multiSeasonBody(""), 201)
@@ -171,6 +176,7 @@ func TestAddingASeriesAlreadyInTheLibraryIgnoresTheChoice(t *testing.T) {
 }
 
 func TestSettingASeasonMonitoredMonitorsItsEpisodesAndTheTitle(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	r.mustCall("POST", "/api/titles", multiSeasonBody("none"), 201)
@@ -212,6 +218,7 @@ func TestSettingASeasonMonitoredMonitorsItsEpisodesAndTheTitle(t *testing.T) {
 }
 
 func TestAnUnmonitoredSeasonIsNotSearched(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	r.mustCall("POST", "/api/titles", multiSeasonBody(""), 201)
@@ -222,6 +229,7 @@ func TestAnUnmonitoredSeasonIsNotSearched(t *testing.T) {
 }
 
 func TestSettingASeasonThatIsNotThereIs404(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	r.mustCall("POST", "/api/titles", multiSeasonBody(""), 201)
@@ -249,6 +257,7 @@ func TestSettingASeasonThatIsNotThereIs404(t *testing.T) {
 }
 
 func TestSettingASeasonNeedsMonitoredAsABoolean(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	addMultiSeason(r)
 	r.mustCall("POST", "/api/titles", multiSeasonBody(""), 201)

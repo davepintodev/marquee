@@ -25,6 +25,7 @@ func write(t *testing.T, path, body string) {
 }
 
 func TestPlaceMovesTheFileAndCreatesItsFolders(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	src, dst := filepath.Join(root, "tmp", "a.part"), filepath.Join(root, "lib", "Show", "Season 01", "Show - S01E01 - X [WEBDL-1080p].mkv")
 	write(t, src, "video")
@@ -40,6 +41,7 @@ func TestPlaceMovesTheFileAndCreatesItsFolders(t *testing.T) {
 }
 
 func TestPlaceNeverReplacesAFileItDidNotCreate(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	src, dst := filepath.Join(root, "a.part"), filepath.Join(root, "lib", "Movie (2020)", "Movie (2020) [WEBDL-1080p].mkv")
 	write(t, src, "new")
@@ -57,6 +59,7 @@ func TestPlaceNeverReplacesAFileItDidNotCreate(t *testing.T) {
 }
 
 func TestPlaceMissingSourceFails(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := importer.Place(filepath.Join(root, "nope"), filepath.Join(root, "lib", "x.mkv")); err == nil {
 		t.Fatal("moving a missing file succeeded")
@@ -64,6 +67,7 @@ func TestPlaceMissingSourceFails(t *testing.T) {
 }
 
 func TestPlaceAcrossFilesystemsFailsClearlyInsteadOfCopying(t *testing.T) {
+	t.Parallel()
 	shm := "/dev/shm"
 	if st, err := os.Stat(shm); err != nil || !st.IsDir() {
 		t.Skip("no second filesystem to test with")
@@ -87,6 +91,7 @@ func TestPlaceAcrossFilesystemsFailsClearlyInsteadOfCopying(t *testing.T) {
 }
 
 func TestJellyfinRefreshSendsTheKeyInTheHeaderOnly(t *testing.T) {
+	t.Parallel()
 	fake := jellyfinfake.New()
 	defer fake.Close()
 	j := importer.NewJellyfin(fake.URL, config.Secret(jellyfinfake.Key), time.Second)
@@ -99,6 +104,7 @@ func TestJellyfinRefreshSendsTheKeyInTheHeaderOnly(t *testing.T) {
 }
 
 func TestJellyfinRefreshErrorsNameTheProblemWithoutTheKey(t *testing.T) {
+	t.Parallel()
 	fake := jellyfinfake.New()
 	defer fake.Close()
 	for _, tc := range []struct {
@@ -124,6 +130,7 @@ func TestJellyfinRefreshErrorsNameTheProblemWithoutTheKey(t *testing.T) {
 }
 
 func TestJellyfinRefreshWhenUnreachable(t *testing.T) {
+	t.Parallel()
 	fake := jellyfinfake.New()
 	url := fake.URL
 	fake.Close()
@@ -134,6 +141,7 @@ func TestJellyfinRefreshWhenUnreachable(t *testing.T) {
 }
 
 func TestJellyfinRefreshIsBoundedByItsTimeout(t *testing.T) {
+	t.Parallel()
 	hang := make(chan struct{})
 	srv := newHangingServer(hang)
 	defer srv.Close()

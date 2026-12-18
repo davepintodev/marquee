@@ -34,6 +34,7 @@ func fetch(t *testing.T, srv *httptest.Server, path string) (int, string, []byte
 }
 
 func TestServesRealArtFromTheFolderAndGradientsForTheRest(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	poster := []byte{0xff, 0xd8, 0xff, 0xe0, 'p', 0xff, 0xd9}
 	if err := os.WriteFile(filepath.Join(dir, "poster-movie-438631.jpg"), poster, 0o600); err != nil {
@@ -56,6 +57,7 @@ func TestServesRealArtFromTheFolderAndGradientsForTheRest(t *testing.T) {
 }
 
 func TestWithoutAnArtFolderEveryImageIsAGradient(t *testing.T) {
+	t.Parallel()
 	srv := startFakeWithArt(t, "")
 	if _, ctype, _ := fetch(t, srv, "/api/images/poster/movie-438631"); ctype != "image/svg+xml" {
 		t.Errorf("content type %q", ctype)
@@ -63,6 +65,7 @@ func TestWithoutAnArtFolderEveryImageIsAGradient(t *testing.T) {
 }
 
 func TestAnUnreadableArtFileFallsBackToTheGradient(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "poster-movie-438631.jpg"), 0o700); err != nil {
 		t.Fatal(err)
@@ -74,6 +77,7 @@ func TestAnUnreadableArtFileFallsBackToTheGradient(t *testing.T) {
 }
 
 func TestArtNeverEscapesTheFolderOrServesUnknownTitles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "poster-movie-1.jpg"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -90,6 +94,7 @@ func TestArtNeverEscapesTheFolderOrServesUnknownTitles(t *testing.T) {
 }
 
 func TestFixtureTmdbIdsAreTheRealTMDBEntries(t *testing.T) {
+	t.Parallel()
 	want := []struct {
 		kind  string
 		id    int
@@ -141,6 +146,7 @@ func TestFixtureTmdbIdsAreTheRealTMDBEntries(t *testing.T) {
 }
 
 func TestGradientsRevalidateInsteadOfCaching(t *testing.T) {
+	t.Parallel()
 	srv := startFakeWithArt(t, "")
 	resp, err := srv.Client().Get(srv.URL + "/api/images/poster/movie-438631")
 	if err != nil {
@@ -153,6 +159,7 @@ func TestGradientsRevalidateInsteadOfCaching(t *testing.T) {
 }
 
 func TestArtRevalidatesAndAnswers304WhenUnchanged(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "poster-movie-438631.jpg"), []byte{0xff, 0xd8, 0xff, 0xd9}, 0o600); err != nil {
 		t.Fatal(err)
@@ -189,6 +196,7 @@ func TestArtRevalidatesAndAnswers304WhenUnchanged(t *testing.T) {
 }
 
 func TestAboutLinksACastPhotoOnlyWhenTheFolderHasIt(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	photo := []byte{0xff, 0xd8, 0xff, 0xe0, 'f', 0xff, 0xd9}
 	if err := os.WriteFile(fake.ProfileFile(dir, 1001), photo, 0o600); err != nil {
@@ -221,6 +229,7 @@ func TestAboutLinksACastPhotoOnlyWhenTheFolderHasIt(t *testing.T) {
 }
 
 func TestAboutOfEveryFixtureTitleHasAScoreAndKnownSimilarTitles(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	for _, ti := range fake.Titles() {
 		var about struct {
@@ -238,6 +247,7 @@ func TestAboutOfEveryFixtureTitleHasAScoreAndKnownSimilarTitles(t *testing.T) {
 }
 
 func TestAboutOfTheFixturesCoversEveryAvailabilityAndATitleWithoutATrailer(t *testing.T) {
+	t.Parallel()
 	srv := startFake(t)
 	states := map[string]bool{}
 	noTrailer, trailer := false, false
@@ -262,6 +272,7 @@ func TestAboutOfTheFixturesCoversEveryAvailabilityAndATitleWithoutATrailer(t *te
 }
 
 func TestTheFakeTakesTheSameImageSizesAsTheRealService(t *testing.T) {
+	t.Parallel()
 	srv := startFakeWithArt(t, t.TempDir())
 	for path, want := range map[string]int{
 		"/api/images/poster/movie-438631?w=w342":   200,
