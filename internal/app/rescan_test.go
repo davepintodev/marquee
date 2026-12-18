@@ -497,13 +497,20 @@ func (r *rescanTimer) opt(o *app.Options) {
 	}
 }
 
+// waitAsked waits for the timer to be built with d: the service builds it in
+// a goroutine that starts once adoption is over, after startup returned.
+func (r *rescanTimer) waitAsked(t *testing.T, d time.Duration) {
+	t.Helper()
+	waitFor(t, "the rescan timer to be built for "+d.String(), 10*time.Second, func() bool {
+		return time.Duration(r.asked.Load()) == d
+	})
+}
+
 func TestTheRescanTimerRunsAScanOnEachTickAtTheConfiguredInterval(t *testing.T) {
 	parallelService(t)
 	timer := newRescanTimer()
 	s := startRescan(t, timer.opt)
-	if got := time.Duration(timer.asked.Load()); got != 30*time.Minute {
-		t.Errorf("default interval %v, want 30m", got)
-	}
+	timer.waitAsked(t, 30*time.Minute)
 	s.remove(duneFile)
 	time.Sleep(50 * time.Millisecond)
 	if m := s.row("movie-438631", 0, 0); !m.have {
@@ -529,9 +536,7 @@ func TestTheRescanIntervalComesFromTheEnvironmentAndZeroTurnsTheTimerOff(t *test
 	}, timer.opt); err != nil {
 		t.Fatal(err)
 	}
-	if got := time.Duration(timer.asked.Load()); got != 45*time.Second {
-		t.Errorf("interval %v, want 45s", got)
-	}
+	timer.waitAsked(t, 45*time.Second)
 
 	off := newRescanTimer()
 	if _, err := startAdoptWith(t, adoptTMDB(t), func(env map[string]string) {

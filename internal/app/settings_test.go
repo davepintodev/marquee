@@ -171,9 +171,7 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 	parallelService(t)
 	timer := newRescanTimer()
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, timer.opt)
-	if got := time.Duration(timer.asked.Load()); got != 10*time.Minute {
-		t.Fatalf("the file's interval %v, want 10m", got)
-	}
+	timer.waitAsked(t, 10*time.Minute)
 
 	r.save(`{"rescan_interval":"45s"}`, 200)
 	waitFor(t, "the timer to be remade", 5*time.Second, func() bool { return time.Duration(timer.asked.Load()) == 45*time.Second })
@@ -181,11 +179,14 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 		t.Errorf("rescan_interval: %v", s)
 	}
 
+	// A save that changes nothing sends no signal; the later change is
+	// handled after it, so one more timer by then means the same save made none.
 	built := timer.built.Load()
 	r.save(`{"rescan_interval":"45s"}`, 200)
-	time.Sleep(50 * time.Millisecond)
-	if timer.built.Load() != built {
-		t.Error("saving the same interval must not remake the timer")
+	r.save(`{"rescan_interval":"50s"}`, 200)
+	timer.waitAsked(t, 50*time.Second)
+	if got := timer.built.Load(); got != built+1 {
+		t.Errorf("saving the same interval remade the timer: %d built since, want 1", got-built)
 	}
 
 	r.save(`{"rescan_interval":null}`, 200)
@@ -195,11 +196,11 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 	}
 
 	r.save(`{"rescan_interval":"0"}`, 200)
-	waitFor(t, "the timer to stop", 5*time.Second, func() bool { return r.setting("rescan_interval")["value"] == "0" })
 	built = timer.built.Load()
-	time.Sleep(50 * time.Millisecond)
-	if timer.built.Load() != built {
-		t.Error("an interval of zero makes no timer")
+	r.save(`{"rescan_interval":"20s"}`, 200)
+	timer.waitAsked(t, 20*time.Second)
+	if got := timer.built.Load(); got != built+1 {
+		t.Errorf("an interval of zero made a timer: %d built since, want 1", got-built)
 	}
 }
 
@@ -344,6 +345,7 @@ func TestASaveWithAnInvalidFieldStoresNothingAndNamesEveryInvalidSetting(t *test
 	parallelService(t)
 	timer := newRescanTimer()
 	r := newSetRig(t, map[string]any{"rescan_interval": "10m"}, nil, timer.opt)
+	timer.waitAsked(t, 10*time.Minute)
 	built := timer.built.Load()
 
 	v := r.save(`{"rescan_interval":"15m","jellyfin_url":"not a url SECRETURL","torbox_max_active":0,"torbox_stall_timeout":"soon","default_movie_profile":"nope","dry_run":"yes","omdb_key":7}`, 400)
