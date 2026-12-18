@@ -824,7 +824,7 @@ func (m *Manager) fetch(ctx context.Context, d *catalog.Download, lv *live, disc
 		Season: d.Season, Number: d.Number, TorBoxTorrentID: d.TorBoxTorrentID, TorBoxFileID: d.TorBoxFileID,
 		StartedAt: d.CachingStartedAt, Keep: m.keepTorrent(d.ID), OnPresent: m.onPresent(fctx, d),
 		Discard: discard,
-		OnRemoved: func(torrentID int, deleter download.TorBoxClient) {
+		Cleanup: func(torrentID int, deleter download.TorBoxClient) {
 			m.enqueueCleanup(torrentCleanup{d.ID, torrentID, deleter}, nil)
 		},
 		OnCaching: func(percent, torrentID, fileID int) error {
@@ -1066,6 +1066,9 @@ func (m *Manager) deleteTorrent(ctx context.Context, id string, torrentID int, d
 		}
 		return
 	}
+	m.leaveMu.Lock()
+	users = slices.DeleteFunc(users, func(u string) bool { return m.leaving[u] })
+	m.leaveMu.Unlock()
 	if len(users) > 0 {
 		return
 	}

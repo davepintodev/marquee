@@ -552,6 +552,48 @@ func TestCancelAnswersWhileTorBoxDeletionWaits(t *testing.T) {
 	waitFor(t, "the cancelled torrent to be deleted", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{torrent}) })
 }
 
+func TestCancelAnswersWhileAStalledTorrentsDeletionWaits(t *testing.T) {
+	r := newTBRig(t, nil)
+	r.episodeFile(hashA, ep1Name)
+	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
+	r.mustCall("POST", "/api/titles", seriesBody, 201)
+	r.step()
+	torrent := r.torrentIDs(1)[0]
+	r.tb.Step(torrent, 0.3, 100)
+	r.waitCaching(30)
+	id := r.downloads()[0].(map[string]any)["id"].(string)
+
+	release := make(chan struct{})
+	defer func() {
+		if release != nil {
+			close(release)
+		}
+	}()
+	r.tb.Script("/torrents/controltorrent", torboxfake.Step{Until: release})
+	r.tb.Stall(torrent)
+	r.advance(31 * time.Minute)
+	waitFor(t, "the stalled torrent's deletion to start", 10*time.Second, func() bool {
+		return r.tb.Hits("/torrents/controltorrent") == 1
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.base+"/api/downloads/"+id+"/cancel", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+r.env["MARQUEE_API_TOKEN"])
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("cancel waited on the stalled torrent's deletion: %v", err)
+	}
+	_ = resp.Body.Close()
+	waitFor(t, "the stall failure", 5*time.Second, func() bool { return len(r.entries("failed")) == 1 })
+	close(release)
+	release = nil
+	waitFor(t, "the stalled torrent to be deleted", 5*time.Second, func() bool { return slices.Equal(r.tb.Deleted(), []int{torrent}) })
+}
+
 func TestResumeReResolvesAnExpiredCDNURL(t *testing.T) {
 	for _, status := range []int{401, 403, 404, 410} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {

@@ -207,6 +207,7 @@ func TestAnUncachedPackWithoutAnyMissingEpisodeIsDeletedAndBlocklisted(t *testin
 	id := r.torrentIDs(1)[0]
 	r.tb.Present(id)
 	waitFor(t, "the failure", 10*time.Second, func() bool { return len(r.entries("failed")) == 1 })
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if d := r.tb.Deleted(); !slices.Equal(d, []int{id}) {
 		t.Fatalf("deleted %v", d)
 	}
@@ -228,6 +229,7 @@ func TestACachedPackWithoutAnyMissingEpisodeIsDeletedBlocklistedAndTheSingleRele
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.step()
 	waitFor(t, "the single import", 30*time.Second, func() bool { return len(r.entries("imported")) == 1 })
+	waitFor(t, "the torrent to be deleted", 10*time.Second, func() bool { return len(r.tb.Deleted()) >= 1 })
 	if d := r.tb.Deleted(); !slices.Equal(d, []int{1}) {
 		t.Fatalf("deleted %v", d)
 	}
@@ -305,6 +307,15 @@ func TestAPackAIOStreamsCallsCachedButTorBoxMustFetchWaitsForAFreeSlot(t *testin
 	if err := r.db().QueryRow(`SELECT COUNT(*) FROM downloads WHERE info_hash = ?`, hashA).Scan(&fromPack); err != nil || fromPack != 0 {
 		t.Fatalf("%d downloads read the pack (%v)", fromPack, err)
 	}
+	packDeleted := func() bool {
+		for i, m := range r.tb.Magnets() {
+			if strings.Contains(m, hashA) && !slices.Contains(r.tb.Deleted(), i+1) {
+				return false
+			}
+		}
+		return true
+	}
+	waitFor(t, "the pack's torrents to be deleted", 10*time.Second, packDeleted)
 	for i, m := range r.tb.Magnets() {
 		if strings.Contains(m, hashA) && !slices.Contains(r.tb.Deleted(), i+1) {
 			t.Fatalf("the pack's torrent %d was left caching on TorBox: deleted %v", i+1, r.tb.Deleted())

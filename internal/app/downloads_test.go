@@ -310,7 +310,9 @@ func TestADownloadedMovieLandsUnderRadarrsNameAndJellyfinIsToldOnce(t *testing.T
 	}
 	waitFor(t, "the Jellyfin refresh", 5*time.Second, func() bool { return r.jf.Refreshes() >= 1 })
 	time.Sleep(100 * time.Millisecond)
-	waitFor(t, "the resumed import to refresh Jellyfin", 5*time.Second, func() bool { return r.jf.Refreshes() == 1 })
+	if n := r.jf.Refreshes(); n != 1 {
+		t.Errorf("Jellyfin got %d refreshes, want 1", n)
+	}
 	if d := r.downloads(); len(d) != 0 {
 		t.Errorf("the queue still holds %v after the import", d)
 	}
@@ -538,6 +540,8 @@ func TestADownloadInterruptedByARestartResumesFromItsSavedProgress(t *testing.T)
 	if !bytes.Equal(got, data) {
 		t.Error("the resumed file differs from the served one")
 	}
+	waitFor(t, "the resumed import to refresh Jellyfin", 5*time.Second, func() bool { return r.jf.Refreshes() >= 1 })
+	time.Sleep(100 * time.Millisecond)
 	if n := r.jf.Refreshes(); n != 1 {
 		t.Errorf("Jellyfin got %d refreshes, want 1", n)
 	}

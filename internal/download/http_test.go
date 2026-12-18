@@ -121,7 +121,6 @@ func TestStalledTransferFailsAndLeavesNothing(t *testing.T) {
 }
 
 func TestPermanentlyStalledRangeFailsAfterRetries(t *testing.T) {
-	// The server hangs at the same offset on every attempt.
 	cdn := debridfake.New()
 	defer cdn.Close()
 	url := cdn.Add("a.mkv", debridfake.File{Data: debridfake.MKV(800 << 10), StallAt: 300 << 10})
@@ -198,6 +197,52 @@ func TestRangeThatTricklesThenStallsFailsOnTheThirdAttempt(t *testing.T) {
 	_ = fails(t, err, download.ReasonStalled)
 	if got := attempts.Load(); got != 3 {
 		t.Errorf("issued %d transfer requests, want 3", got)
+	}
+}
+
+func TestRangeThatProgressesBetweenStallsCompletes(t *testing.T) {
+	const chunk = 300 << 10
+	data := debridfake.MKV(4 * chunk)
+	var attempts, probes atomic.Int32
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "bytes=0-0" {
+			probes.Add(1)
+			http.ServeContent(w, r, "ranged.mkv", time.Time{}, bytes.NewReader(data))
+			return
+		}
+		attempt := int(attempts.Add(1))
+		start := (attempt - 1) * chunk
+		if r.Header.Get("Range") != fmt.Sprintf("bytes=%d-%d", start, len(data)-1) {
+			t.Errorf("attempt %d requested %q", attempt, r.Header.Get("Range"))
+		}
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(data)-1, len(data)))
+		w.Header().Set("Content-Length", fmt.Sprint(len(data)-start))
+		w.WriteHeader(http.StatusPartialContent)
+		if attempt > 3 {
+			_, _ = w.Write(data[start:])
+			return
+		}
+		_, _ = w.Write(data[start : start+chunk])
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}))
+	defer cdn.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dest := filepath.Join(t.TempDir(), "ranged.part")
+	opts := fast(download.Options{Connections: 1, StallTimeout: 100 * time.Millisecond})
+	if _, err := download.NewHTTP(opts).Download(ctx, req(cdn.URL, dest)); err != nil {
+		t.Fatalf("a range that kept progressing between stalls failed: %v", err)
+	}
+	if got, err := os.ReadFile(dest); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("the download differs from the source: %v", err)
+	}
+	if got := attempts.Load(); got != 4 {
+		t.Errorf("issued %d transfer requests, want 4", got)
+	}
+	if got := probes.Load(); got < 2 {
+		t.Errorf("resolved the link %d times, want a re-resolve after a stall", got)
 	}
 }
 

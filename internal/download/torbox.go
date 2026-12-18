@@ -194,8 +194,8 @@ func (t *TorBox) report(ctx context.Context, req Request, percent, torrentID, fi
 }
 
 func (t *TorBox) removed(ctx context.Context, req Request, id int) {
-	if req.OnRemoved != nil {
-		req.OnRemoved(id, t.o.Client)
+	if req.Cleanup != nil {
+		req.Cleanup(id, t.o.Client)
 		return
 	}
 	t.delete(ctx, req, id)
@@ -206,6 +206,10 @@ func (t *TorBox) removed(ctx context.Context, req Request, id int) {
 func (t *TorBox) delete(ctx context.Context, req Request, id int) {
 	ctx = context.WithoutCancel(ctx)
 	if req.Keep != nil && req.Keep(ctx, id) {
+		return
+	}
+	if req.Cleanup != nil {
+		req.Cleanup(id, t.o.Client)
 		return
 	}
 	if err := t.o.Client.DeleteTorrent(ctx, id); err != nil && !errors.Is(err, torbox.ErrNotFound) {

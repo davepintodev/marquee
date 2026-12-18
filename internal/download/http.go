@@ -207,7 +207,7 @@ func (h *HTTP) download(ctx context.Context, req Request) (Result, error) {
 	<-reported
 	if err != nil {
 		if ctx.Err() != nil {
-			return Result{}, ctx.Err() // shutdown: the partial file and its progress stay for the next run
+			return Result{}, ctx.Err()
 		}
 		return Result{}, h.classify(ctx, err)
 	}
@@ -458,10 +458,19 @@ func (h *HTTP) conn(ctx context.Context, f *os.File, p *plan, lim *limiter, src 
 		}
 		if errors.Is(err, errStalled) {
 			limited = 0
+			// A full write buffer is real progress; a trickle must not keep a
+			// stuck range alive forever.
+			if n >= int64(len(buf)) {
+				stalled = 0
+			}
 			stalled++
 			if stalled >= maxRangeStallAttempts {
 				return err
 			}
+			wait := h.backoff(stalled, 0, 0)
+			h.opt.Log.Info("retrying a stalled range", "attempt", stalled, "of", maxRangeStallAttempts, "in", wait.Round(time.Millisecond))
+			sleep(ctx, wait)
+			h.refresh(ctx, src, playback, link)
 			continue
 		}
 		failures++
