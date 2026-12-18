@@ -87,6 +87,7 @@ func healthIDs(r *realSvc) []string {
 }
 
 func TestWithoutATorBoxKeyMarqueeStaysCachedOnlyAndHealthOmitsTorBox(t *testing.T) {
+	parallelService(t)
 	r := newSchedRig(t, false)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
@@ -105,6 +106,7 @@ func TestWithoutATorBoxKeyMarqueeStaysCachedOnlyAndHealthOmitsTorBox(t *testing.
 }
 
 func TestHealthProbesTorBoxWhenAKeyIsSet(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	if ids := healthIDs(r.realSvc); !slices.Contains(ids, "torbox") {
 		t.Fatalf("health = %v", ids)
@@ -128,6 +130,7 @@ func TestHealthProbesTorBoxWhenAKeyIsSet(t *testing.T) {
 }
 
 func TestAnUncachedReleaseIsGrabbableInInteractiveSearchAndCachedOnesComeFirst(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.aio.Answer("series", ep1ID, results(
 		listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1},
@@ -147,6 +150,7 @@ func TestAnUncachedReleaseIsGrabbableInInteractiveSearchAndCachedOnesComeFirst(t
 }
 
 func TestAutoSearchTakesTheCachedReleaseEvenWhenTheUncachedOneIsBetter(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	url := r.cdn.Add("c.mkv", debridfake.File{Data: debridfake.MKV(epSize)})
 	r.aio.Answer("series", ep1ID, results(
@@ -162,6 +166,7 @@ func TestAutoSearchTakesTheCachedReleaseEvenWhenTheUncachedOneIsBetter(t *testin
 }
 
 func TestAnUncachedReleaseCachesShowsItsPercentThenImportsAndTheTorrentIsDeleted(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.episodeFile(hashA, "Dune.Prophecy.S01/"+ep1Name)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
@@ -207,6 +212,7 @@ func TestAnUncachedReleaseCachesShowsItsPercentThenImportsAndTheTorrentIsDeleted
 }
 
 func TestTheTorrentStaysOnTorBoxWhenDeleteOnCompleteIsOff(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_DELETE_ON_COMPLETE": "false"})
 	r.episodeFile(hashA, ep1Name)
 	r.tb.Cached(hashA)
@@ -221,6 +227,7 @@ func TestTheTorrentStaysOnTorBoxWhenDeleteOnCompleteIsOff(t *testing.T) {
 }
 
 func TestARestartKeepsPollingTheSameTorrent(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.episodeFile(hashA, ep1Name)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
@@ -244,6 +251,7 @@ func TestARestartKeepsPollingTheSameTorrent(t *testing.T) {
 }
 
 func TestAStalledTorrentIsDeletedBlocklistedAndTheNextCandidateTried(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	good := r.cdn.Add("good.mkv", debridfake.File{Data: debridfake.MKV(epSize)})
 	r.episodeFile(hashA, ep1Name)
@@ -283,6 +291,7 @@ func TestAStalledTorrentIsDeletedBlocklistedAndTheNextCandidateTried(t *testing.
 }
 
 func TestATorrentStillCachingAfterTheMaxLifetimeIsDeletedAndFailsAsCachingTimeout(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_LIFETIME": "2h"})
 	r.episodeFile(hashA, ep1Name)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
@@ -313,6 +322,7 @@ func TestATorrentStillCachingAfterTheMaxLifetimeIsDeletedAndFailsAsCachingTimeou
 }
 
 func TestActiveCachingNeverExceedsTheCapAndTheNextGrabWaitsQueued(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)
@@ -344,6 +354,7 @@ func TestActiveCachingNeverExceedsTheCapAndTheNextGrabWaitsQueued(t *testing.T) 
 }
 
 func TestTheSchedulerDefersAnUncachedReleaseWhenFullWithoutSpendingBudgetOrBackingOff(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)
@@ -389,6 +400,7 @@ func TestTheSchedulerDefersAnUncachedReleaseWhenFullWithoutSpendingBudgetOrBacki
 }
 
 func TestTheUncachedColumnsSurviveInTheDownloadsTable(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.episodeFile(hashA, ep1Name)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
@@ -447,6 +459,7 @@ func (r *tbRig) waitStatesAt(want string, percent, n int) {
 }
 
 func TestADownloadThatWaitedQueuedForLongerThanTheMaxLifetimeStillGetsItsFullCachingTime(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1", "MARQUEE_TORBOX_MAX_LIFETIME": "2h"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)
@@ -484,6 +497,7 @@ func TestADownloadThatWaitedQueuedForLongerThanTheMaxLifetimeStillGetsItsFullCac
 }
 
 func TestARestartKeepsMeasuringTheMaxLifetimeFromWhenCachingBegan(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_LIFETIME": "2h"})
 	r.episodeFile(hashA, ep1Name)
 	r.aio.Answer("series", ep1ID, results(listed{name: ep1Name, size: epSize, uncached: true, hash: hashA, season: 1, ep: 1}))
@@ -505,6 +519,7 @@ func TestARestartKeepsMeasuringTheMaxLifetimeFromWhenCachingBegan(t *testing.T) 
 }
 
 func TestEpisodesSharingOnePackTorrentThatStallDeleteItExactlyOnce(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.seasonPack()
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
@@ -532,6 +547,7 @@ func TestEpisodesSharingOnePackTorrentThatStallDeleteItExactlyOnce(t *testing.T)
 }
 
 func TestTheSharedTorrentSurvivesTheFirstImportAndGoesWithTheLast(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.seasonPack()
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
@@ -549,6 +565,7 @@ func TestTheSharedTorrentSurvivesTheFirstImportAndGoesWithTheLast(t *testing.T) 
 }
 
 func TestSearchNowOnAnEpisodeWaitingForTorBoxSaysWantedAndRunsWhenThereIsRoom(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)

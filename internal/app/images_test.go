@@ -77,7 +77,7 @@ func TestAnImagesETagIsStableAndAnswersARevalidationWithNotModified(t *testing.T
 	if tok := s.env["MARQUEE_API_TOKEN"]; tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

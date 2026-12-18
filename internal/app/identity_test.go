@@ -71,7 +71,7 @@ func (s *realSvc) lookup(path, token string) reply {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestTheLookupNeedsItsTokenOrTheAPITokenAndTheLookupTokenOpensNothingElse(t 
 	}
 	req, _ := http.NewRequest(http.MethodPost, s.base+"/api/library/rescan", nil)
 	req.Header.Set("Authorization", "Bearer "+lookupToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +310,7 @@ func TestLookupsOfATitleArrivingTogetherAskTMDBOnce(t *testing.T) {
 			}
 			req, _ := http.NewRequest(http.MethodGet, s.base+identityPath("series", p), nil)
 			req.Header.Set("Authorization", "Bearer "+lookupToken)
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := s.client.Do(req)
 			if err != nil {
 				return
 			}
@@ -345,7 +345,7 @@ func TestAnUnauthenticatedHEADOfTheLookupAnswers401AndAsksTMDBNothing(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := s.client.Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}

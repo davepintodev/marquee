@@ -57,6 +57,7 @@ func TestTheStreamPushesAPauseResumeCancelAndTitleChangeAtOnce(t *testing.T) {
 }
 
 func TestAnOpenStreamWithNothingGoingOnReadsNothing(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	s := r.openStream()
 	r.mustCall("POST", "/api/titles", `{"kind":"movie","tmdbId":7}`, 201)
@@ -71,6 +72,7 @@ func TestAnOpenStreamWithNothingGoingOnReadsNothing(t *testing.T) {
 }
 
 func TestADownloadsLiveBytesReachTheStreamAndTheListWhileTheDatabaseTrailsThem(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.stop()
 	// Reports come slower than the bytes arrive and the save interval is out

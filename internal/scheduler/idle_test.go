@@ -31,8 +31,6 @@ type loop struct {
 	searches chan time.Time
 }
 
-// startLoop runs the scheduler's own loop over a catalog whose clock is the
-// real one, with a movie that is wanted and waits `wait` for its next search.
 func startLoop(t *testing.T, wait time.Duration) *loop {
 	t.Helper()
 	ctx := context.Background()

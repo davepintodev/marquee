@@ -71,6 +71,7 @@ func (r *tbRig) noMutations(when string) {
 }
 
 func TestACachedSeasonPackQueuesEveryMissingMonitoredEpisodeItHoldsFromOneTorrent(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	var eps []tmdbfake.Episode
 	for n := 1; n <= 6; n++ {
@@ -137,6 +138,7 @@ func TestACachedSeasonPackQueuesEveryMissingMonitoredEpisodeItHoldsFromOneTorren
 }
 
 func TestAPackHoldingOneOfTwoMissingEpisodesQueuesThatOneAndTheOtherIsSearchedNormally(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, "Dune.Prophecy.S01", []string{ep1Name}, nil)
 	r.tb.Cached(hashA)
@@ -157,6 +159,7 @@ func TestAPackHoldingOneOfTwoMissingEpisodesQueuesThatOneAndTheOtherIsSearchedNo
 }
 
 func TestACachedSingleEpisodeBeatsAnUncachedPack(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.aio.Answer("series", ep1ID, results(
 		listed{name: packName, size: 2 * epSize, uncached: true, hash: hashA, season: 1, pack: true},
@@ -169,6 +172,7 @@ func TestACachedSingleEpisodeBeatsAnUncachedPack(t *testing.T) {
 }
 
 func TestWithNothingCachedAnUncachedPackIsCachedOnceAndThenFillsEveryEpisode(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, "Dune.Prophecy.S01", []string{ep1Name, ep2Name}, nil)
 	r.aio.Answer("series", ep1ID, results(
@@ -199,6 +203,7 @@ func TestWithNothingCachedAnUncachedPackIsCachedOnceAndThenFillsEveryEpisode(t *
 }
 
 func TestAnUncachedPackWithoutAnyMissingEpisodeIsDeletedAndBlocklisted(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, "Dune.Prophecy.S01", []string{"Dune.Prophecy.S01E07.1080p.WEB-DL.mkv"}, nil)
 	r.aio.Answer("series", ep1ID, results(listed{name: packName, size: 2 * epSize, uncached: true, hash: hashA, season: 1, pack: true}))
@@ -218,6 +223,7 @@ func TestAnUncachedPackWithoutAnyMissingEpisodeIsDeletedAndBlocklisted(t *testin
 }
 
 func TestACachedPackWithoutAnyMissingEpisodeIsDeletedBlocklistedAndTheSingleReleaseTaken(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, "Dune.Prophecy.S01", []string{"Dune.Prophecy.S01E07.1080p.WEB-DL.mkv"}, nil)
 	r.tb.Cached(hashA)
@@ -238,6 +244,7 @@ func TestACachedPackWithoutAnyMissingEpisodeIsDeletedBlocklistedAndTheSingleRele
 }
 
 func TestDryRunNamesTheSeasonPackItWouldGrabAndNeverTouchesTorBox(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_DRY_RUN": "true"})
 	r.packOf(hashA, "Dune.Prophecy.S01", []string{ep1Name, ep2Name}, nil)
 	r.tb.Cached(hashA)
@@ -283,6 +290,7 @@ func (r *tbRig) settled(n int) {
 }
 
 func TestAPackAIOStreamsCallsCachedButTorBoxMustFetchWaitsForAFreeSlot(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.aio.Answer("movie", duneID, results(listed{name: "Dune.2021.1080p.WEB-DL.mkv", size: 2 << 30, uncached: true, hash: hashC}))
 	r.addMovie()
@@ -313,6 +321,7 @@ func TestAPackAIOStreamsCallsCachedButTorBoxMustFetchWaitsForAFreeSlot(t *testin
 }
 
 func TestWithOneEpisodeMissingThePackIsLeftForTheSingleRelease(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, packDir, []string{ep1Name, ep2Name}, nil)
 	r.tb.Cached(hashA)
@@ -330,6 +339,7 @@ func TestWithOneEpisodeMissingThePackIsLeftForTheSingleRelease(t *testing.T) {
 }
 
 func TestAnUncachedPackTakesTheFirstEpisodeAndNotItsSample(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.tb.SetFiles(hashA,
 		torboxfake.File{ID: 0, Name: packDir + "/Sample/Dune.Prophecy.S01E01.sample.mkv", Size: sampleLen, Body: debridfake.MKV(sampleLen)},
@@ -352,6 +362,7 @@ func TestAnUncachedPackTakesTheFirstEpisodeAndNotItsSample(t *testing.T) {
 }
 
 func TestAnUncachedPackWhoseFirstFileHoldsTwoEpisodesFillsBoth(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.tb.SetFiles(hashA, torboxfake.File{ID: 0, Name: packDir + "/Dune.Prophecy.S01E01E02.1080p.WEB-DL.mkv", Size: epSize, Body: packBody('m')})
 	r.aio.Answer("series", ep1ID, results(listed{name: packName, size: epSize, uncached: true, hash: hashA, season: 1, pack: true}))
@@ -372,6 +383,7 @@ func TestAnUncachedPackWhoseFirstFileHoldsTwoEpisodesFillsBoth(t *testing.T) {
 }
 
 func TestACachedPackTakesTheFileItChoseWhenTwoShareAName(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.tb.SetFiles(hashA,
 		torboxfake.File{ID: 0, Name: "Extras/" + ep1Name, Size: sampleLen, Body: debridfake.MKV(sampleLen)},
@@ -441,6 +453,7 @@ func (r *tbRig) packUnused() {
 }
 
 func TestAPackWhoseEpisodesAreBeingGrabbedMeanwhileIsDroppedUnblocklisted(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.grabMeanwhile(debridfake.File{Data: packBody('1'), StallAt: epSize / 2}, func() {
 		waitFor(t, "both rivals downloading", 10*time.Second, func() bool {
@@ -455,6 +468,7 @@ func TestAPackWhoseEpisodesAreBeingGrabbedMeanwhileIsDroppedUnblocklisted(t *tes
 }
 
 func TestAPackWhoseEpisodesWereAllImportedMeanwhileIsDroppedUnblocklisted(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.grabMeanwhile(debridfake.File{Data: packBody('1')}, func() {
 		waitFor(t, "both rivals imported", 30*time.Second, func() bool { return len(r.entries("imported")) == 2 })
@@ -463,6 +477,7 @@ func TestAPackWhoseEpisodesWereAllImportedMeanwhileIsDroppedUnblocklisted(t *tes
 }
 
 func TestAnUncachedPackWithoutTheSearchedEpisodeStillFillsTheOthers(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, packDir, []string{ep2Name}, nil)
 	r.aio.Answer("series", ep1ID, results(listed{name: packName, size: epSize, uncached: true, hash: hashA, season: 1, pack: true}))
@@ -485,6 +500,7 @@ func TestAnUncachedPackWithoutTheSearchedEpisodeStillFillsTheOthers(t *testing.T
 }
 
 func TestAPackTorrentStaysOnTorBoxWhenDeleteOnCompleteIsOff(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_DELETE_ON_COMPLETE": "false"})
 	r.packOf(hashA, packDir, []string{ep1Name, ep2Name}, nil)
 	r.tb.Cached(hashA)
@@ -499,6 +515,7 @@ func TestAPackTorrentStaysOnTorBoxWhenDeleteOnCompleteIsOff(t *testing.T) {
 }
 
 func TestDryRunNamesNoUncachedSeasonPack(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_DRY_RUN": "true"})
 	r.aio.Answer("series", ep1ID, results(listed{name: packName, size: 2 * epSize, uncached: true, hash: hashA, season: 1, pack: true}))
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
@@ -512,6 +529,7 @@ func TestDryRunNamesNoUncachedSeasonPack(t *testing.T) {
 }
 
 func TestAPackLeadKeepsItsFileWhenQueueingThePacksOtherEpisodesFails(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.packOf(hashA, packDir, []string{ep1Name, ep2Name}, nil)
 	r.aio.Answer("series", ep1ID, results(listed{name: packName, size: 2 * epSize, uncached: true, hash: hashA, season: 1, pack: true}))

@@ -63,6 +63,7 @@ func sources(v map[string]any) []string {
 }
 
 func TestAboutAnswersFromTMDBAloneWhenNoOMDbKeyIsSet(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), false)
 	v := r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
 
@@ -97,6 +98,7 @@ func TestAboutAnswersFromTMDBAloneWhenNoOMDbKeyIsSet(t *testing.T) {
 }
 
 func TestAboutAddsIMDbAndRottenTomatoesWhenOMDbIsConfigured(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), true)
 	v := r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
 	if got := sources(v); strings.Join(got, ",") != "tmdb,imdb,rotten_tomatoes" {
@@ -116,6 +118,7 @@ func TestAboutAddsIMDbAndRottenTomatoesWhenOMDbIsConfigured(t *testing.T) {
 }
 
 func TestAboutNeverLeaksEitherKey(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), true)
 	r.omdb.Down(500)
 	for _, p := range []string{"/api/titles/movie-438631/about", "/api/titles/movie-424242/about"} {
@@ -129,6 +132,7 @@ func TestAboutNeverLeaksEitherKey(t *testing.T) {
 }
 
 func TestAboutOfASeriesTakesTheEpisodeRuntimeAndSkipsAnEmptyScore(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "series", ID: 5, Name: "Unrated", Date: "2026-01-01", Genres: []string{"Drama"}, Runtime: 0, Votes: 0})
 	r := startAbout(t, tm, false)
@@ -150,6 +154,7 @@ func TestAboutOfASeriesTakesTheEpisodeRuntimeAndSkipsAnEmptyScore(t *testing.T) 
 }
 
 func TestAboutCapsCastAndSimilarTitlesAndMarksTheOnesInTheLibrary(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	var cast []tmdbfake.Person
 	var similar []int
@@ -179,6 +184,7 @@ func TestAboutCapsCastAndSimilarTitlesAndMarksTheOnesInTheLibrary(t *testing.T) 
 }
 
 func TestAboutMoreLikeThisComesFromTMDBRecommendationsNotSimilar(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 4001, Name: "Recommended", Date: "2020-01-01", Poster: "/p.jpg"})
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 4002, Name: "Merely Similar", Date: "2020-01-01", Poster: "/p.jpg"})
@@ -192,6 +198,7 @@ func TestAboutMoreLikeThisComesFromTMDBRecommendationsNotSimilar(t *testing.T) {
 }
 
 func TestAboutSkipsSimilarStubsWithoutAPosterOrATitleAndFillsFromTheRest(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 3001, Name: "No Poster", Date: "2020-01-01"})
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 3002, Poster: "/p.jpg", Date: "2020-01-01"})
@@ -218,6 +225,7 @@ func TestAboutSkipsSimilarStubsWithoutAPosterOrATitleAndFillsFromTheRest(t *test
 }
 
 func TestAboutIsCachedForADayAndFetchedAgainAfterwards(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, true)
 	r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
@@ -240,6 +248,7 @@ func TestAboutIsCachedForADayAndFetchedAgainAfterwards(t *testing.T) {
 }
 
 func TestAboutAnswersWithTheStaleCopyWhenTMDBFailsAfterItExpired(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, true)
 	r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
@@ -253,6 +262,7 @@ func TestAboutAnswersWithTheStaleCopyWhenTMDBFailsAfterItExpired(t *testing.T) {
 }
 
 func TestAboutKeepsTheScoresItHadWhenOMDbFailsOnRefresh(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, true)
 	r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
@@ -266,6 +276,7 @@ func TestAboutKeepsTheScoresItHadWhenOMDbFailsOnRefresh(t *testing.T) {
 }
 
 func TestAboutWithOMDbDownAnswersWithTMDBAndAsksOMDbAgainNextTime(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), true)
 	r.omdb.Down(503)
 	v := r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
@@ -280,6 +291,7 @@ func TestAboutWithOMDbDownAnswersWithTMDBAndAsksOMDbAgainNextTime(t *testing.T) 
 }
 
 func TestAboutWithOMDbHangingStillAnswersWithinTheTimeout(t *testing.T) {
+	parallelService(t)
 	om := omdbfake.New()
 	t.Cleanup(om.Close)
 	om.Hang()
@@ -293,6 +305,7 @@ func TestAboutWithOMDbHangingStillAnswersWithinTheTimeout(t *testing.T) {
 }
 
 func TestAboutAnswersTMDBsFailuresInTheContractsShape(t *testing.T) {
+	parallelService(t)
 	for _, tc := range []struct {
 		name   string
 		break_ func(*tmdbfake.Fake)
@@ -324,6 +337,7 @@ func TestAboutAnswersTMDBsFailuresInTheContractsShape(t *testing.T) {
 }
 
 func TestAboutRefusesAnIdThatIsNoTitle(t *testing.T) {
+	parallelService(t)
 	r := startAbout(t, aboutTMDB(t), false)
 	for _, p := range []string{"/api/titles/nonsense/about", "/api/titles/movie-0x/about"} {
 		if got := r.bad("GET", p, ""); got.status != 404 {
@@ -333,6 +347,7 @@ func TestAboutRefusesAnIdThatIsNoTitle(t *testing.T) {
 }
 
 func TestAPersonsPhotoIsServedFromTheCacheAfterTheCastWasListed(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, false)
 	if got := r.bad("GET", "/api/people/1190668/image", ""); got.status != 404 {
@@ -361,6 +376,7 @@ func TestAPersonsPhotoIsServedFromTheCacheAfterTheCastWasListed(t *testing.T) {
 }
 
 func TestAPersonsPhotoFailsInTheContractsShapeWhenTMDBDoes(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, false)
 	r.mustCall("GET", "/api/titles/movie-438631/about", "", 200)
@@ -376,6 +392,7 @@ func TestAPersonsPhotoFailsInTheContractsShapeWhenTMDBDoes(t *testing.T) {
 }
 
 func TestAboutOfATitleOMDbDoesNotHaveIsCachedWithTMDBsScoreAlone(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{
 		Kind: "movie", ID: 700, Name: "Obscure", Date: "2020-01-01", IMDb: "tt0000700", Score: 6.1, Votes: 40,
@@ -398,6 +415,7 @@ func TestAboutOfATitleOMDbDoesNotHaveIsCachedWithTMDBsScoreAlone(t *testing.T) {
 }
 
 func TestAboutWhenOMDbRefusesKeepsTMDBsPartAndAsksOMDbAgainLater(t *testing.T) {
+	parallelService(t)
 	for _, tc := range []struct {
 		name   string
 		break_ func(*omdbfake.Fake)
@@ -439,6 +457,7 @@ func TestAboutWhenOMDbRefusesKeepsTMDBsPartAndAsksOMDbAgainLater(t *testing.T) {
 }
 
 func TestAboutWhenOMDbGlitchesStoresNothingSoItsScoresComeBack(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	r := startAbout(t, tm, true)
 	r.omdb.Glitch()
@@ -460,6 +479,7 @@ func availabilityOf(v map[string]any) map[string]any {
 }
 
 func TestAboutSaysWhenAMovieIsOutToStreamUsingTheEarliestDigitalRelease(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 700, Name: "Streaming", Date: "2026-09-01", Digital: []string{"2026-11-12", "2026-10-30", "2026-12-25"}, Theatrical: []string{"2026-09-01"}})
 	r := startAbout(t, tm, false)
@@ -471,6 +491,7 @@ func TestAboutSaysWhenAMovieIsOutToStreamUsingTheEarliestDigitalRelease(t *testi
 }
 
 func TestAboutSaysInCinemasOnlyForARecentMovieWithoutAPastDigitalRelease(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 701, Name: "In Theatres", Date: "2026-10-01"})
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 702, Name: "Coming To Stream", Date: "2026-10-01", Digital: []string{"2026-12-01"}})
@@ -488,6 +509,7 @@ func TestAboutSaysInCinemasOnlyForARecentMovieWithoutAPastDigitalRelease(t *test
 }
 
 func TestAboutSaysNotReleasedYetForAMovieWithoutAPastReleaseDate(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 703, Name: "Next Year", Date: "2027-03-01"})
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 704, Name: "Undated", Date: ""})
@@ -501,6 +523,7 @@ func TestAboutSaysNotReleasedYetForAMovieWithoutAPastReleaseDate(t *testing.T) {
 }
 
 func TestAboutLeavesAvailabilityOutWhereTMDBCannotSayIt(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 705, Name: "Old Film", Date: "1994-06-01"})
 	r := startAbout(t, tm, false)
@@ -513,6 +536,7 @@ func TestAboutLeavesAvailabilityOutWhereTMDBCannotSayIt(t *testing.T) {
 }
 
 func TestAboutAvailabilityFollowsTheClockWithoutAskingTMDBAgain(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 706, Name: "Tomorrow", Date: "2026-10-01", Digital: []string{"2026-11-19"}})
 	r := startAbout(t, tm, false)
@@ -532,6 +556,7 @@ func TestAboutAvailabilityFollowsTheClockWithoutAskingTMDBAgain(t *testing.T) {
 }
 
 func TestAboutOffersTheOfficialYouTubeTrailerAndNothingElse(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Replace(tmdbfake.Title{Kind: "movie", ID: 438631, Name: "Dune", Date: "2021-09-15", Videos: []tmdbfake.Video{
 		{Key: "teaser1", Site: "YouTube", Type: "Teaser", Official: true},
@@ -552,6 +577,7 @@ func TestAboutOffersTheOfficialYouTubeTrailerAndNothingElse(t *testing.T) {
 }
 
 func TestAboutFetchesAgainACopyKeptBeforeItHeldReleaseDatesAndTrailers(t *testing.T) {
+	parallelService(t)
 	tm := aboutTMDB(t)
 	tm.Add(tmdbfake.Title{Kind: "movie", ID: 710, Name: "Kept", Date: "2026-09-01", Digital: []string{"2026-10-01"}, Videos: []tmdbfake.Video{{Key: "kept1", Site: "YouTube", Type: "Trailer", Official: true}}})
 	r := startAbout(t, tm, false)

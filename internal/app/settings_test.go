@@ -553,14 +553,14 @@ func TestASavedSubfitAddressReceivesTheNextImport(t *testing.T) {
 func TestASavedSubfitTokenOpensTheFileIdentityLookup(t *testing.T) {
 	r := newSetRig(t, nil, nil, nil)
 	path := "/api/files/identity?library=movies&path=x"
-	if status, _, _ := getWith(t, r.base+path, "lookup-SECRETtoken"); status != 401 {
+	if status, _, _ := getWith(t, r.client, r.base+path, "lookup-SECRETtoken"); status != 401 {
 		t.Fatalf("before the token is saved: %d", status)
 	}
 	r.save(`{"subfit_token":"lookup-SECRETtoken"}`, 200)
-	if status, _, _ := getWith(t, r.base+path, "lookup-SECRETtoken"); status == 401 {
+	if status, _, _ := getWith(t, r.client, r.base+path, "lookup-SECRETtoken"); status == 401 {
 		t.Error("the saved lookup token is refused")
 	}
-	if status, _, _ := getWith(t, r.base+"/api/health", "lookup-SECRETtoken"); status != 401 {
+	if status, _, _ := getWith(t, r.client, r.base+"/api/health", "lookup-SECRETtoken"); status != 401 {
 		t.Errorf("the lookup token opens only the lookup: %d", status)
 	}
 }

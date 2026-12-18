@@ -29,6 +29,16 @@ const manifestVal = "http://127.0.0.1:1/stremio/SECRET123/PASS789/manifest.json"
 // unreachableTMDB is where start() points TMDB: nothing listens there.
 const unreachableTMDB = "http://127.0.0.1:1/3"
 
+// Race-instrumented SQLite services can exhaust memory at the CPU-based test limit.
+var serviceSlots = make(chan struct{}, 2)
+
+func parallelService(t *testing.T) {
+	t.Helper()
+	t.Parallel()
+	serviceSlots <- struct{}{}
+	t.Cleanup(func() { <-serviceSlots })
+}
+
 func testEnv(t *testing.T) map[string]string {
 	t.Helper()
 	root := t.TempDir()
@@ -110,10 +120,10 @@ const testToken = "token-SECRETabc"
 
 func get(t *testing.T, url string) (int, string, string) {
 	t.Helper()
-	return getWith(t, url, testToken)
+	return getWith(t, http.DefaultClient, url, testToken)
 }
 
-func getWith(t *testing.T, url, token string) (int, string, string) {
+func getWith(t *testing.T, client *http.Client, url, token string) (int, string, string) {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
@@ -122,7 +132,7 @@ func getWith(t *testing.T, url, token string) (int, string, string) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,6 +29,7 @@ var today = time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 type realSvc struct {
 	t       *testing.T
 	base    string
+	client  *http.Client
 	env     map[string]string
 	logs    *syncBuf
 	tmdb    *tmdbfake.Fake
@@ -38,6 +39,13 @@ type realSvc struct {
 	stop    func()
 	// adoptErr is how the first-run adoption ended.
 	adoptErr error
+}
+
+func newRealSvc(t *testing.T, env map[string]string, tm *tmdbfake.Fake) *realSvc {
+	return &realSvc{
+		t: t, env: env, logs: newSyncBuf(), tmdb: tm,
+		client: &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()},
+	}
 }
 
 type svcOpt func(*app.Options)
@@ -59,7 +67,7 @@ func startRealAIO(t *testing.T, tm *tmdbfake.Fake, manifest string, opts ...svcO
 // non-nil env is a restart on the same directories.
 func startRealWith(t *testing.T, tm *tmdbfake.Fake, manifest string, prep func(env map[string]string), opts ...svcOpt) *realSvc {
 	t.Helper()
-	s := &realSvc{t: t, env: testEnv(t), logs: newSyncBuf(), tmdb: tm}
+	s := newRealSvc(t, testEnv(t), tm)
 	if prep != nil {
 		prep(s.env)
 	}
@@ -106,7 +114,7 @@ func startRealWith(t *testing.T, tm *tmdbfake.Fake, manifest string, prep func(e
 		stopped = true
 		// The client dials spare connections that never carry a request; the
 		// server keeps those as new for 5 s, which Shutdown would wait out.
-		http.DefaultClient.CloseIdleConnections()
+		s.client.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
@@ -188,7 +196,7 @@ func (s *realSvc) send(method, path, body string, validate bool) reply {
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		s.t.Fatal(err)
 	}

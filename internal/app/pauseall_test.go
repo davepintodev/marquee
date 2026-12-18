@@ -47,6 +47,7 @@ func (r *rig) threeDownloads() (a, b, c string) {
 }
 
 func TestPauseAllStopsEveryTransferStartsNothingAndResumeAllContinuesInOrder(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	a, b, c := r.threeDownloads()
@@ -103,6 +104,7 @@ func TestPauseAllStopsEveryTransferStartsNothingAndResumeAllContinuesInOrder(t *
 }
 
 func TestPauseAllSurvivesARestartAndNothingDownloadsUntilResumeAll(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	a, _, _ := r.threeDownloads()
 	r.mustCall("POST", "/api/downloads/pause", "", 200)
@@ -128,6 +130,7 @@ func TestPauseAllSurvivesARestartAndNothingDownloadsUntilResumeAll(t *testing.T)
 }
 
 func TestResumeAllLeavesWhatWasPausedOnItsOwnPaused(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	a, b, _ := r.threeDownloads()
@@ -173,6 +176,7 @@ func arrivalRate(seen []arrival, end time.Time) (float64, bool) {
 }
 
 func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	s := r.openStream()
@@ -237,6 +241,7 @@ func TestADownloadingFileReportsItsRateInTheListAndInProgressEvents(t *testing.T
 }
 
 func TestTheEventStreamAnnouncesPauseAllAndResumeAll(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	s := r.openStream()
 	r.mustCall("POST", "/api/downloads/pause", "", 200)
@@ -246,6 +251,7 @@ func TestTheEventStreamAnnouncesPauseAllAndResumeAll(t *testing.T) {
 }
 
 func TestPauseAllStartsNoNewTorBoxCacheAndLeavesTheTorrentsAlone(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, map[string]string{"MARQUEE_TORBOX_MAX_ACTIVE": "1"})
 	r.episodeFile(hashA, ep1Name)
 	r.episodeFile(hashB, ep2Name)
@@ -283,6 +289,7 @@ func TestPauseAllStartsNoNewTorBoxCacheAndLeavesTheTorrentsAlone(t *testing.T) {
 }
 
 func TestPauseAllLandingBetweenADispatchPassReadingItAndStartingTheDownloadStopsThatDownload(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	reached, release := make(chan struct{}), make(chan struct{})
@@ -320,6 +327,7 @@ func TestPauseAllLandingBetweenADispatchPassReadingItAndStartingTheDownloadStops
 }
 
 func TestResumingOneDownloadWhilePauseAllIsOnDoesNotStartIt(t *testing.T) {
+	parallelService(t)
 	r, _ := setup(t)
 	r.noStall()
 	a, _, _ := r.threeDownloads()
@@ -340,6 +348,7 @@ func TestResumingOneDownloadWhilePauseAllIsOnDoesNotStartIt(t *testing.T) {
 }
 
 func TestCancellingADownloadWhilePauseAllIsOnDeletesItsPartialAndRecordsTheCancel(t *testing.T) {
+	parallelService(t)
 	r, root := setup(t)
 	r.noStall()
 	a, b, c := r.threeDownloads()
@@ -364,6 +373,7 @@ func TestCancellingADownloadWhilePauseAllIsOnDeletesItsPartialAndRecordsTheCance
 }
 
 func TestCancellingADownloadWhilePauseAllIsOnDeletesItsTorrentUnlessASiblingNeedsIt(t *testing.T) {
+	parallelService(t)
 	r := newTBRig(t, nil)
 	r.seasonPack()
 	r.mustCall("POST", "/api/titles", seriesBody, 201)

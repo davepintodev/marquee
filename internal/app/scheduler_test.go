@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,7 +73,7 @@ func newSchedRigTweaked(t *testing.T, dryRun bool, tm *tmdbfake.Fake, prep func(
 	if prep != nil {
 		prep(env)
 	}
-	r.realSvc = &realSvc{t: t, env: env, logs: newSyncBuf(), tmdb: tm}
+	r.realSvc = newRealSvc(t, env, tm)
 	r.now.Store(today.UnixNano())
 	r.start()
 	if prep != nil {
@@ -120,7 +119,7 @@ func (r *schedRig) run(opts app.Options) {
 			return
 		}
 		stopped = true
-		http.DefaultClient.CloseIdleConnections()
+		r.client.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:

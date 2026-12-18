@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -63,7 +62,7 @@ func fastDownloads() download.Options {
 func newRig(t *testing.T, env map[string]string, cdn *debridfake.Server, jf *jellyfinfake.Server, tm *tmdbfake.Fake) *rig {
 	t.Helper()
 	r := &rig{t: t, cdn: cdn, jf: jf}
-	r.realSvc = &realSvc{t: t, env: env, logs: newSyncBuf(), tmdb: tm}
+	r.realSvc = newRealSvc(t, env, tm)
 	r.now.Store(today.UnixNano())
 	r.startService()
 	return r
@@ -111,7 +110,7 @@ func (r *rig) startService() {
 			return
 		}
 		stopped = true
-		http.DefaultClient.CloseIdleConnections()
+		r.client.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
