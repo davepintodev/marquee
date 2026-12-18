@@ -482,19 +482,46 @@ func TestConcurrentRescansAreSerialisedAndAllSucceed(t *testing.T) {
 }
 
 type rescanTimer struct {
-	ticks chan time.Time
-	asked atomic.Int64
-	built atomic.Int64
+	ticks   chan time.Time
+	asked   atomic.Int64
+	built   atomic.Int64
+	mu      sync.Mutex
+	applied []time.Duration
 }
 
 func newRescanTimer() *rescanTimer { return &rescanTimer{ticks: make(chan time.Time)} }
 
 func (r *rescanTimer) opt(o *app.Options) {
 	o.RescanTick = func(d time.Duration) (<-chan time.Time, func()) {
-		r.asked.Store(int64(d))
 		r.built.Add(1)
+		r.asked.Store(int64(d))
 		return r.ticks, func() {}
 	}
+	o.OnRescanApplied = func(d time.Duration) {
+		r.mu.Lock()
+		r.applied = append(r.applied, d)
+		r.mu.Unlock()
+	}
+}
+
+func (r *rescanTimer) appliedN() (int, time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.applied) == 0 {
+		return 0, -1
+	}
+	return len(r.applied), r.applied[len(r.applied)-1]
+}
+
+func (r *rescanTimer) waitApplied(t *testing.T, after int, d time.Duration) int {
+	t.Helper()
+	var n int
+	waitFor(t, "the rescan loop to apply "+d.String(), 10*time.Second, func() bool {
+		var last time.Duration
+		n, last = r.appliedN()
+		return n > after && last == d
+	})
+	return n
 }
 
 // waitAsked waits for the timer to be built with d: the service builds it in
@@ -545,6 +572,7 @@ func TestTheRescanIntervalComesFromTheEnvironmentAndZeroTurnsTheTimerOff(t *test
 	}, off.opt); err != nil {
 		t.Fatal(err)
 	}
+	off.waitApplied(t, 0, 0)
 	if off.built.Load() != 0 {
 		t.Error("an interval of 0 starts no timer")
 	}
