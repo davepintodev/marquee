@@ -195,12 +195,17 @@ func TestASavedRescanIntervalRestartsTheTimerAndARevertGoesBackToTheFile(t *test
 		t.Errorf("a revert falls back to the file: %v", s)
 	}
 
-	r.save(`{"rescan_interval":"0"}`, 200)
 	built = timer.built.Load()
+	n, _ := timer.appliedN()
+	r.save(`{"rescan_interval":"0"}`, 200)
+	n = timer.waitApplied(t, n, 0)
+	if got := timer.built.Load(); got != built {
+		t.Errorf("an interval of zero made a timer: %d built since, want 0", got-built)
+	}
 	r.save(`{"rescan_interval":"20s"}`, 200)
-	timer.waitAsked(t, 20*time.Second)
+	timer.waitApplied(t, n, 20*time.Second)
 	if got := timer.built.Load(); got != built+1 {
-		t.Errorf("an interval of zero made a timer: %d built since, want 1", got-built)
+		t.Errorf("setting 20s after zero built %d timers since, want 1", got-built)
 	}
 }
 
