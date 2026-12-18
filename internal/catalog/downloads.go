@@ -291,7 +291,7 @@ func decodeCovered(stored string) []int {
 // coveredBusy reports whether an unfinished download of the season other
 // than exceptID already targets or covers any of the episodes, so that two
 // files never claim the same one.
-func coveredBusy(ctx context.Context, tx *sql.Tx, titleID string, season int, numbers []int, exceptID string) (bool, error) {
+func coveredBusy(ctx context.Context, tx dbtx, titleID string, season int, numbers []int, exceptID string) (bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT number, covered_episodes FROM downloads
 		WHERE title_id = ? AND season = ? AND id != ? AND state NOT IN ('done', 'failed')`, titleID, season, exceptID)
 	if err != nil {
@@ -383,7 +383,7 @@ const DownloadsKeep = 5000
 // scheduler reads how a target last ended and a retry needs the failure.
 // Running downloads are never touched, and the blocklist and the files
 // the library has live elsewhere.
-func (s *Store) pruneDownloads(ctx context.Context, tx *sql.Tx) error {
+func (s *Store) pruneDownloads(ctx context.Context, tx dbtx) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM downloads
 		WHERE state IN ('done', 'failed')
 		AND (at_ms, rowid) < (SELECT at_ms, rowid FROM downloads WHERE state IN ('done', 'failed')
@@ -619,11 +619,13 @@ func (s *Store) TorrentInUse(ctx context.Context, torrentID int, exceptID string
 	return len(ids) > 0, err
 }
 
-// SetDownloadProgress records the bytes written and the size the server reported.
+// SetDownloadProgress records the bytes written and the size the server
+// reported. It does not announce itself: the transfer manager reports live
+// bytes to listeners, and this only keeps them across a restart.
 func (s *Store) SetDownloadProgress(ctx context.Context, id string, done, total int64) error {
 	// updated_at moves only with the bytes, so a download whose bytes stop
 	// moving shows as stalled.
-	res, err := s.w.ExecContext(ctx, `UPDATE downloads SET updated_at = CASE WHEN bytes_done != ? THEN ? ELSE updated_at END,
+	res, err := s.w.DB.ExecContext(ctx, `UPDATE downloads SET updated_at = CASE WHEN bytes_done != ? THEN ? ELSE updated_at END,
 		bytes_done = ?, bytes_total = ? WHERE id = ? AND state NOT IN ('done', 'failed')`, done, s.stamp(), done, total, id)
 	return affected(res, err)
 }
@@ -736,7 +738,7 @@ func (s *Store) FailDownload(ctx context.Context, id, reason, message string, bl
 	return tx.Commit()
 }
 
-func (s *Store) endTx(ctx context.Context, tx *sql.Tx, id string, r ReleaseID, reason, message string, blocklist bool) error {
+func (s *Store) endTx(ctx context.Context, tx dbtx, id string, r ReleaseID, reason, message string, blocklist bool) error {
 	now := s.now()
 	if _, err := tx.ExecContext(ctx, `UPDATE downloads SET state = 'failed', url = '', reason = ?, message = ?, updated_at = ?, at_ms = ? WHERE id = ?`,
 		reason, message, now.UTC().Format(time.RFC3339Nano), now.UnixMilli(), id); err != nil {

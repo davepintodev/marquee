@@ -31,6 +31,10 @@ const (
 	// SearchGap is the least time between two searches of AIOStreams, each
 	// of which fans out to its addons and the debrid.
 	SearchGap = 5 * time.Second
+	// FallbackTick is the longest the loop sleeps when Tuning.Tick is unset.
+	FallbackTick = 5 * time.Minute
+	// minSleep keeps a due moment a pass could not clear, such as a refresh that cannot be recorded, from spinning the loop.
+	minSleep = time.Second
 	// RefreshRetry is how long a failed TMDB refresh waits to be tried again.
 	RefreshRetry = time.Hour
 )
@@ -69,9 +73,14 @@ type Transfers interface {
 
 // Tuning holds what tests change; the zero value is production.
 type Tuning struct {
-	// Tick is how often the loop looks for work; default 1 s. A negative
-	// Tick runs no loop, and the caller drives the scheduler with Step.
+	// Tick is the longest the loop sleeps without looking for work, a net
+	// under the moments it computes and the changes it is told of; default
+	// 5 minutes. A negative Tick runs no loop, and the caller drives the
+	// scheduler with Step.
 	Tick time.Duration
+	// OnPass, when set, is called after each pass of the loop, so a test can
+	// tell when it ran.
+	OnPass func()
 }
 
 // Options are the scheduler's dependencies.
@@ -106,14 +115,15 @@ type Live struct {
 // Scheduler searches for what is missing. Every time it reads is the
 // catalog's clock, which tests control.
 type Scheduler struct {
-	cat  *catalog.Store
-	src  Source
-	tmdb TMDB
-	tr   Transfers
-	live atomic.Pointer[Live]
-	log  *slog.Logger
-	tick time.Duration
-	wake chan struct{}
+	cat    *catalog.Store
+	src    Source
+	tmdb   TMDB
+	tr     Transfers
+	live   atomic.Pointer[Live]
+	log    *slog.Logger
+	tick   time.Duration
+	onPass func()
+	wake   chan struct{}
 	// cur is the Live of the pass under way; it is only used under mu.
 	cur *Live
 
@@ -136,11 +146,11 @@ func New(o Options) *Scheduler {
 	}
 	tick := o.Tuning.Tick
 	if tick == 0 {
-		tick = time.Second
+		tick = FallbackTick
 	}
 	s := &Scheduler{
 		cat: o.Catalog, src: o.Source, tmdb: o.TMDB, tr: o.Transfers, log: log,
-		tick: tick, wake: make(chan struct{}, 1), deferred: map[slot]bool{},
+		tick: tick, onPass: o.Tuning.OnPass, wake: make(chan struct{}, 1), deferred: map[slot]bool{},
 	}
 	s.SetLive(Live{DryRun: o.DryRun, Profiles: o.Profiles, TorBoxMaxActive: o.TorBoxMaxActive, TorBox: o.TorBox})
 	s.cur = s.live.Load()
@@ -161,21 +171,35 @@ func (s *Scheduler) Wake() {
 	}
 }
 
-// Run works until ctx ends.
+// Run works until ctx ends. It sleeps until the soonest moment the
+// catalog says something comes due, and wakes at once when the catalog
+// changes or Wake is called, so an idle scheduler does not touch the
+// database.
 func (s *Scheduler) Run(ctx context.Context) {
 	if s.tick < 0 {
 		<-ctx.Done()
 		return
 	}
-	t := time.NewTicker(s.tick)
-	defer t.Stop()
+	changes, stop := s.cat.Changes()
+	defer stop()
+	timer := time.NewTimer(s.tick)
+	defer timer.Stop()
 	for {
-		s.Step(ctx)
+		next := s.step(ctx)
+		if s.onPass != nil {
+			s.onPass()
+		}
+		wait := s.tick
+		if !next.IsZero() {
+			wait = min(wait, max(next.Sub(s.cat.Now()), minSleep))
+		}
+		timer.Reset(wait)
 		select {
 		case <-ctx.Done():
 			return
 		case <-s.wake:
-		case <-t.C:
+		case <-changes:
+		case <-timer.C:
 		}
 	}
 }
@@ -183,12 +207,31 @@ func (s *Scheduler) Run(ctx context.Context) {
 // Step does one pass: it refreshes at most one series' episode list and
 // makes at most one search, so a slow TMDB or AIOStreams delays the loop by
 // one call and never by a queue of them.
-func (s *Scheduler) Step(ctx context.Context) {
+func (s *Scheduler) Step(ctx context.Context) { s.step(ctx) }
+
+// step is Step, and says when the next pass is due: the zero time when
+// nothing is known to be waiting on the clock.
+func (s *Scheduler) step(ctx context.Context) time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cur = s.live.Load()
 	s.refreshOne(ctx)
 	s.searchOne(ctx)
+	now := s.cat.Now()
+	// Targets spent for today's budget come back with the next day.
+	next := catalog.NextBudgetDay(now)
+	if !s.lastSearch.IsZero() && now.Before(s.lastSearch.Add(SearchGap)) {
+		next = s.lastSearch.Add(SearchGap)
+	}
+	due, err := s.cat.NextDue(ctx, now)
+	if err != nil {
+		s.logErr(ctx, "cannot look for when work is next due", err)
+		return time.Time{}
+	}
+	if !due.IsZero() && due.Before(next) {
+		next = due
+	}
+	return next
 }
 
 func (s *Scheduler) refreshOne(ctx context.Context) {

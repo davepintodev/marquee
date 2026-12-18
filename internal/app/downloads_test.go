@@ -35,13 +35,17 @@ import (
 // rig is a running marquee with a debrid file server and a Jellyfin around it.
 type rig struct {
 	*realSvc
-	t    *testing.T
-	cdn  *debridfake.Server
-	jf   *jellyfinfake.Server
-	mgr  *pipeline.Manager
-	stop func()
+	t     *testing.T
+	cdn   *debridfake.Server
+	jf    *jellyfinfake.Server
+	mgr   *pipeline.Manager
+	store atomic.Pointer[catalog.Store]
+	stop  func()
 	// stallTimeout is how long the downloader waits for bytes; zero is 400 ms.
 	stallTimeout time.Duration
+	// saveEvery and progressEvery, when set, replace how rarely the pipeline
+	// saves bytes and how often the downloader reports them.
+	saveEvery, progressEvery time.Duration
 	// holdDispatch, when set, runs in the pipeline's dispatch pass between
 	// its read of the Pause all flag and the start of any download.
 	holdDispatch atomic.Pointer[func()]
@@ -73,12 +77,15 @@ func (r *rig) startService() {
 	if r.stallTimeout > 0 {
 		dl.StallTimeout = r.stallTimeout
 	}
+	if r.progressEvery > 0 {
+		dl.ProgressEvery = r.progressEvery
+	}
 	opts := app.Options{
 		Now:           func() time.Time { return time.Unix(0, r.now.Load()).UTC() },
 		TMDBAPIBase:   r.tmdb.APIBase(),
 		TMDBImageBase: r.tmdb.ImageBase(),
 		Transfers: pipeline.Tuning{
-			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond,
+			MovieFloor: 1 << 10, EpisodeFloor: 1 << 10, Poll: 20 * time.Millisecond, SaveEvery: r.saveEvery,
 			JellyfinTimeout: time.Second, Download: dl,
 			HoldDispatch: func() {
 				if h := r.holdDispatch.Load(); h != nil {
@@ -86,9 +93,9 @@ func (r *rig) startService() {
 				}
 			},
 		},
-		OnPipeline:  func(m *pipeline.Manager) { r.mgr = m },
-		Scheduler:   scheduler.Tuning{Tick: -1},
-		EventsEvery: 20 * time.Millisecond,
+		OnPipeline: func(m *pipeline.Manager) { r.mgr = m },
+		OnCatalog:  func(c *catalog.Store) { r.store.Store(c) },
+		Scheduler:  scheduler.Tuning{Tick: -1},
 	}
 	adopted := make(chan error, 1)
 	opts.OnAdopted = func(err error) { adopted <- err }
@@ -641,11 +648,11 @@ func TestADownloadForATitleThatIsNotInTheLibraryIsRefused(t *testing.T) {
 
 func TestRemovingATitleMidDownloadStopsItAndLeavesNoTempFiles(t *testing.T) {
 	r, root := setup(t)
-	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(3 << 20), Pace: 10 * time.Millisecond})
-	r.enqueue(movieJob(url, "big.mkv"))
-	waitFor(t, "the download to start", 5*time.Second, func() bool { return r.cdn.Streaming() > 0 })
+	url := r.cdn.Add("big.mkv", debridfake.File{Data: debridfake.MKV(64 << 20), Pace: 5 * time.Millisecond})
+	d := r.enqueue(movieJob(url, "big.mkv"))
+	r.waitPercent(d.ID, 5)
 	r.mustCall("DELETE", "/api/titles/movie-438631", "", 204)
-	waitFor(t, "the temp files to go", 10*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
+	waitFor(t, "the temp files to go", 2*time.Second, func() bool { return len(tree(t, filepath.Join(root, "tmp"))) == 0 && r.cdn.Streaming() == 0 })
 	if got := tree(t, filepath.Join(root, "movies")); len(got) != 0 {
 		t.Errorf("a removed title's download reached the library: %v", got)
 	}

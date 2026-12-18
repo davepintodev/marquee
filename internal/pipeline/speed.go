@@ -15,6 +15,7 @@ const SpeedWindow = 5 * time.Second
 type meter struct {
 	mu      sync.Mutex
 	samples []sample
+	total   int64
 }
 
 type sample struct {
@@ -22,9 +23,10 @@ type sample struct {
 	done int64
 }
 
-func (m *meter) add(at time.Time, done int64) {
+func (m *meter) add(at time.Time, done, total int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.total = total
 	if n := len(m.samples); n > 0 && done < m.samples[n-1].done {
 		m.samples = m.samples[:0]
 	}
@@ -56,4 +58,45 @@ func (m *meter) rate(now time.Time) int64 {
 		return 0
 	}
 	return int64(float64(last.done-first.done) / span.Seconds())
+}
+
+// bytes is the latest bytes written and the size reported with them.
+func (m *meter) bytes() (done, total int64, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.samples) == 0 {
+		return 0, 0, false
+	}
+	return m.samples[len(m.samples)-1].done, m.total, true
+}
+
+// saver decides when a transfer's bytes are written to the database: at
+// most every `every`, and at once when the bytes stop moving, which is
+// what the stall timer reads. It is used from the progress callback only.
+type saver struct {
+	every         time.Duration
+	at            time.Time
+	lastDone      int64
+	savedDone     int64
+	savedTotal    int64
+	seen, written bool
+	total         int64
+}
+
+func (s *saver) due(now time.Time, done, total int64) bool {
+	stood := s.seen && done == s.lastDone
+	s.seen, s.lastDone, s.total = true, done, total
+	if s.written && (!stood && now.Sub(s.at) < s.every || done == s.savedDone && total == s.savedTotal) {
+		return false
+	}
+	s.at, s.written, s.savedDone, s.savedTotal = now, true, done, total
+	return true
+}
+
+// unsaved is the latest bytes, when the database does not have them yet.
+func (s *saver) unsaved() (done, total int64, ok bool) {
+	if !s.seen || (s.written && s.lastDone == s.savedDone && s.total == s.savedTotal) {
+		return 0, 0, false
+	}
+	return s.lastDone, s.total, true
 }

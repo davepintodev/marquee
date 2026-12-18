@@ -12,8 +12,10 @@ import (
 )
 
 const (
-	defaultEventsEvery = time.Second
-	keepAliveEvery     = 15 * time.Second
+	keepAliveEvery = 15 * time.Second
+	// changeSettle is how long the hub waits after a change for the writes
+	// that follow it before it looks.
+	changeSettle = 20 * time.Millisecond
 	// A client that falls this far behind is dropped; its browser reconnects and refetches.
 	subscriberBuffer = 64
 )
@@ -23,29 +25,27 @@ type event struct {
 	data []byte
 }
 
-// hub turns the catalog's state into the contract's event stream. Nothing
-// in the catalog announces its writes, so it compares what the catalog says
-// from one look to the next; it looks only while a client is listening,
-// which keeps an idle marquee idle.
+// hub turns the catalog's state into the contract's event stream. It looks
+// at the catalog only when the catalog says it changed, and at the transfer
+// manager's live bytes when a transfer ticks, and only while a client is
+// listening; an idle marquee does nothing. The two things that change with
+// the clock alone, a stalled download and an episode airing at midnight,
+// have a timer set for their exact moment.
 type hub struct {
-	a     *api
-	every time.Duration
+	a *api
 
 	mu     sync.Mutex
 	subs   map[chan event]struct{}
 	cancel context.CancelFunc
 }
 
-func newHub(a *api, every time.Duration) *hub {
-	if every <= 0 {
-		every = defaultEventsEvery
-	}
-	return &hub{a: a, every: every, subs: map[chan event]struct{}{}}
+func newHub(a *api) *hub {
+	return &hub{a: a, subs: map[chan event]struct{}{}}
 }
 
 // subscribe returns a channel of events and a function that ends the
-// subscription. The first subscriber starts the watch, from a baseline
-// taken before it returns, so nothing that happens after is missed.
+// subscription. The first subscriber starts the watch, listening before
+// the baseline is taken, so nothing that happens after is missed.
 func (h *hub) subscribe(ctx context.Context) (<-chan event, func()) {
 	ch := make(chan event, subscriberBuffer)
 	h.mu.Lock()
@@ -53,7 +53,18 @@ func (h *hub) subscribe(ctx context.Context) (<-chan event, func()) {
 	if len(h.subs) == 0 {
 		runCtx, cancel := context.WithCancel(context.Background())
 		h.cancel = cancel
-		go h.watch(runCtx, h.look(ctx))
+		changes, stopChanges := h.a.Catalog.Changes()
+		var ticks <-chan struct{}
+		stopTicks := func() {}
+		if h.a.Transfers != nil {
+			ticks, stopTicks = h.a.Transfers.Ticks()
+		}
+		baseline := h.look(ctx)
+		go func() {
+			defer stopChanges()
+			defer stopTicks()
+			h.watch(runCtx, baseline, changes, ticks)
+		}()
 	}
 	h.subs[ch] = struct{}{}
 	return ch, func() {
@@ -98,11 +109,13 @@ type view struct {
 	downloads map[string]catalog.Download
 	pausedAll bool
 	speeds    map[string]int64
-	ok        bool
+	// stalled is the stall state read from the database, which a tick cannot see change.
+	stalled map[string]bool
+	ok      bool
 }
 
 func (h *hub) look(ctx context.Context) view {
-	v := view{marks: map[string]string{}, badges: map[string]*badgeJSON{}, downloads: map[string]catalog.Download{}, speeds: map[string]int64{}}
+	v := view{marks: map[string]string{}, badges: map[string]*badgeJSON{}, downloads: map[string]catalog.Download{}, speeds: map[string]int64{}, stalled: map[string]bool{}}
 	titles, err := h.a.Catalog.List(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -128,12 +141,23 @@ func (h *hub) look(ctx context.Context) view {
 		v.badges[t.ID] = b
 		v.marks[t.ID] = markOf(b)
 	}
+	now := h.a.Catalog.Now()
 	for _, d := range ds {
+		v.stalled[d.ID] = d.Stalled(now, v.pausedAll)
 		v.downloads[d.ID] = d
-		v.speeds[d.ID] = h.a.rateOf(d.ID, d.APIState(v.pausedAll))
 	}
+	h.overlay(&v)
 	v.ok = true
 	return v
+}
+
+// overlay replaces the bytes and rates the database holds, which lag, with
+// the transfer manager's live ones.
+func (h *hub) overlay(v *view) {
+	for id, d := range v.downloads {
+		v.downloads[id] = h.a.withLiveBytes(d)
+		v.speeds[id] = h.a.rateOf(id, d.APIState(v.pausedAll))
+	}
 }
 
 func markOf(b *badgeJSON) string {
@@ -150,16 +174,34 @@ func markOf(b *badgeJSON) string {
 	return mark
 }
 
-func (h *hub) watch(ctx context.Context, prev view) {
-	t := time.NewTicker(h.every)
-	defer t.Stop()
+func (h *hub) watch(ctx context.Context, prev view, changes, ticks <-chan struct{}) {
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
 	for {
+		timer.Reset(h.untilCheck(prev))
+		var next view
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-changes:
+			// A burst of writes (a scan, an adoption) is one look, not one each.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(changeSettle):
+			}
+			select {
+			case <-changes:
+			default:
+			}
+			next = h.look(ctx)
+		case <-ticks:
+			if next = h.moved(prev); !next.ok {
+				next = h.look(ctx)
+			}
+		case <-timer.C:
+			next = h.look(ctx)
 		}
-		next := h.look(ctx)
 		if !next.ok {
 			continue
 		}
@@ -168,6 +210,46 @@ func (h *hub) watch(ctx context.Context, prev view) {
 		}
 		prev = next
 	}
+}
+
+// moved is prev with the live bytes and rates of its downloads, taken
+// without touching the database. It is not ok when a download that read
+// as stalled has moved since, which only a look at the database can tell.
+func (h *hub) moved(prev view) view {
+	next := prev
+	next.downloads = make(map[string]catalog.Download, len(prev.downloads))
+	for id, d := range prev.downloads {
+		next.downloads[id] = d
+	}
+	next.speeds = make(map[string]int64, len(prev.speeds))
+	h.overlay(&next)
+	for id, d := range next.downloads {
+		if prev.stalled[id] && d.BytesDone != prev.downloads[id].BytesDone {
+			return view{}
+		}
+	}
+	return next
+}
+
+// untilCheck is how long until the clock alone changes what a look would
+// show: the moment a moving download counts as stalled, or the next midnight
+// UTC, when an episode airs.
+func (h *hub) untilCheck(v view) time.Duration {
+	now := h.a.Catalog.Now()
+	at := catalog.NextBudgetDay(now)
+	for id, d := range v.downloads {
+		if d.State == catalog.StateDownloading && !d.Held(v.pausedAll) && !v.stalled[id] {
+			at = earlier(at, d.UpdatedAt.Add(catalog.StallAfter))
+		}
+	}
+	return max(at.Sub(now), 0) + 50*time.Millisecond
+}
+
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // diff is the events that take a client from one view to the next: a
