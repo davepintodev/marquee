@@ -37,10 +37,13 @@ const (
 	minSleep = time.Second
 	// RefreshRetry is how long a failed TMDB refresh waits to be tried again.
 	RefreshRetry = time.Hour
+	// FirstRetryDelay is how long after an empty first search the one quick retry comes.
+	FirstRetryDelay = 10 * time.Second
 )
 
-// A search that finds nothing waits the step for the number of such searches
-// in a row, and the last step, a day, for ever after.
+// A reported miss waits the step for the number of them in a row, and the last
+// step, a day, for ever after. An empty first answer is not one until its quick
+// retry misses too, so the retry uses no step.
 var backoff = []time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour}
 
 // The source failing is its own backoff, independent of any title's.
@@ -412,6 +415,9 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 		return
 	}
 	switch {
+	// AIOStreams answers with nothing when its providers time out, so one such answer proves little.
+	case len(streams) == 0 && !t.Forced && !t.FollowUp && t.Attempts == 0 && t.NextAt.IsZero():
+		s.ignoreGone(s.cat.SetSchedule(ctx, t, catalog.Schedule{NextAt: s.cat.Now().Add(FirstRetryDelay)}))
 	case pick == nil:
 		s.backOff(ctx, now, t, nothingUsable(len(streams), res.Dropped))
 	case s.cur.DryRun:

@@ -54,6 +54,7 @@ func monitoredIDs(t *testing.T, title map[string]any) []string {
 // searchedEpisodes steps the scheduler until it is idle and returns the
 // episodes of the multi-season series it searched for.
 func (r *schedRig) searchedEpisodes() []string {
+	r.unusable("series", "tvdb:500000:1:1", "tvdb:500000:1:2", "tvdb:500000:2:1", "tvdb:500000:2:2")
 	for range 6 {
 		r.step()
 		r.advance(5 * time.Second)

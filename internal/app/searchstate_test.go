@@ -8,6 +8,7 @@ import (
 	"github.com/davepintodev/marquee/internal/aiostreamsfake"
 	"github.com/davepintodev/marquee/internal/catalog"
 	"github.com/davepintodev/marquee/internal/debridfake"
+	"github.com/davepintodev/marquee/internal/scheduler"
 )
 
 func wantBadge(t *testing.T, when string, v map[string]any, state, label string) {
@@ -31,6 +32,7 @@ func (r *schedRig) clock() time.Time { return time.Unix(0, r.now.Load()).UTC() }
 func TestAMonitoredMovieWaitingForItsSearchSaysWantedNotSearching(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	v := r.mustCall("GET", "/api/titles/movie-438631", "", 200)
 	wantBadge(t, "before any search", v, "wanted", "Wanted")
@@ -56,6 +58,7 @@ func TestAMonitoredMovieWaitingForItsSearchSaysWantedNotSearching(t *testing.T) 
 func TestATitleSaysSearchingOnlyWhileItsSearchRuns(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	var during map[string]any
 	r.aio.Before(func(aiostreamsfake.Search) { during = r.mustCall("GET", "/api/titles/movie-438631", "", 200) })
@@ -71,6 +74,7 @@ func TestATitleSaysSearchingOnlyWhileItsSearchRuns(t *testing.T) {
 func TestSearchNowIsWantedUntilItsSearchStartsAndTheStateFollows(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	r.step()
 	first := r.clock()
@@ -107,6 +111,8 @@ func TestEpisodesSayWantedSearchingOrNotFoundAndTheTitleTheSoonestNextSearch(t *
 	wantBadge(t, "a series whose episodes wait", v, "wanted", "Wanted")
 
 	r.step()
+	r.advance(scheduler.FirstRetryDelay)
+	r.step()
 	at := r.clock()
 	r.advance(10 * time.Second)
 	v = r.mustCall("GET", "/api/titles/series-1408", "", 200)
@@ -118,6 +124,8 @@ func TestEpisodesSayWantedSearchingOrNotFoundAndTheTitleTheSoonestNextSearch(t *
 	wantNext(t, "the title has its soonest episode's", v, r.clock())
 	wantBadge(t, "some not searched yet", v, "wanted", "Wanted")
 
+	r.step()
+	r.advance(scheduler.FirstRetryDelay)
 	r.step()
 	v = r.mustCall("GET", "/api/titles/series-1408", "", 200)
 	wantBadge(t, "every wanted episode found nothing", v, "not_found", "Not found")
@@ -302,6 +310,7 @@ func TestSearchNowThatFindsNothingRecordsItOnEachEpisodeOverAnOlderDryRun(t *tes
 func TestATitleThatSpentTodaysSearchBudgetNextSearchesAtMidnightNotWhenItsBackoffEnds(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	r.step()
 	day := r.clock().Format(time.DateOnly)
