@@ -182,6 +182,13 @@ func (r *schedRig) entries(kind string) []map[string]any {
 	return out
 }
 
+// unusable lists one release nothing picks, so a miss is not an empty answer and gets no quick retry.
+func (r *schedRig) unusable(typ string, ids ...string) {
+	for _, id := range ids {
+		r.aio.Answer(typ, id, results(listed{name: "sample.mkv", size: 30 << 20, url: "http://x.invalid/a"}))
+	}
+}
+
 func (r *schedRig) addMovie() { r.mustCall("POST", "/api/titles", movieBody, 201) }
 
 // listedAt is a file the service lists at size bytes: it answers with that
@@ -254,6 +261,7 @@ func results(rs ...listed) []byte {
 func TestAMonitoredMovieWithNoCandidatesIsSearchedAt15mThen1hThen6hThenDailyForever(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	r.step()
 	r.wantSearches(1, "when the movie is added")
@@ -276,6 +284,7 @@ func TestAMonitoredMovieWithNoCandidatesIsSearchedAt15mThen1hThen6hThenDailyFore
 func TestASourceErrorDoesNotAdvanceTheTitlesOwnBackoff(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.aio.Fail(aiostreamsfake.Step{Status: 500})
 	r.addMovie()
 	r.step()
@@ -467,6 +476,7 @@ func TestDryRunRecordsWouldGrabAndTouchesNothing(t *testing.T) {
 func TestSearchNowRunsAtOnceRegardlessOfBackoff(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	r.step()
 	r.advance(time.Minute)
@@ -510,6 +520,8 @@ func TestSearchNowOnAnEpisodeSearchesOnlyThatEpisode(t *testing.T) {
 func TestSearchesAreSpacedByTheGlobalRateLimit(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
+	r.unusable("series", "tvdb:403000:1:1", "tvdb:403000:1:2", "tvdb:403000:1:3")
 	r.addMovie()
 	r.mustCall("POST", "/api/titles", seriesBody, 201) // two aired episodes: three searches wanted
 	for range 5 {
@@ -553,6 +565,7 @@ func TestSearchesAreSpacedByTheGlobalRateLimit(t *testing.T) {
 func TestAnEpisodeIsSearchedOnlyOnceItHasAired(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("series", "tvdb:403000:1:1", "tvdb:403000:1:2", "tvdb:403000:1:3")
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	drain := func() {
 		for range 4 {
@@ -664,6 +677,7 @@ func TestNewEpisodesAreFoundByTheDailyRefreshOfMonitoredSeries(t *testing.T) {
 func TestBackoffAndHistorySurviveARestart(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	r.step()
 	r.advance(15 * time.Minute)
@@ -832,6 +846,7 @@ func TestSearchNowOnASeriesLeavesItsUnmonitoredEpisodesAloneWhileOthersAreMonito
 func TestHistoryPagesNewestFirstAndAnswersAllByDefault(t *testing.T) {
 	parallelService(t)
 	r := newSchedRig(t, false)
+	r.unusable("movie", duneID)
 	r.addMovie()
 	for range 4 {
 		r.step()

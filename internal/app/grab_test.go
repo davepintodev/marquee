@@ -180,6 +180,7 @@ func TestRetryingAFailureSearchesAtOnceAndFindsWhatAppearedSince(t *testing.T) {
 
 func TestOnlyAFailureCanBeRetried(t *testing.T) {
 	r := newSchedRig(t, false)
+	r.unusable("series", "tvdb:403000:1:2")
 	url := r.cdn.Add("ep.mkv", debridfake.File{Data: debridfake.MKV(53 << 20)})
 	r.aio.Answer("series", "tvdb:403000:1:1", results(listed{name: "Dune.Prophecy.S01E01.1080p.WEB-DL.mkv", size: 53 << 20, url: url, season: 1, ep: 1}))
 	r.mustCall("POST", "/api/titles", seriesBody, 201)

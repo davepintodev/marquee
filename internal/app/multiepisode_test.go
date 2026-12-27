@@ -240,6 +240,9 @@ func TestEveryEpisodeHasItsOwnDailySearchBudgetOfFourThatSearchNowIgnores(t *tes
 		Seasons: []tmdbfake.Season{{Number: 1, Episodes: eps}}})
 	r.mustCall("POST", "/api/titles", `{"kind":"series","tmdbId":4000}`, 201)
 	id := func(n int) string { return fmt.Sprintf("tvdb:4000:1:%d", n) }
+	for n := range 6 {
+		r.unusable("series", id(n+1))
+	}
 
 	drain := func(passes int) {
 		for range passes {

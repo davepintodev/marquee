@@ -436,6 +436,7 @@ func TestCancellingACachingDownloadDeletesItsTorrentUnlessASiblingStillNeedsIt(t
 
 func TestCancellingAManualGrabOfABackedOffEpisodeSearchesItAgainAtOnce(t *testing.T) {
 	r := newSchedRig(t, false)
+	r.unusable("series", ep1ID)
 	r.mustCall("POST", "/api/titles", seriesBody, 201)
 	r.step()
 	r.advance(time.Minute)

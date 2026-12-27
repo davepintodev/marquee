@@ -52,7 +52,7 @@ func nullMillis(t time.Time) any {
 
 const (
 	targetsMoviesSQL = `  SELECT t.id, t.kind, t.title, t.tmdb_id, t.imdb_id, t.tvdb_id, t.profile, 0 AS season, 0 AS number,
-         COALESCE(s.attempts, 0), s.next_at, COALESCE(s.forced, 0) AS forced, COALESCE(s.follow_up, 0) AS follow_up
+         COALESCE(s.attempts, 0) AS attempts, s.next_at, COALESCE(s.forced, 0) AS forced, COALESCE(s.follow_up, 0) AS follow_up
   FROM titles t LEFT JOIN schedule s ON s.title_id = t.id AND s.season = 0 AND s.number = 0
   WHERE t.kind = 'movie' AND t.have_file = 0
     AND (COALESCE(s.forced, 0) = 1 OR (t.monitored = 1 AND (s.next_at IS NULL OR s.next_at <= ?1)))
@@ -81,14 +81,15 @@ const (
 		targetsMoviesSQL + "\n  UNION ALL\n" +
 		targetsMonitoredEpisodesSQL + "\n  UNION ALL\n" +
 		targetsForcedEpisodesSQL +
-		"\n) ORDER BY forced DESC, follow_up DESC, COALESCE(next_at, 0), id, season, number"
+		"\n) ORDER BY forced DESC, follow_up DESC, attempts = 0 AND next_at IS NOT NULL DESC, COALESCE(next_at, 0), id, season, number"
 
 	refreshDueSQL = `SELECT t.id, t.tmdb_id FROM series_refresh r JOIN titles t ON t.id = r.title_id
 		WHERE t.monitored = 1 AND r.due_at <= ? ORDER BY r.due_at, r.title_id`
 )
 
 // Targets returns what is due at now, most urgent first: Search now
-// requests, then targets whose download failed, then the longest waiting.
+// requests, then targets whose download failed, then the quick retries of an
+// empty first search, then the longest waiting.
 // A target is wanted when it has no file and no download in flight, and
 // either the owner asked for it or it is monitored and, for an episode,
 // has aired. An episode that an unfinished download's file covers is not
