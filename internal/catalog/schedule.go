@@ -23,7 +23,7 @@ type Target struct {
 	TVDBID         int
 	Profile        string
 	Season, Number int
-	// Attempts is how many searches in a row found nothing: the backoff step.
+	// Attempts is how many misses in a row were reported: the backoff step. A pending quick retry has none yet.
 	Attempts int
 	// NextAt is when the target is next due; zero when it never was searched.
 	NextAt time.Time

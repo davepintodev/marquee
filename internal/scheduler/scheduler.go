@@ -41,8 +41,9 @@ const (
 	FirstRetryDelay = 10 * time.Second
 )
 
-// A search that finds nothing waits the step for the number of such searches
-// in a row, and the last step, a day, for ever after.
+// A reported miss waits the step for the number of them in a row, and the last
+// step, a day, for ever after. An empty first answer is not one until its quick
+// retry misses too, so the retry uses no step.
 var backoff = []time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour}
 
 // The source failing is its own backoff, independent of any title's.

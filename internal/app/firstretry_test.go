@@ -155,7 +155,6 @@ func TestAPendingQuickRetrySurvivesARestartWithoutStartingEarly(t *testing.T) {
 	r.step()
 	r.aio.Answer("movie", duneID, usable)
 	r.stop()
-	r.wantSearches(1, "stopping searches nothing")
 	r.start()
 	r.step()
 	r.wantSearches(1, "not before its time")

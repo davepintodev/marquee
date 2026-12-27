@@ -29,8 +29,10 @@ type loop struct {
 	s        *scheduler.Scheduler
 	passes   atomic.Int32
 	searches chan time.Time
+	stop     func()
 }
 
+// startLoop runs the scheduler over one movie due in wait, or never searched when wait is zero.
 func startLoop(t *testing.T, wait time.Duration) *loop {
 	t.Helper()
 	ctx := context.Background()
@@ -44,8 +46,10 @@ func startLoop(t *testing.T, wait time.Duration) *loop {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := l.cat.SetSchedule(ctx, catalog.Target{TitleID: title.ID}, catalog.Schedule{Attempts: 1, NextAt: time.Now().Add(wait)}); err != nil {
-		t.Fatal(err)
+	if wait > 0 {
+		if err := l.cat.SetSchedule(ctx, catalog.Target{TitleID: title.ID}, catalog.Schedule{Attempts: 1, NextAt: time.Now().Add(wait)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	l.s = scheduler.New(scheduler.Options{
 		Catalog: l.cat, Source: countingSource{l.searches},
@@ -54,7 +58,8 @@ func startLoop(t *testing.T, wait time.Duration) *loop {
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { l.s.Run(runCtx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	l.stop = func() { cancel(); <-done }
+	t.Cleanup(l.stop)
 	return l
 }
 
