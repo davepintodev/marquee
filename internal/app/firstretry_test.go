@@ -184,3 +184,19 @@ func TestADueQuickRetryGoesBeforeFirstSearchesWhichStillGetTheirTurn(t *testing.
 		t.Errorf("searches %v, want %v", got, want)
 	}
 }
+
+func TestTheQuickRetryDelayStartsWhenTheEmptyAnswerArrives(t *testing.T) {
+	parallelService(t)
+	r := newSchedRig(t, false)
+	r.addMovie()
+	r.aio.Before(func(aiostreamsfake.Search) { r.advance(firstRetry + 20*time.Second) })
+	r.step()
+	r.aio.Before(nil)
+	wantNext(t, "the quick retry", r.movie(), r.clock().Add(firstRetry))
+	r.advance(firstRetry - time.Second)
+	r.step()
+	r.wantSearches(1, "a second before the full delay after the answer")
+	r.advance(time.Second)
+	r.step()
+	r.wantSearches(2, "the full delay after the answer")
+}

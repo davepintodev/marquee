@@ -32,7 +32,8 @@ type loop struct {
 	stop     func()
 }
 
-// startLoop runs the scheduler over one movie due in wait, or never searched when wait is zero.
+const neverSearched time.Duration = 0
+
 func startLoop(t *testing.T, wait time.Duration) *loop {
 	t.Helper()
 	ctx := context.Background()
@@ -46,7 +47,7 @@ func startLoop(t *testing.T, wait time.Duration) *loop {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wait > 0 {
+	if wait != neverSearched {
 		if err := l.cat.SetSchedule(ctx, catalog.Target{TitleID: title.ID}, catalog.Schedule{Attempts: 1, NextAt: time.Now().Add(wait)}); err != nil {
 			t.Fatal(err)
 		}

@@ -417,7 +417,7 @@ func (s *Scheduler) search(ctx context.Context, now time.Time, t catalog.Target,
 	switch {
 	// AIOStreams answers with nothing when its providers time out, so one such answer proves little.
 	case len(streams) == 0 && !t.Forced && !t.FollowUp && t.Attempts == 0 && t.NextAt.IsZero():
-		s.ignoreGone(s.cat.SetSchedule(ctx, t, catalog.Schedule{NextAt: now.Add(FirstRetryDelay)}))
+		s.ignoreGone(s.cat.SetSchedule(ctx, t, catalog.Schedule{NextAt: s.cat.Now().Add(FirstRetryDelay)}))
 	case pick == nil:
 		s.backOff(ctx, now, t, nothingUsable(len(streams), res.Dropped))
 	case s.cur.DryRun:

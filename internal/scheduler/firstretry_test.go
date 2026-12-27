@@ -11,7 +11,7 @@ import (
 func TestTheLoopWakesForTheQuickRetryOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		l := startLoop(t, 0)
+		l := startLoop(t, neverSearched)
 		first, second := <-l.searches, <-l.searches
 		if got := second.Sub(first); got != scheduler.FirstRetryDelay {
 			t.Errorf("retried after %v", got)
@@ -27,7 +27,7 @@ func TestTheLoopWakesForTheQuickRetryOnce(t *testing.T) {
 func TestStoppingTheLoopDropsAPendingQuickRetry(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		l := startLoop(t, 0)
+		l := startLoop(t, neverSearched)
 		<-l.searches
 		synctest.Wait()
 		l.stop()
