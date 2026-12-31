@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "database": "marquee.db",
+  "migrations": {
+    "file": "internal/catalog/store.go",
+    "from": "var migrations = []string{",
+    "to": "\nfunc migrate("
+  },
+  "guarded": [],
+  "action": [
+    { "name": "page", "kind": "page", "path": "/" },
+    { "name": "titles", "kind": "count", "path": "/api/titles", "list": "titles", "table": "titles" },
+    { "name": "folders", "kind": "checks", "path": "/api/health", "list": "checks", "only": ["library_paths", "temp_path"] },
+    { "name": "subtitles", "kind": "first", "path": "/api/titles/{id}/subtitles", "of": "titles", "list": "files", "live_only": true }
+  ]
+}
